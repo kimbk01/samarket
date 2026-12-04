@@ -57,11 +57,6 @@ export const adsImpl1107DeleteMessages = {
     admin_ad_delete_done: "삭제했습니다.",
 
     // ── 삭제 취소 (A-2 · L2 · 사유)
-    admin_ad_undelete_button: "삭제 취소",
-    admin_ad_undelete_title: "「{title}」 삭제를 취소할까요?",
-    admin_ad_undelete_description: "삭제 표시만 되돌립니다. 이미 한 종료·환급은 되돌리지 않습니다.",
-    admin_ad_undelete_confirm: "삭제 취소",
-    admin_ad_undelete_done: "삭제를 취소했습니다.",
 
     // ── 오류 (원문·코드값 노출 없음)
     admin_ad_delete_err_reason_required: "사유를 2자 이상 입력해 주세요.",
@@ -80,13 +75,6 @@ export const adsImpl1107DeleteMessages = {
 
     // ── 이력 「삭제됨」
     admin_ads_history_filter_deleted: "삭제됨",
-    admin_ads_history_deleted_note: "삭제 표시된 광고입니다. 노출·결제 기록은 그대로입니다. 완전 삭제된 초안은 작업 기록에만 남습니다.",
-    admin_ads_history_deleted_empty: "삭제된 광고가 없습니다.",
-    admin_ads_history_deleted_col_at: "삭제 일시",
-    admin_ads_history_deleted_col_kind: "종류",
-    admin_ads_history_deleted_col_title: "광고",
-    admin_ads_history_deleted_col_reason: "삭제 사유",
-    admin_ads_history_deleted_col_action: "조치",
   },
   en: {
     admin_access_need_permission: "Requires the “{perm}” permission.",
@@ -139,11 +127,6 @@ export const adsImpl1107DeleteMessages = {
     admin_ad_delete_back: "Back",
     admin_ad_delete_done: "Deleted.",
 
-    admin_ad_undelete_button: "Restore",
-    admin_ad_undelete_title: "Restore “{title}”?",
-    admin_ad_undelete_description: "Only the deletion mark is removed. Ending and refunds already made stay as they are.",
-    admin_ad_undelete_confirm: "Restore",
-    admin_ad_undelete_done: "Restored.",
 
     admin_ad_delete_err_reason_required: "Enter a reason of at least 2 characters.",
     admin_ad_delete_err_forbidden: "You do not have permission to handle this ad.",
@@ -160,12 +143,5 @@ export const adsImpl1107DeleteMessages = {
     admin_ad_delete_err_failed: "Could not complete. Try again shortly.",
 
     admin_ads_history_filter_deleted: "Deleted",
-    admin_ads_history_deleted_note: "Ads marked as deleted. Exposure and payment records are kept. Permanently deleted drafts remain only in the activity log.",
-    admin_ads_history_deleted_empty: "No deleted ads.",
-    admin_ads_history_deleted_col_at: "Deleted at",
-    admin_ads_history_deleted_col_kind: "Type",
-    admin_ads_history_deleted_col_title: "Ad",
-    admin_ads_history_deleted_col_reason: "Reason",
-    admin_ads_history_deleted_col_action: "Action",
   },
 } as const;

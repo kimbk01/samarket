@@ -29,8 +29,10 @@ const read = (path: string) => withCatalogCopy(readFileSync(`${ROOT}/${path}`, "
 describe("Phase 4 — Push / Bell operational UX", () => {
   it("옛 「알림」 안내 화면(푸시/알림함 카드)은 삭제하고 알림 보내기로 보낸다 (알림 감사 2026-12-02 페이지 4)", () => {
     expect(existsSync(`${ROOT}/components/admin/platform-promotion/AdminPromotionNotificationsHubClient.tsx`)).toBe(false);
-    const page = readFileSync(`${ROOT}/app/admin/platform-promotion/notifications/page.tsx`, "utf8");
-    expect(page).toContain('redirect("/admin/notifications")');
+    // 어드민 감사 9단계 L6: 이동만 하던 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    expect(existsSync(`${ROOT}/app/admin/platform-promotion/notifications/page.tsx`)).toBe(false);
+    const legacy = JSON.parse(readFileSync(`${ROOT}/config/admin-legacy-redirects.json`, "utf8")) as Array<{ source: string; destination: string }>;
+    expect(legacy.find((r) => r.source === "/admin/platform-promotion/notifications")?.destination).toBe("/admin/notifications");
   });
 
   it("Action Queue is explicitly not Push/Bell delivery", () => {

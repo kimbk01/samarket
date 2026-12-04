@@ -30,6 +30,12 @@ function collectMenuPaths(
   return out;
 }
 
+/** 어드민 감사 9단계 L6 — next.config 이동 표 (`config/admin-legacy-redirects.json`) 의 도착 주소 */
+function legacyRedirectDestination(source: string): string | undefined {
+  const rows = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+  return rows.find((r) => r.source === source)?.destination;
+}
+
 describe("ADS dual-stack removal — Delivery operator authority", () => {
   it("T1/T2: one Delivery ops management route (manage hub + detail writer)", () => {
     expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");
@@ -48,11 +54,8 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     // 어드민 감사 9단계 L4: 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 페이지가 없어 삭제
     expect(existsSync(resolve(process.cwd(), "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"))).toBe(false);
 
-    // Owner Policy LOCK: PUBLIC /admin/delivery-ads hub → 전체 광고
-    const controlPage = read("app/admin/delivery-ads/page.tsx");
-    expect(controlPage).toContain("redirect");
-    expect(controlPage).toContain("/admin/advertising");
-    expect(controlPage).not.toContain("AdminDeliveryAdsControlPlane");
+    // Owner Policy LOCK: PUBLIC /admin/delivery-ads hub → 전체 광고 (어드민 감사 9단계 L6: next.config 이동 표)
+    expect(legacyRedirectDestination("/admin/delivery-ads")).toBe("/admin/advertising");
     // 설계 ads-admin-ssot §6 (2026-11-07): import 0 이던 옛 관제 화면은 삭제 — 원장 화면(AdminAdvertisingWorkspace)이 그 역할
     expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdsExposureControlPlane.tsx"))).toBe(
       false
@@ -60,8 +63,7 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
 
     const legacyInsertions = read("app/admin/store-insertions/page.tsx");
     expect(legacyInsertions).toContain("DELIVERY_AD_ADMIN_ROUTES.hub");
-    const legacyBanner = read("app/admin/store-banner-ads/page.tsx");
-    expect(legacyBanner).toContain("DELIVERY_AD_ADMIN_ROUTES.hub");
+    expect(legacyRedirectDestination("/admin/store-banner-ads")).toBe(DELIVERY_AD_ADMIN_ROUTES.hub);
     expect(DELIVERY_AD_LEGACY_ADMIN_ROUTES.canonical).toBe("/admin/delivery-ads/manage");
   });
 

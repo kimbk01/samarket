@@ -117,9 +117,12 @@ describe("CUT 8 Admin Control Plane", () => {
       endAt: "2026-07-01T00:00:00.000Z",
     });
     expect(parsed.ok).toBe(true);
-    const page = withCatalogCopy(readFileSync(
-      join(process.cwd(), "app/admin/store-banner-ads/page.tsx"), "utf8"));
-    expect(page).toMatch(/delivery-ads|DELIVERY_AD_ADMIN_ROUTES/);
+    // 어드민 감사 9단계 L6: 옛 배너 주소 이동 = next.config 이동 표 (config/admin-legacy-redirects.json)
+    const rules = JSON.parse(readFileSync(join(process.cwd(), "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+      source: string;
+      destination: string;
+    }>;
+    expect(rules.find((r) => r.source === "/admin/store-banner-ads")?.destination).toMatch(/delivery-ads/);
   });
 
   it("T9 Banner status consumes canonical resolver", () => {

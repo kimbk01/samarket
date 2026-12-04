@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAnyAdminPermission, requireChatAdmin, requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { chatRoomAdminPermissionKeys } from "@/lib/admin/chat-admin/chat-content-access-policy";
-import {
-  isAdminCmDomainListDomain,
-  listAdminCommunityMessengerRoomsByDomain,
-} from "@/lib/admin-community-messenger/service";
 import { listAdminChatRoomsPaged } from "@/lib/admin-community-messenger/list-admin-rooms-paged";
 import {
   clampAdminChatListLimit,
@@ -12,6 +8,7 @@ import {
 } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
 import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { parseAdminListPage } from "@/lib/admin/pagination/parse-admin-list-page";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +19,8 @@ export const dynamic = "force-dynamic";
  *   → `{ ok, rooms, nextCursor }` (keyset, server search incl. participant `user_id`).
  * - 쪽 번호 (R7 목록 표준): `offset` 이 있으면 `limit`(20/50/100, 그 외 20)·`offset` → `{ ok, rooms, total, limit, offset }`.
  *   `offset` 이 없는 기존 호출자(연결 채팅방 카드 등)는 keyset 응답 그대로.
- * - Legacy: `?domain=general_direct|group|store_order` (capped 200, no paging).
+ * - 옛 `?domain=general_direct|group|store_order`(사적 방 200개 마지막 메시지를 감사 없이 돌려주던 경로)는 삭제 — 400
+ *   (어드민 감사 9단계 L1 · 부르는 화면 0곳).
  * Thin list — no message preload. Detail: /admin/chats/messenger/[id]
  */
 export async function GET(req: NextRequest) {
@@ -48,26 +46,10 @@ export async function GET(req: NextRequest) {
       const page = await listAdminChatRoomsPaged(query, clampAdminChatListLimit(sp.get("limit")));
       return NextResponse.json({ ok: true, rooms: page.rows, nextCursor: page.nextCursor, partial: page.partial === true });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "list_failed";
-      return NextResponse.json({ ok: false, error: message }, { status: 500 });
+      // 어드민 감사 9단계 SY8: 고정 코드만 응답, 원문은 서버 로그
+      return serviceErrorResponse(e instanceof Error ? e.message : "list_failed", 500, "list_failed", "[/api/admin/community-messenger/rooms GET]");
     }
   }
 
-  const admin = await requireChatAdmin();
-  if (!admin.ok) return admin.response;
-  const domainRaw = sp.get("domain");
-  if (!isAdminCmDomainListDomain(domainRaw)) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_domain", allowed: ["general_direct", "group", "store_order"] },
-      { status: 400 }
-    );
-  }
-
-  try {
-    const rooms = await listAdminCommunityMessengerRoomsByDomain(domainRaw);
-    return NextResponse.json({ ok: true, domain: domainRaw, rooms });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "list_failed";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
-  }
+  return NextResponse.json({ ok: false, error: "type_required" }, { status: 400 });
 }

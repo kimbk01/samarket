@@ -11,8 +11,10 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 describe("알림음 주소 (감사 2-1)", () => {
   it("새 주소가 알림음 화면을 그리고 옛 주소 2곳은 그리로 보낸다", () => {
     expect(read("app/admin/notifications/sounds/page.tsx")).toContain("<AdminNotificationDomainsSettings />");
-    for (const old of ["app/admin/settings/notifications/page.tsx", "app/admin/order-notifications/settings/page.tsx"]) {
-      expect(read(old)).toContain('redirect("/admin/notifications/sounds")');
+    // 어드민 감사 9단계 L6: 옛 주소 이동은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json, 307)
+    const rows = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string; permanent: boolean }>;
+    for (const old of ["/admin/settings/notifications", "/admin/order-notifications/settings"]) {
+      expect(rows.find((r) => r.source === old)).toMatchObject({ destination: "/admin/notifications/sounds", permanent: false });
     }
   });
 

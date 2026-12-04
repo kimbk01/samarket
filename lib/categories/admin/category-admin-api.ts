@@ -1,6 +1,7 @@
 "use client";
 
 import { translate } from "@/lib/i18n/messages";
+import { normalizeAppLanguage } from "@/lib/i18n/config";
 
 /**
  * 카테고리 관리 쓰기 — 서버 API 호출 (거래 Admin 설계 v2 §C-9 · D-05).
@@ -19,6 +20,24 @@ const ERROR_KO: Record<string, string> = {
   forbidden_permission: "권한이 없습니다.",
 };
 
+/** DB 원인별 고정 코드 → 문구 키 (어드민 감사 9단계 재감사 · 서버 `categoryDbErrorCode`) */
+const ERROR_KEY = {
+  slug_taken: "admin_category_err_slug_taken",
+  create_failed: "admin_category_err_create_failed",
+  update_failed: "admin_category_err_update_failed",
+  delete_blocked: "admin_category_err_delete_blocked",
+} as const;
+
+/** 서버 오류 코드 → 관리자에게 보일 문구 (키 방식은 화면 언어, 옛 문구 표는 그대로) */
+export function categoryAdminErrorText(code: string): string {
+  const key = ERROR_KEY[code as keyof typeof ERROR_KEY];
+  if (key) {
+    const lang = normalizeAppLanguage(typeof document !== "undefined" ? document.documentElement.lang : "ko");
+    return translate(lang, key);
+  }
+  return ERROR_KO[code] ?? code;
+}
+
 export async function postCategoryAdminOp<T = object>(body: Record<string, unknown>): Promise<CategoryAdminWriteResult<T>> {
   try {
     const res = await fetch("/api/admin/trade/categories", {
@@ -30,7 +49,7 @@ export async function postCategoryAdminOp<T = object>(body: Record<string, unkno
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string } & T;
     if (res.ok && json.ok) return json as { ok: true } & T;
     const code = String(json.error ?? `http_${res.status}`);
-    return { ok: false, error: ERROR_KO[code] ?? code };
+    return { ok: false, error: categoryAdminErrorText(code) };
   } catch (e) {
     return { ok: false, error: (e as Error).message || "network_error" };
   }

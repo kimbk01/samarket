@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
@@ -54,8 +55,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ campaignId
   }
 
   const { data: camp, error } = await svc.from("admin_notification_campaigns").select("*").eq("id", id).maybeSingle();
-  if (error || !camp) {
-    return NextResponse.json({ ok: false, error: error?.message ?? "not_found" }, { status: error ? 500 : 404 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/notification-campaigns/[campaignId] GET]", error);
+  if (!camp) {
+    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   }
 
   const occurrences = await listCampaignOccurrences(svc, id, 50);

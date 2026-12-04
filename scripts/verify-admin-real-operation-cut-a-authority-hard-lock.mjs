@@ -70,10 +70,18 @@ if (!compat.includes("Compatibility adapter") && !compat.includes("DO NOT invent
 // Redirect-only pages stay redirects
 const redirectPages = [
   ["app/admin/store-insertions/page.tsx", "redirect"],
-  ["app/admin/store-banner-ads/page.tsx", "redirect"],
-  ["app/admin/platform-inquiries/page.tsx", "support/archive"],
-  ["app/admin/operations/page.tsx", "permanentRedirect"],
 ];
+// 어드민 감사 9단계 L6 (2026-12-04): 문자열 그대로 넘기던 이동 화면은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json)
+const legacyRedirects = JSON.parse(read("config/admin-legacy-redirects.json"));
+for (const [source, destination] of [
+  ["/admin/store-banner-ads", "/admin/delivery-ads/manage"],
+  ["/admin/platform-inquiries", "/admin/support/archive"],
+  ["/admin/operations", "/admin"],
+]) {
+  if (!legacyRedirects.some((r) => r.source === source && r.destination === destination)) {
+    fail(`${source} must remain redirect-only (→ ${destination})`);
+  }
+}
 for (const [rel, needle] of redirectPages) {
   const body = read(rel);
   if (!body.includes(needle) && !body.includes("redirect(") && !body.includes("permanentRedirect(")) {

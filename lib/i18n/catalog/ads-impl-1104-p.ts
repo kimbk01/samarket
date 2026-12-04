@@ -4,11 +4,7 @@
 export const adsImpl1104PromotionMessages = {
   ko: {
     /** PB-54·AD-126: 상위노출 가격 저장 권한 없음 안내 */
-    ads1104p_admin_boost_prices_write_denied: "저장할 권한이 없습니다 — {reason}",
-    ads1104p_admin_write_denied_default: "이 작업을 할 권한이 없습니다.",
   },
   en: {
-    ads1104p_admin_boost_prices_write_denied: "You can't save this — {reason}",
-    ads1104p_admin_write_denied_default: "You don't have permission for this action.",
   },
 } as const;

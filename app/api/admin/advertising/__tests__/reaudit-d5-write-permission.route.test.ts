@@ -26,8 +26,7 @@ vi.mock("@/lib/admin/require-admin-api", () => ({
 }));
 vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => serviceSb() }));
 
-import { POST as postDirectPopup } from "@/app/api/admin/advertising/direct-popup/route";
-import { POST as postReorderHero } from "@/app/api/admin/advertising/reorder-hero-banners/route";
+// 어드민 감사 9단계 재감사: 옛 직접 팝업 만들기·배달 홈 상단 배너 순서 API 는 부르는 화면이 없어 삭제
 import { POST as postOwnerEventAction } from "@/app/api/admin/platform-event-owner-requests/[requestId]/actions/route";
 import { canActOnAdminRoute } from "@/lib/admin/access/admin-route-access";
 
@@ -45,24 +44,21 @@ beforeEach(() => {
 });
 
 describe("D-5 광고 쓰기 API 권한", () => {
-  it("권한 없음 → 3경로 모두 403, DB 클라이언트 미생성", async () => {
+  it("권한 없음 → 403, DB 클라이언트 미생성", async () => {
     const results = await Promise.all([
-      postDirectPopup(json({})),
-      postReorderHero(json({ orderedCampaignIds: ["a"] })),
       postOwnerEventAction(json({ action: "approve", reason: "ok ok" }), { params: Promise.resolve({ requestId: "r1" }) }),
     ]);
-    expect(results.map((r) => r.status)).toEqual([403, 403, 403]);
-    expect(permCalls).toEqual(["ads", "business", "business"]);
+    expect(results.map((r) => r.status)).toEqual([403]);
+    expect(permCalls).toEqual(["business"]);
     expect(serviceSb).not.toHaveBeenCalled();
   });
 
   it("권한 있음 → 권한 검사를 지나 다음 단계(서비스 없음 503)로 간다", async () => {
     permOk = true;
     const results = await Promise.all([
-      postReorderHero(json({ orderedCampaignIds: ["a"] })),
       postOwnerEventAction(json({ action: "approve", reason: "ok ok" }), { params: Promise.resolve({ requestId: "r1" }) }),
     ]);
-    expect(results.map((r) => r.status)).toEqual([503, 503]);
+    expect(results.map((r) => r.status)).toEqual([503]);
   });
 
   it("화면 버튼 판정도 서버와 같은 키 (조회는 전원 그대로)", () => {

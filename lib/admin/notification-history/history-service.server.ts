@@ -10,6 +10,9 @@
  * - 매장 공지: `audit_logs`(target_type app_notice · action app_notice.notify_store_owners) + 쪽 안 `app_notices` 제목.
  * - 시험 푸시: `notification_events`(dedupe_key `admin-test:%`) + 붙은 `notification_deliveries.status` + 쪽 안 `profiles` 이름.
  *
+ * 고른 출처만 읽는다 (어드민 감사 9단계 NS8 · 2026-12-04): 「전체」만 다섯 출처를 다 읽고, 출처 탭은 그 출처 표만 —
+ * 그때 `counts` 에는 읽은 출처 숫자만 있다(화면은 앞서 받은 숫자를 유지).
+ *
  * 읽기 상한(1,000행 단위): 캠페인 3쪽 · 업데이트 안내 5쪽 · 매장 공지 감사 1쪽 · 시험 푸시 1쪽 · 회차 2쪽 · 발송 기록 5쪽.
  * 상한에 닿으면 `truncated` 를 알리고, 발송 기록이 잘린 쪽의 캠페인 숫자는 「—」(꾸민 숫자 금지).
  */
@@ -262,19 +265,22 @@ export type NotificationHistoryResult = {
   total: number;
   page: number;
   page_size: number;
-  counts: Record<HistorySource, number>;
+  /** 읽은 출처의 건수 — 출처 탭을 고르면 그 출처(직접 보냄·이벤트는 함께)만 */
+  counts: Partial<Record<HistorySource, number>>;
   /** 읽기 상한에 닿음 — 목록·숫자가 전부가 아님 */
   truncated: boolean;
 };
 
 export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQuery): Promise<NotificationHistoryResult> {
+  const want = (...sources: HistorySource[]) => q.source === "all" || sources.includes(q.source);
+  const none = <T,>(): Promise<Paged<T>> => Promise.resolve({ rows: [], truncated: false });
   const [campaigns, notices, releases, audits, ownerEvents, tests] = await Promise.all([
-    readCampaignHeads(svc),
-    readAppReleaseNotices(svc),
-    readAppReleaseRecords(svc),
-    readOwnerNotifyAudits(svc),
-    readOwnerNoticeEvents(svc),
-    readTestPushes(svc),
+    want("direct", "event") ? readCampaignHeads(svc) : none<HistoryCampaignHead>(),
+    want("app_release") ? readAppReleaseNotices(svc) : none<AppReleaseNoticeLite>(),
+    want("app_release") ? readAppReleaseRecords(svc) : Promise.resolve([]),
+    want("owner_notice") ? readOwnerNotifyAudits(svc) : none<OwnerNotifyAuditLite>(),
+    want("owner_notice") ? readOwnerNoticeEvents(svc) : none<OwnerNoticeEventLite>(),
+    want("test_push") ? readTestPushes(svc) : none<TestPushHistoryHead>(),
   ]);
 
   const heads: HistoryRowHead[] = [
@@ -294,7 +300,11 @@ export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQue
       (t): HistoryRowHead => ({ source: "test_push", key: `test_push:${t.event_id}`, sort_at: t.created_at, test: t })
     ),
   ];
-  const counts = historyCounts(heads);
+  const allCounts = historyCounts(heads);
+  const counts: Partial<Record<HistorySource, number>> = {};
+  for (const src of Object.keys(allCounts) as HistorySource[]) {
+    if (want(src) || (src === "event" && want("direct")) || (src === "direct" && want("event"))) counts[src] = allCounts[src];
+  }
   const { total, page, items } = pageHistoryHeads(heads, q);
 
   // ---- 쪽 안의 줄만 숫자·이름을 채운다 ----

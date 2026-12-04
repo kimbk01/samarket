@@ -36,10 +36,10 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
 
   it("Control Plane owns /admin/delivery-ads; Delivery hub is /manage (no dual mount)", () => {
     // Owner Policy LOCK: PUBLIC control hub redirects to advertising workspace
-    const controlPage = read("app/admin/delivery-ads/page.tsx");
-    expect(controlPage).toContain("redirect");
-    expect(controlPage).toContain("/admin/advertising");
-    expect(controlPage).not.toContain("AdminDeliveryAdsControlPlane");
+    // 어드민 감사 9단계 L6: 이동만 하던 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    expect(existsSync(resolve(process.cwd(), "app/admin/delivery-ads/page.tsx"))).toBe(false);
+    const legacy = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string; permanent: boolean }>;
+    expect(legacy.find((r) => r.source === "/admin/delivery-ads")).toMatchObject({ destination: "/admin/advertising", permanent: false });
 
     // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 옛 배달 운영 목록 → 전체 광고(DIPICK) 로 넘김 · 화면 하나
     const managePage = read("app/admin/delivery-ads/manage/page.tsx");

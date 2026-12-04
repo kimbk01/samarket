@@ -11,6 +11,11 @@ import {
   type CampaignListQuery,
 } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { matchesCampaignResultFilter } from "@/lib/admin/notification-campaigns/campaign-list-kind";
+import {
+  readLinkedContentId,
+  readLinkedPlatformEventId,
+  type CampaignLinkLabel,
+} from "@/lib/admin/notification-campaigns/campaign-linked-source";
 
 /** ADM-05 server-paginated campaign list (tab · filters · page). */
 
@@ -331,6 +336,8 @@ export type CampaignListRow = Record<string, unknown> & {
   latest_occurrence: Record<string, unknown> | null;
   opened: CampaignOpenedCounts | null;
   member_stats: CampaignMemberStats | null;
+  /** 누르면 열리는 이벤트·고객센터 글 이름 (9단계 NS8 — 화면이 문의·이벤트 전체를 따로 읽지 않게) */
+  link_label: CampaignLinkLabel | null;
 };
 
 export type CampaignListResult =
@@ -510,12 +517,50 @@ export async function listAdminNotificationCampaigns(
   const ids = campaigns.map((c) => String(c.id));
   const authorIds = [...new Set(campaigns.map((c) => String(c.created_by ?? "")).filter(Boolean))];
 
-  const [occRes, profRes] = await Promise.all([
+  // 어드민 감사 9단계 NS8: 쪽 안 줄이 여는 이벤트·고객센터 글 이름만 읽는다 (연결이 없으면 읽지 않음)
+  const eventIds = [...new Set(campaigns.map((c) => readLinkedPlatformEventId(c.target_payload)).filter(Boolean))];
+  const contentIds = [
+    ...new Set(
+      campaigns
+        .filter((c) => !readLinkedPlatformEventId(c.target_payload))
+        .map((c) => readLinkedContentId(c.target_payload))
+        .filter(Boolean)
+    ),
+  ];
+
+  const [occRes, profRes, eventRes, contentRes] = await Promise.all([
     readCampaignOccurrences(svc, ids),
     authorIds.length
       ? svc.from("profiles").select("id, display_name, nickname, username").in("id", authorIds)
       : Promise.resolve({ data: [], error: null }),
+    eventIds.length
+      ? svc.from("platform_events").select("id, title").in("id", eventIds)
+      : Promise.resolve({ data: [], error: null }),
+    contentIds.length
+      ? svc.from("app_notices").select("id, title, content_type").in("id", contentIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  const eventTitleById = new Map<string, string>();
+  for (const e of (eventRes.data ?? []) as Array<Record<string, unknown>>) {
+    if (typeof e.title === "string" && e.title.trim()) eventTitleById.set(String(e.id), e.title.trim());
+  }
+  const contentById = new Map<string, { title: string | null; content_type: string | null }>();
+  for (const n of (contentRes.data ?? []) as Array<Record<string, unknown>>) {
+    contentById.set(String(n.id), {
+      title: typeof n.title === "string" && n.title.trim() ? n.title.trim() : null,
+      content_type: typeof n.content_type === "string" ? n.content_type : null,
+    });
+  }
+  const linkLabelOf = (payload: unknown): CampaignLinkLabel | null => {
+    const eventId = readLinkedPlatformEventId(payload);
+    if (eventId) return { kind: "event", id: eventId, title: eventTitleById.get(eventId) ?? null, content_type: null };
+    const contentId = readLinkedContentId(payload);
+    if (contentId) {
+      const n = contentById.get(contentId);
+      return { kind: "content", id: contentId, title: n?.title ?? null, content_type: n?.content_type ?? null };
+    }
+    return null;
+  };
 
   const occByCampaign = new Map<string, Array<Record<string, unknown>>>();
   for (const row of occRes) {
@@ -599,6 +644,7 @@ export async function listAdminNotificationCampaigns(
         opened: statsOcc ? openedByOcc.get(String(statsOcc.id)) ?? { push: 0, in_app: 0, capped: false } : null,
         member_stats:
           statsOcc && String(statsOcc.trigger_type ?? "") !== "test" ? statsByOcc.get(String(statsOcc.id)) ?? null : null,
+        link_label: linkLabelOf(c.target_payload),
       };
     }),
   };

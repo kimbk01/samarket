@@ -73,8 +73,6 @@ export const adminDeliveryR4CMessages = {
     admin_r4c_discovery_days: "{n}일",
     admin_r4c_prev_page: "이전",
     admin_r4c_next_page: "다음",
-    admin_r4c_ad_refund_queued: "이 건은 광고 운영 처리 대기에 올렸습니다.",
-    admin_r4c_ad_refund_not_queued: "처리 대기 등록도 실패했습니다. 재무 화면에서 직접 확인하세요.",
   },
   en: {
     admin_r4c_audit_fee_create: "Fee policy created",
@@ -147,7 +145,5 @@ export const adminDeliveryR4CMessages = {
     admin_r4c_discovery_days: "{n} days",
     admin_r4c_prev_page: "Previous",
     admin_r4c_next_page: "Next",
-    admin_r4c_ad_refund_queued: "This case was added to the ads operations queue.",
-    admin_r4c_ad_refund_not_queued: "Could not add it to the queue either. Check it in Finance directly.",
   },
 } as const;

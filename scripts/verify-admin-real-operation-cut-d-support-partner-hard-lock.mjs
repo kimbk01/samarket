@@ -101,9 +101,10 @@ for (const shell of [
 const platformApi = read("app/api/admin/platform-inquiries/[id]/route.ts");
 if (!platformApi.includes("410")) fail("platform-inquiries write must stay 410");
 
-const platformPage = read("app/admin/platform-inquiries/page.tsx");
-if (!/redirect\(|permanentRedirect\(/.test(platformPage)) {
-  fail("platform-inquiries page must remain redirect-only");
+// 어드민 감사 9단계 L6 (2026-12-04): 옛 문의 큐 주소 이동은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json)
+const legacyRedirects = JSON.parse(read("config/admin-legacy-redirects.json"));
+if (!legacyRedirects.some((r) => r.source === "/admin/platform-inquiries" && r.destination === "/admin/support/archive")) {
+  fail("platform-inquiries must stay redirect-only (/admin/support/archive)");
 }
 
 // Support must not call delivery transition / cash approve from AdminSupportPage

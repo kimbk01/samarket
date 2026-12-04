@@ -34,7 +34,6 @@ const required = [
   "lib/startup/startup-config-db.ts",
   "app/api/app/startup-config/route.ts",
   "app/api/admin/startup-config/route.ts",
-  "app/admin/settings/startup-config/page.tsx",
   "ios/App/App/DibayRootBridgeViewController.swift",
   "android/app/src/main/res/values/styles.xml",
   "ios/App/App/Base.lproj/LaunchScreen.storyboard",
@@ -43,6 +42,14 @@ for (const rel of required) {
   if (!exists(rel)) fail(`missing ${rel}`);
 }
 ok("required OS/startup files present");
+
+// 어드민 감사 9단계 L6 (2026-12-04): 옛 「앱 첫 진입 화면」 주소는 next.config 이동 표가 OS 시작 화면으로 넘긴다
+{
+  const rows = JSON.parse(read("config/admin-legacy-redirects.json"));
+  if (!rows.some((r) => r.source === "/admin/settings/startup-config" && r.destination === "/admin/platform-promotion/os-start")) {
+    fail("legacy /admin/settings/startup-config redirect missing");
+  }
+}
 
 // Product Intro / System Start / compositor must be gone (R15 ZERO)
 for (const rel of [

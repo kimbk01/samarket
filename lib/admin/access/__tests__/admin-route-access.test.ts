@@ -119,7 +119,7 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/community/reports", route: "community-reports/route.ts" },
   { page: "/admin/chats/calls", route: "community-messenger/calls/route.ts" },
   { page: "/admin/chats?type=trade", route: "chats/trade-legacy/route.ts" },
-  { page: "/admin/order-chats", route: "order-chats/route.ts" },
+  // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 API 삭제 — /admin/order-chats 는 채팅방 목록으로 이동만 한다
   { page: "/admin/finance/transactions", route: "finance/transactions/route.ts" },
   { page: "/admin/stores", route: "stores/route.ts" },
   // 주문 액션 화면(`AdminOrderOpsScreen screen="exceptions"`)은 ops API 를 부른다 (옛 `store-orders/route.ts` GET 은 주문-7 로 삭제)
@@ -164,9 +164,10 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/community/points", route: "points/adjust/route.ts", method: "POST" },
   // R2 정렬 (Owner 승인 2026-10-30) — IA-06 의 feed-emergency·runtime-health·delivery-release-gate 는 화면 자체가 최고관리자라 action 없음
   { page: "/admin/notifications", route: "notification-campaigns/[campaignId]/send/route.ts", method: "POST" },
+  // 어드민 감사 9단계 재감사: 옛 direct-popup·reorder-hero-banners API 삭제 — 지금 그 화면이 실제로 쓰는 쓰기 API
+  { page: "/admin/advertising/direct/popup", route: "platform-popup-campaigns/route.ts", method: "POST" },
+  { page: "/admin/advertising/placements", route: "feed-ads/lounge-slots/route.ts", method: "PATCH" },
   // 재감사 D-5 (Owner 「D-5 진행」 2026-11-03) — 활성 관리자 전원이 쓸 수 있던 광고 쓰기 3경로
-  { page: "/admin/advertising/direct/popup", route: "advertising/direct-popup/route.ts", method: "POST" },
-  { page: "/admin/advertising/placements", route: "advertising/reorder-hero-banners/route.ts", method: "POST" },
   // 광고 어드민 통합 (2026-12-01): 광고 상세 조치 = ads (배달·매장 팝업은 처리기 안 business)
   { page: "/admin/advertising/ads", route: "ads-console/action/route.ts", method: "POST" },
   // 라운지 배너 자리 상한 저장 (2026-11-30)
@@ -180,9 +181,7 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/trade/points", route: "trade/points/adjust/route.ts", method: "POST" },
   // 광고 SSOT §4 (2026-11-07) — 거래 상위노출 쓰기 = ads (조회는 거래 가드)
   { page: "/admin/trade/promotions", route: "trade/promotions/[id]/route.ts", method: "POST" },
-  { page: "/admin/home-feed", route: "home-feed-policies/route.ts", method: "PUT" },
-  { page: "/admin/personalized-feed", route: "personalized-feed-policies/route.ts", method: "PUT" },
-  { page: "/admin/exposure-policies", route: "exposure-policies/[id]/route.ts", method: "PATCH" },
+  // 어드민 감사 9단계 L2: 앱이 읽지 않던 홈 피드·맞춤 피드·노출 점수 화면·API 삭제 (결정 3)
   { page: "/admin/stores", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/business", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/actions/route.ts", method: "POST" },
@@ -293,18 +292,28 @@ describe("admin route access — API 가드 계약", () => {
       const dyn = existsSync(parent) ? readdirSync(parent).find((n) => /^\[[^\]]+\]$/.test(n)) : undefined;
       return dyn ? path.join(parent, dyn, "page.tsx") : direct;
     };
+    // 어드민 감사 9단계 L6: 이동만 하던 page.tsx 는 next.config 이동 표(config/admin-legacy-redirects.json)로 옮겼다
+    const configRedirects = new Map(
+      (JSON.parse(readFileSync(path.join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+        source: string;
+        destination: string;
+      }>).map((r) => [r.source, r.destination.split(/[?#]/)[0]!])
+    );
     for (const rule of ADMIN_ROUTE_ACCESS_RULES.filter((r) => r.action)) {
       const page = path.join(ROOT, "app", rule.path, "page.tsx");
-      const redirectOnly = existsSync(page) && /\bredirect\(/.test(readFileSync(page, "utf8"));
+      const configTarget = !existsSync(page) ? configRedirects.get(rule.path) : undefined;
+      const redirectOnly = Boolean(configTarget) || (existsSync(page) && /\bredirect\(/.test(readFileSync(page, "utf8")));
       const seen = new Set<string>();
       // 재감사 D-5: 목록 화면에는 쓰기가 없고 상세(하위 page)에서만 쓰는 경우(사장님 이벤트 신청 심사)도 본다
       // 앱 진입 어드민 v3 (2026-11-17): 옛 화면을 다른 화면으로 합친 경우(이동 전용 page) — 이동한 화면의 폐포에서 찾는다
-      const redirectTarget = redirectOnly
-        ? /\bredirect\(\s*"(\/admin\/[^"?#]+)"/.exec(readFileSync(page, "utf8"))?.[1]
-        : undefined;
+      const redirectTarget = configTarget
+        ? configTarget
+        : redirectOnly
+          ? /\bredirect\(\s*"(\/admin\/[^"?#]+)"/.exec(readFileSync(page, "utf8"))?.[1]
+          : undefined;
       // 광고 어드민 통합 (2026-12-01): 옛 광고 목록 주소는 `adsConsoleLegacyRedirectHref` 로 새 화면에 넘긴다 → 그 대상과 하위 화면(상세)에서 찾는다
       const consoleTarget =
-        redirectOnly && !redirectTarget && /adsConsoleLegacyRedirectHref\(/.test(readFileSync(page, "utf8"))
+        redirectOnly && !redirectTarget && existsSync(page) && /adsConsoleLegacyRedirectHref\(/.test(readFileSync(page, "utf8"))
           ? adsConsoleLegacyRedirectHref(rule.path as Parameters<typeof adsConsoleLegacyRedirectHref>[0], {}).split("?")[0]
           : undefined;
       // 광고 설계 v4 7-19 (2026-12-01): 종류별 옛 편집 화면(하위 page)은 광고 상세로 넘긴다 → 광고 상세 화면 폐포에서도 찾는다

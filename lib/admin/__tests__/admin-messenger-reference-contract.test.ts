@@ -46,5 +46,6 @@ describe("Admin Messenger reference presentation contract (J-AMD-4)", () => {
   // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 부품(AdminOrderChatList)·목록 API 는 4단계 G9 뒤 쓰는 곳이 없어 삭제
   it("옛 주문 채팅 목록 부품·목록 API 가 다시 생기지 않는다", () => {
     expect(() => read("components/admin/delivery-orders/AdminOrderChatList.tsx")).toThrow();
+    expect(() => read("app/api/admin/order-chats/route.ts")).toThrow();
   });
 });

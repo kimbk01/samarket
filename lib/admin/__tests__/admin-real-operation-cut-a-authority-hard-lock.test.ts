@@ -131,7 +131,14 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
   });
 
   it("enforces redirect-only pages and NO_NEW_WRITE APIs", () => {
+    // 어드민 감사 9단계 L6: 문자열 그대로 넘기던 이동 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    const legacy = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string }>;
     for (const rel of REDIRECT_ONLY_ADMIN_PAGES) {
+      if (!existsSync(path.join(ROOT, rel))) {
+        const source = rel.replace(/^app/, "").replace(/\/page\.tsx$/, "");
+        expect({ source, redirect: legacy.some((r) => r.source === source) }).toEqual({ source, redirect: true });
+        continue;
+      }
       const body = read(rel);
       expect(/redirect\(|permanentRedirect\(/.test(body)).toBe(true);
     }

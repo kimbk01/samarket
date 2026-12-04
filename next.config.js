@@ -129,12 +129,17 @@ const nextConfig = {
         destination: "/market?locSheet=1",
         permanent: false,
       },
-      /** P1-3 — orphan ops hub → Admin home (HTTP 307; RSC-only redirect is 200+CSR) */
-      {
-        source: "/admin/operations",
-        destination: "/admin",
-        permanent: false,
-      },
+      /**
+       * 어드민 옛 주소 이동 표 (어드민 감사 9단계 L6 · 2026-12-04) — 이동만 하던 page.tsx 를 한 곳으로 모았다.
+       * HTTP 307(permanent: false)·308(permanent: true)은 옛 화면(redirect·permanentRedirect)과 같다.
+       * 쿼리를 조립하던 화면(광고 옛 주소·주문 채팅·데이터 초기화·채팅 유형)은 page.tsx 에 남는다.
+       * Next.js redirects 는 요청 쿼리를 도착 주소에 붙인다(도착 주소의 같은 키가 이긴다).
+       */
+      ...require("./config/admin-legacy-redirects.json").map(({ source, destination, permanent }) => ({
+        source,
+        destination,
+        permanent,
+      })),
       /** Slice 5 Activity — legacy list shells → trade hub (HTTP 307; RSC-only redirect is 200+CSR) */
       {
         source: "/mypage/purchases",

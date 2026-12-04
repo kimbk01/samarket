@@ -417,14 +417,10 @@ describe("CUT 3-D wiring hard locks", () => {
     expect(fan).not.toMatch(/last_read_at|unread_count/);
   });
 
-  it("Admin Action Queue route is Admin-auth only; Admin SSOT includes delivery_ad_ops", () => {
-    const route = readFileSync(
-      join(ROOT, "app/api/admin/delivery-ads/action-queue/route.ts"),
-      "utf8"
-    );
+  it("Admin SSOT includes delivery_ad_ops", () => {
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 처리 대기 API(`delivery-ads/action-queue`) 삭제
+    expect(existsSync(join(ROOT, "app/api/admin/delivery-ads/action-queue/route.ts"))).toBe(false);
     const aq = readFileSync(join(ROOT, "lib/admin/admin-action-queue.ts"), "utf8");
-    expect(route).toContain("requireAdminApiUser");
-    expect(route).toContain("listDeliveryAdAdminActionQueue");
     expect(aq).toContain("delivery_ad_ops");
     expect(aq).toContain("WAITING_ADMIN");
   });

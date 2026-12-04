@@ -34,18 +34,20 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
   });
 
   it("community → general and business → order-chats are redirect aliases", () => {
-    const community = read("app/admin/chats/community/page.tsx");
-    expect(community).toContain('redirect("/admin/chats/general")');
-    expect(community).not.toContain("AdminChatListPage");
-    const business = read("app/admin/chats/business/page.tsx");
-    // 어드민 감사 4단계 G9: 주문 채팅 목록 하나 (`/admin/chats?type=store_order`) — 이동 규칙 SSOT
-    expect(business).toContain('adminMenuLegacyRedirectTarget("/admin/chats/business")');
-    expect(business).not.toContain("AdminChatListPage");
+    // 어드민 감사 9단계 L6: 이동만 하던 두 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    expect(existsSync(path.join(ROOT, "app/admin/chats/community/page.tsx"))).toBe(false);
+    expect(existsSync(path.join(ROOT, "app/admin/chats/business/page.tsx"))).toBe(false);
+    const legacy = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+    // community → general(→ 채팅방 목록 일반) 두 번 넘기던 것을 한 번에
+    expect(legacy.find((r) => r.source === "/admin/chats/community")?.destination).toBe("/admin/chats?type=general_direct");
+    // 어드민 감사 4단계 G9: 주문 채팅 목록 하나 (`/admin/chats?type=store_order`)
+    expect(legacy.find((r) => r.source === "/admin/chats/business")?.destination).toBe("/admin/chats?type=store_order");
   });
 
   it("order chat page is LIVE lookup-only (no ensure)", () => {
-    // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 부품(AdminOrderChatList) 삭제 — 목록은 채팅방 목록 배달 주문 거름 한 곳
+    // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 부품(AdminOrderChatList)·목록 API 삭제 — 목록은 채팅방 목록 배달 주문 거름 한 곳
     expect(existsSync(path.join(ROOT, "components/admin/delivery-orders/AdminOrderChatList.tsx"))).toBe(false);
+    expect(existsSync(path.join(ROOT, "app/api/admin/order-chats/route.ts"))).toBe(false);
     const page = read("app/admin/stores/orders/[orderId]/chat/page.tsx");
     expect(page).toContain("lookupAdminStoreOrderMessengerRoomId");
     expect(page).not.toContain("ensureStoreOrderMessengerRoom");
@@ -66,9 +68,11 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
       "group",
       "store_order",
     ]);
+    // 어드민 감사 9단계 L1: 옛 `?domain=` 경로는 route 에서 삭제(400) — 부르는 화면 0곳.
+    // service.ts 의 옛 함수는 통화 파일이라(통화 변경 규정) 그대로 둔다.
     const route = read("app/api/admin/community-messenger/rooms/route.ts");
-    expect(route).toContain("isAdminCmDomainListDomain");
-    expect(route).toContain("listAdminCommunityMessengerRoomsByDomain");
+    expect(route).not.toContain("isAdminCmDomainListDomain");
+    expect(route).not.toContain("listAdminCommunityMessengerRoomsByDomain");
     const service = read("lib/admin-community-messenger/service.ts");
     expect(service).toContain("chat_domain, domain_identity_key");
     expect(service).toContain('.eq("chat_domain", domain)');

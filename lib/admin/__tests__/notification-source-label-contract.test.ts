@@ -14,7 +14,11 @@ describe("notification source label contract", () => {
       "utf8"
     ));
     expect(src).toContain("readLinkedPlatformEventId");
-    expect(src).toContain("platform_event_id");
+    // 어드민 감사 9단계 NS8: 원본 판정(platform_event_id)은 목록 API 와 같이 쓰는 campaign-linked-source 한 곳
+    expect(src).toContain("@/lib/admin/notification-campaigns/campaign-linked-source");
+    expect(readFileSync(join(ROOT, "lib/admin/notification-campaigns/campaign-linked-source.ts"), "utf8")).toContain(
+      "platform_event_id"
+    );
     /** 언어 SSOT L25: 목록 문구는 카탈로그 키(`tx("키")`) — 같은 화면 글자를 키 + 카탈로그 값으로 확인 */
     expect(src).toContain('tx("admin_notifications_source_unavailable")');
     expect(src).toContain('tx("admin_notifications_legacy_no_linked_source")');

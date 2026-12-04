@@ -1,7 +1,5 @@
 {
   "components/admin/community/external-import/ImportSourcesPanel.tsx::inlineKo": 1,
-  "components/admin/home-feed/HomeFeedPreview.tsx::inlineKo": 1,
-  "components/admin/personalized-feed/PersonalizedFeedSimulator.tsx::inlineKo": 1,
   "components/admin/store-points/AdminStorePointPendingProvider.tsx::localNoticeState": 1,
   "lib/admin-community-messenger/call-force-end-reasons.ts::inlineKo": 7,
   "lib/admin-community-messenger/service.ts::inlineKo": 7,

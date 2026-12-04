@@ -80,6 +80,8 @@ export function AdminNotificationHistoryPage() {
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [recipientsRow, setRecipientsRow] = useState<HistoryRow | null>(null);
+  /** 출처 탭 숫자 — 서버는 고른 출처만 읽으므로(9단계 NS8) 앞서 받은 숫자를 합쳐 둔다 */
+  const [knownCounts, setKnownCounts] = useState<Partial<Record<HistorySource, number>>>({});
 
   /** 마지막으로 보낸 요청 번호 — 탭·쪽을 빨리 바꿔 앞 응답이 늦게 와도 뒤 화면을 덮지 않게 한다. */
   const loadSeq = useRef(0);
@@ -97,6 +99,7 @@ export function AdminNotificationHistoryPage() {
         return;
       }
       setData(j);
+      if (j.counts) setKnownCounts((prev) => ({ ...prev, ...j.counts }));
     } catch {
       if (seq === loadSeq.current) setErr({ code: "network_error" });
     } finally {
@@ -120,7 +123,7 @@ export function AdminNotificationHistoryPage() {
     router.push(qs ? `${pathname}?${qs}` : pathname);
   };
 
-  const counts = data?.counts ?? {};
+  const counts = knownCounts;
   const rows = data?.rows ?? [];
 
   const subLine = (r: HistoryRow): string | null => {
@@ -180,7 +183,7 @@ export function AdminNotificationHistoryPage() {
           ...HISTORY_SOURCES.map((s) => ({
             id: s,
             label: t(HISTORY_SOURCE_LABEL[s]),
-            count: COUNTED_SOURCES.has(s) && data ? counts[s] ?? 0 : null,
+            count: COUNTED_SOURCES.has(s) && data && counts[s] != null ? counts[s] : null,
           })),
         ]}
       />

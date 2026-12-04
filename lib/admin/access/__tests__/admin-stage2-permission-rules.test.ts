@@ -113,10 +113,12 @@ describe("화면 접근표 — API 와 같은 판정", () => {
   });
 
   it("PM15 philife 옛 주소는 화면을 다시 내보내지 않고 정보 공유 주소로 넘긴다", () => {
-    for (const f of ["page", "reports/page", "settings/page", "sections/page", "topics/page"]) {
-      const src = read(`app/admin/philife/${f}.tsx`);
-      expect(src, f).toContain('redirect("/admin/community');
-      expect(src, f).not.toContain("export { default }");
+    // 어드민 감사 9단계 L6: 화면 파일 없이 next.config 이동 표(config/admin-legacy-redirects.json)가 넘긴다
+    const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+    for (const sub of ["", "/reports", "/settings", "/sections", "/topics"]) {
+      const source = `/admin/philife${sub}`;
+      expect(rules.find((r) => r.source === source)?.destination, source).toBe(`/admin/community${sub}`);
+      expect(() => read(`app${source}/page.tsx`), source).toThrow();
     }
   });
 
