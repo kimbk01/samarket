@@ -35,7 +35,8 @@ describe("구조 확인", () => {
     expect(list).not.toMatch(/router\.prefetch\(`\/post\//);
     const card = readFileSync("components/post/PostCard.tsx", "utf8");
     expect(card).toContain('const POST_DETAIL_PREFETCH_FULL = { kind: "full" }');
-    expect(card.match(/prefetchTradePostDetailFull\(router, detailHref\)/g)?.length).toBe(3);
+    /** 2026-12-04 급증: 누름 미리받기는 `usePressIntentPrefetch` 1곳(누르고 있을 때만) */
+    expect(card.match(/prefetchTradePostDetailFull\(router, detailHref\)/g)?.length).toBe(1);
   });
   it("B3 저장본 첫 그림은 조용한 새로 받기가 확인을 못 했을 때만 판매 상태를 따로 확인", () => {
     expect(list.match(/if \(!reconciled\) void reconcileVisibleRowsWithServer\(\);/g)?.length).toBe(2);

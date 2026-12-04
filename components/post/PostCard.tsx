@@ -11,6 +11,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { usePressIntentPrefetch } from "@/lib/navigation/press-intent-prefetch";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { getAppSettings } from "@/lib/app-settings";
 import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
@@ -164,8 +165,9 @@ interface PostCardProps {
 }
 
 /**
- * 누르기 시작한 카드 1개만 상세 **본문까지** 미리 받는다(`kind: "full"`). 기본 `router.prefetch` 는 `/post/[id]` 에 로딩 경계가 없어
+ * 누르고 있는 카드 1개만 상세 **본문까지** 미리 받는다(`kind: "full"`). 기본 `router.prefetch` 는 `/post/[id]` 에 로딩 경계가 없어
  * 경로 정보만 받았다(감사 `lounge-entry-full-audit` §2 B1). 이미 받아 둔 주소면 캐시에서 끝난다.
+ * 화면에 보이기만 한 카드·스크롤하려고 손 댄 카드는 미리 받지 않는다(Supabase 급증 2026-12-04 — `usePressIntentPrefetch`).
  */
 const POST_DETAIL_PREFETCH_FULL = { kind: "full" } as unknown as Parameters<ReturnType<typeof useRouter>["prefetch"]>[1];
 function prefetchTradePostDetailFull(router: ReturnType<typeof useRouter>, href: string): void {
@@ -350,6 +352,12 @@ export const PostCard = memo(function PostCard({
     };
   }, [isFirstCard, thumbnailFetchUrl]);
 
+  /** 상세 미리받기 = 누르고 있는 카드 1장만(판매완료·샘플 제외) — 보이는 카드 일괄·스크롤 손 댐은 받지 않는다 */
+  const detailPressPrefetch = usePressIntentPrefetch(() => {
+    prefetchTradePostDetailHeroImage(thumbnailUrl);
+    prefetchTradePostDetailFull(router, detailHref);
+  }, !showcase && !isSoldOrClosed);
+
   const reportModal = reportOpen ? (
     <ReportReasonModal
       postId={post.id}
@@ -417,29 +425,19 @@ export const PostCard = memo(function PostCard({
     >
       <Link
         href={detailHref}
-        prefetch={!isSoldOrClosed && !showcase}
+        /** 보이기만 한 카드는 상세를 서버에서 미리 그리지 않는다(앱 열 때마다 카드 수만큼 상세 조회 — 2026-12-04 급증 원인) */
+        prefetch={false}
         /**
          * 판매완료(Owner 2026-10-28): 거래 목록에서 **보이기만** 하고 누를 수 없다 — 상세·채팅으로 들어가지 않는다.
          * 거래 가격은 카드에 보인다. 기존 채팅방은 채팅 목록에서 이어진다.
          */
         aria-disabled={isSoldOrClosed || undefined}
         tabIndex={isSoldOrClosed ? -1 : undefined}
-        onPointerDown={() => {
-          /** 판매완료 카드는 누를 수 없다 — 상세를 미리 그리지 않는다(재감사: 스크롤 시작 손 댐에 서버 상세 렌더 방지) */
-          if (showcase || isSoldOrClosed) return;
-          prefetchTradePostDetailHeroImage(thumbnailUrl);
-          prefetchTradePostDetailFull(router, detailHref);
-        }}
-        onPointerEnter={() => {
-          /** 판매완료 카드는 누를 수 없다 — 상세를 미리 그리지 않는다(재감사: 스크롤 시작 손 댐에 서버 상세 렌더 방지) */
-          if (showcase || isSoldOrClosed) return;
-          prefetchTradePostDetailHeroImage(thumbnailUrl);
-          prefetchTradePostDetailFull(router, detailHref);
-        }}
-        onFocus={() => {
-          if (showcase || isSoldOrClosed) return;
-          prefetchTradePostDetailFull(router, detailHref);
-        }}
+        onPointerDown={detailPressPrefetch.onPointerDown}
+        onPointerMove={detailPressPrefetch.onPointerMove}
+        onPointerUp={detailPressPrefetch.onPointerUp}
+        onPointerCancel={detailPressPrefetch.onPointerCancel}
+        onPointerLeave={detailPressPrefetch.onPointerLeave}
         onClick={(e) => {
           if (suppressNextClickRef.current) {
             suppressNextClickRef.current = false;

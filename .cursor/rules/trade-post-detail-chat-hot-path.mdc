@@ -52,10 +52,14 @@ alwaysApply: false
 
 ## 4) 목록 → 상세 prefetch
 
-- **홈 (Owner 「다음 이어 가라」 2026-12-04 · 감사 `docs/audit/lounge-entry-full-audit-2026-12-03.md` §2 B1·§3 2단계):** 리스트→상세 미리받기 =
-  `PostCard` 카드 링크 `prefetch`(화면에 보이는 카드, 본문까지) + 누르기 시작·포인터 진입·포커스 때 그 글 1개 `router.prefetch(href, { kind: "full" })`.
-  예전 `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 는 **제거** — `/post/[id]` 에 로딩 경계가 없어 기본(AUTO) 미리받기는 11/16 이 데이터 없이 경로만 받았다(실측 12-03).
-  카드 링크·누름 미리받기는 함부로 제거하지 말 것.
+- **홈·검색·카테고리 카드 (Supabase 급증 2026-12-04 · `docs/audit/supabase-request-surge-2026-12-04.md`):** 리스트→상세 미리받기 =
+  **누르고 있는 카드 1장만** — `PostCard` 의 `usePressIntentPrefetch`(`lib/navigation/press-intent-prefetch.ts`): 마우스·펜은 누르는 순간,
+  손가락은 움직이지 않고 90ms 누르고 있을 때 `router.prefetch(href, { kind: "full" })`. 스크롤·손 뗌·취소면 받지 않는다.
+  카드 링크는 `prefetch={false}` — 화면에 보이기만 한 카드의 상세를 서버에서 그리지 않는다
+  (예전 `prefetch`(본문까지)는 앱을 열 때마다 첫 화면 카드 약 8장 상세를 서버에서 그려 운영 12-03 `/post/[id]` 서버 실행 5,906번 · 상세 문서 요청 57번).
+  보이는 카드 일괄 미리받기·손 댐마다 미리받기를 다시 넣지 말 것(회원 수 × 앱 열기 × 카드 수로 Supabase 요청이 늘어난다).
+  예전 `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 는 제거됨(12-04 2단계).
+- **라운지 카드:** `feed-list-layouts` `CardShell` 링크도 `prefetch={false}` — 누름 의도는 기본 미리받기(로딩 화면까지, 서버 조회 없음)만.
 - **카테고리:** `PostListByCategory` 상단 10개 prefetch 유지
 
 ## 5) 메신저 방 하단 탭
