@@ -72,12 +72,9 @@ if (hub.includes("admin-bell") && hub.includes("store_charges")) {
   fail("Ads hub must not consume admin-bell store_charges");
 }
 
-const financeQueue = read("components/admin/finance/AdminFinanceOpsQueue.tsx");
-if (financeQueue.includes("admin-bell") || financeQueue.includes("store_charges")) {
-  fail("Finance ops queue must not use admin-bell store_charges");
-}
-if (!financeQueue.includes("/api/admin/business-cash-charges")) {
-  fail("Finance ops queue must use canonical Cash pending API");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+if (existsSync(resolve(root, "components/admin/finance/AdminFinanceOpsQueue.tsx"))) {
+  fail("components/admin/finance/AdminFinanceOpsQueue.tsx was deleted (9단계 L4) and must not return");
 }
 
 const placement = read("lib/stores/advertising/delivery-ad-placement-language.ts");

@@ -137,9 +137,7 @@ describe("CUT C Ads operation close", () => {
     expect(detail).toContain("data-admin-delivery-ads-cash-queue-link");
     const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
     expect(hub).not.toMatch(/admin-bell[\s\S]{0,80}store_charges/);
-    expect(read("components/admin/finance/AdminFinanceOpsQueue.tsx")).toContain(
-      "/api/admin/business-cash-charges"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 재무 대기 부품(AdminFinanceOpsQueue) 삭제
     expect(read("lib/admin/admin-action-queue.ts")).toContain("store_point_charge_requests");
   });
 });

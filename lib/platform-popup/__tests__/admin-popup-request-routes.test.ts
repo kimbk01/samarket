@@ -12,11 +12,7 @@ describe("관리자 팝업 오너 신청 경로", () => {
     expect(page).toContain("redirect(PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue)");
   });
 
-  it("신청 상세의 목록 링크는 연결된 화면이 없는 ?tab=requests 를 쓰지 않는다", () => {
-    const detail = read("components/admin/platform-popup/AdminPlatformPopupRequestDetailWorkspace.tsx");
-    expect(detail).not.toContain("/admin/platform-popup?tab=requests");
-    expect(detail).toContain("href={PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue}");
-  });
+  // 어드민 감사 9단계 L4: 옛 신청 상세 부품(AdminPlatformPopupRequestDetailWorkspace)은 쓰는 페이지가 없어 삭제
 });
 
 describe("배달 광고 파트너 멤버십 — 매장 이름 열", () => {

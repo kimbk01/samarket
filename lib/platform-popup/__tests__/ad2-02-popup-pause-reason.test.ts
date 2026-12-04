@@ -53,17 +53,14 @@ describe("AD2-02 정지 사유 필수", () => {
 });
 
 describe("재입력 제거 (팝업·PTR 화면)", () => {
-  const files = [
-    "components/admin/platform-popup/AdminPlatformPopupListPage.tsx",
-    "components/admin/platform-popup/AdminPlatformPopupDetailWorkspace.tsx",
-    "components/admin/ptr-reveal/AdminPtrRevealDetailWorkspace.tsx",
-  ];
+  // 어드민 감사 9단계 L4: 안 쓰던 팝업 목록·PTR 상세 부품 삭제 — 남은 팝업 상세 화면만 본다
+  const files = ["components/admin/platform-popup/AdminPlatformPopupDetailWorkspace.tsx"];
   it.each(files)("%s: retypeValue 0 · 정지는 pause 단계", (f) => {
     const src = readFileSync(join(process.cwd(), f), "utf8");
     expect(src).not.toMatch(/retypeValue/);
     expect(src).not.toMatch(/adminActionLevel\("exposeStop"\)/);
   });
-  it.each(files.slice(1))("%s: 초안 삭제 = 공용 AdminAdDeleteAction", (f) => {
+  it.each(files)("%s: 초안 삭제 = 공용 AdminAdDeleteAction", (f) => {
     const src = readFileSync(join(process.cwd(), f), "utf8");
     expect(src).toContain("<AdminAdDeleteAction");
     expect(src).not.toContain("delete_safe_draft");

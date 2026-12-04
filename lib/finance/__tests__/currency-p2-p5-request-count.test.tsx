@@ -209,44 +209,7 @@ describe("P-2 사장님 재무 — 미납 쪽 이동 1번 = 요청 각 1번", ()
   });
 });
 
-describe("P-5 포인트 충전 목록 — 기간 합계는 기간 변경·새로고침 때만", () => {
-  it("쪽·상태 이동은 summary 없이, 기간 변경 중에는 이전 합계를 숨기고, 새로고침은 다시 받는다", async () => {
-    const { AdminPointChargeListPage } = await import("@/components/admin/points/AdminPointChargeListPage");
-    const render = () => act(async () => root.render(<AdminPointChargeListPage />));
-    await render();
-    await flush();
-    expect(calls.length).toBe(1);
-    expect(summaryCalls()).toBe(1);
-    expect(shownSummary()).toBe("1");
-
-    lqState = { ...lqState, page: 2 };
-    await render();
-    await flush();
-    lqState = { ...lqState, status: "pending" };
-    await render();
-    await flush();
-    expect(calls.length).toBe(3);
-    expect(summaryCalls()).toBe(1);
-    expect(shownSummary()).toBe("1");
-
-    holdNext("from=2026-10-01");
-    const held = hold!;
-    lqState = { ...lqState, page: 1, from: "2026-10-01", to: "2026-10-31" };
-    await render();
-    await flush();
-    expect(summaryCalls()).toBe(2);
-    expect(shownSummary()).toBe("none");
-    held.release();
-    await flush();
-    expect(shownSummary()).toBe("2");
-
-    lqState = { ...lqState, nonce: 1 };
-    await render();
-    await flush();
-    expect(summaryCalls()).toBe(3);
-    expect(shownSummary()).toBe("3");
-  });
-});
+// 어드민 감사 9단계 L4: 안 쓰던 포인트 충전 목록(AdminPointChargeListPage) 부품 삭제 — 그 화면 시험도 함께 뺌
 
 describe("P-5 Cash 충전 목록 — 기간 합계는 기간·매장 조건 변경·다시 시도 때만", () => {
   it("쪽·상태 이동은 summary 없이, 기간 변경은 다시 받고, 실패 후 다시 시도도 다시 받는다", async () => {

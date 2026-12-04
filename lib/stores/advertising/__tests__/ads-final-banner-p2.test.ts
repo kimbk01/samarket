@@ -284,11 +284,6 @@ describe("③-d B-7 — 기간 지난 「활성」은 「만료」로 표시", (
     const past = { status: "active", endAt: "2020-01-01T00:00:00.000Z", priority: 0 } as AdminBanner;
     expect(filterBanners([past], { status: "expired" })).toHaveLength(1);
     expect(filterBanners([past], { status: "active" })).toHaveLength(0);
-    for (const f of [
-      "components/admin/my/AdminMyBannersPage.tsx",
-      "components/admin/banners/AdminBannerTable.tsx",
-    ]) {
-      expect(read(f), f).toContain("<AdminBannerStatusBadge status={adminBannerDisplayStatus(");
-    }
+    // 어드민 감사 9단계 L4: 안 쓰던 마이 배너 목록·표 부품(AdminMyBannersPage·AdminBannerTable) 삭제 — 화면 배지 확인은 뺌
   });
 });

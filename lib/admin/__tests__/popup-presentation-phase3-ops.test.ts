@@ -193,12 +193,7 @@ describe("Phase 3 — Popup 4-presentation operational clarity", () => {
     expect(preview).toContain("data-admin-popup-preview-landscape-deny");
   });
 
-  it("list filter supports four compositions without backend rewrite", () => {
-    const list = read("components/admin/platform-popup/AdminPlatformPopupListPage.tsx");
-    expect(list).toContain("data-admin-popup-filter-composition");
-    expect(list).toContain("PLATFORM_POPUP_COMPOSITIONS");
-    expect(list).toContain("resolvePlatformPopupComposition");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 옛 팝업 목록 부품(AdminPlatformPopupListPage) 삭제 — 그 확인 삭제
 
   it("no fourth DB presentation_type and no auto-activate writer in Phase 3 files", () => {
     const detail = read("components/admin/platform-popup/AdminPlatformPopupDetailWorkspace.tsx");

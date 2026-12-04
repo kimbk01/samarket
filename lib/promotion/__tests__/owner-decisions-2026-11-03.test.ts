@@ -79,13 +79,8 @@ describe("O-3 상세 화면 「광고」", () => {
 });
 
 describe("O-5 · O-6① 어드민", () => {
-  it("O-5: 「전체 광고」 위 바로가기 카드 4개 (읽기 전용 요약)", () => {
-    const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ws).toContain('{mode === "all" ? <AdminAdsOtherSurfacesCards ko={ko} /> : null}');
-    const cards = read("components/admin/ads/AdminAdsOtherSurfacesCards.tsx");
-    for (const href of ["/admin/platform-promotion/intro", "/admin/ptr-reveal-ads", "/admin/my/banners", "/admin/platform-events"]) {
-      expect(cards).toContain(href);
-    }
+  it("O-5: 다른 광고 요약 API 는 읽기 전용", () => {
+    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면·바로가기 카드 부품 삭제 — 요약 API 의 읽기 전용만 본다
     expect(read("app/api/admin/advertising/other-surfaces/route.ts")).not.toMatch(/\.(insert|update|delete|upsert)\(/);
   });
   it("O-6①: 도메인 메뉴 광고 = 전체 광고 거른 링크 하나 (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
@@ -115,11 +110,7 @@ describe("DB 3건 — O-10 · O-6② · O-4", () => {
     expect(read("lib/admin/ads-control-plane/load-ads-control-plane.ts")).toContain("p_domain: domain,");
     expect(read("app/api/admin/ads-control-plane/route.ts")).toContain('pick("domain", DOMAINS)');
     expect(read("lib/admin/ads-control-plane/fetch-ads-control-plane.ts")).toContain('params.set("domain", page.domain)');
-    const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ws).toContain("domain: domainFilter || undefined,");
-    expect(ws).toContain("data-admin-ads-domain-filter-chip={domainFilter}");
-    expect(ws).toContain('t("admin_ads_show_all")');
-    expect(translate("ko", "admin_ads_show_all")).toBe("전체 보기");
+    // 어드민 감사 9단계 L4: 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
   });
   it("O-4: 서버가 키를 만들고 새 행일 때만 숫자 +1 · service_role 만", () => {
     const sql = mig("20271104030000_feed_ad_events_o4.sql");
@@ -141,7 +132,7 @@ describe("DB 3건 — O-10 · O-6② · O-4", () => {
     const car = read("components/ads/FeedAdBannerCarousel.tsx");
     expect(car).toContain('eventType: "impression"');
     expect(car).toMatch(/onNavigate=\{\(ref\) => \{\s*\/\/ O-4 클릭 1회[^\n]*\n\s*sendFeedAdEvent\(\{\s*eventType: "click"/);
-    expect(read("components/admin/ads/AdminFeedAdRequestDetail.tsx")).toContain('data-feed-ad-request-counts="1"');
+    // 어드민 감사 9단계 L4: 시험만 쓰던 AdminFeedAdRequestDetail 부품 삭제
   });
   it("O-4: 실제 쓰는 목록(공통 광고 화면) 행·상세에 노출·클릭 수", async () => {
     const { projectFeedCampaignToActionItem } = await import("@/lib/admin/ads-control-plane/project-family-rows");
@@ -165,8 +156,6 @@ describe("DB 3건 — O-10 · O-6② · O-4", () => {
     });
     expect(item.performanceLabel).toBe("노출 1,234 · 클릭 5");
     expect(read("lib/ads/feed-ad-campaigns-db.ts").match(/impressionCount: Number\(row\.impression_count \?\? 0\)/g)?.length).toBe(2);
-    const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ws).toContain("data-feed-ad-counts={r.id}");
-    expect(ws).toContain("{selectedShell.performanceLabel}");
+    // 어드민 감사 9단계 L4: 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
   });
 });

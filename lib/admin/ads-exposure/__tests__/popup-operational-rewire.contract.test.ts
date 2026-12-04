@@ -24,18 +24,5 @@ describe("popup operational rewire source contracts", () => {
     expect(source).toContain("incomplete: true");
   });
 
-  it("renders creative and uses a distinct preview destination", () => {
-    const workspace = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(workspace).toContain("selectedShell.creativeImageUrl");
-    expect(workspace).toContain("r.previewHref");
-    expect(workspace).toContain("selectedShell.previewHref");
-    /** Preview CTA ≠ product detail — labels stay separate (not a combined edit/detail). */
-    expect(workspace).toContain('t("admin_ads_preview")');
-    expect(workspace).toContain('t("admin_ads_placement_product_detail")');
-    expect(MESSAGES.ko.admin_ads_preview).toBe("미리보기");
-    expect(MESSAGES.en.admin_ads_preview).toBe("Preview");
-    expect(MESSAGES.ko.admin_ads_placement_product_detail).toBe("상품 상세");
-    expect(MESSAGES.en.admin_ads_placement_product_detail).toBe("Product detail");
-    expect(workspace).not.toContain("수정 / 상세");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 작업 화면 부품(AdminAdvertisingWorkspace) 삭제 — 그 시험 삭제
 });

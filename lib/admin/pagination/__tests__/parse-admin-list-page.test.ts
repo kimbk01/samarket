@@ -79,9 +79,5 @@ describe("GET /api/admin/point-charges contract", () => {
     expect(route).not.toContain(".limit(200)");
     expect(route).not.toContain("user_id.in.(");
   });
-  it("count-only callers use the server total, not a truncated client filter", () => {
-    const ops = readFileSync(join(process.cwd(), "components/admin/finance/AdminFinanceOpsQueue.tsx"), "utf8");
-    expect(ops).toContain("/api/admin/point-charges?status=open&limit=1");
-    expect(ops).toContain("json.total");
-  });
+  // 어드민 감사 9단계 L4: 숫자만 읽던 옛 재무 처리 대기 부품(AdminFinanceOpsQueue)은 쓰는 페이지가 없어 삭제
 });

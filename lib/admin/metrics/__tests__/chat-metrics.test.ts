@@ -128,7 +128,7 @@ describe("chat metric values — null = 확인 불가", () => {
       count: null,
       unavailable: true,
     });
-    expect(read("components/admin/dashboard/AdminActionCenter.tsx")).toContain("resolveChatActionCenterCard");
+    // 어드민 감사 9단계 L4: 옛 처리 대기 카드 부품(AdminActionCenter)은 쓰는 페이지가 없어 삭제 — 판정 함수만 본다
   });
 });
 
