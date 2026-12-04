@@ -18,6 +18,8 @@ import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
 import { safeTranslate } from "@/lib/i18n/safe-translate";
 import { buildTradePostPageMetadata, buildUnavailableSharePageMetadata } from "@/lib/share/trade-post-metadata";
+import { buildTradePostJsonLd } from "@/lib/seo/trade-post-structured-data";
+import { serializeJsonLd } from "@/lib/seo/seo-structured-data";
 
 /** 무한 스켈레톤 방지 — 상세 부트스트랩 상한 (운영 DB 지연 시에도 UI가 멈추지 않게) */
 const TRADE_DETAIL_LOAD_BUDGET_MS = 28_000;
@@ -97,28 +99,36 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
     });
   }
 
+  /** 검색 구조화 정보(Product) — 같은 요청의 상세 데이터만 쓴다(추가 DB 조회 없음) */
+  const productJsonLd = buildTradePostJsonLd(bundle.item);
+
   return (
-    <Suspense fallback={null}>
-      <PostDetailPageClient
-        key={bundle.item.id}
-        initialBundle={bundle}
-        initialRouteTotalMs={Math.round(performance.now() - t0)}
-      >
-        {bundle.item.type !== "community" ? (
-          <Suspense
-            fallback={
-              <div className="border-t border-sam-border px-4 py-6 sam-text-body-secondary text-sam-muted">
-                <RouteLoadingInline messageKey="post_detail_related_loading" />
-              </div>
-            }
-          >
-            <PostDetailRelatedDeferredLoader
-              viewerUserId={viewerId}
-              preloadedItem={bundle.item}
-            />
-          </Suspense>
-        ) : null}
-      </PostDetailPageClient>
-    </Suspense>
+    <>
+      {productJsonLd ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} />
+      ) : null}
+      <Suspense fallback={null}>
+        <PostDetailPageClient
+          key={bundle.item.id}
+          initialBundle={bundle}
+          initialRouteTotalMs={Math.round(performance.now() - t0)}
+        >
+          {bundle.item.type !== "community" ? (
+            <Suspense
+              fallback={
+                <div className="border-t border-sam-border px-4 py-6 sam-text-body-secondary text-sam-muted">
+                  <RouteLoadingInline messageKey="post_detail_related_loading" />
+                </div>
+              }
+            >
+              <PostDetailRelatedDeferredLoader
+                viewerUserId={viewerId}
+                preloadedItem={bundle.item}
+              />
+            </Suspense>
+          ) : null}
+        </PostDetailPageClient>
+      </Suspense>
+    </>
   );
 }

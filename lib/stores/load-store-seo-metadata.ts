@@ -3,6 +3,7 @@ import {
   STORE_SELECT_SEO,
 } from "@/lib/stores/get-approved-store-by-slug";
 import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { translate } from "@/lib/i18n/messages";
 import { resolveRequestAppLanguageOr } from "@/lib/i18n/request-app-language";
@@ -12,6 +13,8 @@ export type StoreSeoMetadata = {
   description: string;
   canonicalSlug: string;
   ogImageUrl: string | null;
+  /** 샘플(시범) 매장 — 검색 제외. 2026-12-04 운영: 보이는 매장 105곳 전부 sample(실제 매장 0) */
+  isSample: boolean;
 };
 
 /**
@@ -42,5 +45,5 @@ export async function loadStoreSeoMetadataBySlug(slug: string): Promise<StoreSeo
       : null;
   const canonicalSlug = String(s.slug ?? decoded);
 
-  return { title, description, canonicalSlug, ogImageUrl };
+  return { title, description, canonicalSlug, ogImageUrl, isSample: isSampleStoreKind(s.store_kind) };
 }

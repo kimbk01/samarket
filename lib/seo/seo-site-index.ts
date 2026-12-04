@@ -56,12 +56,14 @@ export function buildSeoRobots(origin: string): SeoRobots {
   };
 }
 
-/** 항상 들어가는 공개 화면 (홈·라운지·마켓·매장·다운로드) — 첫 항목(홈)만 우선순위 1 */
+/**
+ * 항상 들어가는 공개 화면 (홈·라운지·마켓·다운로드) — 첫 항목(홈)만 우선순위 1.
+ * `/stores` 는 뺐다: 2026-12-04 운영 보이는 매장 105곳 전부 샘플(실제 매장 0) — 실제 매장이 생기면 다시 넣는다.
+ */
 export const SEO_SITEMAP_STATIC_PATHS: readonly string[] = [
   HOME_SURFACE_PATHS[0],
   COMMUNITY_HOME_SURFACE_PATHS[0],
   "/market",
-  "/stores",
   "/download",
 ];
 

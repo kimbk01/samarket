@@ -40,6 +40,8 @@ export async function generateMetadata({
     },
     /** 검색 대표 주소 = dibay.app (도메인 연결 1단계) — 요청 주소와 무관 */
     alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
+    /** 샘플 매장은 실제 가게가 아니다 — 검색에 올리지 않는다(링크는 따라감) */
+    ...(seo.isSample ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

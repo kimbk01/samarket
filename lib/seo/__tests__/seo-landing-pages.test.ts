@@ -10,7 +10,12 @@ import {
   seoLandingPath,
 } from "@/lib/seo/seo-landing-pages";
 import { SEO_ROBOTS_DISALLOW, buildSeoRobots, buildSeoSitemap } from "@/lib/seo/seo-site-index";
-import { buildCommunityPostSearchCanonicalUrl, buildCommunityPostSearchTitle } from "@/lib/seo/seo-post-search";
+import {
+  buildCommunityPostSearchCanonicalUrl,
+  buildCommunityPostSearchTitle,
+  buildMarketPostSearchTitle,
+  buildPlainTextExcerpt,
+} from "@/lib/seo/seo-post-search";
 
 const ORIGIN = "https://samarket.vercel.app";
 const PAGE_KEY_SUFFIXES = ["title", "desc", "h1", "intro", "point1", "point2", "point3", "web_cta"] as const;
@@ -31,17 +36,53 @@ describe("구글 키워드 안내 화면 (Owner 2026-12-03)", () => {
     expect(Object.keys(seoLandingMessages.ko).sort()).toEqual(Object.keys(seoLandingMessages.en).sort());
   });
 
-  it("한국어 제목에 목표 검색어가 들어 있다", () => {
-    expect(seoLandingMessages.ko.seo_community_title).toContain("필리핀 교민");
-    expect(seoLandingMessages.ko.seo_community_title).toContain("교민방");
-    expect(seoLandingMessages.ko.seo_info_title).toContain("필리핀 정보");
-    expect(seoLandingMessages.ko.seo_messenger_title).toContain("메신저");
-    expect(seoLandingMessages.ko.seo_market_title).toContain("필리핀 중고거래");
-    expect(seoLandingMessages.ko.seo_travel_title).toContain("세부");
-    expect(seoLandingMessages.ko.seo_golf_title).toContain("필리핀 골프");
-    expect(seoLandingMessages.ko.seo_food_title).toContain("필리핀 한국식당");
-    expect(seoLandingMessages.ko.seo_page_home_title).toContain("디바이");
-    expect(seoLandingMessages.ko.seo_angeles_title).toContain("앙헬레스");
+  it("한국어 제목에 목표 검색어가 들어 있다 (키워드 플래너 2026-12-04 대한민국)", () => {
+    const ko = seoLandingMessages.ko;
+    expect(ko.seo_community_title).toContain("필리핀 교민 커뮤니티");
+    expect(ko.seo_community_title).toContain("필리핀 한인 커뮤니티");
+    expect(ko.seo_info_title).toContain("필리핀 정보");
+    for (const word of ["환율", "날씨", "시차", "이트래블"]) expect(ko.seo_info_title).toContain(word);
+    expect(ko.seo_messenger_title).toContain("메신저");
+    expect(ko.seo_market_title).toContain("필리핀 중고거래");
+    expect(ko.seo_travel_title).toContain("세부 여행");
+    expect(ko.seo_golf_title).toContain("필리핀 골프");
+    expect(ko.seo_food_title).toContain("필리핀 맛집");
+    expect(ko.seo_food_title).toContain("마닐라 맛집");
+    expect(ko.seo_page_home_title).toContain("디바이");
+    expect(ko.seo_angeles_title).toContain("앙헬레스");
+  });
+
+  it("Owner 지시 검색어(교민방·필리핀 정보·메신저·한국식당)는 본문에 남아 있다", () => {
+    const ko = seoLandingMessages.ko;
+    expect(ko.seo_community_intro).toContain("교민방");
+    expect(ko.seo_info_h1).toContain("필리핀 정보");
+    expect(ko.seo_messenger_h1).toContain("메신저");
+    expect(ko.seo_food_desc).toContain("필리핀 한국식당");
+  });
+
+  it("한국어 키워드 화면 제목에는 모두 「디바이」가 들어 있다 (한국 검색 월 100~1천)", () => {
+    for (const slug of SEO_LANDING_SLUGS) {
+      const key = `${SEO_LANDING_PAGES[slug].keyPrefix}_title` as keyof typeof seoLandingMessages.ko;
+      expect(seoLandingMessages.ko[key], key).toContain("디바이");
+    }
+  });
+
+  it("기본 정보(사실) 칸은 정의한 개수만큼 ko·en 키가 있다", () => {
+    let withFacts = 0;
+    for (const slug of SEO_LANDING_SLUGS) {
+      const def = SEO_LANDING_PAGES[slug];
+      if (!def.facts) continue;
+      withFacts += 1;
+      for (let i = 1; i <= def.facts; i += 1) {
+        const key = `${def.keyPrefix}_fact${i}`;
+        expect(seoLandingMessages.ko, key).toHaveProperty(key);
+        expect(seoLandingMessages.en, key).toHaveProperty(key);
+      }
+      expect(seoLandingMessages.ko, `${def.keyPrefix}_fact${def.facts + 1}`).not.toHaveProperty(
+        `${def.keyPrefix}_fact${def.facts + 1}`
+      );
+    }
+    expect(withFacts).toBeGreaterThan(0);
   });
 
   it("영어 화면에 필리핀 사람 검색어가 들어 있다 (키워드 플래너 2026-12-03 필리핀)", () => {
@@ -116,6 +157,8 @@ describe("robots.txt·사이트맵", () => {
     expect(urls.filter((u) => /\/(ko|en)\/[a-z-]+$/.test(u))).toHaveLength(SEO_LANDING_SLUGS.length * 2);
     expect(urls).toContain(`${ORIGIN}/community/posts/a`);
     expect(urls).toContain(`${ORIGIN}/post/b`);
+    /** 샘플 매장만 있는 동안 매장 목록은 사이트맵에서 뺀다 (2026-12-04 실제 매장 0) */
+    expect(urls).not.toContain(`${ORIGIN}/stores`);
   });
 });
 
@@ -127,6 +170,26 @@ describe("라운지 글 검색 제목", () => {
     expect(buildCommunityPostSearchTitle("Best food in Manila")).toBe(
       `Best food in Manila | ${seoLandingMessages.en.seo_post_title_suffix}`
     );
+  });
+});
+
+describe("마켓 글 검색 제목·본문 요약 (2026-12-04)", () => {
+  it("한글 글은 「필리핀 중고거래 · 디바이」, 영어 글은 영어 꼬리말", () => {
+    expect(buildMarketPostSearchTitle("냉장고 팝니다")).toBe(
+      `냉장고 팝니다 | ${seoLandingMessages.ko.seo_market_post_title_suffix}`
+    );
+    expect(seoLandingMessages.ko.seo_market_post_title_suffix).toContain("디바이");
+    expect(buildMarketPostSearchTitle("Ref for sale")).toBe(
+      `Ref for sale | ${seoLandingMessages.en.seo_market_post_title_suffix}`
+    );
+  });
+
+  it("요약은 공백을 하나로 접고 상한을 넘으면 말줄임", () => {
+    expect(buildPlainTextExcerpt("  a\n\n b  c ", 50)).toBe("a b c");
+    const long = buildPlainTextExcerpt("가".repeat(200), 120);
+    expect(long.length).toBe(120);
+    expect(long.endsWith("…")).toBe(true);
+    expect(buildPlainTextExcerpt(null, 10)).toBe("");
   });
 });
 
@@ -161,14 +224,18 @@ describe("검색 대표 주소 dibay.app (도메인 연결 1단계 · Owner 2026
   });
 });
 
-describe("문구 = 운영 사실 (운영 DB 2026-12-03 확인)", () => {
-  it("배달 지역은 실제 배달 매장이 있는 메트로 마닐라만, 앙헬레스·클락·세부 한국식당을 약속하지 않는다", () => {
-    expect(seoLandingMessages.ko.seo_food_point3).toContain("마카티");
-    expect(seoLandingMessages.en.seo_food_point3).toContain("Makati");
-    for (const k of ["seo_food_desc", "seo_food_point1", "seo_food_point2", "seo_food_point3"] as const) {
-      expect(seoLandingMessages.ko[k]).not.toMatch(/앙헬레스|클락|세부/);
-      expect(seoLandingMessages.en[k]).not.toMatch(/Angeles|Clark|Cebu/);
+describe("문구 = 운영 사실 (운영 DB 2026-12-04 확인)", () => {
+  it("실제 매장 0곳(보이는 105곳 전부 샘플) — 맛집 화면은 배달·주문·매장을 약속하지 않는다", () => {
+    const keys = ["title", "desc", "h1", "intro", "point1", "point2", "point3", "web_cta"] as const;
+    for (const k of keys) {
+      const key = `seo_food_${k}` as const;
+      expect(seoLandingMessages.ko[key], key).not.toMatch(/배달|주문|매장/);
+      expect(seoLandingMessages.en[key], key).not.toMatch(/deliver|order|store/i);
     }
+  });
+
+  it("맛집 화면 웹 이동은 매장 목록이 아니라 라운지", () => {
+    expect(SEO_LANDING_PAGES["philippines-korean-food"].webPath).not.toContain("/stores");
   });
 
   it("오토바이 분류는 없으므로 약속하지 않는다", () => {

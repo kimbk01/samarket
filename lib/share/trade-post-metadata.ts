@@ -14,6 +14,10 @@ import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { formatPrice } from "@/lib/utils/format";
 import { buildShareUrl } from "@/lib/share/share-url";
 import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
+import {
+  buildTradePostSearchDescription,
+  buildTradePostSearchTitleOrPlain,
+} from "@/lib/seo/trade-post-structured-data";
 
 export function buildUnavailableSharePageMetadata(): Metadata {
   return { robots: { index: false, follow: false } };
@@ -37,15 +41,19 @@ export function buildTradePostPageMetadata(
       ? formatPrice(item.price, resolveTradePostCurrency(item.meta, "PHP"))
       : "";
   const locationText = resolveTradePostListingLocationLine(meta, item.region, item.city, item.trade_lgu_id) || "";
-  const description = [priceText, locationText].filter(Boolean).join(" · ") || undefined;
+  const shortLine = [priceText, locationText].filter(Boolean).join(" · ");
+  /** 검색 설명 = 가격·동네 + 본문 앞부분(2026-12-04: 가격·동네만이라 검색어와 맞을 글자가 없었다) */
+  const searchDescription = buildTradePostSearchDescription(shortLine, item.content) || undefined;
+  const description = shortLine || undefined;
   const image = imageResolveTradePostDetailImageUrls(item).find((u) => /^https:\/\//i.test(u ?? ""));
   const images = image ? [image] : undefined;
   /** 검색 대표 주소 = dibay.app. 공유 미리보기(og:url)는 공유 링크(`url`) 그대로 — 공유 출처 집계 유지(독립 감사 2026-12-03) */
   const canonical = `${DIBAY_PUBLIC_WEB_ORIGIN}/post/${encodeURIComponent(item.id)}`;
 
   return {
-    title,
-    ...(description ? { description } : {}),
+    /** 검색 결과 제목만 꼬리말(중고 물건 글만) — 공유 미리보기(og·twitter)는 글 제목 그대로 */
+    title: { absolute: buildTradePostSearchTitleOrPlain(item, title) },
+    ...(searchDescription ? { description: searchDescription } : {}),
     openGraph: {
       title,
       ...(description ? { description } : {}),
