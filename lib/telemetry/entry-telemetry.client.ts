@@ -23,6 +23,7 @@ import {
   type EntryStallDetail,
   type EntryStallFailure,
   type EntryStallResult,
+  type EntryUpdateSkipReason,
   type EntryTelemetryEvent,
 } from "@/lib/telemetry/entry-telemetry-contract";
 
@@ -234,6 +235,7 @@ function buildEvent(
     hiddenMs?: number | null;
     recovery?: { prev: EntryFailureClass | null } | null;
     stall?: EntryStallDetail | null;
+    skipReason?: EntryUpdateSkipReason | null;
   }
 ): EntryTelemetryEvent {
   state.seq += 1;
@@ -260,6 +262,7 @@ function buildEvent(
     t: readStages(w),
     ...readShellFields(),
     stall: extra.stall ?? null,
+    skipReason: extra.skipReason ?? null,
   };
 }
 
@@ -429,6 +432,15 @@ export function noteNavigationStall(
 export function noteEntryUpdateReload(): void {
   try {
     sendNow("resume", "update_reload", {});
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 새 배포 새로고침을 건너뜀 — 이유와 숨김 시간 (설계 app-entry-reaudit-2026-12-04 10-4 6번). 문서가 남으므로 유휴 때 보낸다 */
+export function noteEntryUpdateSkip(reason: EntryUpdateSkipReason, hiddenMs: number | null): void {
+  try {
+    sendIdle("resume", "update_skip", { skipReason: reason, hiddenMs });
   } catch {
     /* ignore */
   }

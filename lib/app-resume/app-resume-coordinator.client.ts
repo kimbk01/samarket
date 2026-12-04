@@ -15,6 +15,7 @@ import { readOwnLiveCall } from "@/lib/call/own-live-call";
 import { isCapacitorNativePlatform } from "@/lib/platform/capacitor-native";
 import { CONNECTIVITY_RESTORED_EVENT, type ConnectivityRestoredDetail } from "@/lib/net/connectivity-restored-event";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { waitForWebVersionResumeDecision } from "@/lib/startup/web-version-resume.client";
 
 /** idle 대기 상한 — 메인 스레드가 계속 바빠도 이 시간 뒤에는 진행 (requestIdleCallback timeout). */
 const APP_RESUME_IDLE_TIMEOUT_MS = 2_000;
@@ -71,6 +72,8 @@ function install(): AppResumeCoordinator {
       isOnline: () => (typeof navigator === "undefined" ? true : navigator.onLine !== false),
       waitForOnline,
       hasOwnLiveCall,
+      // 새 배포 확인 중이면 결과(상한 1.5초)까지 기다린 뒤 복귀 작업 시작 — 곧 새로고침할 문서에서 요청을 내지 않게(재감사 H3)
+      waitForResumeGate: (signal) => waitForWebVersionResumeDecision(signal),
     },
     { visible: document.visibilityState === "visible" }
   );

@@ -19,9 +19,12 @@ export type EntryEventKind = (typeof ENTRY_EVENT_KINDS)[number];
 
 /**
  * released = 시작 화면 해제 · failure = 시작/복귀 중 실패 · no_release = 해제 신호 없이 관측 한도 경과 · resume = 복귀 ·
- * update_reload = 복귀 시 새 웹 배포로 안전 새로고침 (C3, lib/startup/web-version-resume.client.ts)
+ * update_reload = 복귀 시 새 웹 배포로 안전 새로고침 (C3, lib/startup/web-version-resume.client.ts) ·
+ * update_skip = 복귀 때 새 배포가 있는데(또는 확인 실패) 새로고침하지 않음 — 이유는 `skipReason`
+ *   (설계 `app-entry-reaudit-2026-12-04` 10-4 6번 · 재감사 E6: 실제 복귀 2건에서 새로고침이 없었는데 이유 기록이 없었다).
+ *   DB 저장 없음(실패 이벤트가 아님) — Vercel 로그 줄만.
  */
-export const ENTRY_EVENT_TYPES = ["released", "failure", "no_release", "resume", "update_reload"] as const;
+export const ENTRY_EVENT_TYPES = ["released", "failure", "no_release", "resume", "update_reload", "update_skip"] as const;
 export type EntryEventType = (typeof ENTRY_EVENT_TYPES)[number];
 
 export const ENTRY_PLATFORMS = ["android", "ios", "web"] as const;
@@ -69,6 +72,26 @@ export type EntryStallDetail = {
   target: string | null;
   result: EntryStallResult | null;
 };
+
+/**
+ * 새 배포 새로고침을 건너뛴 이유 (`update_skip` 에서만).
+ * hidden = 화면 안 보임 · call = 내 통화 · editing = 입력 중 · modal = 열린 모달 · interacted = 복귀 뒤 누름 ·
+ * navigating = 화면 이동 중(보류 포함) · file_chooser = 파일 고르기 · query = 허브 주소에 하위 화면 값 · not_hub = 허브 목록 화면 아님 ·
+ * fetch_failed = 새 배포 확인 요청 실패
+ */
+export const ENTRY_UPDATE_SKIP_REASONS = [
+  "hidden",
+  "call",
+  "editing",
+  "modal",
+  "interacted",
+  "navigating",
+  "file_chooser",
+  "query",
+  "not_hub",
+  "fetch_failed",
+] as const;
+export type EntryUpdateSkipReason = (typeof ENTRY_UPDATE_SKIP_REASONS)[number];
 
 export const ENTRY_RECOVERY = ["none", "after_reload"] as const;
 export type EntryRecovery = (typeof ENTRY_RECOVERY)[number];
@@ -122,6 +145,8 @@ export type EntryTelemetryEvent = {
   usableWidth: number | null;
   /** 멈춤 실패 3종에서만 — 그 밖에는 null */
   stall: EntryStallDetail | null;
+  /** `update_skip` 에서만 — 그 밖에는 null */
+  skipReason: EntryUpdateSkipReason | null;
 };
 
 export const ENTRY_NAV_KINDS = ["rail", "bottom"] as const;
@@ -231,5 +256,6 @@ export function sanitizeEntryTelemetryEvent(raw: unknown): EntryTelemetryEvent |
     nav: asEnum(r.nav, ENTRY_NAV_KINDS),
     usableWidth: asCount(r.usableWidth, 20_000),
     stall: asStall(r.stall, failure),
+    skipReason: ev === "update_skip" ? asEnum(r.skipReason, ENTRY_UPDATE_SKIP_REASONS) : null,
   };
 }

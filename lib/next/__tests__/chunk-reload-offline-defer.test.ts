@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryFailure: vi.fn() }));
+vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryFailure: vi.fn(), noteEntryUpdateReload: vi.fn(), noteEntryUpdateSkip: vi.fn() }));
 let liveCall: unknown = null;
 vi.mock("@/lib/call/own-live-call", () => ({ readOwnLiveCall: () => liveCall }));
 

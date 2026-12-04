@@ -23,6 +23,16 @@
  *   (실기 2026-12-04 11:46 Xiaomi 104). 대신 연결 복귀 신호(`dibay:connectivity-restored`) 때 같은 요청을 다시 보낸다(복귀마다 1번).
  *   보류 중 새 이동이 보류되면 앞 것은 버린다(Next 가 앞 이동을 이미 버림 — 응답을 기다리게 둔다, 다시 보내지 않는다).
  *   인터넷이 있는데 8초 멈춘 경우는 위 상한 그대로.
+ * - **보류 보완** (설계 `app-entry-reaudit-2026-12-04` 10-4 1·2·4번 · Owner 「1단계 구현」 2026-12-04):
+ *   1) 「인터넷 없음」은 `network-health` 단일 판정(`isInternetUnavailable` — 네이티브 신호·와이파이만 붙은 경우 포함, 재감사 E3).
+ *   2) 다시 보내는 신호 = 연결 복귀 신호 + 기기 `online` 둘 다. 기기 `online` 직후 아직 인터넷이 없으면 실패 → 다시 보류(신호 1번당 1번).
+ *   3) 보류 상한 60초(`RSC_HELD_NAVIGATION_CAP_MS`): 그때 브라우저가 「연결됨」(`navigator.onLine`)이면 1번 다시 보낸다(그 실패는
+ *      다시 보류하지 않고 Next 에 넘긴다 — 갇힘 방지). 네이티브 값은 보지 않는다(확인 주소를 막는 망에서 「없음」으로 굳음).
+ *      브라우저도 「인터넷 없음」이면 계속 기다리되 감시용 보류 표시는 푼다(재감사 E2·병목).
+ *   6) 보류한 이동을 다시 보내는 순간을 알린다(`subscribeRscHeldRetry`) — 하단 탭 감시가 그 순간부터 8초를 센다(E1).
+ *      감시 시계가 다시 보낸 요청의 상한보다 늦지 않으므로 감시가 먼저 끊어 문서 이동은 1번(1단계 독립 재감사 5).
+ *   4) 새 화면 이동이 시작되면 앞 보류는 버린다(Next 가 앞 이동을 이미 버림) — 버려진 보류 표시가 남아 감시를 막던 결함(E2).
+ *   5) 보류 중인 이동도 「진행 중 이동」으로 센다 — 복귀 새로고침이 누른 탭을 먹지 않게(E5).
  */
 import { readOwnLiveCall } from "@/lib/call/own-live-call";
 import {
@@ -32,6 +42,7 @@ import {
 } from "@/lib/net/navigation-stall-policy";
 import { noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
 import { CONNECTIVITY_RESTORED_EVENT } from "@/lib/net/connectivity-restored-event";
+import { browserSignalsOffline, isInternetUnavailable } from "@/lib/net/network-health.client";
 
 type FetchLike = typeof fetch;
 
@@ -46,9 +57,34 @@ export type RscNavigationDeadlineDeps = {
   onStall: (info: { waitedMs: number; targetPath: string }) => void;
   /** 브라우저가 「인터넷 없음」인가 — 없으면 보류하지 않음 */
   isOffline?: () => boolean;
-  /** 연결 복귀 신호 구독 — 없으면 보류하지 않음 */
+  /** 연결 복귀 신호(+ 기기 `online`) 구독 — 없으면 보류하지 않음 */
   subscribeReconnect?: (listener: () => void) => () => void;
+  /** 보류 상한 — 없으면 상한 없음(시험) */
+  holdCapMs?: number;
+  /** 브라우저 신호만으로 「인터넷 없음」인가 — 보류 상한 판정. 없으면 `isOffline` */
+  isDeviceOffline?: () => boolean;
 };
+
+/** 인터넷 없음 보류 상한 — 이 뒤 기기가 「연결됨」이면 1번 다시 보내고, 아니면 감시용 보류 표시를 푼다 */
+export const RSC_HELD_NAVIGATION_CAP_MS = 60_000;
+
+/** 보류한 이동을 다시 보내는 순간 알림 — 하단 탭 감시가 그 순간부터 8초를 센다 */
+const heldRetryListeners = new Set<() => void>();
+export function subscribeRscHeldRetry(listener: () => void): () => void {
+  heldRetryListeners.add(listener);
+  return () => {
+    heldRetryListeners.delete(listener);
+  };
+}
+function notifyHeldRetry(): void {
+  for (const l of heldRetryListeners) {
+    try {
+      l();
+    } catch {
+      /* 구독자 오류는 무시 */
+    }
+  }
+}
 
 function normalizePath(path: string): string {
   return path.replace(/\/+$/, "") || "/";
@@ -103,13 +139,16 @@ function settle(entry: Inflight): void {
   inflight.delete(entry);
 }
 
-/** 인터넷 없음으로 보류한 이동 — 최신 1개만 연결 복귀 때 다시 보낸다 */
-type Held = { retry: () => void };
+/** 인터넷 없음으로 보류한 이동 — 최신 1개만 연결 복귀 때 다시 보낸다. stale = 상한이 지나 감시용 표시를 푼 상태 */
+type Held = { retry: (afterCap: boolean) => void; stale: boolean };
 let held: Held | null = null;
 let heldUnsubscribe: (() => void) | null = null;
+let heldCapTimer: ReturnType<typeof setTimeout> | null = null;
 
 function clearHeld(): void {
   held = null;
+  if (heldCapTimer != null) clearTimeout(heldCapTimer);
+  heldCapTimer = null;
   if (heldUnsubscribe) {
     try {
       heldUnsubscribe();
@@ -122,13 +161,20 @@ function clearHeld(): void {
 
 /** 인터넷 없음으로 보류 중인 화면 이동이 있나 — 하단 탭 감시가 문서 이동하지 않게(읽기만) */
 export function hasRscNavigationHeldForConnectivity(): boolean {
-  return held != null;
+  return held != null && !held.stale;
 }
 
 export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNavigationDeadlineDeps): FetchLike {
   const isOfflineNow = (): boolean => {
     try {
       return deps.isOffline?.() === true;
+    } catch {
+      return false;
+    }
+  };
+  const isDeviceOfflineNow = (): boolean => {
+    try {
+      return (deps.isDeviceOffline ?? deps.isOffline)?.() === true;
     } catch {
       return false;
     }
@@ -159,7 +205,8 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
       /** 앞 보류는 버린다 — 새 이동이 시작됐으므로 Next 가 앞 이동 결과를 쓰지 않는다 */
       clearHeld();
       const entry: Held = {
-        retry: () => {
+        stale: false,
+        retry: (afterCap) => {
           if (held !== entry) return;
           clearHeld();
           const here = currentPathNow();
@@ -170,19 +217,36 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
           } catch {
             live = true;
           }
+          /** 감시 시계를 먼저 다시 건 뒤 요청 — 감시 타이머가 요청 상한 타이머보다 먼저 울려 문서 이동이 1번만 */
+          notifyHeldRetry();
           if (live) {
             base(input, init).then(resolve, reject);
             return;
           }
-          runWithDeadline(input, init, route).then(resolve, reject);
+          /** 상한 뒤 다시 보낸 것은 실패해도 다시 보류하지 않는다(Next 에 넘김 — 상한 없는 갇힘 방지) */
+          runWithDeadline(input, init, route, { mayHold: !afterCap }).then(resolve, reject);
         },
       };
       held = entry;
       try {
-        heldUnsubscribe = subscribe(() => entry.retry());
+        heldUnsubscribe = subscribe(() => entry.retry(false));
       } catch {
         clearHeld();
         reject(err);
+        return;
+      }
+      const cap = deps.holdCapMs;
+      if (cap != null && cap > 0) {
+        heldCapTimer = setTimeout(() => {
+          heldCapTimer = null;
+          if (held !== entry) return;
+          if (!isDeviceOfflineNow()) {
+            entry.retry(true);
+            return;
+          }
+          /** 아직 기기가 「인터넷 없음」 — 계속 기다리되(복귀 신호 구독 유지) 감시용 표시만 푼다 */
+          entry.stale = true;
+        }, cap);
       }
     });
   };
@@ -190,7 +254,8 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
   const runWithDeadline = (
     input: RequestInfo | URL,
     init: RequestInit | undefined,
-    route: { fromPath: string | null; targetPath: string }
+    route: { fromPath: string | null; targetPath: string },
+    opts: { mayHold: boolean } = { mayHold: true }
   ): Promise<Response> => {
     const controller = new AbortController();
     const startedAt = Date.now();
@@ -229,7 +294,7 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
         settle(entry);
         /** 우리가 끊은 것(상한·하단 탭 감시)은 보류하지 않는다 — 인터넷 없음으로 끊은 것만 예외 */
         const ours = controller.signal.aborted && !abortedForOffline;
-        if (!ours && isOfflineNow()) return holdUntilReconnect(input, init, route, err);
+        if (opts.mayHold && !ours && isOfflineNow()) return holdUntilReconnect(input, init, route, err);
         throw err;
       }
     );
@@ -244,15 +309,20 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
       targetPath = null;
     }
     if (targetPath == null || typeof AbortController !== "function") return base(input, init);
+    /** 새 화면 이동 시작 — 앞 보류는 Next 가 이미 버린 이동이므로 지운다(버려진 보류 표시가 감시를 막지 않게) */
+    clearHeld();
     return runWithDeadline(input, init, { fromPath: currentPathNow(), targetPath });
   } as FetchLike;
   (gated as unknown as Record<string, boolean>)[INSTALLED_MARK] = true;
   return gated;
 }
 
-/** 지금 진행 중인 화면 이동 요청(RSC)이 있나 — 읽기만 (새 배포 새로고침이 이동을 끊지 않게, `web-version-resume`). */
+/**
+ * 지금 진행 중인 화면 이동 요청(RSC)이 있나 — 읽기만 (새 배포 새로고침이 이동을 끊지 않게, `web-version-resume`).
+ * 인터넷 없음으로 보류 중인 이동도 센다(재감사 E5 — 보류 중 복귀 새로고침이 누른 탭을 먹던 결함).
+ */
 export function hasInflightRscNavigation(): boolean {
-  return inflight.size > 0;
+  return inflight.size > 0 || held != null;
 }
 
 /**
@@ -294,10 +364,18 @@ export function installRscNavigationDeadline(): void {
       hasLiveCall: hasLiveCallNow,
       onStall: ({ waitedMs, targetPath }) =>
         noteNavigationStall("nav_stall", { waitedMs, target: navigationStallTarget(targetPath) }, { reloadFollows: true }),
-      isOffline: () => typeof navigator !== "undefined" && navigator.onLine === false,
+      isOffline: isInternetUnavailable,
+      isDeviceOffline: browserSignalsOffline,
+      holdCapMs: RSC_HELD_NAVIGATION_CAP_MS,
       subscribeReconnect: (listener) => {
+        // 기기 `online` 도 받는다 — 연결 복귀 신호가 오지 않는 경우(확인 요청 실패 등)에도 다시 보낼 길(재감사 E2).
+        // 읽기만 하는 구독이며 통화 코드의 `online` 구독자에게는 아무것도 보내지 않는다.
         window.addEventListener(CONNECTIVITY_RESTORED_EVENT, listener);
-        return () => window.removeEventListener(CONNECTIVITY_RESTORED_EVENT, listener);
+        window.addEventListener("online", listener);
+        return () => {
+          window.removeEventListener(CONNECTIVITY_RESTORED_EVENT, listener);
+          window.removeEventListener("online", listener);
+        };
       },
     });
   } catch {
