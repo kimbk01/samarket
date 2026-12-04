@@ -6,6 +6,7 @@ import { DibayAuthLogo } from "@/components/auth/DibayAuthLogo";
 import { type AuthLoginNoticeState } from "@/components/auth/AuthLoginNotice";
 import { AuthLoginHeader, AuthLoginMethods } from "@/components/auth/AuthLoginView";
 import { usePasswordLogin } from "@/components/auth/usePasswordLogin";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 import type { AuthProviderPublic, OAuthProvider } from "@/lib/auth/auth-providers";
 import { POST_LOGIN_PATH } from "@/lib/auth/post-login-path";
 import {
@@ -41,6 +42,10 @@ function windowsShellServerSnapshot(): boolean {
 
 function LoginPageContent() {
   const { t } = useI18n();
+  useEffect(() => {
+    // 설치 단계 측정 — 로그인 전체 화면이 보임(설계 install-funnel-measurement-design-2026-12-04 M3)
+    void reportInstallStepOnce("login_prompt", "login_page", { guestOnly: true });
+  }, []);
   const router = useRouter();
   const searchParams = useSearchParams();
   // `next` 는 SNS 로그인 시작 시 한 번만 캡처. 이후 콜백·세션 복원도 동일 값을 사용한다.

@@ -32,6 +32,7 @@ import { isWebDocumentWithServerContent } from "@/lib/startup/server-content-gua
 import { showPartialLoadNotice } from "@/lib/startup/partial-load-notice.client";
 import { logAppBuildFingerprintOnce } from "@/lib/build/app-build-fingerprint";
 import { AbandonedR15LocalStatePurge } from "@/components/app/AbandonedR15LocalStatePurge";
+import { InstallFunnelNavProbe } from "@/components/app/InstallFunnelNavProbe";
 import { startEntryTelemetry } from "@/lib/telemetry/entry-telemetry.client";
 import { startWebVersionResumeCheck } from "@/lib/startup/web-version-resume.client";
 import { installSessionFreshnessFetchGate } from "@/lib/auth/session-freshness-fetch-gate.client";
@@ -157,6 +158,7 @@ export function AppBootProvider({ children }: { children: ReactNode }) {
   return (
     <AppBootContext.Provider value={boot}>
       <AbandonedR15LocalStatePurge />
+      <InstallFunnelNavProbe />
       {children}
     </AppBootContext.Provider>
   );

@@ -18,6 +18,7 @@ import {
   type FinishClientAuthLoginTermsHandoff,
 } from "@/lib/auth/finish-client-auth-login.client";
 import { fetchSignupStatusDeduped } from "@/lib/auth/fetch-signup-status-client";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 
 const AUTH_REQUEST_TIMEOUT_MS = 25_000;
 const LOGIN_IDENTIFIER_RESOLVE_TIMEOUT_MS = 10_000;
@@ -115,6 +116,7 @@ export function usePasswordLogin({
       /** 이중 제출 가드 — PasswordManager 자동입력·Enter 연속 입력 */
       if (loadingRef.current) return;
       loadingRef.current = true;
+      void reportInstallStepOnce("login_start", "password");
       setError("");
       setLoading(true);
       setStatusText(t("auth_status_checking"));
