@@ -1,5 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { COMMUNITY_FEED_PAGE_SHARED_TAG } from "@/lib/neighborhood/community-feed-page-shared.server";
+import { memberIdentitySharedTag } from "@/lib/users/public-member-identity-shared-cache.server";
 
 /**
  * 글 상세 공유 캐시 — 거래 글 `/post/[id]` · 라운지 글 `/philife/[postId]` (2026-12-01 · Owner 「1단계 구현 승인」).
@@ -88,9 +89,14 @@ export function invalidateTradePostDetailSharedCache(postIds: Iterable<string | 
   expireTags(cleanIds(postIds).map(tradePostDetailCacheTag));
 }
 
-/** 판매자 닉네임·사진·신뢰 점수를 바꾼 뒤 */
+/**
+ * 판매자 닉네임·사진·신뢰 점수를 바꾼 뒤.
+ * 2026-12-05: 회원 공개 신원 공유 칸(`member-identity:<id>`, `public-member-identity-shared-cache.server.ts`)도 함께 지운다 —
+ * 이름·사진·아이디를 바꾸는 저장 지점은 모두 이 함수를 부른다(본인 프로필·아이디 확정·관리자 수정·탈퇴·영구 삭제).
+ */
 export function invalidateTradeSellerPublicSharedCache(userIds: Iterable<string | null | undefined>): void {
-  expireTags(cleanIds(userIds).map(tradeSellerPublicCacheTag));
+  const ids = cleanIds(userIds);
+  expireTags([...ids.map(tradeSellerPublicCacheTag), ...ids.map(memberIdentitySharedTag)]);
 }
 
 /** 라운지 글을 바꾼 뒤(수정·삭제·숨김·고정·관리자 조치·광고) */

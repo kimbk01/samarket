@@ -6,60 +6,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   memberCompactLabelFromRow,
   memberDisplayLabelFromRow,
   resolvePublicMemberIdentity,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
+import { selectMemberIdentityProfilesShared, selectMemberIdentityProfileShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
-/** 비어 있지 않은 문자열만 (null·""·공백은 무시) */
-function nonEmptyString(v: unknown): string | undefined {
-  return typeof v === "string" && v.trim() ? v.trim() : undefined;
-}
+import { nonEmptyString, postAuthorUserId } from "@/lib/chats/post-author-user-id";
 
-const UUID_SHAPE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function canonicalIdForOwnershipCompare(id: string): string {
-  const t = id.trim();
-  if (!t) return t;
-  return UUID_SHAPE.test(t) ? t.toLowerCase() : t;
-}
-
-/**
- * 표시·채팅 판매자 식별용: author_id 우선, 없거나 빈 값이면 user_id
- * 주의: 소유권(내 글 여부)은 postOwnedByUserId — author_id가 타인 UUID로 잘못 들어간 레거시 행이 있어도 user_id로 매칭됨
- */
-export function postAuthorUserId(post: Record<string, unknown> | undefined | null): string | undefined {
-  if (!post) return undefined;
-  return nonEmptyString(post.author_id) ?? nonEmptyString(post.user_id);
-}
-
-/** 내가 이 글의 소유자인지 — author_id / user_id 중 하나라도 현재 사용자와 같으면 true */
-export function postOwnedByUserId(
-  post: Record<string, unknown> | undefined | null,
-  userId: string
-): boolean {
-  if (!post || !nonEmptyString(userId)) return false;
-  const u = canonicalIdForOwnershipCompare(userId.trim());
-  const a = nonEmptyString(post.author_id);
-  const w = nonEmptyString(post.user_id);
-  const ac = a != null ? canonicalIdForOwnershipCompare(a) : null;
-  const wc = w != null ? canonicalIdForOwnershipCompare(w) : null;
-  return (ac != null && ac === u) || (wc != null && wc === u);
-}
-
-/**
- * 가격 제안·RLS(`posts.user_id = price_offers.seller_id`)와 동일: 계정 소유는 `user_id` 우선.
- * (표시용 `postAuthorUserId`는 author_id 우선이라 여기와 다를 수 있음)
- */
-export function postTradeListingOwnerUserId(
-  post: Record<string, unknown> | undefined | null
-): string | undefined {
-  if (!post) return undefined;
-  return nonEmptyString(post.user_id) ?? nonEmptyString(post.author_id);
-}
+export { postAuthorUserId, postOwnedByUserId, postTradeListingOwnerUserId } from "@/lib/chats/post-author-user-id";
 
 /**
  * Supabase — `profiles` 일괄 `.in("id", …)` 후, 닉이 아직 없는 ID만 `test_users` 조회 (중복·불필요 왕복 감소).
@@ -114,11 +70,7 @@ export async function fetchAuthorPublicProfilesForUserIds(
 
   if (ids.length === 1) {
     const onlyId = ids[0]!;
-    const { data: profile } = await sbAny
-      .from("profiles")
-      .select(MEMBER_IDENTITY_PROFILE_SELECT)
-      .eq("id", onlyId)
-      .maybeSingle();
+    const { data: profile } = await selectMemberIdentityProfileShared(sbAny, onlyId);
     const parsed = profileRowToPublicProfile(profile as Record<string, unknown> | null, lang);
     if (parsed) {
       map.set(onlyId, parsed);
@@ -134,10 +86,7 @@ export async function fetchAuthorPublicProfilesForUserIds(
     return map;
   }
 
-  const { data: profiles } = await sbAny
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", ids);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sbAny, ids);
   (profiles as Record<string, unknown>[] | null | undefined)?.forEach((p) => {
     const id = p.id as string;
     const parsed = profileRowToPublicProfile(p, lang);
@@ -182,11 +131,7 @@ export async function fetchNicknamesForUserIds(
   if (ids.length === 1) {
     const onlyId = ids[0]!;
     if (metrics) metrics.profileSelect += 1;
-    const { data: profile } = await sbAny
-      .from("profiles")
-      .select(MEMBER_IDENTITY_PROFILE_SELECT)
-      .eq("id", onlyId)
-      .maybeSingle();
+    const { data: profile } = await selectMemberIdentityProfileShared(sbAny, onlyId);
     if (profile) {
       applyProfile(onlyId, profile as Record<string, unknown>);
       return map;
@@ -203,10 +148,7 @@ export async function fetchNicknamesForUserIds(
   }
 
   if (metrics) metrics.profileSelect += 1;
-  const { data: profiles } = await sbAny
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", ids);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sbAny, ids);
   (profiles as Record<string, unknown>[] | null | undefined)?.forEach((p) => {
     const id = p.id as string;
     if (id) applyProfile(id, p);
@@ -238,10 +180,7 @@ export async function fetchMemberCompactLabelsForUserIds(
   const map = new Map<string, string>();
   const ids = [...new Set(userIds.filter((x) => typeof x === "string" && x.length > 0))];
   if (ids.length === 0) return map;
-  const { data: profiles } = await sbAny
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", ids);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sbAny, ids);
   for (const p of (profiles as Record<string, unknown>[] | null | undefined) ?? []) {
     const id = typeof p.id === "string" ? p.id.trim() : "";
     if (!id) continue;

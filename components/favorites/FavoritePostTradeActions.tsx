@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import type { ChatRoomSource } from "@/lib/types/chat";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
-import { postAuthorUserId } from "@/lib/chats/resolve-author-nickname";
+import { postAuthorUserId } from "@/lib/chats/post-author-user-id";
 import {
   openCreateTradeChat,
   openExistingTradeChat,

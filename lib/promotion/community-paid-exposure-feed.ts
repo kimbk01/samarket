@@ -7,11 +7,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdFeedPost, AdType } from "@/lib/ads/types";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   memberDisplayLabelFromRow,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
 import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 function excerptFromPostBody(raw: string, max = 180): string {
   const t = raw.replace(/\s+/g, " ").trim();
@@ -121,10 +121,7 @@ export async function fetchActiveCommunityPaidExposureFeedPosts(
   const userIds = [...new Set(rows.map((r) => String(r.user_id)).filter(Boolean))];
   const nicknameById = new Map<string, string>();
   if (userIds.length) {
-    const { data: profs } = await sb
-      .from("profiles")
-      .select(MEMBER_IDENTITY_PROFILE_SELECT)
-      .in("id", userIds);
+    const { data: profs } = await selectMemberIdentityProfilesShared(sb, userIds);
     for (const p of (profs ?? []) as MemberIdentityProfileFields[]) {
       const id = String(p.id ?? "");
       if (!id) continue;
