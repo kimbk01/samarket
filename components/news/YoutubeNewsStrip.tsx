@@ -45,7 +45,8 @@ export function YoutubeNewsStrip({ topicSlug }: { topicSlug: string }) {
     };
   }, [lang, isNewsTopic]);
 
-  if (!isNewsTopic || !data || !data.enabled || data.items.length === 0 || !topicSlug || data.newsTopicSlug !== topicSlug) return null;
+  /* 보이는 주제 = 상수 하나(「뉴스」) — 저장값 newsTopicSlug 는 보지 않는다 (어드민에 고칠 칸이 없으므로) */
+  if (!isNewsTopic || !data || !data.enabled || data.items.length === 0) return null;
   const updated = data.fetchedAt
     ? new Intl.DateTimeFormat(lang === "ko" ? "ko-KR" : "en-PH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Manila" }).format(new Date(data.fetchedAt))
     : null;

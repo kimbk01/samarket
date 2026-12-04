@@ -2,7 +2,7 @@
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
@@ -67,6 +67,10 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
   moim: "moim",
 };
 
+/** 서버−기기 시각 차이 — 문서(앱 실행)당 첫 홈에서 한 번 잰다 (홈 v2 꾸미기 기간 판정용) */
+let homeServerClockOffset: number | null = null;
+const noClockSubscribe = () => () => undefined;
+
 export function HomeScreen({
   initialLayout,
   initialLayoutMeta = null,
@@ -106,13 +110,25 @@ export function HomeScreen({
    * 홈 v2 꾸미기 기간 판정 시각 = 서버 시각 (설계 §2-1). 서버 HTML 과 같은 값으로 그리고(hydration 일치),
    * 당겨서 새로고침 때는 「처음 잰 서버−기기 차이」를 더해 서버 시각으로 맞춘다 — 기기 시계가 틀려도 같은 묶음.
    */
-  const serverClockOffset = useRef<number | null>(null);
-  const [v2Now, setV2Now] = useState(() => initialServerNow ?? 0);
+  const [v2Now, setV2Now] = useState(() =>
+    homeServerClockOffset != null ? Date.now() + homeServerClockOffset : (initialServerNow ?? 0)
+  );
+  /** 서버 HTML 을 이어받는(hydration) 첫 그림인지 — 그때의 서버 시각만 방금 잰 값이다(경로 캐시로 받은 값은 최대 5분 묵음) */
+  const hydratingRender = useSyncExternalStore(noClockSubscribe, () => false, () => true);
+  const fromServerHtml = useRef(hydratingRender);
   useEffect(() => {
-    if (initialServerNow != null && serverClockOffset.current == null) serverClockOffset.current = initialServerNow - Date.now();
+    // 문서당 한 번, 서버 HTML 을 이어받은 홈에서만 잰다 — 다른 화면에서 시작해 넘어온 홈은 재지 않는다(묵은 시각 고정 방지)
+    if (fromServerHtml.current && initialServerNow != null && homeServerClockOffset == null) homeServerClockOffset = initialServerNow - Date.now();
+  }, [initialServerNow]);
+  /** 시각 차이를 못 잰 홈(다른 화면에서 시작) — 붙을 때 받은 서버 시각에서 흐른 시간만큼 이어 간다 */
+  const mountClock = useRef<{ server: number; device: number } | null>(null);
+  useEffect(() => {
+    if (initialServerNow != null && mountClock.current == null) mountClock.current = { server: initialServerNow, device: Date.now() };
   }, [initialServerNow]);
   useEffect(() => {
-    if (refreshSeq > 0 && serverClockOffset.current != null) setV2Now(Date.now() + serverClockOffset.current);
+    if (refreshSeq <= 0) return;
+    if (homeServerClockOffset != null) setV2Now(Date.now() + homeServerClockOffset);
+    else if (mountClock.current) setV2Now(mountClock.current.server + (Date.now() - mountClock.current.device));
   }, [refreshSeq]);
   /** 「내 진행 중」 받은 줄 종류 — null = 아직 받기 전(그동안은 지난번 기억으로 자리, 감사 H5) */
   const [myKinds, setMyKinds] = useState<HomeMyActivityKind[] | null>(null);

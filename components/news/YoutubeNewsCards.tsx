@@ -10,18 +10,36 @@ import {
 } from "@/lib/news/youtube-news-contract";
 
 /** 「3시간 전」 — 화면 언어 키로만 */
-/** 문서당 한 번 잰 기기 시각 — 서버 HTML·hydration 때는 null(「~전」 안 그림), 그 뒤 같은 값 */
+/**
+ * 「~전」 기준 기기 시각 — 서버 HTML·hydration 때는 null(「~전」 안 그림).
+ * 영상 칸이 붙을 때마다 다시 잰다(앱 문서가 며칠 살아 있어도 오늘 기준 — 재감사 2차 지적).
+ */
 let pageClock: number | null = null;
-const noSubscribe = () => () => undefined;
+/** 이보다 묵은 기준 시각은 새로 잰다(화면 이동으로 다시 붙을 때 첫 그림부터 오늘 기준) */
+const PAGE_CLOCK_STALE_MS = 60_000;
+function subscribePageClock(onChange: () => void): () => void {
+  const remeasure = () => {
+    pageClock = Date.now();
+    onChange();
+  };
+  remeasure();
+  // 앱을 백그라운드에 오래 두었다가 돌아오면(홈이 붙은 채) 다시 잰다
+  const onVisible = () => {
+    if (document.visibilityState === "visible") remeasure();
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  return () => document.removeEventListener("visibilitychange", onVisible);
+}
 function readPageClock(): number {
-  pageClock ??= Date.now();
+  const now = Date.now();
+  if (pageClock == null || now - pageClock > PAGE_CLOCK_STALE_MS) pageClock = now;
   return pageClock;
 }
 
 /** 「N분 전」 — hydration 이 끝난 뒤에만 값이 나온다(서버·기기 시각 차이로 hydration 이 어긋나지 않게) */
 export function useYoutubeAgo(): (iso: string) => string {
   const { t } = useI18n();
-  const now = useSyncExternalStore(noSubscribe, readPageClock, () => null);
+  const now = useSyncExternalStore(subscribePageClock, readPageClock, () => null);
   return (iso) => {
     if (now == null) return "";
     const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000));

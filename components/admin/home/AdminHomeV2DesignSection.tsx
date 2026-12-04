@@ -187,7 +187,7 @@ function ImageSlot({
         style={{ width: size, height: size, backgroundImage: url ? `url("${url}")` : undefined }}
         aria-hidden
       />
-      <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+      <input ref={ref} type="file" accept={kind === "person" ? "image/png,image/webp" : "image/png,image/jpeg,image/webp"} className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
       <AdminActionButton size="sm" disabled={busy} onClick={() => ref.current?.click()}>
         {busy ? tr("admin_home_v2_uploading") : tr("admin_home_v2_upload")}
       </AdminActionButton>
@@ -235,9 +235,19 @@ function V2Preview({ look, presetId, language }: { look: HomeV2Look; presetId: H
  * 어드민 「홈 디자인」 — v1(지금 홈)·v2(새 상단) 선택 + v2 상단 꾸미기 (설계 §2-2 · 시안 v12 2번 칸).
  * 값은 부모 `draft`(home_layout) 안 `design`·`v2Hero` 이고, 저장은 부모의 기존 저장 단추(`PUT /api/admin/home-layout`).
  */
-export function AdminHomeV2DesignSection({ draft, setDraft }: { draft: HomeLayoutConfig; setDraft: SetDraft }) {
+export function AdminHomeV2DesignSection({
+  draft,
+  setDraft,
+  editing,
+  setEditing,
+}: {
+  draft: HomeLayoutConfig;
+  setDraft: SetDraft;
+  /** 보고 있는 묶음 탭 — 부모가 들고 있어 취소·다시 불러오기·저장 뒤에도 같은 탭 */
+  editing: HomeV2PresetId;
+  setEditing: (id: HomeV2PresetId) => void;
+}) {
   const { t: tr, language } = useI18n();
-  const [editing, setEditing] = useState<HomeV2PresetId>("base");
   const hero = draft.v2Hero;
   const look = hero.presets[editing];
   const [openedAt] = useState(() => Date.now());

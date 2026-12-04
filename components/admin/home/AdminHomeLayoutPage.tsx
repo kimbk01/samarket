@@ -55,6 +55,7 @@ import type {
 } from "@/app/api/admin/home-layout/stores-preview/route";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
 import { AdminHomeV2DesignSection, HOME_V2_SAVE_ERROR_KEY } from "@/components/admin/home/AdminHomeV2DesignSection";
+import type { HomeV2PresetId } from "@/lib/home/home-v2-hero-contract";
 
 type LoadResponse = {
   ok: boolean;
@@ -1076,6 +1077,7 @@ export function AdminHomeLayoutPage() {
   const [tab, setTab] = useState<TabKey>("sections");
   /** 취소·다시 불러오기 때 「홈 디자인」 칸의 입력 중 값(기간 등)을 비운다 */
   const [designResetSeq, setDesignResetSeq] = useState(0);
+  const [v2Editing, setV2Editing] = useState<HomeV2PresetId>("base");
   const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
   const setDraft = useCallback<SetDraft>((fn) => {
@@ -1203,7 +1205,13 @@ export function AdminHomeLayoutPage() {
 
       {!adminAction.allowed && adminAction.reason ? <p className="sam-text-body-secondary text-sam-muted">{adminAction.reason}</p> : null}
 
-      <AdminHomeV2DesignSection key={`${revision ?? "default"}:${designResetSeq}`} draft={draft} setDraft={setDraft} />
+      <AdminHomeV2DesignSection
+        key={`${revision ?? "default"}:${designResetSeq}`}
+        draft={draft}
+        setDraft={setDraft}
+        editing={v2Editing}
+        setEditing={setV2Editing}
+      />
 
       <AdminTabs
         tabs={TABS.map((x) => ({

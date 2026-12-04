@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -64,6 +64,23 @@ export function HomeV2Screen({
   const { t, language } = useI18n();
   const router = useRouter();
   const isMember = !!memberProfile;
+  /** 머리줄이 붙었는지 — 맨 위 1px 표시가 화면 밖으로 나가면 붙은 것(그때만 머리줄에 색) */
+  const stuckProbe = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = stuckProbe.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        // 숨겨진 채 유지(크기 0)일 때는 판정하지 않음 · 표시가 위로 나갔을 때만 붙음(아래로 밀려난 것은 붙음 아님)
+        if (!e || e.boundingClientRect.width === 0) return;
+        setStuck(!e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+      },
+      { threshold: 0 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const { look, presetId } = useMemo(() => resolveHomeV2Look(layout.v2Hero, now), [layout.v2Hero, now]);
   /** 첫 화면 뼈대가 같은 묶음으로 그리도록 기억 (서버 시각으로 정한 값) */
   useEffect(() => {
@@ -130,11 +147,17 @@ export function HomeV2Screen({
       data-hl={look.marketHighlight ? "on" : "off"}
     >
       {pullHost}
-      <div className="relative">
+      {/* 머리줄 1단 고정 (Owner 「상단 1단 해더 부분은 고정 스티키 기능을 유지」 2026-12-05) — 히어로(overflow 숨김) 밖에서
+          본문 스크롤 맨 위에 붙인다(v1 `.home-r3-hdr` 와 같은 방식). 히어로는 같은 높이만큼 위로 당겨 머리줄 뒤에 깐다. */}
+      <div ref={stuckProbe} className="hv2-stuck-probe" aria-hidden />
+      <div className="hv2-sticky" data-stuck={stuck ? "1" : undefined}>
+        {header}
+      </div>
+      <div className="relative hv2-under-hdr">
         <HomeV2Hero
           look={look}
           presetId={presetId}
-          header={header}
+          header={<div className="hv2-hdr-space" aria-hidden />}
           canOpen={isMember}
           badges={badges}
           onOpen={openSlot}
