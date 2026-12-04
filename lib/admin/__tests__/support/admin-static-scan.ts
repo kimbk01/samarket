@@ -227,7 +227,7 @@ export function scanFileStrings(rel: string, accept: (value: string) => boolean,
     ts.forEachChild(n, collect);
   };
   collect(sf);
-  // import 한 문자열 const (`import { BASE } from "@/…"`) — 그 파일의 export 값으로 푼다
+  // 다른 파일에서 import 한 문자열 const(예: BASE) — 그 파일의 export 값으로 푼다
   const imported = new Map<string, string>();
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
