@@ -255,8 +255,17 @@ describe("4단계 옛 주소 이동 규칙 (즐겨찾기 유지)", () => {
     expect(missing).toEqual([]);
   });
 
-  it("이동 규칙마다 옛 주소 화면이 그 도착 주소로 redirect 한다", () => {
+  it("이동 규칙마다 옛 주소 화면(또는 next.config 이동 표)이 그 도착 주소로 redirect 한다", () => {
+    // 어드민 감사 9단계 L6: 쿼리를 조립하지 않는 옛 주소는 next.config 이동 표(config/admin-legacy-redirects.json)가 넘긴다
+    const legacy = JSON.parse(readFileSync(join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+      source: string;
+      destination: string;
+    }>;
     for (const r of ADMIN_MENU_LEGACY_REDIRECTS) {
+      if (!r.page) {
+        expect({ from: r.from, to: legacy.find((x) => x.source === r.from)?.destination }).toEqual({ from: r.from, to: r.to });
+        continue;
+      }
       const file = join(ROOT, r.page);
       expect({ from: r.from, exists: existsSync(file) }).toEqual({ from: r.from, exists: true });
       const src = readFileSync(file, "utf8");

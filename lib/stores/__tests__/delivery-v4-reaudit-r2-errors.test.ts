@@ -103,7 +103,7 @@ describe("대상 라우트 소스 — 원문(message·detail) 응답 패턴 없�
     "app/api/admin/store-fee-policies/[id]/route.ts",
     "app/api/admin/store-fee-policies/overview/route.ts",
     "app/api/admin/store-point-charges/route.ts",
-    "app/api/admin/store-point-ledger/route.ts",
+    // 어드민 감사 9단계 L3: app/api/admin/store-point-ledger 삭제
     "app/api/admin/store-point-policies/route.ts",
     "app/api/admin/store-points/route.ts",
     "app/api/admin/store-points/summary/route.ts",

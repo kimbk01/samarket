@@ -23,6 +23,7 @@ import {
   type AppLegalStatus,
 } from "@/lib/legal/app-legal-documents";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export async function GET() {
     if (isMissingAppLegalDocumentsTableError(error.message ?? "")) {
       return NextResponse.json({ ok: true, documents: [], table_missing: true });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/app-legal-documents GET]", error);
   }
 
   const documents = await withLegalConsentRequirement(
@@ -145,7 +146,7 @@ export async function POST(req: NextRequest) {
         { status: 503 },
       );
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-legal-documents POST]", error);
   }
 
   const { clearRequiredConsentVersionsCache } = await import(

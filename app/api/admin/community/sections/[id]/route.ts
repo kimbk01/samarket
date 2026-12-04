@@ -8,6 +8,7 @@ import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cac
 import { getPhilifeNeighborhoodSectionResolvedServer } from "@/lib/community-feed/philife-neighborhood-section";
 import { SECTION_USED_BY_FEED_ERROR, sectionChangeBlockedByFeed } from "@/lib/community-feed/section-feed-dependency";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,7 +94,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       if (error.code === "23505") {
         return NextResponse.json({ ok: false, error: "slug_duplicate" }, { status: 409 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/sections/[id] PATCH]", error);
     }
     if (!data) {
       if (expectedUpdatedAt && before) return staleResponse();
@@ -118,7 +119,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const app_cache = clearInfoShareAppCaches();
     return NextResponse.json({ ok: true, section: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/sections/[id] PATCH]");
   }
 }
 
@@ -180,14 +181,14 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
         .eq("id", sid)
         .eq("updated_at", expectedUpdatedAt)
         .select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/sections/[id] DELETE]", error);
       if (!Array.isArray(deleted) || deleted.length === 0) {
         if (beforeDel) return staleResponse();
         return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       }
     } else {
       const { data: deleted, error } = await sb.from("community_sections").delete().eq("id", sid).select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/sections/[id] DELETE]", error);
       if (!Array.isArray(deleted) || deleted.length === 0) {
         return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       }
@@ -204,6 +205,6 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const app_cache = clearInfoShareAppCaches();
     return NextResponse.json({ ok: true, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/sections/[id] DELETE]");
   }
 }

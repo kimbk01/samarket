@@ -6,6 +6,7 @@ import {
 } from "@/lib/ads/feed-ad-ops-presentation";
 import { syncFeedAdRequestEndedWithCampaign } from "@/lib/ads/sync-feed-ad-request-ended";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
     if (error.message?.includes("feed_ad_requests")) {
       return NextResponse.json({ ok: true, requests: [], tableMissing: true, statusCounts: {} });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/feed-ad-requests GET]", error);
   }
 
   const rows = (data ?? []) as Record<string, unknown>[];

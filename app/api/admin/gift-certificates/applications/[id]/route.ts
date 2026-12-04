@@ -7,6 +7,7 @@ import {
 } from "@/lib/gift-certificate/admin-gift-ops-profile";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { recordGiftAdminEvent } from "@/lib/gift-certificate/record-gift-admin-event";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET(
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/applications/[id] GET]", error);
   }
   if (!data) {
     return NextResponse.json({ ok: false, error: "application_not_found" }, { status: 404 });
@@ -127,7 +128,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/applications/[id] PATCH]", error);
   }
   if (!data) {
     const { data: exists } = await gate.sb

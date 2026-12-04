@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { fetchAuthUserPurgeBlockers } from "@/lib/admin/admin-user-deletion";
 import { loadActiveAdminMembership } from "@/lib/admin/admin-membership";
 import { isSuperAdminRole } from "@/lib/admin/admin-user-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function GET(
     .eq("id", userId)
     .maybeSingle();
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/users/[id]/purge-preview GET]", error);
   }
   if (!profile) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });

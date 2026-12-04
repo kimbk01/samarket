@@ -153,7 +153,11 @@ const legacyWritePaths = [
   "app/api/admin/notification-sound-ssot/route.ts",
   "lib/notifications/notification-sound-legacy-mirror.ts",
 ];
-for (const p of ["app/api/admin/notification-settings/route.ts", "app/api/admin/messenger-call-sounds/route.ts"]) {
+// 옛 소리 설정 route(app/api/admin/notification-settings)는 부르는 곳이 없어 삭제 (어드민 감사 9단계 NS1 · 2026-12-04)
+if (fs.existsSync(path.join(ROOT, "app/api/admin/notification-settings/route.ts"))) {
+  fail("app/api/admin/notification-settings/route.ts must stay deleted (legacy sound PATCH bypassed SSOT)");
+}
+for (const p of ["app/api/admin/messenger-call-sounds/route.ts"]) {
   const src = read(p);
   if (src.includes("notification_sound_mappings")) {
     fail(`${p} must not write SSOT mappings directly`);

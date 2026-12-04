@@ -6,9 +6,6 @@ import { DIBAY_SERVICE_BRAND_KO as BK } from "../brand-display-ko";
 export const adsImpl1107DeliveryMessages = {
   ko: {
     /* D-10 — 도메인 상위노출 시트 내부 메모 칸 */
-    admin_ads_w3_internal_memo_label: "내부 메모 (운영자만 봄 · 선택)",
-    admin_ads_w3_internal_memo_placeholder: "운영자끼리 남길 내용",
-    admin_ads_w3_internal_memo_hint: "회원·매장에 보이지 않습니다. 작업 기록에만 남습니다.",
     /* D-11 — 상위노출 중인 글 숨김·삭제 귀책 선택 */
     admin_ads_w3_promotion_fault_legend: "상위노출 중입니다 · 귀책 선택 (필수)",
     admin_ads_w3_promotion_fault_note:
@@ -28,17 +25,9 @@ export const adsImpl1107DeliveryMessages = {
     gift_u2_err_apple_restricted:
       "보유 포인트 {total}P 중 이 결제에 사용할 수 있는 포인트는 {usable}P입니다. Apple 결제로 충전한 포인트는 광고·상위노출에만 사용할 수 있습니다.",
     /* D-18 — 한국어 문구 영어 잔여 (admin-delivery-ads.ts:239-241) */
-    admin_delivery_ads_related_support_title: "관련 문의",
-    admin_delivery_ads_related_support_note:
-      "고객지원 문의입니다. 광고 승인·일시중지는 아래 운영 대화가 아니라 「광고 운영 조치」에서 처리합니다.",
     /* D-03 — 강제 종료 버튼 제거에 맞춘 안내 */
-    admin_delivery_ads_schedule_no_silent_extend:
-      "종료일을 늘리려면 「일정 저장」이 아니라 아래 기간 연장(유료/무료)을 사용하세요. 숨김 CTA는 없습니다 — 일시중지·종료만 지원합니다.",
   },
   en: {
-    admin_ads_w3_internal_memo_label: "Internal memo (operators only · optional)",
-    admin_ads_w3_internal_memo_placeholder: "Note for other operators",
-    admin_ads_w3_internal_memo_hint: "Not shown to the member or store. Kept in the activity log only.",
     admin_ads_w3_promotion_fault_legend: "Boost running · choose responsibility (required)",
     admin_ads_w3_promotion_fault_note:
       "This post has a running boost. Hiding or deleting it also ends the boost. If either fails, neither changes.",
@@ -55,10 +44,5 @@ export const adsImpl1107DeliveryMessages = {
     gift_u2_detail_apple_only_note: "{apple}P charged through Apple can only be used for ads and top exposure.",
     gift_u2_err_apple_restricted:
       "You have {total}P, of which {usable}P can be used for this payment. Point charged through Apple can only be used for ads and top exposure.",
-    admin_delivery_ads_related_support_title: "Related Support cases",
-    admin_delivery_ads_related_support_note:
-      "Customer support cases. Approve/pause ads in Ad operations — not this Support inbox.",
-    admin_delivery_ads_schedule_no_silent_extend:
-      "To lengthen end date, use Period extension (PAID/compensation) below — not Save schedule. No hide CTA — pause and end only.",
   },
 } as const;

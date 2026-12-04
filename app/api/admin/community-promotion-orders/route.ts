@@ -8,6 +8,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error, count } = await q;
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/community-promotion-orders GET]", error);
   }
   const rows = (data ?? []) as Array<Record<string, unknown>>;
   const orderIds = rows.map((r) => String(r.id ?? "")).filter(Boolean);

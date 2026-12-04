@@ -14,6 +14,7 @@ import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { recordGiftAdminEvent } from "@/lib/gift-certificate/record-gift-admin-event";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -344,7 +345,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/products POST]", error);
   }
 
   if (applicationId) {

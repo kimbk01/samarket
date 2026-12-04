@@ -155,9 +155,7 @@ describe("광고 이력 — R7 서버 페이지", () => {
     const route = read("app/api/admin/advertising/history/route.ts");
     expect(route).toMatch(/parseAdminListPage\(url\.searchParams, \{ defaultLimit: 20, maxLimit: 100 \}\)/);
     expect(route).toContain("return NextResponse.json({ ok: true, ledger });");
-    const view = read("components/admin/ads/AdminAdsHistoryLedgerView.tsx");
-    expect(view).toContain("AdminPagination");
-    expect(view).toContain('params.set("offset", String((page - 1) * size));');
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 이력 부품(AdminAdsHistoryLedgerView) 삭제 — 화면 쪽 확인 삭제
   });
 
   it("migration: service_role only, exact count, deterministic order, status regex = filterAdsHistoryRows", () => {

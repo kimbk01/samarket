@@ -13,6 +13,7 @@ import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { loadGiftRailPayoutSummary } from "@/lib/gift-certificate/gift-rail-payout";
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -262,7 +263,7 @@ export async function GET(req: NextRequest) {
       .order("store_name", { ascending: true })
       .order("id", { ascending: true })
       .range(pageReq.from, pageReq.to);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/stores GET]", error);
     return respondIssuance(sb, (data ?? []) as Record<string, unknown>[], count ?? 0, pageReq);
   }
 
@@ -272,7 +273,7 @@ export async function GET(req: NextRequest) {
       .select("id, store_name, owner_user_id")
       .eq("id", storeId)
       .maybeSingle();
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/stores GET]", error);
     if (!store) return NextResponse.json({ ok: false, error: "store_not_found" }, { status: 404 });
 
     const money = await storeMoneySnapshot(sb, storeId);

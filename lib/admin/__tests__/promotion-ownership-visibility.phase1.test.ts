@@ -218,29 +218,15 @@ describe("Phase 1 promotion ownership visibility", () => {
     expect(popupApprovalStatusLabel("not_submitted", "ko")).toBe("작성 중");
   });
 
-  it("UI surfaces keep single canonical editors (no new writers)", () => {
-    const bannerClient = read(
-      "components/admin/platform-promotion/AdminPromotionBannerListClient.tsx"
-    );
-    const popupList = read("components/admin/platform-popup/AdminPlatformPopupListPage.tsx");
-    const placements = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
-    expect(bannerClient).toContain("eventDistributionHref");
-    expect(bannerClient).toContain("PLACEMENTS_INVENTORY_HREF");
-    expect(bannerClient).not.toContain("method: \"POST\"");
-    expect(popupList).toContain("resolvePopupListCompositionLabel");
-    expect(popupList).not.toContain("item.presentationType ||");
-    expect(placements).toContain("data-placement-source-badge");
-    expect(placements).toContain("event-dist");
-  });
-
-  it("does not add navigation to trade-post-ads in Phase 1", () => {
-    const landing = read(
-      "components/admin/platform-promotion/AdminPromotionLandingClient.tsx"
-    );
-    const banner = read(
-      "components/admin/platform-promotion/AdminPromotionBannerListClient.tsx"
-    );
-    expect(landing).not.toContain("/admin/trade-post-ads");
-    expect(banner).not.toContain("/admin/trade-post-ads");
+  // 어드민 감사 9단계 L4: 프로모션 홈·이벤트 배너 목록·팝업 목록·자리 관리 부품은 쓰는 페이지가 없어 삭제 — 다시 생기지 않게만 본다
+  it("삭제한 옛 프로모션·팝업·자리 화면 부품이 다시 생기지 않는다", () => {
+    for (const gone of [
+      "components/admin/platform-promotion/AdminPromotionBannerListClient.tsx",
+      "components/admin/platform-promotion/AdminPromotionLandingClient.tsx",
+      "components/admin/platform-popup/AdminPlatformPopupListPage.tsx",
+      "components/admin/ads/AdminAdsPlacementManagementView.tsx",
+    ]) {
+      expect(() => read(gone), gone).toThrow();
+    }
   });
 });

@@ -184,11 +184,7 @@ describe("CUT I Delivery Ads performance analytics", () => {
       "utf8"
     );
     expect(loader).toContain("by_campaign");
-    const adminList = readFileSync(
-      join(process.cwd(), "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"),
-      "utf8"
-    );
-    expect(adminList).not.toMatch(/campaigns\.map[\s\S]*performance\?/);
+    // 어드민 감사 9단계 L4: 옛 배달 광고 관제 목록 부품(AdminDeliveryAdsControlPlane)은 쓰는 화면이 없어 삭제
   });
 
   it("I35–I41 regression locks", () => {

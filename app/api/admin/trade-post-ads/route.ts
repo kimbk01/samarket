@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(): Promise<NextResponse> {
       error.message.includes("relationship") ||
       error.message.includes("foreign key");
     if (!relationMissing) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/trade-post-ads GET]", error);
     }
     const fallback = await sb
       .from("trade_post_ads")
@@ -44,7 +45,7 @@ export async function GET(): Promise<NextResponse> {
       .order("created_at", { ascending: false })
       .limit(300);
     if (fallback.error) {
-      return NextResponse.json({ ok: false, error: fallback.error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/trade-post-ads GET]", fallback.error);
     }
     return NextResponse.json({ ok: true, rows: fallback.data ?? [] });
   }

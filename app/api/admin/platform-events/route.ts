@@ -38,6 +38,7 @@ import {
 } from "@/lib/admin/list-query/admin-domain-scope";
 import { loadPlatformEventIdsForDomainScope } from "@/lib/platform-events/admin-event-domain-scope";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 /**
  * 목록 상태 거름 (플랫폼 감사 v3 §3-1) — 저장 상태(draft|published|unpublished) + 기간 + 보관(archived_at) 으로 판정.
@@ -134,7 +135,7 @@ export async function GET(req: NextRequest) {
   });
   const { data, error } = result;
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/platform-events GET]", error);
   }
   const events = ((data ?? []) as PlatformEventDbRow[]).map(mapPlatformEventDbRow);
   let channelByEventId: Record<string, string> = {};
@@ -270,7 +271,7 @@ export async function POST(req: NextRequest) {
     (payload, select) => sb.from("platform_events").insert(payload).select(select).single()
   );
   if (error || !data) {
-    return NextResponse.json({ ok: false, error: error?.message ?? "insert_failed" }, { status: 500 });
+    return internalErrorResponse("insert_failed", "[/api/admin/platform-events POST]", error);
   }
   const created = mapPlatformEventDbRow(data as PlatformEventDbRow);
   await appendAdminRouteAudit(sb, req, {

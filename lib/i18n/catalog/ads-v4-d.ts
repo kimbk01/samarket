@@ -44,9 +44,6 @@ export const adsV4DMessages = {
     ads_v4_d_main_first: "{ratio} 그림을 먼저 올려 주세요",
     ads_v4_d_ptr_required_missing: "태블릿 띠(8:1)와 로고를 올려 주세요",
     ads_v4_d_ptr_required_live: "노출 중에는 태블릿 띠와 로고를 지울 수 없어요. 바꾸기만 할 수 있어요",
-    ads_v4_d_ptr_role_phone: "휴대폰 (폭 {px}px 미만) — 선택, 없으면 태블릿 띠를 글씨 자리부터 잘라 씀",
-    ads_v4_d_ptr_role_tablet: "태블릿 (폭 {px}px 이상) — 필수",
-    ads_v4_d_ptr_role_logo: "광고주 로고 — 필수, 띠 오른쪽 「광고」 표시 옆 원형",
   },
   en: {
     ads_v4_d_main_required: "Image (1 required)",
@@ -88,8 +85,5 @@ export const adsV4DMessages = {
     ads_v4_d_main_first: "Upload the {ratio} image first",
     ads_v4_d_ptr_required_missing: "Upload the tablet strip (8:1) and the logo",
     ads_v4_d_ptr_required_live: "While live, the tablet strip and logo can't be removed. You can only replace them",
-    ads_v4_d_ptr_role_phone: "Phones (< {px}px) — optional, crops the tablet strip from the text area if empty",
-    ads_v4_d_ptr_role_tablet: "Tablets (≥ {px}px) — required",
-    ads_v4_d_ptr_role_logo: "Advertiser logo — required, round, next to the “Ad” label on the right",
   },
 } as const;

@@ -59,8 +59,7 @@ describe("ARO-OPS-UX-002 repair — DEF-006/007 Support deep links", () => {
     const href = read("lib/support/support-reference-admin-href.ts");
     expect(href).toContain("requestId=");
     expect(href).toContain("membershipId=");
-    const cash = read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx");
-    expect(cash).toContain('searchParams.get("requestId")');
+    // 어드민 감사 9단계 L4: 안 쓰던 캐시 충전 대기열 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 그 확인 삭제
     const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
     expect(partner).toContain('searchParams.get("membershipId")');
   });

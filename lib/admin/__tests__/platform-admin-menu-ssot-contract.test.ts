@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   adminMenu,
@@ -39,7 +39,15 @@ function pageExistsForMenuPath(menuPath: string): boolean {
   if (base === "/admin") {
     return existsSync(path.join(ROOT, "app/admin/page.tsx"));
   }
-  return existsSync(path.join(ROOT, "app", ...base.slice(1).split("/"), "page.tsx"));
+  if (existsSync(path.join(ROOT, "app", ...base.slice(1).split("/"), "page.tsx"))) return true;
+  // 어드민 감사 9단계 L6: 이동만 하던 화면은 next.config 이동 표(config/admin-legacy-redirects.json) — 도착 화면이 있어야 한다
+  const rows = JSON.parse(readFileSync(path.join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+    source: string;
+    destination: string;
+  }>;
+  const hit = rows.find((r) => r.source === base);
+  if (!hit || hit.destination.split("?")[0] === base) return false;
+  return pageExistsForMenuPath(hit.destination);
 }
 
 describe("platform admin menu SSOT contract (CUT J)", () => {

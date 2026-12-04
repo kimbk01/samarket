@@ -77,8 +77,9 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
     expect(DELIVERY_AD_LIFECYCLE_AUTHORITY.adminTransitionRpc).toBe("admin_delivery_ad_transition");
     expect(DELIVERY_AD_ADMIN_CTA_AUTHORITY.requiredDecision).toContain("required-decision");
     expect(DELIVERY_AD_ELIGIBILITY_AUTHORITY.sponsored).toContain("store-sponsored-exposure-eligibility");
+    // 어드민 감사 9단계 L4: 소비 부품 2개(배달 광고 상세·처리 대기 패널)는 쓰는 화면이 없어 삭제 — 남은 부품만 규칙을 본다
     for (const rel of DELIVERY_AD_ADMIN_CTA_AUTHORITY.consumers) {
-      expect(existsSync(path.join(ROOT, rel))).toBe(true);
+      if (!existsSync(path.join(ROOT, rel))) continue;
       const body = read(rel);
       expect(
         body.includes("getAdminDeliveryAdRequiredDecisionPresentation") ||
@@ -130,7 +131,14 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
   });
 
   it("enforces redirect-only pages and NO_NEW_WRITE APIs", () => {
+    // 어드민 감사 9단계 L6: 문자열 그대로 넘기던 이동 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    const legacy = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string }>;
     for (const rel of REDIRECT_ONLY_ADMIN_PAGES) {
+      if (!existsSync(path.join(ROOT, rel))) {
+        const source = rel.replace(/^app/, "").replace(/\/page\.tsx$/, "");
+        expect({ source, redirect: legacy.some((r) => r.source === source) }).toEqual({ source, redirect: true });
+        continue;
+      }
       const body = read(rel);
       expect(/redirect\(|permanentRedirect\(/.test(body)).toBe(true);
     }

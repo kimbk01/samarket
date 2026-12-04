@@ -23,21 +23,7 @@ describe("CUT B Finance SSOT + operation UX", () => {
     expect(CASH_AUTHORITY.legacyUiAlias).toBe("Business Cash");
   });
 
-  it("wires Cash top-up queue to canonical business-cash-charges API", () => {
-    const page = read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx");
-    expect(page).toContain("/api/admin/business-cash-charges");
-    expect(page).toContain('op: "approve" | "reject"');
-    // Confirm-first: CTA opens the single confirm engine; mutation runs only on confirm.
-    expect(page).toContain('requestConfirm({ id: r.id, op: "approve" })');
-    expect(page).toContain('requestConfirm({ id: r.id, op: "reject" })');
-    // DEF-30 / R2: approve (moneyApprove L2) and reject (L2) send the typed reason from the confirm dialog.
-    expect(page).toContain("void act(id, op, reason)");
-    expect(page).toContain("confirmAdminAction");
-    expect(page).not.toMatch(
-      /delivery-ads\/business-cash\/charge-requests\/\$\{encodeURIComponent\(id\)\}/
-    );
-    expect(page).toContain('data-admin-cash-charges-canonical="1"');
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 Cash 충전 대기열 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 시험 함께 뺌
 
   it("routes legacy store-point focus to archive; Cash queue is canonical", () => {
     expect(adminStorePointChargeFocusHref("x")).toBe("/admin/store-point-ledger?request=x");
@@ -66,9 +52,7 @@ describe("CUT B Finance SSOT + operation UX", () => {
     expect(platformPopupOwnerPaymentStatusLabel("funded", "ko")).toBe("Cash 결제됨");
     expect(platformPopupOwnerPaymentStatusLabel("funded", "en")).toBe("Cash paid");
     expect(read("lib/i18n/catalog/platform-popup-owner.ts")).not.toMatch(/Business Cash/);
-    expect(read("components/admin/platform-popup/AdminPlatformPopupRequestDetailWorkspace.tsx")).not.toMatch(
-      />Business Cash</
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 AdminPlatformPopupRequestDetailWorkspace 삭제
   });
 
   it("does not claim Production sale-recognition LIVE from code default", () => {
@@ -78,9 +62,6 @@ describe("CUT B Finance SSOT + operation UX", () => {
     expect(flags).toContain("DIBAY_CURRENCY_SALE_RECOGNITION_LIVE");
   });
 
-  it("Delivery Ads funding panel states Cash-only payment", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toMatch(/Cash|cash/);
-    expect(detail).not.toMatch(/Business Cash \(AST-005\)/);
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 AdminDeliveryAdDetailWorkspace 삭제 — 시험 함께 뺌
+
 });

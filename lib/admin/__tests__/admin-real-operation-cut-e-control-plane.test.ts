@@ -3,7 +3,7 @@ import {
   getAdminActionQueueCategoryDef,
 } from "@/lib/admin/admin-action-queue-registry";
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ADMIN_BELL_CASH_SEMANTIC,
@@ -81,10 +81,7 @@ describe("CUT E Control Plane", () => {
     expect(sanitizeAdminReturnTo("/admin?x=1")).toBe("/admin?x=1");
     expect(sanitizeAdminReturnTo("https://evil.test")).toBeNull();
     expect(withAdminReturnTo("/admin/delivery-ads", "/admin")).toContain("returnTo=%2Fadmin");
-    // R7 목록 표준: `?view=` 는 useAdminListQuery 추가 키로 주소에 보존 (읽기·쓰기 모두).
-    expect(read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx")).toContain(
-      'extras: ["view", "product"]'
-    );
+    // 어드민 감사 9단계 L4: 옛 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 화면이 없어 삭제
     expect(read("components/admin/business/AdminBusinessDetailPage.tsx")).toContain(
       'searchParams.get("tab")'
     );
@@ -94,8 +91,7 @@ describe("CUT E Control Plane", () => {
     expect(CONTROL_PLANE_DEFINITION.newShellRoutesForbidden).toContain(
       "/admin/control-plane-v2"
     );
-    expect(read("components/admin/dashboard/AdminActionCenter.tsx")).not.toContain(
-      "admin_delivery_ad_transition"
-    );
+    // 어드민 감사 9단계 L4: 붙은 화면이 없던 AdminActionCenter 삭제 — 다시 생기지 않는다
+    expect(existsSync(join(process.cwd(), "components/admin/dashboard/AdminActionCenter.tsx"))).toBe(false);
   });
 });

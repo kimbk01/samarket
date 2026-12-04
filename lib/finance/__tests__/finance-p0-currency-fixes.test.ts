@@ -302,8 +302,7 @@ describe("P1 — 관리자 Coin·Cash 원장·증빙·환급 대기, 사장님 �
 
   it("top-up evidence and pending refunds are visible to admin", () => {
     expect(read("app/api/admin/store-finance/route.ts")).toContain("payment_reference, proof_file_path, reject_reason");
-    // 증빙은 지금 Cash 충전 신청 화면이 보여 준다 (예전 패널은 연결 0 이라 삭제 · P-8)
-    expect(read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx")).toContain("data-admin-cash-charge-reference");
+    // 어드민 감사 9단계 L4: 붙은 화면이 없던 옛 Cash 충전 신청 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 증빙은 API 가 그대로 돌려준다
     expect(read("app/api/admin/points/refund-pending/route.ts")).toContain("POINT_REFUND_PENDING_ACTION");
     expect(read("components/admin/points/AdminPointLedgerPage.tsx")).toContain("<AdminPointRefundPendingPanel");
   });
@@ -374,11 +373,7 @@ describe("실기 결함 2026-11-03 — 회귀 방지", () => {
     const { adminOperatorLabel } = await import("@/lib/admin/operator-ux/operator-labels");
     expect(adminOperatorLabel("APPROVED", true)).toBe("승인");
     expect(adminOperatorLabel("REJECTED", true)).toBe("반려");
-    /** 언어 SSOT B4: 문구는 카탈로그 키 — 코드 모양 + 카탈로그 값으로 확인 */
-    expect(read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx")).toContain(
-      '"admin_stores_no_reference_credited_without_evidence_review"'
-    );
-    expect(read("lib/i18n/catalog/copy-admin-b4-stores.ts")).toContain("근거 없이 적립됨");
+    // 어드민 감사 9단계 L4: 「근거 없이 적립됨」을 쓰던 옛 Cash 충전 신청 부품은 붙은 화면이 없어 삭제 (문구 키도 정리)
   });
 });
 

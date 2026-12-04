@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
-import { clientSafeInternalErrorMessage, jsonError, jsonOk } from "@/lib/http/api-route";
+import { jsonError, jsonOk } from "@/lib/http/api-route";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { loadAuthLoginSettings, type AuthLoginSetting, type LoginSettingProvider } from "@/lib/auth/login-settings";
 import { DEFAULT_AUTH_DUPLICATE_LOGIN_POLICY, loadAuthDuplicateLoginPolicy, type AuthDuplicateLoginPolicy } from "@/lib/auth/session-policy";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -51,10 +52,8 @@ export async function GET() {
     const sessionPolicy = await loadAuthDuplicateLoginPolicy();
     return jsonOk({ settings, sessionPolicy });
   } catch (error) {
-    return jsonError(
-      clientSafeInternalErrorMessage(error instanceof Error ? error.message : await adminServerText("admin_api_auth_settings_load_failed")),
-      500
-    );
+    // 어드민 감사 9단계 SY8: 원문은 서버 로그만, 응답은 고정 코드 (운영에서 내던 temporarily_unavailable 그대로)
+    return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-settings GET]", error);
   }
 }
 
@@ -153,7 +152,7 @@ export async function PUT(req: NextRequest) {
       { onConflict: "provider" }
     );
     if (error) {
-      return jsonError("auth_settings_update_failed", 500);
+      return internalErrorResponse("auth_settings_update_failed", "[/api/admin/auth-settings PUT]", error);
     }
   }
   if (sessionPolicyInput) {
@@ -169,7 +168,7 @@ export async function PUT(req: NextRequest) {
       { onConflict: "id" }
     );
     if (policyError && !isPolicyTableUnavailable(policyError)) {
-      return jsonError("duplicate_login_policy_update_failed", 500);
+      return internalErrorResponse("duplicate_login_policy_update_failed", "[/api/admin/auth-settings PUT]", policyError);
     }
   }
   try {
@@ -193,9 +192,6 @@ export async function PUT(req: NextRequest) {
     });
     return jsonOk({ settings, sessionPolicy: refreshedSessionPolicy });
   } catch (loadError) {
-    return jsonError(
-      clientSafeInternalErrorMessage(loadError instanceof Error ? loadError.message : await adminServerText("admin_api_auth_settings_load_failed")),
-      500
-    );
+    return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-settings PUT]", loadError);
   }
 }

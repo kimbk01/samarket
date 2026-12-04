@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
  * Query: roomType, tradeStatus, requestStatus, blocked, hasReport, limit, cursor
  */
 import { NextRequest, NextResponse } from "next/server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { CHAT_ROOM_ID_IN_CHUNK_SIZE, chunkIds } from "@/lib/chats/chat-list-limits";
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
     }
   }
   const { data: rooms, error } = await q;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/chat/rooms GET]", error);
   const list = (rooms ?? []).slice(0, limit) as {
     id: string;
     room_type?: string;

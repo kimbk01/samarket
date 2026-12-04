@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/notification-campaigns/campaign-lifecycle-service";
 import { isCampaignAction } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,12 +68,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
 
   const loaded = await loadCampaignForAction(svc, id);
   if (!loaded.ok) {
-    return NextResponse.json({ ok: false, error: loaded.error }, { status: loaded.status });
+    return serviceErrorResponse(loaded.error, loaded.status, "campaign_lookup_failed", "[/api/admin/notification-campaigns/[campaignId]/actions POST]");
   }
 
   const outcome = await runCampaignLifecycleAction(svc, loaded.loaded, admin.userId, action);
   if (!outcome.ok) {
-    return NextResponse.json({ ok: false, error: outcome.error }, { status: outcome.status });
+    return serviceErrorResponse(outcome.error, outcome.status, "update_failed", "[/api/admin/notification-campaigns/[campaignId]/actions POST]");
   }
   await writeLifecycleAudit(svc, outcome, admin.userId, readAuditRequestIp(req.headers));
 

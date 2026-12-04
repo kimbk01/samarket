@@ -29,9 +29,11 @@ export async function appendAuditLog(sb: SupabaseClient, row: AuditLogRow): Prom
   });
 
   if (error) {
+    // 어드민 감사 9단계 SY8: 표가 없어 못 남긴 경우도 삼키지 않고 로그로 남긴다 (요청은 계속)
     if (error.message?.includes("audit_logs") && error.message.includes("does not exist")) {
+      console.warn("[appendAuditLog] audit_logs table missing — not recorded", row.action);
       return;
     }
-    console.error("[appendAuditLog]", error.message);
+    console.error("[appendAuditLog]", row.action, error.message);
   }
 }

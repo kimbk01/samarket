@@ -12,7 +12,8 @@ import {
 } from "@/lib/auth/auth-providers";
 import { loadAuthProviderByProvider, loadAuthProviderRows } from "@/lib/auth/auth-provider-store";
 import { maskAuthProviderForAudit } from "@/lib/auth/auth-provider-audit";
-import { clientSafeInternalErrorMessage, jsonError, jsonOk } from "@/lib/http/api-route";
+import { jsonError, jsonOk } from "@/lib/http/api-route";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
@@ -56,10 +57,7 @@ export async function GET() {
     const rows = await loadAuthProviderRows(sb);
     return jsonOk({ providers: sortAuthProviders(rows).map(toPublicRow) });
   } catch (error) {
-    return jsonError(
-      clientSafeInternalErrorMessage(error instanceof Error ? error.message : "auth_providers_load_failed"),
-      500
-    );
+    return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers GET]", error);
   }
 }
 
@@ -120,12 +118,12 @@ export async function POST(req: NextRequest) {
       p_secret: newSecret,
     });
     if (secretError) {
-      return jsonError(clientSafeInternalErrorMessage("auth_provider_secret_store_failed"), 500);
+      return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers PUT]", secretError);
     }
   }
   const { error } = await sb.from("auth_providers").upsert(row, { onConflict: "provider" });
   if (error) {
-    return jsonError(clientSafeInternalErrorMessage(error.message || "auth_provider_upsert_failed"), 500);
+    return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers PUT]", error);
   }
   const { data: refreshed, error: loadError } = await sb
     .from("auth_providers")
@@ -133,10 +131,7 @@ export async function POST(req: NextRequest) {
     .eq("provider", provider)
     .maybeSingle();
   if (loadError || !refreshed) {
-    return jsonError(
-      clientSafeInternalErrorMessage(loadError?.message || "auth_provider_refresh_failed"),
-      500
-    );
+    return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers PUT]", loadError ?? "refresh_empty");
   }
   await appendAdminRouteAudit(admin.sb, req, {
     actorId: admin.actor.userId,

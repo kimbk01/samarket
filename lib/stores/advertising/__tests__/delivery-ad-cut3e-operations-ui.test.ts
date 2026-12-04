@@ -208,17 +208,8 @@ describe("CUT 3-E UI wiring", () => {
       join(ROOT, "components/business/owner/ads/OwnerDeliveryAdDetailView.tsx"),
       "utf8"
     );
-    const admin = readFileSync(
-      join(ROOT, "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"),
-      "utf8"
-    );
-    const hub = readFileSync(
-      join(ROOT, "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"),
-      "utf8"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·허브 부품(AdminDeliveryAdDetailWorkspace·AdminDeliveryAdsControlPlane) 삭제 — 사장님 상세만 본다
     expect(owner).toContain("DeliveryAdOperationsPanel");
-    expect(admin).toContain("DeliveryAdOperationsPanel");
-    expect(hub).toContain("AdminDeliveryAdActionQueuePanel");
     expect(existsSync(join(ROOT, "components/stores/advertising/DeliveryAdOperationsPanel.tsx"))).toBe(
       true
     );

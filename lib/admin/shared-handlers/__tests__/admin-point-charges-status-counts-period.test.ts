@@ -68,11 +68,6 @@ describe("countPointChargesByStatus — 기간 적용", () => {
     expect(ranges.every((r) => r.gte === "requested_at" && r.lt === "requested_at")).toBe(true);
   });
 
-  it("화면: 카드 기간 표시 · 실패 시 기간 합계 지움 · 대기 경고는 전체 기간", () => {
-    const src = readFileSync(path.join(process.cwd(), "components/admin/points/AdminPointChargeListPage.tsx"), "utf8");
-    expect(src).toMatch(/data-admin-point-charge-cards-period/);
-    expect(src).toMatch(/전체 기간/);
-    expect(src).toMatch(/setPeriodSummary\(null\)/);
-    expect(src).toMatch(/waitingConfirmAllTime \?\? counts\.waiting/);
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 포인트 충전 목록 부품(AdminPointChargeListPage) 삭제 — 화면 문자열 시험 함께 뺌
+
 });

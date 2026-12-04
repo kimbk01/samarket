@@ -10,6 +10,7 @@ import {
   serializeTradeFieldCompositionPayload,
 } from "@/lib/trade/category-form/parse-field-composition";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation, normalizeAdminNameEn } from "@/lib/i18n/admin-name-en-contract";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -129,7 +130,10 @@ export async function POST(req: NextRequest) {
       .insert({ quick_create_enabled: true, quick_create_order: 0, show_in_home_chips: true, ...cat })
       .select("*")
       .single();
-    if (error || !data) return NextResponse.json({ ok: false, error: error?.message ?? "create_failed" }, { status: 400 });
+    if (error || !data) {
+      if (error) console.error("[/api/admin/trade/categories POST]", "create_failed", error.message);
+      return NextResponse.json({ ok: false, error: "create_failed" }, { status: 400 });
+    }
     const id = String((data as { id: string }).id);
     const st = settingsRow(id, body.settings);
     if (!st.ok) {
@@ -139,7 +143,7 @@ export async function POST(req: NextRequest) {
     const { error: sErr } = await sb.from("category_settings").upsert(st.row, { onConflict: "category_id" });
     if (sErr) {
       await sb.from("categories").delete().eq("id", id);
-      return NextResponse.json({ ok: false, error: sErr.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/trade/categories POST]", sErr);
     }
     const a = await audit(sb, req, admin.userId, id, "create", null, { ...cat, settings: st.row });
     return NextResponse.json({ ok: true, id, ...(a.ok ? {} : { auditWarning: true }) });
@@ -179,7 +183,10 @@ export async function POST(req: NextRequest) {
         .update({ ...cat, updated_at: now })
         .eq("id", id)
         .select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) {
+        console.error("[/api/admin/trade/categories]", "update_failed", error.message);
+        return NextResponse.json({ ok: false, error: "update_failed" }, { status: 400 });
+      }
       if (!data || data.length === 0) return NextResponse.json({ ok: false, error: "not_saved" }, { status: 409 });
     }
     let settingsAfter: Record<string, unknown> | null = null;
@@ -188,7 +195,7 @@ export async function POST(req: NextRequest) {
       const st = settingsRow(id, { ...((prev as Record<string, unknown> | null) ?? {}), ...pick(body.settings, SETTINGS_COLUMNS) });
       if (!st.ok) return NextResponse.json({ ok: false, error: st.error }, { status: 400 });
       const { error } = await sb.from("category_settings").upsert(st.row, { onConflict: "category_id" });
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/trade/categories POST]", error);
       settingsAfter = st.row;
     }
     const a = await audit(sb, req, admin.userId, id, "update", before, { ...cat, ...(settingsAfter ? { settings: settingsAfter } : {}) });
@@ -218,7 +225,11 @@ export async function POST(req: NextRequest) {
     const a = await audit(sb, req, admin.userId, id, "delete", before, { reason });
     if (!a.ok) return NextResponse.json({ ok: false, error: "audit_failed" }, { status: 500 });
     const { data, error } = await sb.from("categories").delete().eq("id", id).select("id");
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 409 });
+    if (error) {
+      // FK(posts.trade_category_id) 등으로 삭제가 막힘 — 원문은 로그만
+      console.error("[/api/admin/trade/categories DELETE]", "delete_blocked", error.message);
+      return NextResponse.json({ ok: false, error: "delete_blocked" }, { status: 409 });
+    }
     if (!data || data.length === 0) return NextResponse.json({ ok: false, error: "not_deleted" }, { status: 409 });
     return NextResponse.json({ ok: true });
   }
@@ -232,7 +243,7 @@ export async function POST(req: NextRequest) {
         .update({ sort_order: i, updated_at: now })
         .eq("id", ids[i] as string)
         .select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/trade/categories POST]", error);
       if (!data || data.length === 0) return NextResponse.json({ ok: false, error: "not_saved", index: i }, { status: 409 });
     }
     const a = await audit(sb, req, admin.userId, "reorder", "reorder", null, { orderedIds: ids });

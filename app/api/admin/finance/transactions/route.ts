@@ -7,6 +7,7 @@ import {
 import type { FinanceWallet } from "@/lib/finance/presentation";
 import { resolveFinanceListWindow } from "@/lib/finance/resolve-finance-list-window";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,9 +73,6 @@ export async function GET(req: NextRequest) {
       window: { day: window.day, fromIso: window.fromIso, toIso: window.toIso },
     });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "load_failed", 500, "load_failed", "[/api/admin/finance/transactions GET]");
   }
 }

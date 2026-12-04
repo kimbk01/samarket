@@ -44,9 +44,10 @@ if (existsSync(resolve(root, "components/admin/dashboard/DashboardUrgentBlock.ts
   fail("DashboardUrgentBlock was deleted (감사 v3) and must not return");
 }
 
-const center = read("components/admin/dashboard/AdminActionCenter.tsx");
-if (!center.includes("data-admin-action-center")) fail("Action Center missing");
-if (!center.includes("data-admin-control-plane")) fail("Control Plane marker missing");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+for (const gone of ["components/admin/dashboard/AdminActionCenter.tsx", "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"]) {
+  if (existsSync(resolve(root, gone))) fail(`${gone} was deleted (9단계 L4) and must not return`);
+}
 
 // F4 (설계 v4 §3): 운영 홈 = 통합 대시보드. 처리 대기(Action Center 앵커 #action-center)는
 // 같은 처리 대기 레지스트리를 탭 범위로 거른 오른쪽 목록이 맡는다.
@@ -67,17 +68,6 @@ if (!overview.includes("cash_charge_pending: counts.cash_charges")) {
 const hub = read("components/admin/business/AdminBusinessOpsOverview.tsx");
 if (!hub.includes("data-admin-store-ops-hub-links")) fail("Store ops hub links missing");
 if (!hub.includes("data-store-hub-financial-statement")) fail("Store finance link missing");
-
-const adsHub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-// R7 list standard (124ca5dfb): `?view=` may be read directly or via useAdminListQuery URL extras.
-const adsHubReadsViewDirect = adsHub.includes('searchParams.get("view")');
-const adsHubReadsViewViaListQuery =
-  adsHub.includes("useAdminListQuery") &&
-  /extras:\s*\[[^\]]*["']view["']/.test(adsHub) &&
-  adsHub.includes("lq.query.extras.view");
-if (!adsHubReadsViewDirect && !adsHubReadsViewViaListQuery) {
-  fail("Ads hub must read view from URL");
-}
 
 for (const shell of [
   "app/admin/control-plane-v2/page.tsx",

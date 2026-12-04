@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     if (error.message?.includes("audit_logs") && error.message.includes("does not exist")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message ?? "audit_log_fetch_failed" }, { status: 500 });
+    return internalErrorResponse("audit_log_fetch_failed", "[/api/admin/audit-logs/[id] GET]", error);
   }
 
   if (!data) {

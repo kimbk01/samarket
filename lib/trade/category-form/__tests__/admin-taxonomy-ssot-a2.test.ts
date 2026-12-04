@@ -12,11 +12,15 @@ function read(rel: string): string {
   return readFileSync(resolve(process.cwd(), rel), "utf8");
 }
 
+function legacyRedirectDestination(source: string): string | undefined {
+  const rows = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+  return rows.find((r) => r.source === source)?.destination;
+}
+
 describe("CUT A2 admin taxonomy SSOT", () => {
   it("feed-topics route redirects to menus/trade", () => {
-    const page = read("app/admin/trade/feed-topics/page.tsx");
-    expect(page).toContain('redirect("/admin/menus/trade")');
-    expect(page).not.toContain("AdminTradeFeedTopicsPage");
+    // 어드민 감사 9단계 L6: 옛 주소 이동 = next.config 이동 표 (config/admin-legacy-redirects.json)
+    expect(legacyRedirectDestination("/admin/trade/feed-topics")).toBe("/admin/menus/trade");
   });
 
   it("hub and sidebar do not keep a second feed-topics entry", () => {
@@ -51,8 +55,7 @@ describe("CUT A2 admin taxonomy SSOT", () => {
 
   it("categories page points trade 주제/카테고리/옵션 at menus/trade", () => {
     // 거래 Admin 설계 v2 §B-3 (D-37): /admin/categories 는 /admin/menus/trade 로 리다이렉트 (AdminCategoriesPage 삭제).
-    const page = read("app/admin/categories/page.tsx");
-    expect(page).toContain('redirect("/admin/menus/trade")');
+    expect(legacyRedirectDestination("/admin/categories")).toBe("/admin/menus/trade");
     expect(({ ...adminCategoriesMessages.ko, ...adminMemberSharedMessages.ko } as Record<string, string>).admin_cat_trade_ssot_link).toBe("거래 메뉴 설정");
     expect(({ ...adminCategoriesMessages.en, ...adminMemberSharedMessages.en } as Record<string, string>).admin_cat_trade_ssot_link).toBe("Trade menu settings");
   });

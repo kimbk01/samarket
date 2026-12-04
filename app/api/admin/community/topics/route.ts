@@ -12,6 +12,7 @@ import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-err
 import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
 import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation } from "@/lib/i18n/admin-name-en-contract";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
       if (error.code === "23505") {
         return NextResponse.json({ ok: false, error: "slug_duplicate_in_section" }, { status: 409 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/topics POST]", error);
     }
     const created = (data ?? null) as Record<string, unknown> | null;
     const audit = await appendCommunityAdminAudit(sb, req, {
@@ -163,6 +164,6 @@ export async function POST(req: NextRequest) {
     const app_cache = clearInfoShareAppCaches();
     return NextResponse.json({ ok: true, topic: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/topics POST]");
   }
 }

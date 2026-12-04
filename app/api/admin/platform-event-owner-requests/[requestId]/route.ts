@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { getAdminOwnerEventPromoRequest } from "@/lib/platform-event-owner-requests/admin-review";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +21,6 @@ export async function GET(_req: Request, ctx: Ctx): Promise<NextResponse> {
     if (!request) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     return NextResponse.json({ ok: true, request });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "failed", 500, "failed", "[/api/admin/platform-event-owner-requests/[requestId] GET]");
   }
 }

@@ -21,6 +21,7 @@ import {
 import { closeOpenReportsAfterPostRemoval } from "@/lib/admin/community-admin/resolve-target-reports.server";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
       .eq("updated_at", String(b.updated_at))
       .select(COMMUNITY_NOTICE_LIST_SELECT)
       .maybeSingle();
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) return internalErrorResponse("save_failed", "[/api/admin/community/notices/[postId] PATCH]", error);
     if (!after) {
       const { data: fresh } = await sb.from("community_posts").select(COMMUNITY_NOTICE_LIST_SELECT).eq("id", id).maybeSingle();
       return NextResponse.json({ ok: false, error: "conflict", post: fresh ?? null }, { status: 409 });
@@ -151,7 +152,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
       .eq("updated_at", String(b.updated_at))
       .select(COMMUNITY_NOTICE_LIST_SELECT)
       .maybeSingle();
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) return internalErrorResponse("save_failed", "[/api/admin/community/notices/[postId] PATCH]", error);
     if (!after) {
       const { data: fresh } = await sb.from("community_posts").select(COMMUNITY_NOTICE_LIST_SELECT).eq("id", id).maybeSingle();
       return NextResponse.json({ ok: false, error: "conflict", post: fresh ?? null }, { status: 409 });

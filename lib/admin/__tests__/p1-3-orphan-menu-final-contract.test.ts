@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { adminMenu } from "@/components/admin/admin-menu";
@@ -10,15 +10,22 @@ function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
 
+function legacyRedirect(source: string): { destination: string; permanent: boolean } | undefined {
+  const rows = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{
+    source: string;
+    destination: string;
+    permanent: boolean;
+  }>;
+  const hit = rows.find((r) => r.source === source);
+  return hit ? { destination: hit.destination, permanent: hit.permanent } : undefined;
+}
+
 describe("P1-3 Admin orphan / menu finalization", () => {
-  it("operations route redirects to /admin (quarantine closed, file kept)", () => {
-    const src = read("app/admin/operations/page.tsx");
-    expect(src).toContain("permanentRedirect");
-    expect(src).toContain('"/admin"');
-    expect(src).not.toContain("AdminOperationsHubPage");
-    const cfg = read("next.config.js");
-    expect(cfg).toMatch(/source:\s*"\/admin\/operations"/);
-    expect(cfg).toMatch(/destination:\s*"\/admin"/);
+  it("operations route redirects to /admin (quarantine closed)", () => {
+    // 어드민 감사 9단계 L6: 이동만 하던 page.tsx 를 지우고 next.config 이동 표 한 곳으로 (예전에도 next.config 307 이 먼저 걸림)
+    expect(existsSync(path.join(ROOT, "app/admin/operations/page.tsx"))).toBe(false);
+    expect(read("next.config.js")).toContain('require("./config/admin-legacy-redirects.json")');
+    expect(legacyRedirect("/admin/operations")).toEqual({ destination: "/admin", permanent: false });
   });
 
   it("messenger menu has general+group LIVE; no community/business leaves", () => {
@@ -49,13 +56,10 @@ describe("P1-3 Admin orphan / menu finalization", () => {
 
   it("legacy boards/comments — 옛 화면은 정보 공유 정본 화면으로 넘김만", () => {
     // 정보 공유 단독 운영 1단계 (2026-12-01): 고아 게시판 화면 삭제 → 「설정 › 주제」
-    const boards = read("app/admin/boards/page.tsx");
-    expect(boards).toContain('redirect("/admin/community/topics")');
-    expect(boards).not.toContain("AdminBoardsPage");
+    // 어드민 감사 9단계 L6: 이동은 next.config 이동 표 (config/admin-legacy-redirects.json)
+    expect(legacyRedirect("/admin/boards")?.destination).toBe("/admin/community/topics");
     // C-24: 레거시 댓글 화면(브라우저 직접 삭제)은 커뮤니티 댓글 관리로 이동만 한다.
-    const comments = read("app/admin/comments/page.tsx");
-    expect(comments).toContain('redirect("/admin/community/comments")');
-    expect(comments).not.toContain("getSupabaseClient");
+    expect(legacyRedirect("/admin/comments")?.destination).toBe("/admin/community/comments");
   });
 
   it("stale chat-community/business title keys removed from menu map", () => {

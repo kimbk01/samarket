@@ -13,12 +13,7 @@ describe("Admin Action Queue SSOT contract", () => {
     expect(bell).not.toContain("from(\"store_point_charge_requests\")");
   });
 
-  it("Admin order-notifications page does not use Member inbox", () => {
-    const page = read("components/admin/order-notifications/AdminOrderNotificationsPageClient.tsx");
-    expect(page).not.toContain("/api/me/notifications");
-    expect(page).toContain("/api/admin/admin-bell");
-    expect(page).not.toContain("AdminNotificationList");
-  });
+  // 어드민 감사 9단계 L4: 옛 주문 알림 화면 부품(AdminOrderNotificationsPageClient)은 쓰는 페이지가 없어 삭제 — 옛 주소는 이동만
 
   it("Member badge-count runtime is excluded from whole Admin surface", () => {
     const auth = read("lib/notifications/member-badge-surface-authority.ts");

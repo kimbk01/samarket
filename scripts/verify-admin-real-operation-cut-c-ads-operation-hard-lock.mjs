@@ -50,34 +50,14 @@ if (/submit[^\n]{0,80}ACTIVE/.test(ownerContract) && /ownerActionTargetLifecycle
 }
 if (!ownerContract.includes('"SUBMITTED"')) fail("owner submit must target SUBMITTED");
 
-const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-if (!detail.includes("getAdminDeliveryAdRequiredDecisionPresentation")) {
-  fail("detail must consume required-decision CTA SSOT");
-}
-if (!detail.includes("data-admin-delivery-ads-finance-link")) {
-  fail("detail must deep-link Finance");
-}
-if (!detail.includes("/admin/finance?storeId=")) fail("detail finance deep-link missing");
-
-const queue = read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
-if (!queue.includes("mapAdminDeliveryAdActionQueuePresentation")) {
-  fail("action queue must consume presentation SSOT");
-}
-
-const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-if (!hub.includes('data-admin-delivery-ads-section="execution-list"')) {
-  fail("hub must use execution-list (not bare campaign SSOT)");
-}
-if (hub.includes("admin-bell") && hub.includes("store_charges")) {
-  fail("Ads hub must not consume admin-bell store_charges");
-}
-
-const financeQueue = read("components/admin/finance/AdminFinanceOpsQueue.tsx");
-if (financeQueue.includes("admin-bell") || financeQueue.includes("store_charges")) {
-  fail("Finance ops queue must not use admin-bell store_charges");
-}
-if (!financeQueue.includes("/api/admin/business-cash-charges")) {
-  fail("Finance ops queue must use canonical Cash pending API");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+for (const gone of [
+  "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx",
+  "components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx",
+  "components/admin/stores/AdminDeliveryAdsControlPlane.tsx",
+  "components/admin/finance/AdminFinanceOpsQueue.tsx",
+]) {
+  if (existsSync(resolve(root, gone))) fail(`${gone} was deleted (9단계 L4) and must not return`);
 }
 
 const placement = read("lib/stores/advertising/delivery-ad-placement-language.ts");

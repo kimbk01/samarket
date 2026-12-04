@@ -9,7 +9,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { makeFakeSb } from "@/lib/ads/__tests__/helpers/fake-supabase-1104f";
-import type { PtrRevealAd } from "@/lib/platform-popup/ptr-reveal-payload";
 
 vi.mock("@/lib/audit/append-audit-log", () => ({ appendAuditLog: vi.fn(async () => undefined) }));
 vi.mock("@/lib/layout/main-app-scroll-root", () => ({
@@ -43,7 +42,6 @@ import {
 import { loadSnapshotForApproval, removePlatformPopupPtrBandVariant } from "@/lib/platform-popup/admin-campaign-writer";
 import { formatPlatformPopupAdminError } from "@/lib/platform-popup/format-platform-popup-admin-error";
 import { translateBy } from "@/lib/i18n/translate-by";
-import { AdminPtrRevealPreview } from "@/components/admin/ptr-reveal/AdminPtrRevealPreview";
 import { FeedAdCommunityCreativeFields } from "@/components/ads/FeedAdCommunityCreativeEditor";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -134,39 +132,7 @@ describe("당김 대표 소재 · 삭제 보호 (서버)", () => {
   });
 });
 
-describe("어드민 당김 미리보기 — 휴대폰 띠 없으면 태블릿 띠를 문구 안전영역 앞에 맞춰 자르기", () => {
-  it("삼성 384 화면에 태블릿 띠(태블릿 배치)를 그린다", () => {
-    const ad: PtrRevealAd = {
-      campaignId: "c1",
-      surface: "TRADE",
-      href: "/market",
-      ctaLabel: null,
-      title: null,
-      frequencyMode: "once_per_session",
-      suppressionDurationSeconds: null,
-      timezone: "Asia/Manila",
-      bands: { default: null, tablet: { creativeId: "t1", imageUrl: "https://x/tablet.webp", altText: "" }, logo: null },
-    };
-    // jsdom 은 배치를 하지 않는다 — 미리보기 기기 폭(삼성 384)을 그대로 읽게 한다
-    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
-    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 384 });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    act(() => root.render(<AdminPtrRevealPreview ad={ad} lang="ko" />));
-    if (desc) Object.defineProperty(HTMLElement.prototype, "clientWidth", desc);
-    const bandEl = host.querySelector('[data-ptr-reveal-band="tablet"]');
-    expect(bandEl).not.toBeNull();
-    const img = bandEl!.querySelector("img") as HTMLImageElement;
-    expect(img.getAttribute("src")).toBe("https://x/tablet.webp");
-    expect(img.style.width).toBe("848px");
-    // G2: 가운데(-232px)가 아니라 문구 안전영역(0.16) 시작 8px 앞에 맞춤 → 0.16×848 − 8 = 127.68
-    expect(img.style.left).toBe("-127.68px");
-    expect(host.querySelector("[data-ptr-reveal-phone-fallback]")).not.toBeNull();
-    act(() => root.unmount());
-    host.remove();
-  });
-});
+// 어드민 감사 9단계 L4: 어드민 당김 미리보기 부품(AdminPtrRevealPreview)은 쓰는 화면이 없어 삭제 — 그 미리보기 시험도 정리
 
 describe("정보공유 배너 옛 2칸 입력 — 넓은 화면용은 선택", () => {
   it("필수 표시(*)는 2:1 칸에만", () => {

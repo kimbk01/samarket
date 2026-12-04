@@ -96,8 +96,9 @@ describe("finance UI route SSOT", () => {
     expect(read("components/admin/admin-menu.ts")).toContain(
       "/admin/finance/transactions?wallet=COIN"
     );
-    expect(read("app/admin/store-point-ledger/page.tsx")).toContain(
-      "/admin/finance/transactions?wallet=COIN"
+    // 어드민 감사 9단계 L6: 옛 주소 이동은 next.config 이동 표 한 곳
+    expect(read("config/admin-legacy-redirects.json")).toMatch(
+      /"source": "\/admin\/store-point-ledger",\s*"destination": "\/admin\/finance\/transactions\?wallet=COIN"/
     );
     expect(read("components/finance/FinanceTransactionList.tsx")).toContain(
       "financeTransactionDetailHref"

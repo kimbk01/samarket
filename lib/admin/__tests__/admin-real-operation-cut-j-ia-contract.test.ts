@@ -95,6 +95,16 @@ function activeLeafKeys(route: string): string[] {
     .map((leaf) => leaf.key);
 }
 
+
+/** 어드민 감사 9단계 L6 — next.config 이동 표 (`config/admin-legacy-redirects.json`) 의 도착 주소 */
+function legacyRedirectDestination(source: string): string | undefined {
+  const rows = JSON.parse(readFileSync(path.join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+    source: string;
+    destination: string;
+  }>;
+  return rows.find((r) => r.source === source)?.destination;
+}
+
 describe("CUT J IA separation hard lock", () => {
   it("anchor asserts", () => {
     expect(assertAdminRealOperationCutJIaSeparationHardLock()).toBe(true);
@@ -279,11 +289,8 @@ describe("CUT J IA separation hard lock", () => {
     expect(leafPaths.some((p) => p.includes("from=messenger"))).toBe(false);
     for (const r of CUT_J_J_AMD_4_REDIRECTS) {
       expect(leafPaths).not.toContain(r.from);
-      const page = readFileSync(
-        path.join(ROOT, "app", ...r.from.slice(1).split("/"), "page.tsx"),
-        "utf8"
-      );
-      expect(page).toContain(`redirect("${r.to}")`);
+      // 어드민 감사 9단계 L6: 문자열 그대로 넘기던 이동 화면 → next.config 이동 표
+      expect(legacyRedirectDestination(r.from)).toBe(r.to);
     }
     // telRING SSOT (Owner 2026-12-02): 유형별 옛 목록 주소는 딥링크를 유지한 채 채팅방 목록 한 주소로 이동
     for (const r of CUT_J_TELRING_ROOM_TYPE_REDIRECTS) {
@@ -429,11 +436,17 @@ describe("CUT J IA separation hard lock", () => {
       }
       // 어드민 감사 4단계 NS10: 고객센터 매장 문의 사본(쿼리 주소) → 배달·매장 › 매장 문의 (support page.tsx 서버 이동)
       if ((CUT_J_STAGE4_REDIRECTED_PATHS as readonly string[]).includes(old.path)) {
-        expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), old.path).toContain("redirect(");
+        // 어드민 감사 9단계 L6: page.tsx redirect(쿼리 조립) 또는 next.config 이동 표
+        const page = path.join(ROOT, `app${base}/page.tsx`);
+        if (existsSync(page) && readFileSync(page, "utf8").includes("redirect(")) continue;
+        expect(legacyRedirectDestination(old.path), old.path).toBeTruthy();
         continue;
       }
       if (redirected.has(base)) {
-        expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), base).toContain("redirect(");
+        // 어드민 감사 9단계 L6: page.tsx redirect 또는 next.config 이동 표(config/admin-legacy-redirects.json)
+        const page = path.join(ROOT, `app${base}/page.tsx`);
+        if (existsSync(page)) expect(readFileSync(page, "utf8"), base).toContain("redirect(");
+        else expect(legacyRedirectDestination(base), base).toBeTruthy();
         continue;
       }
       const direct = leaves.find(
@@ -539,8 +552,8 @@ describe("CUT J IA separation hard lock", () => {
       expect(findAdminMenuByKey(adminMenu, m.oldKey), m.oldKey).toBeUndefined();
       expect(activeLeafKeys(m.path), m.path).toEqual([m.newKey]);
     }
-    const legacy = readFileSync(path.join(ROOT, "app/admin/settings/startup-config/page.tsx"), "utf8");
-    expect(legacy).toContain('redirect("/admin/platform-promotion/os-start")');
+    // 어드민 감사 9단계 L6: 옛 주소 이동 = next.config 이동 표
+    expect(legacyRedirectDestination("/admin/settings/startup-config")).toBe("/admin/platform-promotion/os-start");
     // 광고 어드민 통합 (2026-12-01): 팝업 목록 메뉴 없음 — 전체 광고(종류 팝업) · 도메인 메뉴는 광고 링크 하나
     expect(findAdminMenuByKey(adminMenu, "ads-popups-popup")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();

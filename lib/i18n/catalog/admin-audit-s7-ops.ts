@@ -1,9 +1,6 @@
 /** 어드민 감사 7단계 2부 P4 묶음 (운영·채팅·광고·알림·시스템 화면 — S1·S5·S7 화면 통일, 2026-12-04) */
 export const adminAuditS7OpsMessages = {
   ko: {
-    admin_s7_ops_edit_disabled: "수정 비활성: {reason}",
-    admin_s7_ops_preview_region_label: "마닐라 · Malate · Barangay 1",
-    admin_s7_ops_sim_summary: "지역: {region} · 총 {count}건",
     admin_s7_ops_audit_actor_human: "사람 작업 (자동 작업 제외)",
     admin_s7_ops_audit_actor_admin: "관리자",
     admin_s7_ops_audit_actor_user: "회원",
@@ -24,9 +21,6 @@ export const adminAuditS7OpsMessages = {
     admin_s7_ops_entry_reset_chat: "테스트 채팅 데이터 정리",
   },
   en: {
-    admin_s7_ops_edit_disabled: "Editing off: {reason}",
-    admin_s7_ops_preview_region_label: "Manila · Malate · Barangay 1",
-    admin_s7_ops_sim_summary: "Area: {region} · {count} total",
     admin_s7_ops_audit_actor_human: "People (exclude automated)",
     admin_s7_ops_audit_actor_admin: "Admins",
     admin_s7_ops_audit_actor_user: "Members",

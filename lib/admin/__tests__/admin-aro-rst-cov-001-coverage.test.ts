@@ -94,7 +94,6 @@ describe("ARO-RST-COV-001 Reset Coverage Expansion", () => {
   it("planner/executor wire COV tables without parallel reset authority", () => {
     const planner = read("lib/admin/prelaunch-reset/planner.ts");
     const exec = read("lib/admin/prelaunch-reset/execute.ts");
-    const ui = read("components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx");
     expect(planner).toContain("community_comments");
     expect(planner).toContain("feed_ad_campaigns");
     expect(planner).toContain("platform_popup");
@@ -116,9 +115,7 @@ describe("ARO-RST-COV-001 Reset Coverage Expansion", () => {
     expect(exec).not.toContain("business_cash_ledger");
     expect(exec).not.toContain("store_settlements");
     expect(exec).not.toContain("gift_certificate");
-    expect(ui).toContain('data-aro-rst-cov-001="1"');
-    expect(ui).toContain("commentIds");
-    expect(ui).not.toContain("reset-v2");
+    // 어드민 감사 9단계 L4: 옛 출시 전 초기화 화면(AdminPrelaunchResetPage)은 쓰는 곳이 없어 삭제 — 주소는 데이터 초기화로 이동
   });
 
   it("C1 contract: comments-only delete preserves posts table path separation", () => {

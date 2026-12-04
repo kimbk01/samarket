@@ -149,11 +149,7 @@ describe("배달 광고 목록 — R7 서버 페이지", () => {
     expect(route).toContain("todayCounts: result.todayCounts");
     // 다른 호출자(배치 정책 패널 등) 호환 — 기존 경로 유지
     expect(route).toContain("loadAdminDeliveryAdCampaignList(sb, {");
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).not.toContain("limit=500");
-    expect(hub).not.toContain("action-queue?limit=100");
-    expect(hub).toContain("AdminPagination");
-    expect(hub).toContain("view: hubView");
+    // 어드민 감사 9단계 L4: 배달 광고 관제 화면 부품(AdminDeliveryAdsControlPlane)은 쓰는 페이지가 없어 삭제 — API 계약만 본다
   });
 
   it("migration: service_role only, exact count, deterministic order", () => {
@@ -208,9 +204,7 @@ describe("처리 Case — R7 서버 페이지", () => {
   });
 
   it("panel pages through the exact total", () => {
-    const panel = read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
-    expect(panel).toContain("AdminPagination");
-    expect(panel).toContain("offset: String((page - 1) * size)");
+    // 어드민 감사 9단계 L4: 처리 대기 패널 부품(AdminDeliveryAdActionQueuePanel)은 쓰는 페이지가 없어 삭제 — API 계약만 본다
     const route = read("app/api/admin/delivery-ads/action-queue/route.ts");
     expect(route).toContain("listDeliveryAdAdminActionQueue(sb, { productKind, limit, offset })");
   });

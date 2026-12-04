@@ -56,8 +56,9 @@ describe("finance × ads product decision lock", () => {
   });
 
   it("legacy store-point-ledger redirects to finance", () => {
-    const page = read("app/admin/store-point-ledger/page.tsx");
-    expect(page).toContain('redirect("/admin/finance');
+    // 어드민 감사 9단계 L6: 옛 주소 이동 = next.config 이동 표 (config/admin-legacy-redirects.json)
+    const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+    expect(rules.find((r) => r.source === "/admin/store-point-ledger")?.destination).toMatch(/^\/admin\/finance/);
   });
 
   it("shared read models exist without new balance tables", () => {

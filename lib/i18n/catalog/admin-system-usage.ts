@@ -140,7 +140,6 @@ export const adminSystemUsageMessages = {
     admin_reset_count_gift_instances: "상품권",
     admin_reset_count_other: "기타 기록",
     /** 옛 내부 도구 문구 파일 삭제 뒤에도 다른 화면이 쓰는 2키 (값 그대로 옮김) */
-    admin_ops_tools_routine_cat_ads: "광고",
     admin_ops_tools_runbook_btn_block: "차단",
     admin_reset_items_count: "{count}개 · 자세한 내용은 기술 정보",
     admin_delivery_gate_subtitle:
@@ -305,7 +304,6 @@ export const adminSystemUsageMessages = {
     admin_reset_count_cash_ledger: "Cash records",
     admin_reset_count_gift_instances: "Gift cards",
     admin_reset_count_other: "Other records",
-    admin_ops_tools_routine_cat_ads: "Ads",
     admin_ops_tools_runbook_btn_block: "Blocked",
     admin_reset_items_count: "{count} items · see technical details",
     admin_delivery_gate_subtitle:

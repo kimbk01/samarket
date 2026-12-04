@@ -3,6 +3,7 @@ import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { parseCommunityAdminPeriodFromSearch } from "@/lib/admin/community-admin/community-admin-period";
 import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-list-page";
 import { isMissingRpcError } from "@/lib/admin/community-admin/community-admin-read-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     if (isMissingRpcError(error)) {
       return NextResponse.json({ ok: false, error: "rpc_missing", rpc: "admin_trade_region_stats" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/trade/regions GET]", error);
   }
   const res = (data ?? {}) as RegionStatsRpc;
   if (res.ok !== true) return NextResponse.json({ ok: false, error: res.error ?? "region_stats_failed" }, { status: 500 });

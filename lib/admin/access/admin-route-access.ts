@@ -137,10 +137,7 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/support", requirement: perm("support") },
   // IA-02/J-6: 회원 혜택 정책 — 쓰기 API(POST·PATCH) = users 키
   { path: "/admin/member-benefits", requirement: perm("users") },
-  // IA-02/J-6: 피드·노출·게시판 정책 — 조회는 전원, 쓰기 API = requireSuperAdmin (화면은 유지)
-  { path: "/admin/home-feed", requirement: ANY, action: SUPER },
-  { path: "/admin/personalized-feed", requirement: ANY, action: SUPER },
-  { path: "/admin/exposure-policies", requirement: ANY, action: SUPER },
+  // 피드·노출 정책 화면 3개(홈 피드·맞춤 피드·노출 점수)는 앱이 읽지 않아 삭제 — 옛 주소는 next.config 이동 (어드민 감사 9단계 L2 · 결정 3)
   // IA-01 (J-2b ②): 푸시 캠페인 실제 발송·예약·재개 = manage 키. 초안 작성·본인 테스트 발송은 전원.
   { path: "/admin/notifications", requirement: ANY, action: perm("manage") },
   { path: "/admin/settings/auth", requirement: perm("settings") },

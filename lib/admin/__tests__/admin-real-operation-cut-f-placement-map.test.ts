@@ -73,12 +73,7 @@ describe("CUT F Placement Map", () => {
     expect(placementMapFocusHref("STORES_HOME_HERO")).toBe(
       `${PLACEMENT_MAP_ENTRY}?focus=STORES_HOME_HERO#placement-map`
     );
-    expect(read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx")).toContain(
-      "placementMapFocusHref"
-    );
-    expect(read("components/admin/stores/AdminDeliveryAdInventoryManagementView.tsx")).toContain(
-      "AdminPlacementMapPanel"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 광고 상세·위치 관리·위치 지도 부품 삭제 — 연결 문자열 확인은 뺌
   });
 
   it("P11/P12 — HOME/CATEGORY → map links", () => {
@@ -96,11 +91,8 @@ describe("CUT F Placement Map", () => {
     expect(PLACEMENT_MAP_DEFINITION.domainMergeForbidden).toBe(true);
   });
 
-  it("P14/P15 — no fake count / ratio invent in panel", () => {
-    const panel = read("components/admin/stores/AdminPlacementMapPanel.tsx");
-    expect(panel).not.toMatch(/fakeActive|activeCount:\s*[1-9]|top:\s*120px/);
-    expect(panel).toContain("DeliveryAdPlacementMiniature");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 위치 지도 패널(AdminPlacementMapPanel) 삭제 — P14/P15 시험 함께 뺌
+
 
   it("P16/P17 — runtime preview keys ⊆ registry", () => {
     expect(assertDeliveryPreviewKeysInRegistry().ok).toBe(true);

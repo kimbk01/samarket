@@ -78,15 +78,9 @@ if (!supportPage.includes("data-admin-support-context-links")) {
   fail("AdminSupportPage missing context links marker");
 }
 
-const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-if (!detail.includes("data-admin-delivery-ads-support-link")) {
-  fail("Delivery Ad detail must link related Support");
-}
-if (!detail.includes("data-admin-delivery-ads-support-ops-split")) {
-  fail("Delivery Ad detail must keep Support vs Ops split");
-}
-if (!detail.includes("DeliveryAdOperationsPanel")) {
-  fail("Ops thread panel must remain");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+if (existsSync(resolve(root, "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"))) {
+  fail("AdminDeliveryAdDetailWorkspace was deleted (9단계 L4) and must not return");
 }
 
 const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
@@ -107,9 +101,10 @@ for (const shell of [
 const platformApi = read("app/api/admin/platform-inquiries/[id]/route.ts");
 if (!platformApi.includes("410")) fail("platform-inquiries write must stay 410");
 
-const platformPage = read("app/admin/platform-inquiries/page.tsx");
-if (!/redirect\(|permanentRedirect\(/.test(platformPage)) {
-  fail("platform-inquiries page must remain redirect-only");
+// 어드민 감사 9단계 L6 (2026-12-04): 옛 문의 큐 주소 이동은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json)
+const legacyRedirects = JSON.parse(read("config/admin-legacy-redirects.json"));
+if (!legacyRedirects.some((r) => r.source === "/admin/platform-inquiries" && r.destination === "/admin/support/archive")) {
+  fail("platform-inquiries must stay redirect-only (/admin/support/archive)");
 }
 
 // Support must not call delivery transition / cash approve from AdminSupportPage

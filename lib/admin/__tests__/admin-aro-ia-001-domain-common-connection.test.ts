@@ -44,9 +44,7 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
     expect(promoPage).toContain('"/admin/community/ads"');
     expect(promoPage).toContain('group: "promotion"');
     expect(ARO_IA_001_OWNERS.promotion).toBe("point_promotion_orders");
-    const adsHub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(adsHub).toContain("ads-hub-to-community-promo");
-    expect(adsHub).not.toContain(`data-admin-writer="${ARO_IA_001_OWNERS.promotion}"`);
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 허브 부품(AdminDeliveryAdsControlPlane) 삭제 — 허브 쪽 확인 삭제
   });
 
   it("T5/T7 — Community Point policy uses board_point_policies; no parallel writer", () => {

@@ -11,6 +11,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ postId: st
   if (!id) return NextResponse.json({ ok: false, error: "bad_request" }, { status: 400 });
 
   const { data, error } = await sb.from("community_posts").select(POST_DETAIL_SELECT).eq("id", id).maybeSingle();
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/community/engine/posts/[postId] GET]", error);
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 
   const row = data as unknown as Record<string, unknown>;

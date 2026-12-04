@@ -12,6 +12,7 @@ import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-err
 import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
 import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation } from "@/lib/i18n/admin-name-en-contract";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -171,7 +172,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       if (Object.keys(patchNoSkin).length === 0) {
         const ref = await sb.from("community_topics").select(selectNoSkin).eq("id", tid).maybeSingle();
         if (ref.error) {
-          return NextResponse.json({ ok: false, error: ref.error.message }, { status: 500 });
+          return internalErrorResponse("save_failed", "[/api/admin/community/topics/[id] PATCH]", ref.error);
         }
         if (!ref.data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
         const merged = {
@@ -198,7 +199,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       if (error.code === "23505") {
         return NextResponse.json({ ok: false, error: "slug_duplicate_in_section" }, { status: 409 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/topics/[id] PATCH]", error);
     }
     if (!data) {
       if (expectedUpdatedAt && beforeRow) return staleResponse();
@@ -215,7 +216,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const app_cache = clearInfoShareAppCaches();
     return NextResponse.json({ ok: true, topic: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/topics/[id] PATCH]");
   }
 }
 
@@ -251,14 +252,14 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
         .eq("id", tid)
         .eq("updated_at", expectedUpdatedAt)
         .select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/topics/[id] DELETE]", error);
       if (!Array.isArray(deleted) || deleted.length === 0) {
         if (beforeDel) return staleResponse();
         return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       }
     } else {
       const { data: deleted, error } = await sb.from("community_topics").delete().eq("id", tid).select("id");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/topics/[id] DELETE]", error);
       if (!Array.isArray(deleted) || deleted.length === 0) {
         return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       }
@@ -275,6 +276,6 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const app_cache = clearInfoShareAppCaches();
     return NextResponse.json({ ok: true, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/topics/[id] DELETE]");
   }
 }

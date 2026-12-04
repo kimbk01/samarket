@@ -8,7 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-let searchParams = new URLSearchParams("");
+const searchParams = new URLSearchParams("");
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => "/admin/advertising/history",
@@ -45,19 +45,10 @@ import {
 } from "@/lib/admin/ads-history/project-history-timeline";
 import type { AdsHistoryLedgerRow } from "@/lib/admin/ads-history/types";
 import {
-  RowDetail,
-  historyDetailHrefForActor,
-} from "@/components/admin/ads/AdminAdsHistoryLedgerView";
-import {
   projectFeedCampaignToActionItem,
   projectFeedCampaignToExecutionRow,
 } from "@/lib/admin/ads-control-plane/project-family-rows";
 import { loadAdsCommercialControlModel } from "@/lib/admin/ads-commercial/products-control-model";
-import {
-  AdminAdsDirectRegisterHub,
-  orderAdminAdsDirectProducts,
-  resolveAdminAdsDirectRegisterDomain,
-} from "@/components/admin/ads/AdminAdsDirectRegisterHub";
 import type { FeedAdCampaignView } from "@/lib/ads/feed-ad-placement";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -219,42 +210,7 @@ describe("AD-129 · AD-308 — 이력 상세 = 그 항목 하나", () => {
   });
 });
 
-describe("AD-129 — 권한이 없으면 상세 링크 숨김 (화면 렌더)", () => {
-  let host: HTMLDivElement;
-  let root: Root;
-  beforeEach(() => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-  });
-  afterEach(() => {
-    act(() => root.unmount());
-    host.remove();
-  });
-
-  it("관리자면 상세 링크가 그 항목 주소로 보인다", () => {
-    const row = feedRequestRow();
-    act(() => root.render(<RowDetail row={row} ko actor={{ role: "admin", permissions: [] }} />));
-    const link = host.querySelector('[data-ads-history-detail-link="1"]');
-    expect(link?.getAttribute("href")).toBe(`/admin/advertising/ads/feed_member/${ID}`);
-  });
-
-  it("관리자 권한이 없는 계정이면 상세 링크가 없다", () => {
-    const row = feedRequestRow();
-    act(() => root.render(<RowDetail row={row} ko actor={{ role: "user", permissions: [] }} />));
-    expect(host.querySelector('[data-ads-history-detail-link="1"]')).toBeNull();
-    expect(historyDetailHrefForActor(row.detailHref, { role: "user", permissions: [] })).toBeNull();
-  });
-
-  it("한국어 상세 펼침에 영어 코드·「mutation」이 없고 「바뀐 내용이 없습니다」를 보인다", () => {
-    for (const row of [feedCampaignRow(), popupOwnerRow(), deliveryRow(true)]) {
-      act(() => root.render(<RowDetail row={row} ko actor={{ role: "super_admin", permissions: [] }} />));
-      const text = host.textContent ?? "";
-      expect(text).toContain("바뀐 내용이 없습니다");
-      expect(text).not.toMatch(/mutation|NOT_PROVEN|Admin|Popup|Point/);
-    }
-  });
-});
+// 어드민 감사 9단계 L4: 안 쓰던 이력 화면 부품(AdminAdsHistoryLedgerView)·등록 허브(AdminAdsDirectRegisterHub) 삭제 — 화면 렌더 시험도 함께 뺌
 
 describe("AD-301 · AD-302 — 한국어 라벨에 영어 코드 0", () => {
   it("모든 이력 투영의 한국어 문자열에 Admin·Popup·mutation·Point·오너 등이 없다", () => {
@@ -333,58 +289,5 @@ describe("AL-12 — 운영자 등록·이벤트 배포 피드 배너 = 결제 �
     expect(item.paymentLabel).not.toBe("결제 없음");
     expect(item.financeHref).toBe("/admin/finance#point");
     expect(item.currency).toBe("POINT");
-  });
-});
-
-describe("D-20 — 만들기 화면이 ?domain= 으로 도메인을 미리 고른다", () => {
-  let host: HTMLDivElement;
-  let root: Root;
-  beforeEach(() => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-  });
-  afterEach(() => {
-    act(() => root.unmount());
-    host.remove();
-    searchParams = new URLSearchParams("");
-  });
-
-  it("값 해석 · 순서", () => {
-    expect(resolveAdminAdsDirectRegisterDomain("trade")).toBe("trade");
-    expect(resolveAdminAdsDirectRegisterDomain("DELIVERY")).toBe("delivery");
-    expect(resolveAdminAdsDirectRegisterDomain("x")).toBeNull();
-    expect(orderAdminAdsDirectProducts("delivery").map((p) => p.id)).toEqual([
-      "delivery",
-      "community",
-      "trade",
-      "popup",
-    ]);
-  });
-
-  it("?domain=trade 로 열면 거래 배너가 맨 앞·선택 상태", () => {
-    searchParams = new URLSearchParams("domain=trade");
-    act(() => root.render(<AdminAdsDirectRegisterHub />));
-    const cards = [...host.querySelectorAll("[data-admin-ads-direct-product]")];
-    expect(cards.map((c) => c.getAttribute("data-admin-ads-direct-product"))).toEqual([
-      "trade",
-      "community",
-      "delivery",
-      "popup",
-    ]);
-    expect(cards[0]?.getAttribute("aria-current")).toBe("true");
-    expect(host.querySelector('[data-admin-ads-direct-selected="1"]')?.getAttribute("href")).toBe(
-      "/admin/advertising/direct/trade"
-    );
-  });
-
-  it("도메인 없이 열면 고르지 않는다 (원래 순서)", () => {
-    act(() => root.render(<AdminAdsDirectRegisterHub />));
-    expect(host.querySelector('[data-admin-ads-direct-selected="1"]')).toBeNull();
-    expect(
-      [...host.querySelectorAll("[data-admin-ads-direct-product]")].map((c) =>
-        c.getAttribute("data-admin-ads-direct-product")
-      )
-    ).toEqual(["community", "trade", "delivery", "popup"]);
   });
 });

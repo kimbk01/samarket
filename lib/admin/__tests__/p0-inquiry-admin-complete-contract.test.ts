@@ -55,8 +55,7 @@ describe("P0-C AdminOps bridge inquiry wiring (T4/T6)", () => {
     expect(provider).toContain("resolveAdminMemberCareInquiryHref");
     expect(provider).toContain("resolveAdminPlatformInquiryHref");
     expect(provider).toContain('startedBy === "member"');
-    const platformPage = read("components/admin/platform-inquiries/AdminPlatformInquiriesPage.tsx");
-    expect(platformPage).not.toContain("postgres_changes");
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 문의 큐 부품(AdminPlatformInquiriesPage) 삭제 — 그 확인 삭제
   });
 });
 

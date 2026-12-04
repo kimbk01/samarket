@@ -6,6 +6,7 @@ import {
   parseTradeShowcaseInput,
   TRADE_SHOWCASE_SELECT,
 } from "@/lib/trade/showcase/trade-showcase-model";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .select(TRADE_SHOWCASE_SELECT)
     .single();
   if (error || !data) {
-    return NextResponse.json({ ok: false, error: error?.message ?? "update_failed" }, { status: 500 });
+    return internalErrorResponse("update_failed", "[/api/admin/trade/showcase/[id] PATCH]", error);
   }
   await appendAdminRouteAudit(admin.sb, req, {
     actorId: admin.userId,
@@ -59,7 +60,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     .maybeSingle();
   if (!before) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const { error } = await admin.sb.from("trade_showcase_items").delete().eq("id", id);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("save_failed", "[/api/admin/trade/showcase/[id] DELETE]", error);
   await appendAdminRouteAudit(admin.sb, req, {
     actorId: admin.userId,
     targetType: "trade_showcase_item",

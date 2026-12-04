@@ -158,9 +158,7 @@ describe("§2 문의 참조 종류 추가 · 반대 방향 링크", () => {
   });
   it("포인트 충전 상세 · 캐시 충전 대기열에 같은 링크 1줄", () => {
     expect(read("components/admin/points/AdminPointChargeDetailPage.tsx")).toContain("data-admin-charge-advertiser-ads");
-    expect(read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx")).toContain(
-      "data-admin-cash-charge-advertiser-ads"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 캐시 충전 대기열 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 그 확인 삭제
   });
 });
 
@@ -191,12 +189,13 @@ describe("D-03 · retype 제거 · 죽은 코드", () => {
     }
   });
   it("공통 화면에 대상 재입력(retypeValue) 인자 0 · 옛 관제 화면 삭제", () => {
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).not.toMatch(/retypeValue\s*[:,]/);
+    // 어드민 감사 9단계 L4: 옛 광고 작업 화면 부품(AdminAdvertisingWorkspace)도 안 쓰여 삭제
+    expect(() => read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toThrow();
     expect(() => read("components/admin/ads/AdminAdsExposureControlPlane.tsx")).toThrow();
   });
-  it("드로어에 R2 삭제 공용 버튼 (원장 패널)", () => {
-    expect(read("components/admin/ads/AdminAdsLedgerParts.tsx")).toContain("<AdminAdDeleteAction");
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toContain("<AdminAdsLedgerDrawerPanel");
+  it("옛 원장 드로어 부품 삭제됨 (9단계 L4)", () => {
+    // 어드민 감사 9단계 L4: 옛 원장 패널·드로어 부품(AdminAdsLedgerParts·AdminAdvertisingWorkspace) 삭제 — 다시 생기지 않게만 본다
+    expect(() => read("components/admin/ads/AdminAdsLedgerParts.tsx")).toThrow();
   });
   it("AD2-13: 예전 주소는 모두 새 화면 + 도메인 거름 (광고 어드민 통합 2026-12-01)", () => {
     const src = read("app/admin/ad-applications/page.tsx");

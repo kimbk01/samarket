@@ -146,9 +146,7 @@ describe("DEF-42 auto-action switch authority", () => {
 
 describe("DEF-44 bottom nav reorder is one request", () => {
   it("client calls a single swap PATCH", () => {
-    const page = read("components/admin/delivery/AdminDeliveryBottomNavPage.tsx");
-    expect(page).toContain("swap_order");
-    expect(page).not.toContain("const second = await apiUpdate");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 하단 탭 화면 부품(AdminDeliveryBottomNavPage) 삭제 — 서버 한 번 교체 계약만 본다
     expect(read("app/api/admin/stores/bottom-nav/route.ts")).toContain("delivery_bottom_nav.reorder");
   });
   it("builtin owner-store predicate is client-safe and unchanged", () => {
@@ -171,7 +169,6 @@ describe("client components never import server-only modules", () => {
   ];
   for (const file of [
     "components/admin/delivery/AdminConfigAuditHistoryPanel.tsx",
-    "components/admin/delivery/AdminDeliveryBottomNavPage.tsx",
     "components/admin/delivery/AdminDeliveryDistanceSettingsPage.tsx",
     "components/admin/stores/AdminStoreFeePoliciesPage.tsx",
     "components/admin/stores/AdminStoreCommissionLedgerPage.tsx",

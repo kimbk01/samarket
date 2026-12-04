@@ -14,6 +14,7 @@ import {
   isCommentAdminStatus,
   type CommentStatusItem,
 } from "@/app/api/admin/community/engine/comments/comment-admin-status.server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -120,7 +121,7 @@ export async function POST(req: NextRequest) {
   try {
     out = await changeCommentAdminStatus(sb, req, { actorId: admin.userId, items, status, reason });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "server_error" }, { status: 500 });
+    return serviceErrorResponse(e instanceof Error ? e.message : "server_error", 500, "server_error", "[/api/admin/community/engine/comments/bulk POST]");
   }
   const failed = out.results.flatMap((r) => (r.ok ? [] : [{ id: r.id, code: r.code }]));
   const okResults = out.results.filter((r) => r.ok);

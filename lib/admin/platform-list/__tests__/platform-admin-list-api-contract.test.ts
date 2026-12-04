@@ -275,16 +275,10 @@ describe("팝업 / 당겨서 새로고침 목록 — listPlatformPopupAdminCampa
     expect(eqs).toEqual([["presentation_type", "benefit_dialog"]]);
   });
 
-  it("API 는 limit 이 있을 때만 페이지 모드 — 화면은 주소 필터를 API 로 넘긴다", () => {
+  it("API 는 limit 이 있을 때만 페이지 모드", () => {
     const route = readFileSync(path.join(process.cwd(), "app/api/admin/platform-popup-campaigns/route.ts"), "utf8");
     expect(route).toContain("parsePlatformAdminListPage(params)");
     expect(route).toContain("listPlatformPopupAdminCampaignPage");
-    const list = readFileSync(
-      path.join(process.cwd(), "components/admin/platform-popup/AdminPlatformPopupListPage.tsx"),
-      "utf8"
-    );
-    expect(list).toContain("useAdminListQuery");
-    expect(list).toContain("AdminPagination");
-    expect(list).toContain("PLATFORM_POPUP_LIVE_STATUS_FILTER");
+    // 어드민 감사 9단계 L4: 옛 팝업 목록 화면(AdminPlatformPopupListPage)은 쓰는 곳이 없어 삭제 (주소는 전체 광고 팝업으로 이동)
   });
 });

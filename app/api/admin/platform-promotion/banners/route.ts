@@ -11,6 +11,7 @@ import {
   parsePlatformAdminListPage,
   platformAdminListRange,
 } from "@/lib/admin/platform-list/admin-platform-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
     .range(from, to);
 
   if (distErr) {
-    return NextResponse.json({ ok: false, error: distErr.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/platform-promotion/banners GET]", distErr);
   }
 
   const mapped = (distRows ?? []).map((row) =>
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
       .select("id, title, starts_at, ends_at")
       .in("id", eventIds);
     if (evErr) {
-      return NextResponse.json({ ok: false, error: evErr.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/platform-promotion/banners GET]", evErr);
     }
     for (const ev of events ?? []) {
       titleById.set(String((ev as { id: string }).id), {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { appleIapIsUuid } from "@/lib/apple-iap/apple-iap-contract";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function POST(req: Request, ctx: Ctx) {
     p_decision: decision,
     p_note: note,
   });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("save_failed", "[/api/admin/apple-iap/[id]/refund-decision POST]", error);
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.ok !== true) {
     return NextResponse.json({ ok: false, error: String(r.error ?? "decision_failed"), detail: r }, { status: 409 });

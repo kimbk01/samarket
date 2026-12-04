@@ -8,15 +8,14 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 describe("관리자 팝업 오너 신청 경로", () => {
   it("신청 목록 = 광고 작업 「팝업」 종류 · /admin/platform-popup/requests 정적 경로가 그곳으로 보낸다", () => {
     expect(PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue).toBe("/admin/advertising?family=popup");
-    const page = read("app/admin/platform-popup/requests/page.tsx");
-    expect(page).toContain("redirect(PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue)");
+    // 어드민 감사 9단계 L6: 정적 주소 이동 = next.config 이동 표 (route 매칭 전에 넘겨 [campaignId] 로 해석되지 않음)
+    const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+    expect(rules.find((r) => r.source === "/admin/platform-popup/requests")?.destination).toBe(
+      PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue
+    );
   });
 
-  it("신청 상세의 목록 링크는 연결된 화면이 없는 ?tab=requests 를 쓰지 않는다", () => {
-    const detail = read("components/admin/platform-popup/AdminPlatformPopupRequestDetailWorkspace.tsx");
-    expect(detail).not.toContain("/admin/platform-popup?tab=requests");
-    expect(detail).toContain("href={PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue}");
-  });
+  // 어드민 감사 9단계 L4: 옛 신청 상세 부품(AdminPlatformPopupRequestDetailWorkspace)은 쓰는 페이지가 없어 삭제
 });
 
 describe("배달 광고 파트너 멤버십 — 매장 이름 열", () => {

@@ -113,29 +113,17 @@ describe("Delivery Ads design board UI contract", () => {
 
   it("DB-A1 — admin hub today summary + action queue design board", () => {
     expect(DELIVERY_AD_ADMIN_HUB_CONTRACT.todaySummaryBuckets).toHaveLength(8);
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).toContain("DeliveryAdAdminTodaySummary");
-    expect(hub).toContain('data-admin-delivery-ads-hub="design-board"');
-    // R7 — 오늘 요약 = 서버 today_counts (aggregateAdminHubTodayCounts 규칙, 전체 기준)
-    expect(hub).toContain("json.todayCounts");
+    // 어드민 감사 9단계 L4: 붙은 화면이 없던 옛 배달 광고 관제(AdminDeliveryAdsControlPlane)·처리 대기 패널 부품 삭제 — 요약 부품만 본다
     const today = read("components/stores/advertising/DeliveryAdAdminTodaySummary.tsx");
     expect(today).toContain("DELIVERY_AD_ADMIN_HUB_CONTRACT.todaySummaryKey");
     expect(today).toContain('data-admin-delivery-ads-today-summary="design-board"');
-    const queue = read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
-    expect(queue).toContain('data-admin-delivery-ads-action-queue="design-board"');
-    expect(queue).toContain("data-admin-delivery-ads-action-queue-table");
-    expect(queue).toContain("data-queue-commercial-summary");
   });
 
   it("DB-A4 — admin partner table + first-party single-page", () => {
     const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
     expect(partner).toContain("data-admin-partner-memberships-table");
     expect(partner).toContain("AdminDeliveryAdPartnerConfigForm");
-    const firstParty = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(firstParty).toContain('data-admin-first-party-wizard="single-page"');
-    expect(firstParty).toContain("data-admin-fp-pixel-guide");
-    expect(firstParty).toContain("bannerGeometryRejectMessage");
-    expect(firstParty).not.toContain("DeliveryAdAdminFirstPartyStepProgress");
+    // 어드민 감사 9단계 L4: 옛 DIPICK 배너 만들기 부품(AdminDeliveryAdFirstPartyCreateView)은 쓰는 화면이 없어 삭제
   });
 
   it("DB-A3b — standalone banner creative studio route", () => {
@@ -143,25 +131,10 @@ describe("Delivery Ads design board UI contract", () => {
     expect(read("app/admin/delivery-ads/[campaignId]/creative/page.tsx")).toContain(
       "AdminDeliveryAdBannerStudioView"
     );
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("data-admin-delivery-ads-creative-studio-link");
-    const queue = read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
-    expect(queue).toContain("DELIVERY_AD_ADMIN_ROUTES.creative");
+    // 어드민 감사 9단계 L4: 소재 화면으로 잇던 상세·처리 대기 부품은 쓰는 화면이 없어 삭제
   });
 
-  it("DB-A2 — admin detail split summary + phone preview", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain('data-admin-delivery-ads-detail-split="design-board"');
-    expect(detail).toContain("DeliveryAdOwnerPhoneFrame");
-    expect(detail).toContain('data-admin-delivery-ads-detail="design-board"');
-  });
-
-  it("DB-A3 — admin commercial price matrix design board", () => {
-    const commercial = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(commercial).toContain('data-admin-delivery-ads-commercial="design-board"');
-    expect(commercial).toContain('data-commercial-matrix-table="design-board"');
-  });
-
+  // 어드민 감사 9단계 L4: DB-A2(배달 광고 상세)·DB-A3(상업 설정 표)는 삭제된 부품만 보던 시험이라 정리
   it("DB-C1 — customer ad tag #FF8A00 on store cards + banner", () => {
     expect(DELIVERY_AD_CUSTOMER_AD_TAG_CLASS).toContain("#FF8A00");
     expect(read("components/stores/advertising/DeliveryAdCustomerAdTag.tsx")).toContain(
