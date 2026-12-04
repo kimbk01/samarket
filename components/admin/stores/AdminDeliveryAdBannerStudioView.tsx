@@ -1,5 +1,6 @@
 "use client";
 
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminActionButton, AdminActionLabel } from "@/components/admin/ui/AdminActionButton";
@@ -43,7 +44,7 @@ type Props = {
 
 export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "banner" }: Props) {
   const { t, safeT, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -313,7 +314,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
                   <p className="text-[12px] text-sam-muted" data-admin-banner-pixel-guide="1">
                     {formatBannerPixelGuideLine(g, lang)}
                     <br />
-                    {lang === "en" ? g.safeAreaNoteEn : g.safeAreaNoteKo}
+                    {pickByLanguage(lang, g.safeAreaNoteKo, g.safeAreaNoteEn)}
                   </p>
                 );
               })()}
@@ -329,7 +330,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
               </p>
               {bannerCreative ? (
                 <div className="relative mt-3 h-[160px] overflow-hidden rounded-ui-rect border border-sam-border bg-sam-app">
-                  <SamarketThumbnail
+                  <SamarketThumbnail roundedClassName="rounded-ui-rect"
                     src={bannerCreative.assetUrl}
                     alt=""
                     fill

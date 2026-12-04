@@ -12,9 +12,11 @@ import {
 } from "@/lib/admin/data-reset/l3-one-time-token";
 import {
   DATA_RESET_L3_TOKEN_CLAIMS_MIGRATION,
+} from "@/lib/admin/data-reset/types";
+import {
   issueDataResetOneTimeToken,
   verifyDataResetOneTimeToken,
-} from "@/lib/admin/data-reset/types";
+} from "@/lib/admin/data-reset/plan-hash.server";
 import { verifyDataResetL2ReauthProof } from "@/lib/admin/data-reset/l2-reauth";
 import {
   assertDataResetFailClosedDomain,

@@ -31,7 +31,14 @@ vi.mock("@/components/admin/ui/AdminStateViews", () => ({
 }));
 const guardAllowed = { value: true };
 vi.mock("@/components/admin/access/use-admin-route-access", () => ({
-  useAdminWriteGuard: () => ({ allowed: guardAllowed.value, loading: false, guard: () => guardAllowed.value }),
+  useAdminWriteGuard: () => ({
+    allowed: guardAllowed.value,
+    loading: false,
+    reason: guardAllowed.value ? null : "no-permission",
+    guard: () => guardAllowed.value,
+    buttonProps: { disabled: !guardAllowed.value, title: undefined, "aria-description": undefined, "data-admin-permission-denied": undefined },
+  }),
+  useAdminRouteAction: () => ({ allowed: guardAllowed.value, loading: false, reason: guardAllowed.value ? null : "no-permission" }),
 }));
 const confirmAdminAction = vi.fn();
 vi.mock("@/lib/admin/operator-ux/admin-confirm-action", () => ({

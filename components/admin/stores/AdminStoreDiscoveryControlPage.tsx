@@ -11,6 +11,7 @@ import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
@@ -112,7 +113,7 @@ function AdminStoreDiscoveryControlPageInner() {
   }, [lq.refreshKey]);
 
   const openCreate = () => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     setDrawer({ mode: "create", row: null });
   };
 
@@ -128,9 +129,9 @@ function AdminStoreDiscoveryControlPageInner() {
       </Link>
 
       <div className="flex flex-wrap items-center gap-2">
-        <AdminActionButton variant="primary" disabled={!writeGuard.allowed} onClick={openCreate}>
+        <AdminGuardedButton guardPath="/admin/store-discovery" showReason variant="primary" onClick={openCreate}>
           {adminCta("create", ko)}
-        </AdminActionButton>
+        </AdminGuardedButton>
         <AdminActionButton variant="secondary" onClick={lq.refresh}>
           {adminCta("refresh", ko)}
         </AdminActionButton>
@@ -249,7 +250,6 @@ function AdminStoreDiscoveryControlPageInner() {
         mode={drawer?.mode ?? "create"}
         row={drawer?.row ?? null}
         canWrite={writeGuard.allowed}
-        guardWrite={writeGuard.guard}
         onClose={() => setDrawer(null)}
         onSaved={(m) => {
           toast.success(m);

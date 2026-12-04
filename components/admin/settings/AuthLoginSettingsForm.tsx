@@ -10,6 +10,7 @@ import type { AuthDuplicateLoginPolicy } from "@/lib/auth/session-policy";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
@@ -280,7 +281,7 @@ export function AuthLoginSettingsForm() {
 
   /** V3-09: 로그인 수단 저장은 확인(save · L1)을 거친다 (전체 회원 로그인 영향). */
   const requestSave = async (target: { kind: "provider"; provider: OAuthProvider } | { kind: "policy" }) => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     const c = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
@@ -467,13 +468,14 @@ export function AuthLoginSettingsForm() {
                   <p className="sam-text-body-secondary text-sam-success">{providerStatus[row.provider]}</p>
                 ) : null}
                 <div className="flex justify-end">
-                  <AdminActionButton
+                  <AdminGuardedButton
+                    guardPath="/admin/settings/auth" showReason
                     variant="secondary"
                     onClick={() => void requestSave({ kind: "provider", provider: row.provider })}
                     disabled={providerSaving[row.provider] === true}
                   >
                     {providerSaving[row.provider] ? t("common_saving") : `${getProviderTitle(row.provider)} ${t("common_save")}`}
-                  </AdminActionButton>
+                  </AdminGuardedButton>
                 </div>
               </div>
             ))}
@@ -533,13 +535,14 @@ export function AuthLoginSettingsForm() {
             {policyError ? <p className="sam-text-body-secondary text-sam-danger">{policyError}</p> : null}
             {policySuccess ? <p className="sam-text-body-secondary text-sam-success">{policySuccess}</p> : null}
             <div className="flex justify-end">
-              <AdminActionButton
+              <AdminGuardedButton
+                guardPath="/admin/settings/auth" showReason
                 variant="primary"
                 onClick={() => void requestSave({ kind: "policy" })}
                 disabled={policySaving || legacySettings.length === 0}
               >
                 {policySaving ? t("common_saving") : t("common_save")}
-              </AdminActionButton>
+              </AdminGuardedButton>
             </div>
           </div>
         )}

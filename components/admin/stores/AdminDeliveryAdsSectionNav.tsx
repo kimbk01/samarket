@@ -49,7 +49,7 @@ const NAV_ITEMS = [
 export function AdminDeliveryAdsSectionNav() {
   const pathname = usePathname() || "";
   const { language, safeT } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const createActive = pathname.startsWith("/admin/delivery-ads/first-party");
 
   return (

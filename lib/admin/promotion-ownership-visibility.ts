@@ -3,6 +3,7 @@
  * No new writers. No DB columns. Composition ≠ raw presentation_type.
  */
 
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import {
   resolvePlatformPopupComposition,
   type PlatformPopupComposition,
@@ -160,7 +161,7 @@ export function popupFrequencyOperatorLabel(
 ): string {
   const s = String(frequencyMode ?? "").trim().toLowerCase();
   const row = POPUP_FREQUENCY_LABEL[s];
-  if (row) return lang === "en" ? row.en : row.ko;
+  if (row) return pickByLanguage(lang, row.ko, row.en);
   // 정본 4개 밖의 값(예전 저장값)은 코드값을 보이지 않는다
   return translateBy(lang, "admin_trade_label_unknown");
 }

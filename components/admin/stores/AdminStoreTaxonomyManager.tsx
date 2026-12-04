@@ -1,6 +1,8 @@
 "use client";
 
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -25,6 +27,13 @@ import { clearStoresTaxonomyClientCache } from "@/lib/stores/store-delivery-api-
 import { slugifyStoreTaxonomyLoose } from "@/lib/stores/store-taxonomy-slug";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { translateBy } from "@/lib/i18n/translate-by";
+
+/**
+ * 재감사 v2 §4-5 — 분류 쓰기(추가·수정·숨김·사진·기본값 채우기) 판정 경로. 이 부품은 관리자 전원이 여는 화면
+ * (`/admin/delivery-screens` 분류 탭 · 매장 신청 설정)에 그려지지만 쓰기 API(`/api/admin/stores/taxonomy*`)는 business 키다.
+ * 접근표 `/admin/stores` action = business — 서버 가드와 같은 키로 버튼을 끄고 이유를 보인다.
+ */
+const STORE_TAXONOMY_WRITE_PATH = "/admin/stores";
 
 /** 오류 코드만 운영자 문구로 — 원문 메시지·HTTP 상태는 노출하지 않는다. */
 function taxonomyErrText(code: unknown, ko: boolean, fallback: string): string {
@@ -154,6 +163,7 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
   onDeleteImage: (id: string) => void;
   t: ReturnType<typeof useI18n>["t"];
 }) {
+  const writeGuard = useAdminWriteGuard(STORE_TAXONOMY_WRITE_PATH);
   const previewUrl = useMemo(() => {
     if (!editingDraft?.pendingImage) return null;
     return URL.createObjectURL(editingDraft.pendingImage);
@@ -186,9 +196,9 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
           <li className="px-3 py-4">
             <p className="sam-text-body-secondary text-sam-muted">{emptyLabel}</p>
             {onSeed && seedLabel ? (
-              <AdminActionButton variant="secondary" className="mt-2" onClick={onSeed} disabled={seeding}>
+              <AdminGuardedButton guardPath={STORE_TAXONOMY_WRITE_PATH} variant="secondary" className="mt-2" onClick={onSeed} disabled={seeding}>
                 {seeding ? t("admin_stores_app_taxonomy_seeding") : seedLabel}
-              </AdminActionButton>
+              </AdminGuardedButton>
             ) : null}
           </li>
         ) : (
@@ -215,7 +225,8 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             className="sr-only"
-                            disabled={isUploading || saving}
+                            disabled={isUploading || saving || writeGuard.buttonProps.disabled}
+                            title={writeGuard.buttonProps.title}
                             onChange={(e) => {
                               const f = e.target.files?.[0];
                               e.target.value = "";
@@ -229,14 +240,15 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
                               : t("admin_stores_app_taxonomy_add_image")}
                         </label>
                         {row.image_url ? (
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath={STORE_TAXONOMY_WRITE_PATH}
                             variant="danger"
                             size="sm"
                             disabled={isUploading || saving}
                             onClick={() => onDeleteImage(row.id)}
                           >
                             {translateBy(ko ? "ko" : "en", "admin_stores_delete_image")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         ) : null}
                       </div>
                       <div className="grid grid-cols-1 gap-2">
@@ -263,9 +275,9 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {/* 행 편집 저장 = secondary (화면 primary 는 메뉴별 저장 1개) */}
-                        <AdminActionButton variant="secondary" size="sm" disabled={saving || isUploading} onClick={() => void onSave()}>
+                        <AdminGuardedButton guardPath={STORE_TAXONOMY_WRITE_PATH} variant="secondary" size="sm" disabled={saving || isUploading} onClick={() => void onSave()}>
                           {saving || isUploading ? t("admin_stores_saving") : t("common_save")}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                         <AdminActionButton variant="secondary" size="sm" disabled={saving || isUploading} onClick={onCancelEdit}>
                           {t("common_cancel")}
                         </AdminActionButton>
@@ -287,10 +299,11 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
                         className="flex shrink-0 flex-col gap-1"
                         onClick={selectable ? (e) => e.stopPropagation() : undefined}
                       >
-                        <AdminActionButton variant="ghost" size="sm" className="!h-auto !px-0" onClick={() => onStartEdit(row)}>
+                        <AdminGuardedButton guardPath={STORE_TAXONOMY_WRITE_PATH} variant="ghost" size="sm" className="!h-auto !px-0" onClick={() => onStartEdit(row)}>
                           {t("common_edit")}
-                        </AdminActionButton>
-                        <AdminActionButton
+                        </AdminGuardedButton>
+                        <AdminGuardedButton
+                          guardPath={STORE_TAXONOMY_WRITE_PATH}
                           variant="secondary" size="sm"
                           onClick={() => {
                             void (async () => {
@@ -319,7 +332,7 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
                           }}
                         >
                           {row.is_active ? translateBy(ko ? "ko" : "en", "admin_stores_hide") : t("admin_stores_app_taxonomy_restore")}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                       </div>
                     </div>
                   );
@@ -371,9 +384,9 @@ function TaxonomyColumn<T extends TaxonomyRowBase>({
             className="rounded border border-sam-border px-2 py-1.5 sam-text-body text-sam-fg"
             placeholder={addLabels.slug}
           />
-          <AdminActionButton variant="secondary" onClick={onAdd} disabled={addDisabled}>
+          <AdminGuardedButton guardPath={STORE_TAXONOMY_WRITE_PATH} variant="secondary" onClick={onAdd} disabled={addDisabled}>
             {addLabels.button}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
       </div>
     </div>
@@ -799,9 +812,15 @@ export function AdminStoreTaxonomyManager({
           <AdminActionButton variant="secondary" onClick={() => void reloadTaxonomy({ silent: true })} disabled={refreshing}>
             {adminCta("refresh", ko)}
           </AdminActionButton>
-          <AdminActionButton variant="secondary" onClick={() => void seedDefaults()} disabled={seeding}>
+          <AdminGuardedButton
+            guardPath={STORE_TAXONOMY_WRITE_PATH}
+            showReason
+            variant="secondary"
+            onClick={() => void seedDefaults()}
+            disabled={seeding}
+          >
             {seeding ? t("admin_stores_app_taxonomy_seeding") : t("admin_stores_app_taxonomy_seed")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
       </div>
 

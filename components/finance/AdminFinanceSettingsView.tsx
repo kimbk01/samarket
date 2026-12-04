@@ -8,6 +8,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { CoinCashConversionPolicy } from "@/lib/finance/conversion-policy";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import {
   AdminErrorState,
@@ -74,6 +75,7 @@ export function AdminFinanceSettingsView() {
 
   /** 전환 정책 저장 = pointPolicySave(L2): 확인 + 사유, 사유는 API 로 보내 감사 기록에 남긴다. */
   const requestSave = async () => {
+    if (!moneyGuard.allowed) return;
     const c = await confirmAdminAction({
       level: adminActionLevel("pointPolicySave"),
       ko,
@@ -87,7 +89,7 @@ export function AdminFinanceSettingsView() {
 
   const save = async (reason: string) => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
-    if (!moneyGuard.guard()) return;
+    if (!moneyGuard.allowed) return;
     setPending(true);
     setResult(null);
     try {
@@ -222,14 +224,15 @@ export function AdminFinanceSettingsView() {
             </label>
           ))}
           <div className="flex justify-end">
-            <AdminActionButton
+            <AdminGuardedButton
+              guardPath="/admin/finance/money-actions" showReason
               variant="primary"
               disabled={!dirty || pending}
               onClick={() => void requestSave()}
               data-finance-cta="save-conversion-policy"
             >
               {t("admin_finance_save_conversion_policy")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           </div>
           </div>
         </div>

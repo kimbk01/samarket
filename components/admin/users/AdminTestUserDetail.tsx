@@ -1,5 +1,6 @@
 "use client";
 
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 import { dibayAlert } from "@/components/ui/dibay-overlay";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -125,7 +126,7 @@ const STATUS_LABEL_KEYS = {
 } as const;
 
 function dateLocaleTag(language: AppLanguageCode): string {
-  return language === "en" ? "en-US" : "ko-KR";
+  return appLocaleTag(language);
 }
 
 function deriveMemberType(user: AdminUserDetailPayload): MemberType {
@@ -425,7 +426,7 @@ export function AdminMemberDetail({
       {presentation === "page" ? (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <nav className="text-xs font-medium text-sam-muted" aria-label="Breadcrumb">
+            <nav className="text-xs font-medium text-sam-muted" aria-label={t("admin_shell_breadcrumb")}>
               <span>{t("admin_users_lite_breadcrumb_members")}</span>
               <span className="mx-1.5 text-sam-meta">›</span>
               <Link href="/admin/users" className="hover:text-sam-fg">

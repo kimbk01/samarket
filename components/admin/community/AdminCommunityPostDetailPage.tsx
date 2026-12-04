@@ -781,7 +781,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
               {images.map((img) => (
                 <div key={img.id || img.url} className="flex w-24 flex-col gap-1">
                   <div className="h-24 w-24 overflow-hidden rounded-ui-rect border border-sam-border">
-                    <SamarketThumbnail src={img.url} alt="" className="h-full w-full" size={96} />
+                    <SamarketThumbnail roundedClassName="rounded-ui-rect" src={img.url} alt="" className="h-full w-full" size={96} />
                   </div>
                   {img.id ? (
                     <AdminActionButton
@@ -1010,7 +1010,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
               label: tr("admin_community_post_image_delete_target"),
               value: (
                 <span className="inline-block h-16 w-16 overflow-hidden rounded-ui-rect border border-sam-border align-middle">
-                  <SamarketThumbnail src={imageTarget.url} alt="" className="h-full w-full" size={64} />
+                  <SamarketThumbnail roundedClassName="rounded-ui-rect" src={imageTarget.url} alt="" className="h-full w-full" size={64} />
                 </span>
               ),
             },

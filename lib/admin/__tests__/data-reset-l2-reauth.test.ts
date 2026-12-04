@@ -11,10 +11,12 @@ import {
 import { isDataResetProductionScopeEnabled } from "@/lib/admin/data-reset/production-enable-policy";
 import { confirmationMatchesPlan } from "@/lib/admin/data-reset/planner";
 import {
-  issueDataResetOneTimeToken,
-  verifyDataResetOneTimeToken,
   type DataResetPlan,
 } from "@/lib/admin/data-reset/types";
+import {
+  issueDataResetOneTimeToken,
+  verifyDataResetOneTimeToken,
+} from "@/lib/admin/data-reset/plan-hash.server";
 
 const root = process.cwd();
 function read(rel: string) {

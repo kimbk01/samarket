@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -50,9 +51,9 @@ const components: Components = {
     </blockquote>
   ),
   table: ({ children }) => (
-    <div className="my-4 overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface shadow-sm">
+    <AdminManagementTableViewport className="my-4 shadow-sm">
       <table className="w-full min-w-[520px] border-collapse text-left sam-text-body-secondary">{children}</table>
-    </div>
+    </AdminManagementTableViewport>
   ),
   thead: ({ children }) => <thead className="bg-sam-app text-sam-fg">{children}</thead>,
   th: ({ children }) => (

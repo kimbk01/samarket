@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { PointReclaimPolicy } from "@/lib/types/point-execution";
 import {
@@ -31,7 +32,7 @@ export function PointReclaimPolicyTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+    <AdminManagementTableViewport>
       <table className="w-full min-w-[480px] border-collapse sam-text-body">
         <thead>
           <tr className="border-b border-sam-border bg-sam-app">
@@ -86,6 +87,6 @@ export function PointReclaimPolicyTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -529,7 +530,7 @@ export function AdminMainBottomNavPage() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={language !== "en"} message={t("admin_menu_table_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[860px] border-collapse sam-text-helper">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -723,7 +724,7 @@ export function AdminMainBottomNavPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {iconPickerRow ? (

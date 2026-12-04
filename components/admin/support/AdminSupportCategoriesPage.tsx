@@ -6,6 +6,7 @@
  * 숨김 = 고객 선택 목록에서만 빠짐. 「기타」 분야와 각 「기타」 세부는 숨길 수 없다.
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -374,7 +375,7 @@ export function AdminSupportCategoriesPage() {
       ) : error ? (
         <AdminErrorState ko={ko} code={error} httpStatus={errorStatus} onRetry={() => void load()} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border-soft bg-sam-surface">
+        <AdminManagementTableViewport className="border-sam-border-soft">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-sam-border-soft bg-sam-surface-muted text-left text-xs text-sam-muted">
@@ -426,7 +427,7 @@ export function AdminSupportCategoriesPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       <p className="text-xs text-sam-muted">{t("admin_support_cat_locked_hint")}</p>
     </div>

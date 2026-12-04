@@ -160,7 +160,7 @@ export function AdminMessengerMonitoringPage() {
                   <th className="py-2 pr-2 font-semibold text-sam-fg">{t("admin_cm_th_critical")}</th>
                   <th className="py-2 pr-2 font-semibold text-sam-fg">{t("admin_cm_th_avg")}</th>
                   <th className="py-2 pr-2 font-semibold text-sam-fg">{t("admin_cm_th_recent")}</th>
-                  <th className="py-2 font-semibold text-sam-fg">n</th>
+                  <th className="py-2 font-semibold text-sam-fg">{t("admin_rv2_cm_th_count")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -246,9 +246,9 @@ export function AdminMessengerMonitoringPage() {
               <thead>
                 <tr className="border-b border-sam-border">
                   <th className="py-2 pr-3 font-semibold text-sam-fg">{t("admin_cm_th_route")}</th>
-                  <th className="py-2 pr-3 font-semibold text-sam-fg">n</th>
-                  <th className="py-2 pr-3 font-semibold text-sam-fg">avg ms</th>
-                  <th className="py-2 font-semibold text-sam-fg">last ms</th>
+                  <th className="py-2 pr-3 font-semibold text-sam-fg">{t("admin_rv2_cm_th_count")}</th>
+                  <th className="py-2 pr-3 font-semibold text-sam-fg">{t("admin_rv2_cm_th_avg_ms")}</th>
+                  <th className="py-2 font-semibold text-sam-fg">{t("admin_rv2_cm_th_last_ms")}</th>
                 </tr>
               </thead>
               <tbody>

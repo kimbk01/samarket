@@ -13,6 +13,7 @@ import {
 import { APP_NOTICE_BOARD_LABEL_KEY, APP_NOTICE_DEFAULT_AUTHOR_KEY } from "@/components/admin/app/admin-app-notice-actions";
 import { buildCustomerCenterBoardDetailPath } from "@/lib/notices/customer-center-content-paths";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -221,7 +222,7 @@ export function AdminAppNoticeForm({
   /** 매장 공지 「보관」 — 서버 PATCH `archived: true` (확인창 후). 끝나면 매장 공지 목록으로. */
   const onArchive = async () => {
     if (!isEdit || !noticeId || !isOwner) return;
-    if (!ownerWriteGuard.guard()) return;
+    if (!ownerWriteGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("exposeStop"),
       ko,
@@ -254,7 +255,7 @@ export function AdminAppNoticeForm({
   };
 
   const onSave = async () => {
-    if (isOwner && !ownerWriteGuard.guard()) return;
+    if (isOwner && !ownerWriteGuard.allowed) return;
     // 등록·수정 저장 = L1 확인 (표준 확인창)
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
@@ -675,13 +676,14 @@ export function AdminAppNoticeForm({
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <AdminActionButton
+        <AdminGuardedButton
+          guardPath={isOwner ? ADMIN_OWNER_NOTICES_PATH : null} showReason
           disabled={busy}
           onClick={() => void onSave()}
           variant="primary"
         >
           {isEdit ? adminCta("save", ko) : adminCta("create", ko)}
-        </AdminActionButton>
+        </AdminGuardedButton>
         <AdminActionButton
           disabled={busy}
           onClick={() => setShowPreview((v) => !v)}
@@ -690,9 +692,9 @@ export function AdminAppNoticeForm({
           {isOwner ? t("admin_owner_notices_preview") : safeT("admin_cc_member_preview")}
         </AdminActionButton>
         {isOwner && isEdit && !archivedAt ? (
-          <AdminActionButton disabled={busy} onClick={() => void onArchive()} variant="ghost">
+          <AdminGuardedButton guardPath={ADMIN_OWNER_NOTICES_PATH} disabled={busy} onClick={() => void onArchive()} variant="ghost">
             {t("admin_dipick_v2_notice_archive")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         ) : null}
       </div>
     </div>

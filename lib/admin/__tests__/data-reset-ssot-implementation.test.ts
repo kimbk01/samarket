@@ -12,11 +12,13 @@ import {
   DATA_RESET_CANONICAL_ROUTE,
   DATA_RESET_FORBIDDEN_OPS,
   DATA_RESET_B1B2_MIGRATION,
+  type DataResetPlan,
+} from "@/lib/admin/data-reset/types";
+import {
   hashDataResetPayload,
   issueDataResetOneTimeToken,
   verifyDataResetOneTimeToken,
-  type DataResetPlan,
-} from "@/lib/admin/data-reset/types";
+} from "@/lib/admin/data-reset/plan-hash.server";
 import { resolveDataResetEnvGate } from "@/lib/admin/data-reset/environment";
 import {
   CHAT_DOMAIN_RESET_POLICY,

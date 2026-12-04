@@ -5,6 +5,7 @@
  * Frequency taxonomy / raw owner keys / duplicate queues must not surface as primary UI.
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -164,7 +165,7 @@ function StateMatrix({
       {(ko ? matrix.noteKo : matrix.noteEn) ? (
         <p className="sam-text-helper text-sam-muted">{ko ? matrix.noteKo : matrix.noteEn}</p>
       ) : null}
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="w-full min-w-[36rem] border-collapse text-left sam-text-body">
           <thead className="border-b border-sam-border bg-sam-app text-xs font-medium text-sam-muted">
             <tr>
@@ -202,7 +203,7 @@ function StateMatrix({
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
     </div>
   );
 }
@@ -346,7 +347,7 @@ export function AdminDomainDashboardShell({
           <h2 className="sam-text-body font-semibold text-sam-fg">
             {t("admin_domain_dashboard_recent_activity")}
           </h2>
-          <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+          <AdminManagementTableViewport>
             <table className="w-full min-w-[36rem] table-fixed text-left sam-text-body-secondary">
               <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
                 <tr>
@@ -392,7 +393,7 @@ export function AdminDomainDashboardShell({
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         </section>
       ) : null}
     </div>

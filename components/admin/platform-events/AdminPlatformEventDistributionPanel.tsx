@@ -91,7 +91,7 @@ export function AdminPlatformEventDistributionPanel({
   defaultBannerPlacement,
 }: Props) {
   const { t, safeT, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const router = useRouter();
   const [toggles, setToggles] = useState<PromotionDistributionToggleDraft>(emptyDistributionToggles);
   const [channelStatuses, setChannelStatuses] = useState<

@@ -6,6 +6,7 @@
  * - 값을 확인하지 못한 지표는 「확인 불가」 (0 으로 표시하지 않는다). 권한 밖 지표는 서버가 뺀다.
  * - 화면이 보이는 동안 60초마다 서버 값을 다시 읽는다 (Realtime 구독 없음).
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import Link from "next/link";
@@ -107,7 +108,7 @@ export function CommunityDashboard({
 }) {
   const { t, language } = useI18n();
   /** 지표·바로가기 라벨은 서버가 ko·en 을 함께 준다 — 화면 언어로 고른다 (정보 공유 단독 운영 1단계 · 영어 화면 한국어 노출 결함) */
-  const lbl = (x: { labelKo: string; labelEn: string }) => (language === "en" ? x.labelEn : x.labelKo);
+  const lbl = (x: { labelKo: string; labelEn: string }) => (pickByLanguage(language, x.labelKo, x.labelEn));
   const router = useRouter();
   const q = useCommunityQueryState();
   const [refreshing, startRefresh] = useTransition();

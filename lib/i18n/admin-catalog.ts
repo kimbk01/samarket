@@ -60,6 +60,7 @@ import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
 import { adminAuditS5bMessages } from "./catalog/admin-audit-s5b";
 import { adminAuditS7Messages } from "./catalog/admin-audit-s7";
 import { adminAuditS7SharedMessages } from "./catalog/admin-audit-s7-shared";
+import { adminRv2UiTextMessages } from "./catalog/admin-rv2-ui-text";
 import { adminAuditS7MembersMessages } from "./catalog/admin-audit-s7-members";
 import { adminAuditS7DeliveryMessages } from "./catalog/admin-audit-s7-delivery";
 import { adminAuditS7OpsMessages } from "./catalog/admin-audit-s7-ops";
@@ -161,6 +162,7 @@ const ADMIN_KO = {
   ...adminAuditS5bMessages.ko,
   ...adminAuditS7Messages.ko,
   ...adminAuditS7SharedMessages.ko,
+  ...adminRv2UiTextMessages.ko,
   ...adminAuditS7MembersMessages.ko,
   ...adminAuditS7DeliveryMessages.ko,
   ...adminAuditS7OpsMessages.ko,
@@ -266,6 +268,7 @@ const ADMIN_EN = {
   ...adminAuditS5bMessages.en,
   ...adminAuditS7Messages.en,
   ...adminAuditS7SharedMessages.en,
+  ...adminRv2UiTextMessages.en,
   ...adminAuditS7MembersMessages.en,
   ...adminAuditS7DeliveryMessages.en,
   ...adminAuditS7OpsMessages.en,

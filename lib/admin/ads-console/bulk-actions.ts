@@ -4,6 +4,7 @@
  * (`server/run-ads-console-action.ts` · 최대 `ADS_CONSOLE_BULK_MAX` 건 · 다시 시도 없음 · 행마다 결과).
  * 확인창에 개수와 돈 합계(결제 금액)를 보인다. 회원·매장 광고의 종료·삭제는 귀책(운영 사유 / 광고주 사유)을 한 번 고른다.
  */
+import { appLanguageOf } from "@/lib/i18n/pick-by-language";
 import type { AdminAdDeleteFault } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
 import { adsConsoleMatrixInputOf, resolveAdsConsoleButtons } from "@/lib/admin/ads-console/action-matrix";
 import type { AdsConsoleKind, AdsConsoleRow } from "@/lib/admin/ads-console/types";
@@ -121,7 +122,7 @@ export function parseAdsConsoleBulkBody(
   if (reason.length < 2) return { ok: false, error: "reason_required" };
   const fault = b.fault === "operator" || b.fault === "advertiser" ? b.fault : null;
   if (b.fault != null && fault == null) return { ok: false, error: "invalid_input" };
-  return { ok: true, action: b.action, items, reason, fault, lang: b.lang === "en" ? "en" : "ko" };
+  return { ok: true, action: b.action, items, reason, fault, lang: appLanguageOf(b.lang) };
 }
 
 /** 단건 조치 본문(payload) — 일시중지 = 사유 · 종료 = 사유 + 종료 사유 · 삭제 = 사유 + 귀책 */

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -350,7 +351,7 @@ export function AdminPointPlansPage() {
           message={safeT("admin_points_plans_empty")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport>
           <table className="min-w-full sam-text-helper">
             <thead className="bg-sam-app text-sam-muted">
               <tr>
@@ -419,7 +420,7 @@ export function AdminPointPlansPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </div>
   );

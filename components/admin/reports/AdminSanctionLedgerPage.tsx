@@ -7,6 +7,7 @@
  * 필터: 기간(PHT) · 처리 유형(신고 처리 기록만) · 대상 회원(닉네임/ID).
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminCount } from "@/lib/admin/pagination/admin-pagination-window";
@@ -202,7 +203,7 @@ export function AdminSanctionLedgerPage() {
           onReset={lq.isFiltered ? lq.reset : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[760px] border-collapse sam-text-body" data-admin-sanction-ledger-table="1">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -259,7 +260,7 @@ export function AdminSanctionLedgerPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {okState && okState.total > 0 ? (

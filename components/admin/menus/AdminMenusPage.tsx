@@ -824,7 +824,7 @@ function RootBasicsFields({
             className="h-9 w-12 rounded-ui-rect border border-sam-border"
             value={badgeHexValid && badgeColor.trim() ? badgeColor.trim() : TRADE_TOPIC_BADGE_PICKER_START_HEX}
             onChange={(e) => setBadgeColor(e.target.value.toUpperCase())}
-            aria-label="badge color"
+            aria-label={t("admin_rv2_menu_badge_color")}
           />
           <input
             className={`w-32 ${Sam.input.base}`}

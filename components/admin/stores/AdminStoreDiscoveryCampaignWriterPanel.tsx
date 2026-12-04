@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -83,16 +84,14 @@ export function AdminStoreDiscoveryCampaignDrawer({
   mode,
   row,
   canWrite,
-  guardWrite,
   onClose,
   onSaved,
 }: {
   open: boolean;
   mode: "create" | "edit";
   row: AdminDiscoveryCampaignRow | null;
+  /** 쓰기 권한 (버튼은 `AdminGuardedButton` 이 끄고 이유를 보인다 — 여기서는 처리 함수의 조용한 방어) */
   canWrite: boolean;
-  /** 권한 없으면 안내 후 false */
-  guardWrite: () => boolean;
   onClose: () => void;
   /** 저장·노출 중지 뒤 목록 새로고침 */
   onSaved: (message: string) => void;
@@ -170,7 +169,7 @@ export function AdminStoreDiscoveryCampaignDrawer({
   };
 
   const onSave = async () => {
-    if (!guardWrite()) return;
+    if (!canWrite) return;
     if (mode === "create" && !form.storeId) {
       setErr(t("admin_store_discovery_err_pick_store"));
       return;
@@ -212,7 +211,7 @@ export function AdminStoreDiscoveryCampaignDrawer({
   };
 
   const onStop = async () => {
-    if (!row || !guardWrite()) return;
+    if (!row || !canWrite) return;
     const c = await confirmAdminAction({
       level: adminActionLevel("sanction"),
       ko,
@@ -261,15 +260,15 @@ export function AdminStoreDiscoveryCampaignDrawer({
       title={t(mode === "create" ? "admin_store_discovery_drawer_create_title" : "admin_store_discovery_drawer_edit_title")}
       subtitle={mode === "edit" ? row?.store_name ?? undefined : undefined}
       primaryActions={
-        <AdminActionButton variant="primary" disabled={busy || !canWrite} onClick={() => void onSave()}>
+        <AdminGuardedButton guardPath="/admin/store-discovery" showReason variant="primary" disabled={busy} onClick={() => void onSave()}>
           {mode === "create" ? adminCta("create", ko) : adminCta("save", ko)}
-        </AdminActionButton>
+        </AdminGuardedButton>
       }
       dangerActions={
         mode === "edit" && row?.is_active ? (
-          <AdminActionButton variant="secondary" disabled={busy || !canWrite} onClick={() => void onStop()}>
+          <AdminGuardedButton guardPath="/admin/store-discovery" variant="secondary" disabled={busy} onClick={() => void onStop()}>
             {t("admin_store_discovery_action_stop")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         ) : undefined
       }
     >

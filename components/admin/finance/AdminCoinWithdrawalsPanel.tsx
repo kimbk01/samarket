@@ -1,11 +1,12 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CurrencyBadge } from "@/components/currency/CurrencyBadge";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { financeStoreHref } from "@/lib/finance/routes";
@@ -265,7 +266,7 @@ export function AdminCoinWithdrawalsPanel() {
         onReset={lq.reset}
         emptyMessage={safeT("admin_store_finance_withdrawals_empty")}
       >
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[56rem] text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
               <tr>
@@ -417,13 +418,12 @@ export function AdminCoinWithdrawalsPanel() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </MemberOpsListBody>
 
 
       {pending ? (
         <PayoutReferenceSheet
-          ko={ko}
           amount={pending.amount}
           payoutMethod={pending.payoutMethod}
           payee={pending.payee}
@@ -440,7 +440,6 @@ export function AdminCoinWithdrawalsPanel() {
  * 지급 완료 입력 폼 — 지급 참조번호(필수)만 받는다. 실행 확인 + 사유는 이어서 `confirmAdminAction`(payout L2).
  */
 function PayoutReferenceSheet({
-  ko,
   amount,
   payoutMethod,
   payee,
@@ -448,7 +447,6 @@ function PayoutReferenceSheet({
   onCancel,
   onContinue,
 }: {
-  ko: boolean;
   amount: number;
   payoutMethod?: string;
   payee?: string;
@@ -468,19 +466,14 @@ function PayoutReferenceSheet({
       dismissible={!busy}
       maxWidthClass="max-w-md"
       footer={
-        <div className="flex justify-end gap-2">
-          <AdminActionButton variant="secondary" disabled={busy} onClick={onCancel}>
-            {adminCta("cancel", ko)}
-          </AdminActionButton>
-          <AdminActionButton
-            variant="primary"
-            disabled={busy || !ready}
-            onClick={() => onContinue(reference.trim())}
-            data-finance-payout-reference-continue="1"
-          >
-            {t("admin_finance_mark_paid")}
-          </AdminActionButton>
-        </div>
+        <AdminFormSheetSaveBar
+          onCancel={onCancel}
+          saving={busy}
+          saveDisabled={!ready}
+          saveLabel={t("admin_finance_mark_paid")}
+          onSave={() => onContinue(reference.trim())}
+          saveData={{ "data-finance-payout-reference-continue": "1" }}
+        />
       }
     >
       <label className="block space-y-1 text-[13px] text-sam-fg">

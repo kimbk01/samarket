@@ -17,10 +17,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
-import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { adsConsoleWriteGuardPath, useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import type { AdsConsoleAdvertiserClass, AdsConsoleKind } from "@/lib/admin/ads-console/types";
 import {
   adsFormDefaultSpotKey,
@@ -78,7 +78,6 @@ export function AdsConsoleEditPanel({
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   /** 쓰기 권한 — DIPICK 은 배달 광고 쓰기 권한 · 그 밖은 광고 콘솔 확인 (상세 버튼과 같은 확인) */
-  const deliveryGuard = useAdminWriteGuard("/admin/delivery-ads");
   const consoleGuard = useAdsConsoleWriteGuard();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [values, setValues] = useState<AdsFormValues | null>(null);
@@ -140,8 +139,7 @@ export function AdsConsoleEditPanel({
 
   const save = async () => {
     if (pending) return;
-    const isDelivery = kind === "delivery_banner" || kind === "delivery_sponsored";
-    if (isDelivery ? !deliveryGuard.guard() : !consoleGuard(kind)) return;
+    if (!consoleGuard.allowed(kind)) return;
     const changes = adsFormDiff(loaded.values, values, loaded.editable);
     if (changes.length === 0) {
       setResult({ ok: false, code: "no_changes", message: t("ads_v4_b_no_changes") });
@@ -211,9 +209,16 @@ export function AdsConsoleEditPanel({
     <section className="space-y-3" data-ads-edit-panel={loaded.formKind}>
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       <div className="flex flex-wrap items-center gap-2" data-ads-edit-actions="1">
-        <AdminActionButton variant="primary" disabled={pending} onClick={() => void save()} data-ads-edit-save="1">
+        <AdminGuardedButton
+          guardPath={adsConsoleWriteGuardPath(kind)}
+          showReason
+          variant="primary"
+          disabled={pending}
+          onClick={() => void save()}
+          data-ads-edit-save="1"
+        >
           {t("ads_v4_b_btn_save")}
-        </AdminActionButton>
+        </AdminGuardedButton>
         <AdminActionButton variant="secondary" disabled={pending} onClick={onCancel} data-ads-edit-cancel="1">
           {t("ads_v4_b_btn_cancel")}
         </AdminActionButton>

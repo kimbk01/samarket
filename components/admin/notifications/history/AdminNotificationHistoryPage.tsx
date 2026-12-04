@@ -5,6 +5,7 @@
  * 출처 탭(전체 · 직접 보냄 · 이벤트 · 앱 업데이트 · 매장 공지 · 시험 푸시)은 주소 `source=` 로 유지한다.
  * 숫자 null = 「—」(기록 없음·다 세지 못함). 읽기 전용 화면이다.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -201,7 +202,7 @@ export function AdminNotificationHistoryPage() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("admin_notif_hist_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[880px] text-left text-sm" data-admin-notif-history="1">
             <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -258,7 +259,7 @@ export function AdminNotificationHistoryPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       <AdminPagination

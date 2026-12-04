@@ -7,6 +7,7 @@
  * 오른쪽 = 앱과 같은 렌더러 미리보기(목록·쿠폰·말풍선은 「예시」 데이터 · 저장·앱 전송 없음).
  */
 
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { isoToZonedLocalInput, zonedLocalInputToIso } from "@/lib/platform-popup/zoned-local-time";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -346,7 +347,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     ]);
     if (!detail.ok) {
       setLoadErr(detail.failure);
-      setError(formatPlatformPopupAdminError(detail.error, language === "en" ? "en" : "ko"));
+      setError(formatPlatformPopupAdminError(detail.error, language));
       return;
     }
     hydrate(detail.campaign);
@@ -484,7 +485,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     setDirty(true);
   };
 
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
 
   const save = async () => {
     setBusy(true);
@@ -687,7 +688,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     setBusy(false);
     if (!res.ok || !json.ok) {
       setError(
-        formatPlatformPopupAdminError(json.error || "transition_failed", language === "en" ? "en" : "ko")
+        formatPlatformPopupAdminError(json.error || "transition_failed", language)
       );
       return;
     }
@@ -1456,13 +1457,13 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
                         />
                         <span>
                           <span className={`font-medium ${selected ? "text-sam-primary" : ""}`}>
-                            {language === "en" ? opt.labelEn : opt.labelKo}
+                            {pickByLanguage(language, opt.labelKo, opt.labelEn)}
                           </span>
                           <span className="mt-0.5 block text-xs text-sam-muted">
-                            {language === "en" ? opt.helpEn : opt.helpKo}
+                            {pickByLanguage(language, opt.helpKo, opt.helpEn)}
                           </span>
                           <span className="mt-0.5 block font-mono text-[12px] text-sam-muted">
-                            {language === "en" ? opt.pagesEn : opt.pagesKo}
+                            {pickByLanguage(language, opt.pagesKo, opt.pagesEn)}
                           </span>
                         </span>
                       </label>

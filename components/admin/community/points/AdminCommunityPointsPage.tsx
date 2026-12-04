@@ -27,7 +27,8 @@ import {
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { ADMIN_CTA_KEY } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminPointAdjustPanel } from "@/components/admin/points/AdminPointAdjustPanel";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
@@ -275,6 +276,7 @@ export function AdminCommunityPointsPage() {
           title={t("admin_community_ptpage_grant_title")}
           subtitle={t("admin_community_ptpage_grant_subtitle")}
           onClose={() => setAdjustOpen(false)}
+          footer={<AdminFormSheetSaveBar onCancel={() => setAdjustOpen(false)} cancelLabel={t(ADMIN_CTA_KEY.close)} />}
         >
           <AdminPointAdjustPanel onChanged={reload} strictConfirm serviceDomain="community" />
         </AdminFormSheet>

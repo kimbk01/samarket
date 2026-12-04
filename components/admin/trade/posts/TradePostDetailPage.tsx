@@ -7,6 +7,7 @@
  * 재감사 v2: 상단 배지 노출 → 판매 단계(노출 아니면 회색) → 분쟁(B-3) · 채팅 수 = 거래 채팅 탭과 같은 `product_chats`(PD-2)
  * · 거래 채팅 탭 = `product_chats.trade_flow_status`(PD-1) · 후기 탭(PD-4) · 「채팅에서 보기」 = 마켓 거래 채팅방(G-6).
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
@@ -1110,7 +1111,7 @@ function TradeEditClearOnlyFields({
   onToggle: (key: string) => void;
 }) {
   const { language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   if (rows.length === 0) return null;
   return (
     <div className="space-y-2 border-t border-sam-border-soft pt-3" data-trade-admin-edit-clear-only="">
@@ -1152,7 +1153,7 @@ function TradeEditMetaFields({
   onChange: (fieldId: string, value: string | boolean) => void;
 }) {
   const { language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   return (
     <div className="space-y-2 border-t border-sam-border-soft pt-3" data-trade-admin-edit-meta="">
       <p className="text-[13px] font-semibold text-sam-fg">{t("admin_trade_v2_d_edit_fields_title")}</p>
@@ -1184,7 +1185,7 @@ function TradeEditMetaFields({
                     {str && !options.some((o) => o.value === str) ? <option value={str}>{str}</option> : null}
                     {options.map((o) => (
                       <option key={o.value} value={o.value}>
-                        {lang === "en" ? o.labelEn : o.labelKo}
+                        {pickByLanguage(lang, o.labelKo, o.labelEn)}
                       </option>
                     ))}
                   </select>
@@ -1403,7 +1404,7 @@ function metaValueText(key: string, v: unknown, lang: "ko" | "en"): string {
 /** 수정 이력 — 주제별 칸은 바뀐 칸만 칸 이름과 함께 */
 function MetaRevisionDiff({ before, after }: { before: unknown; after: unknown }) {
   const { language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const b = metaBag(before);
   const a = metaBag(after);
   /** 일자리 글(구인·구직 구분 칸이 있음)이면 거래 희망 장소 = 「이동 가능 지역」 */
@@ -1427,7 +1428,7 @@ function MetaRevisionDiff({ before, after }: { before: unknown; after: unknown }
 
 function RevisionsTab({ revisions, categoryName }: { revisions: Revision[]; categoryName: (id: string) => string | null }) {
   const { language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   if (revisions.length === 0) return <p className="text-[13px] text-sam-muted">{t("admin_trade_post_detail_no_revisions")}</p>;
   return (
     <ol className="space-y-2">

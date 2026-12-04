@@ -17,10 +17,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
-import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { adsConsoleWriteGuardPath, useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import { adsConsoleDetailHref, parseAdsConsoleCopyFrom } from "@/lib/admin/ads-console/kinds";
 import type { AdsConsoleKind } from "@/lib/admin/ads-console/types";
 import {
@@ -129,7 +129,6 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
   const lang = ko ? "ko" : "en";
   const usage = useAdsSpotUsage();
   /** 쓰기 권한 — DIPICK 은 배달 광고 쓰기 권한(기존 만들기 화면과 같은 확인) · 그 밖은 광고 콘솔 확인 */
-  const deliveryGuard = useAdminWriteGuard("/admin/delivery-ads");
   const consoleGuard = useAdsConsoleWriteGuard();
 
   const requestedSpot = adsFormCanonicalSpotKey(sp?.get("spot")) ?? spotFromLegacyDomain(sp?.get("domain") ?? null);
@@ -209,10 +208,12 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
   const scheduleOk = scheduleSupported && Boolean(values.startAt) && isFutureLocal(values.startAt);
   const copying = copyState === "loaded";
   const primaryIntent: AdsFormIntent = copying && kind ? adsFormCopyDefaultIntent(kind) : "start";
+  /** S6 — 쓰기 권한이 없으면 저장 버튼을 끄고 이유를 보인다 (서버 처리기와 같은 키) */
+  const newGuardPath = kind ? adsConsoleWriteGuardPath(CREATE_CONSOLE_KIND[kind]) : null;
 
   const save = async (intent: AdsFormIntent) => {
     if (!kind || !preset || !spot || pending) return;
-    if (kind === "delivery_banner" ? !deliveryGuard.guard() : !consoleGuard(CREATE_CONSOLE_KIND[kind])) return;
+    if (!consoleGuard.allowed(CREATE_CONSOLE_KIND[kind])) return;
     const found = adsFormProblems(kind, values, intent, fields);
     setProblems(found);
     if (found.length) return;
@@ -336,32 +337,35 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
           <div className="space-y-1" data-ads-new-actions="1">
             <div className="flex flex-wrap items-center gap-2">
               {/* 주 버튼 1개 — 보통 「노출 시작」, 복사본은 「초안 저장」(초안 없는 자리는 「예약」) */}
-              <AdminActionButton
+              <AdminGuardedButton
+                guardPath={newGuardPath} showReason
                 variant={primaryIntent === "start" ? "primary" : "secondary"}
                 disabled={pending}
                 onClick={() => void save("start")}
                 data-ads-new-save="start"
               >
                 {t("ads_v4_b_btn_start")}
-              </AdminActionButton>
+              </AdminGuardedButton>
               {scheduleSupported ? (
-                <AdminActionButton
+                <AdminGuardedButton
+                  guardPath={newGuardPath}
                   variant={primaryIntent === "schedule" ? "primary" : "secondary"}
                   disabled={pending || !scheduleOk}
                   onClick={() => void save("schedule")}
                   data-ads-new-save="schedule"
                 >
                   {scheduleOk ? t("ads_v4_b_btn_schedule_at", { at: values.startAt.replace("T", " ") }) : t("ads_v4_b_btn_schedule")}
-                </AdminActionButton>
+                </AdminGuardedButton>
               ) : null}
-              <AdminActionButton
+              <AdminGuardedButton
+                guardPath={newGuardPath}
                 variant={primaryIntent === "draft" ? "primary" : "secondary"}
                 disabled={pending || !draftOk}
                 onClick={() => void save("draft")}
                 data-ads-new-save="draft"
               >
                 {t("ads_v4_b_btn_draft")}
-              </AdminActionButton>
+              </AdminGuardedButton>
               <AdminActionLink
                 href={lockedDomain ? ADS_CONSOLE_LOCKED_PATHS[lockedDomain].list : "/admin/advertising/ads"}
                 variant="ghost"

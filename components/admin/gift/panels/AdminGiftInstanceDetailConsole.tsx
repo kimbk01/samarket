@@ -14,6 +14,7 @@ import { formatGiftAdminValidityLabel } from "@/lib/gift-certificate/format-gift
 import { Sam } from "@/lib/ui/css-vars";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 
 const TRACKING_API = "/api/admin/gift-certificates/tracking";
 
@@ -211,7 +212,7 @@ export function AdminGiftInstanceDetailConsole({
 
   const runCorrective = async (action: "suspend" | "resume" | "adjust_validity") => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
-    if (!moneyGuard.guard()) return;
+    if (!moneyGuard.allowed) return;
     if (actionBusy || !reason.trim()) {
       toast.error(
         safeT("gift_ops_corrective_reason_required")
@@ -339,7 +340,7 @@ export function AdminGiftInstanceDetailConsole({
       >
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-ui-rect border border-sam-border bg-sam-app">
           {row.productImageUrl ? (
-            <SamarketThumbnail
+            <SamarketThumbnail roundedClassName="rounded-ui-rect"
               src={row.productImageUrl}
               alt=""
               fill
@@ -543,30 +544,33 @@ export function AdminGiftInstanceDetailConsole({
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath="/admin/finance/money-actions"
             type="button"
             variant="secondary"
             disabled={actionBusy}
             onClick={() => void runCorrective("suspend")}
           >
             {safeT("gift_ops_cta_suspend")}
-          </AdminActionButton>
-          <AdminActionButton
+          </AdminGuardedButton>
+          <AdminGuardedButton
+            guardPath="/admin/finance/money-actions"
             type="button"
             variant="secondary"
             disabled={actionBusy}
             onClick={() => void runCorrective("resume")}
           >
             {safeT("gift_ops_cta_resume_instance")}
-          </AdminActionButton>
-          <AdminActionButton
+          </AdminGuardedButton>
+          <AdminGuardedButton
+            guardPath="/admin/finance/money-actions"
             type="button"
             variant="secondary"
             disabled={actionBusy}
             onClick={() => void runCorrective("adjust_validity")}
           >
             {safeT("gift_ops_cta_adjust_validity")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
       </div>
     </section>

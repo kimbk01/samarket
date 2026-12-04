@@ -189,7 +189,7 @@ export type AdminNotificationListScope = {
 
 export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotificationListScope } = {}) {
   const { t, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const ko = lang !== "en";
   const tx = (key: MessageKey, vars?: Record<string, unknown>) => translateBy(lang, key, vars);
   const router = useRouter();

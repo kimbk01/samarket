@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import {
@@ -322,53 +322,57 @@ export function AdminCommunityCommentDetailSheet({
   );
 
   const footer = (
-    <div className="flex flex-wrap items-center gap-2" data-admin-comment-sheet-footer="1">
-      <AdminActionButton variant="neutral" onClick={onClose}>
-        {t("admin_info_share_cmt_btn_close")}
-      </AdminActionButton>
-      <span className="flex-1" aria-hidden />
-      <AdminActionButton
-        variant="secondary"
-        disabled={editDisabled}
-        title={!canContent ? noPermTitle : undefined}
-        onClick={() => {
-          setEditText(String(row?.content ?? ""));
-          setAction("edit");
-        }}
-      >
-        {t("admin_info_share_cmt_btn_edit")}
-      </AdminActionButton>
-      <AdminActionButton
-        variant="warning"
-        disabled={hideDisabled}
-        title={!canContent ? noPermTitle : ready && status !== "active" ? t("admin_info_share_cmt_already_hidden") : undefined}
-        onClick={() => setAction("hide")}
-      >
-        {t("admin_info_share_cmt_btn_hide")}
-      </AdminActionButton>
-      <AdminActionButton
-        variant="danger"
-        disabled={deleteDisabled}
-        title={!canContent ? noPermTitle : ready && status === "deleted" ? t("admin_info_share_cmt_already_deleted") : undefined}
-        onClick={() => setAction("delete")}
-      >
-        {t("admin_info_share_cmt_btn_delete")}
-      </AdminActionButton>
-      <AdminActionButton
-        variant="danger"
-        disabled={hardDisabled}
-        title={
-          !isSuperAdmin
-            ? t("admin_info_share_cmt_hard_delete_super_only")
-            : ready && status !== "deleted"
-              ? t("admin_info_share_cmt_hard_delete_only_deleted")
-              : undefined
+    <div data-admin-comment-sheet-footer="1">
+      <AdminFormSheetSaveBar
+        onCancel={onClose}
+        cancelLabel={t("admin_info_share_cmt_btn_close")}
+        actions={
+          <>
+          <AdminActionButton
+            variant="secondary"
+            disabled={editDisabled}
+            title={!canContent ? noPermTitle : undefined}
+            onClick={() => {
+              setEditText(String(row?.content ?? ""));
+              setAction("edit");
+            }}
+          >
+            {t("admin_info_share_cmt_btn_edit")}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="warning"
+            disabled={hideDisabled}
+            title={!canContent ? noPermTitle : ready && status !== "active" ? t("admin_info_share_cmt_already_hidden") : undefined}
+            onClick={() => setAction("hide")}
+          >
+            {t("admin_info_share_cmt_btn_hide")}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="danger"
+            disabled={deleteDisabled}
+            title={!canContent ? noPermTitle : ready && status === "deleted" ? t("admin_info_share_cmt_already_deleted") : undefined}
+            onClick={() => setAction("delete")}
+          >
+            {t("admin_info_share_cmt_btn_delete")}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="danger"
+            disabled={hardDisabled}
+            title={
+              !isSuperAdmin
+                ? t("admin_info_share_cmt_hard_delete_super_only")
+                : ready && status !== "deleted"
+                  ? t("admin_info_share_cmt_hard_delete_only_deleted")
+                  : undefined
+            }
+            onClick={() => setAction("hard_delete")}
+            data-admin-comment-hard-delete="1"
+          >
+            {t("admin_info_share_cmt_btn_hard_delete")}
+          </AdminActionButton>
+          </>
         }
-        onClick={() => setAction("hard_delete")}
-        data-admin-comment-hard-delete="1"
-      >
-        {t("admin_info_share_cmt_btn_hard_delete")}
-      </AdminActionButton>
+      />
     </div>
   );
 

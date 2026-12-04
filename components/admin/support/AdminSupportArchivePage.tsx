@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -194,7 +195,7 @@ export function AdminSupportArchivePage() {
       >
       {/* 표준 표 — 행의 「상세」로 아래 행에 본문(읽기 전용)을 펼친다. */}
       {tab === "notes" ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           <table className="w-full min-w-[40rem] border-collapse text-left sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -237,9 +238,9 @@ export function AdminSupportArchivePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           <table className="w-full min-w-[40rem] border-collapse text-left sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -293,7 +294,7 @@ export function AdminSupportArchivePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       </MemberOpsListBody>
     </div>

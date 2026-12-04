@@ -71,6 +71,17 @@ vi.mock("@/components/business/owner/OwnerToastHost", () => ({
   useOwnerToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }));
 vi.mock("@/lib/me/fetch-me-stores-deduped", () => ({ invalidateMeStoresListDedupedCache: vi.fn() }));
+/** 재감사 v2 §4-5 — 홈 배너 스위치가 쓰기 권한 판정을 쓴다(셸 밖 렌더라 허용으로 대역). */
+vi.mock("@/components/admin/access/use-admin-route-access", () => {
+  const allowed = { allowed: true, loading: false, reason: null };
+  const buttonProps = { disabled: false, title: undefined, "aria-description": undefined, "data-admin-permission-denied": undefined };
+  return {
+    useAdminRouteAction: () => allowed,
+    useAdminWriteGuard: () => ({ ...allowed, guard: () => true, buttonProps }),
+    useCanOpenAdminRoute: () => true,
+    adminWriteGuardButtonProps: () => buttonProps,
+  };
+});
 
 import { DeliveryScreensHomeTab } from "@/components/admin/stores/delivery-screens/DeliveryScreensHomeTab";
 import { AdminDeliveryAdHomePolicyPanel } from "@/components/admin/stores/AdminDeliveryAdPlacementPolicyPanel";

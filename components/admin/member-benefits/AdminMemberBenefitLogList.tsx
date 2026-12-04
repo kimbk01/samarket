@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MemberBenefitLog } from "@/lib/types/member-benefit";
 import {
@@ -25,7 +26,7 @@ export function AdminMemberBenefitLogList({
   }
 
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+    <AdminManagementTableViewport>
       <table className="w-full min-w-[560px] border-collapse sam-text-body">
         <thead>
           <tr className="border-b border-sam-border bg-sam-app">
@@ -71,6 +72,6 @@ export function AdminMemberBenefitLogList({
           ))}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

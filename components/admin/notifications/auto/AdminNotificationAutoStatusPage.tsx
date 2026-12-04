@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 
 /**
@@ -104,7 +105,7 @@ const COLS = 8;
 
 export function AdminNotificationAutoStatusPage() {
   const { t, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const ko = lang === "ko";
   const router = useRouter();
   const pathname = usePathname();
@@ -203,7 +204,7 @@ export function AdminNotificationAutoStatusPage() {
               {t("admin_notif_auto_truncated")}
             </p>
           ) : null}
-          <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+          <AdminManagementTableViewport>
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                 <tr>
@@ -294,7 +295,7 @@ export function AdminNotificationAutoStatusPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         </>
       )}
     </div>

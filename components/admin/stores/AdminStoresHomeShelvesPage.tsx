@@ -11,6 +11,7 @@ import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCm
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -853,9 +854,9 @@ export function AdminStoresHomeShelvesEditor({
                     <AdminActionButton variant="secondary" onClick={onCancel} disabled={saving}>
                       {adminCta("cancel", ko)}
                     </AdminActionButton>
-                    <AdminActionButton variant="primary" onClick={() => void onSave()} disabled={saving || loading || !canWrite}>
+                    <AdminGuardedButton guardPath="/admin/stores-home-shelves" showReason variant="primary" onClick={() => void onSave()} disabled={saving || loading}>
                       {t("admin_stores_home_shelves_save")}
-                    </AdminActionButton>
+                    </AdminGuardedButton>
                   </div>
                 </>
               ) : (

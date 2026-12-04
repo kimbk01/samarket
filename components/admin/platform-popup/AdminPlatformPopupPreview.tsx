@@ -169,7 +169,7 @@ export function AdminPlatformPopupPreview({
   const surfaceLabel = source?.surface
     ? adminSurfaceModeLabel(
         source.surface as PlatformPopupAdminSurfaceMode,
-        language === "en" ? "en" : "ko"
+        language
       )
     : "";
 

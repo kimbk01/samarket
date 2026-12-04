@@ -20,7 +20,7 @@ import {
   resolveStorageObjectsForReset,
   storageTargetsHashIdentity,
 } from "@/lib/admin/data-reset/resolve-storage-objects-for-reset";
-import { hashDataResetPayload } from "@/lib/admin/data-reset/types";
+import { hashDataResetPayload } from "@/lib/admin/data-reset/plan-hash.server";
 
 const root = process.cwd();
 function read(rel: string) {

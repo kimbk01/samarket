@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -95,7 +96,7 @@ export function AdminStoreBannersNoticesPanel({ storeId, onChanged }: { storeId:
   const reload = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   const act = async (kind: Kind, row: ContentRow, op: "hide" | "show" | "delete") => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     const title = (row.title ?? "").trim() || t("admin_s5a_untitled");
     const c = await confirmAdminAction({
       level: adminActionLevel(op === "delete" ? "delete" : op === "hide" ? "sanction" : "liftSanction"),
@@ -183,17 +184,18 @@ export function AdminStoreBannersNoticesPanel({ storeId, onChanged }: { storeId:
                 <p className="sam-text-xxs text-sam-meta">{period(r)}</p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                <AdminActionButton
+                <AdminGuardedButton
+                  guardPath="/admin/business"
                   variant="secondary"
                   size="sm"
                   disabled={busy}
                   onClick={() => void act(kind, r, active ? "hide" : "show")}
                 >
                   {active ? t("admin_s5a_action_hide") : t("admin_s5a_action_show")}
-                </AdminActionButton>
-                <AdminActionButton variant="danger" size="sm" disabled={busy} onClick={() => void act(kind, r, "delete")}>
+                </AdminGuardedButton>
+                <AdminGuardedButton guardPath="/admin/business" variant="danger" size="sm" disabled={busy} onClick={() => void act(kind, r, "delete")}>
                   {t("admin_s5a_action_delete")}
-                </AdminActionButton>
+                </AdminGuardedButton>
               </div>
             </li>
           );

@@ -5,6 +5,7 @@
  * 행 → 그 매장 정산 원장 「감면 내역만」. CTA: 진행 중 = [끝 시각 변경]·[중지](위험·사유·2단계),
  * 예정 = [끝 시각 변경]·[감면 취소], 끝남·중지·취소 = 없음. revision 이 다르면(409) 다시 덮어쓰지 않는다.
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -72,7 +73,7 @@ export function AdminFeeReliefDetail({
     const sys = feeReliefSystemReason(reason);
     return sys ? t(sys.key, sys.vars) : reason;
   };
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const router = useRouter();
   const [data, setData] = useState<DetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -300,7 +301,7 @@ export function AdminFeeReliefDetail({
                             {s.storeName || formatAdminShortId(s.storeId)}
                           </a>
                         </td>
-                        <td className="px-3 py-2">{(lang === "en" ? s.categoryNameEn || s.categoryName : s.categoryName || s.categoryNameEn) ?? "—"}</td>
+                        <td className="px-3 py-2">{pickByLanguage(lang, s.categoryName || s.categoryNameEn, s.categoryNameEn || s.categoryName) ?? "—"}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatAdminNumber(s.count)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{reliefMoney(s.standardFeeMinor)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{reliefMoney(s.feeChargedMinor)}</td>

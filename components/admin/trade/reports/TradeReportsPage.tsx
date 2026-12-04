@@ -35,7 +35,7 @@ import {
   useCommunityQueryState,
   type CommunitySheetSettle,
 } from "@/components/admin/community/kit/CommunityAdminKit";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
@@ -637,12 +637,12 @@ function TradeReportDetailSheet({
 
   /** 하단: 왼쪽 [닫기] · 오른쪽 처리 버튼 (숨김·제한은 해제할 수 있어 danger 아님 — 확인 시트·사유는 그대로) */
   const footer = (
-    <div className="flex flex-wrap items-center gap-2">
-      <AdminActionButton variant="secondary" onClick={onClose}>
-        {t("admin_trade_close")}
-      </AdminActionButton>
-      {report && open ? (
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+    <AdminFormSheetSaveBar
+      onCancel={onClose}
+      cancelLabel={t("admin_trade_close")}
+      actions={
+        report && open ? (
+        <>
           {targetUser ? (
             <Link
               href={tradeDetailHref(`/admin/trade/members/${encodeURIComponent(targetUser.id)}?tab=account`, returnTo)}
@@ -682,9 +682,10 @@ function TradeReportDetailSheet({
           >
             {t("admin_trade_activity_restriction")}
           </AdminActionButton>
-        </div>
-      ) : null}
-    </div>
+        </>
+        ) : null
+      }
+    />
   );
 
   return (

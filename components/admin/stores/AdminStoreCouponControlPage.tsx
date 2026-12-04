@@ -267,7 +267,7 @@ function AdminStoreCouponControlPageInner() {
 
   /** Confirmation (L1/L2/L3) is collected by the detail pane; this only sends + maps errors. */
   const act = async (id: string, action: string, reason?: string | null) => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     setActError(null);
     setActDone(null);
     const body: Record<string, unknown> = { id, action };

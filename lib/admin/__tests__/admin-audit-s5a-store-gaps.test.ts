@@ -25,7 +25,10 @@ describe("G1 매장 상세 「배너·공지」 탭", () => {
     expect(panel).toContain("/notices");
     expect(panel).toContain('method: op === "delete" ? "DELETE" : "PATCH"');
     expect(panel).toContain("confirmAdminAction");
-    expect(panel).toContain("writeGuard.guard()");
+    // 재감사 v2 §6-11 S6: 누를 때 막기(guard()) 대신 꺼진 버튼 + 이유, 핸들러는 조용한 확인
+    expect(panel).toContain("if (!writeGuard.allowed) return;");
+    expect(panel).toContain('guardPath="/admin/business"');
+    expect(panel).not.toContain(".guard()");
   });
 });
 

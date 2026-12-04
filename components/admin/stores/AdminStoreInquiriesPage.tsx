@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -133,7 +134,7 @@ function AdminStoreInquiriesPageInner() {
   }, [lq.refreshKey]);
 
   const act = async (row: Row, action: "close" | "answer") => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     const answer = action === "answer" ? (answering?.id === row.id ? answering.text.trim() : "") : "";
     if (action === "answer" && !answer) return;
     const c = await confirmAdminAction({
@@ -322,14 +323,15 @@ function AdminStoreInquiriesPageInner() {
                             onChange={(e) => setAnswering({ id: r.id, text: e.target.value })}
                           />
                           <div className="flex gap-2">
-                            <AdminActionButton
+                            <AdminGuardedButton
+                              guardPath="/admin/business"
                               variant="primary"
                               size="sm"
                               disabled={busyId === r.id || !answering.text.trim()}
                               onClick={() => void act(r, "answer")}
                             >
                               {t("admin_s5a_inquiry_answer_submit")}
-                            </AdminActionButton>
+                            </AdminGuardedButton>
                             <AdminActionButton variant="quiet" size="sm" onClick={() => setAnswering(null)}>
                               {t("common_cancel")}
                             </AdminActionButton>
@@ -340,27 +342,26 @@ function AdminStoreInquiriesPageInner() {
                     <td className="py-2 pr-2">
                       <div className="flex flex-col items-start gap-1.5">
                         {ADMIN_ANSWERABLE.has(r.status) && answering?.id !== r.id ? (
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath="/admin/business"
                             variant="secondary"
                             size="sm"
                             disabled={busyId === r.id}
-                            onClick={() => {
-                              if (!writeGuard.guard()) return;
-                              setAnswering({ id: r.id, text: "" });
-                            }}
+                            onClick={() => setAnswering({ id: r.id, text: "" })}
                           >
                             {t("admin_s5a_inquiry_answer")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         ) : null}
                         {r.status !== "closed" ? (
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath="/admin/business"
                             variant="neutral"
                             size="sm"
                             disabled={busyId === r.id}
                             onClick={() => void act(r, "close")}
                           >
                             {t("admin_s5a_inquiry_close")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         ) : null}
                       </div>
                     </td>

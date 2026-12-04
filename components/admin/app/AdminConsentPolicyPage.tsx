@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -142,7 +143,7 @@ export function AdminConsentPolicyPage() {
       <p className="sam-text-body text-sam-muted" data-consent-basis="version">
         {t("admin_consent_r3_basis_note")}
       </p>
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+      <AdminManagementTableViewport>
         <table className="min-w-full text-left text-[13px]">
           <thead className="bg-sam-surface-muted text-[12px] text-sam-muted">
             <tr>
@@ -172,7 +173,7 @@ export function AdminConsentPolicyPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
     </div>
   );
 }

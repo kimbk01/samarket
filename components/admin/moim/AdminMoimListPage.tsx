@@ -5,6 +5,7 @@
  * 검색: 모임 이름·직접 주제·모임장(닉네임·DIBAY ID)·모임 id / CSV 내보내기(감사 기록). 권한 키 `moim`.
  * 정보 공유 단독 운영 2단계: 탭 서버 건수(E10, 같은 조건 · 실패 시 숨김) · 권한 로딩 중 CSV 버튼 끔(E3).
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -111,7 +112,7 @@ export function AdminMoimListPage() {
             <CommunitySelect
               value={q.query.extras.category}
               onChange={(v) => q.setExtra("category", v)}
-              options={[any, ...(facets?.categories ?? []).map((c) => ({ value: c.id, label: language === "en" ? c.labelEn : c.labelKo }))]}
+              options={[any, ...(facets?.categories ?? []).map((c) => ({ value: c.id, label: pickByLanguage(language, c.labelKo, c.labelEn) }))]}
             />
           </CommunityFilterField>
           <CommunityFilterField label={t("admin_moim_filter_reports")}>
@@ -169,7 +170,7 @@ export function AdminMoimListPage() {
                 </div>
               </td>
               <td className={COMMUNITY_TD}>
-                {(language === "en" ? r.categoryLabelEn : r.categoryLabelKo) ?? "—"}
+                {(pickByLanguage(language, r.categoryLabelKo, r.categoryLabelEn)) ?? "—"}
                 {r.topicLabel ? <span className="block text-[12px] text-sam-muted">{r.topicLabel}</span> : null}
               </td>
               <td className={COMMUNITY_TD}>{r.lguLabel ?? r.lguId}</td>

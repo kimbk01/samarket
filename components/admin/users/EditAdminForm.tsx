@@ -13,8 +13,7 @@ import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions
 import { fetchAdminStaffList, updateAdminStaffApi } from "@/lib/admin-users/admin-staff-api";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { AdminPermissionToggles } from "./AdminPermissionToggles";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 const ROLE_OPTIONS: { value: AdminRole; labelKey: MessageKey }[] = [
@@ -150,7 +149,11 @@ export function EditAdminForm({ staffId, isSelf = false, onClose, onSuccess }: E
 
   if (loadingStaff) {
     return (
-      <AdminFormSheet title={t("admin_users_form_edit_admin_title")} onClose={onClose}>
+      <AdminFormSheet
+        title={t("admin_users_form_edit_admin_title")}
+        onClose={onClose}
+        footer={<AdminFormSheetSaveBar onCancel={onClose} cancelLabel={t("common_close")} />}
+      >
         <p className="text-[13px] text-sam-muted">{t("admin_users_detail_loading")}</p>
       </AdminFormSheet>
     );
@@ -158,11 +161,12 @@ export function EditAdminForm({ staffId, isSelf = false, onClose, onSuccess }: E
 
   if (!staff) {
     return (
-      <AdminFormSheet title={t("admin_users_form_edit_admin_title")} onClose={onClose}>
+      <AdminFormSheet
+        title={t("admin_users_form_edit_admin_title")}
+        onClose={onClose}
+        footer={<AdminFormSheetSaveBar onCancel={onClose} cancelLabel={t("common_close")} />}
+      >
         <p className="text-sam-muted">{t("admin_users_form_staff_not_found")}</p>
-        <AdminActionButton variant="secondary" className="mt-4" onClick={onClose}>
-          {t("common_close")}
-        </AdminActionButton>
       </AdminFormSheet>
     );
   }
@@ -173,14 +177,13 @@ export function EditAdminForm({ staffId, isSelf = false, onClose, onSuccess }: E
       subtitle={t("admin_users_form_edit_admin_hint", { loginId: staff.loginId })}
       onClose={onClose}
       footer={
-        <div className="flex justify-end gap-2">
-          <AdminActionButton variant="secondary" onClick={onClose}>
-            {t("common_cancel")}
-          </AdminActionButton>
-          <AdminActionButton variant="primary" type="submit" form="edit-admin-form" disabled={submitting}>
-            {submitting ? t("admin_users_saving") : t("common_save")}
-          </AdminActionButton>
-        </div>
+        <AdminFormSheetSaveBar
+          onCancel={onClose}
+          cancelLabel={t("common_cancel")}
+          formId="edit-admin-form"
+          saving={submitting}
+          saveLabel={submitting ? t("admin_users_saving") : t("common_save")}
+        />
       }
     >
       <form id="edit-admin-form" onSubmit={handleSubmit} className="space-y-4">

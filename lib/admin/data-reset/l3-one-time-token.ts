@@ -13,7 +13,9 @@
 
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { verifyDataResetOneTimeToken } from "@/lib/admin/data-reset/types";
+import {
+  verifyDataResetOneTimeToken,
+} from "@/lib/admin/data-reset/plan-hash.server";
 
 export const DATA_RESET_L3_TOKEN_CLAIMS_TABLE = "data_reset_l3_token_claims" as const;
 

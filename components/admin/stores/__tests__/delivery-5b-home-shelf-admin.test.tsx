@@ -27,6 +27,17 @@ vi.mock("@/components/i18n/AppLanguageProvider", async () => {
     }),
   };
 });
+/** 재감사 v2 §4-5 — 홈 배너 스위치(광고 정책 패널)가 쓰기 권한 판정을 쓴다(셸 밖 렌더라 허용으로 대역). */
+vi.mock("@/components/admin/access/use-admin-route-access", () => {
+  const allowed = { allowed: true, loading: false, reason: null };
+  const buttonProps = { disabled: false, title: undefined, "aria-description": undefined, "data-admin-permission-denied": undefined };
+  return {
+    useAdminRouteAction: () => allowed,
+    useAdminWriteGuard: () => ({ ...allowed, guard: () => true, buttonProps }),
+    useCanOpenAdminRoute: () => true,
+    adminWriteGuardButtonProps: () => buttonProps,
+  };
+});
 
 import { AdminHomeShelfTabFields, type AdminHomeDraftShelf } from "../AdminHomeShelfTabFields";
 import { resolveHomeShelfProductCatalog } from "@/lib/stores/product/stores-home-shelf-product-resolve";

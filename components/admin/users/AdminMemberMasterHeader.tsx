@@ -1,5 +1,6 @@
 "use client";
 
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -97,7 +98,7 @@ export function AdminMemberMasterHeader({
   const { t, language } = useI18n();
   const router = useRouter();
   const { isSuperAdmin, hasPermission, loading: meLoading, snapshot } = useAdminMe();
-  const locale = language === "en" ? "en-US" : "ko-KR";
+  const locale = appLocaleTag(language);
   const empty = t("admin_users_empty_placeholder");
   const display = displayNameForDetailUser(user);
   const publicId = publicIdForDetailUser(user);

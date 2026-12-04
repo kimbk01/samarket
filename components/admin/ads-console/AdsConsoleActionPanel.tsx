@@ -105,7 +105,7 @@ export function AdsConsoleActionPanel({
   periodCapEndAt?: string | null;
 }) {
   const { t, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const [endReason, setEndReason] = useState<AdsConsoleEndReason | null>(null);
   const [sanction, setSanction] = useState<AdsConsoleSanctionReason | null>(null);
   const [days, setDays] = useState("7");

@@ -27,7 +27,7 @@ import { useCommunityAdminJson } from "@/components/admin/community/members/use-
 import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import {
   TradeDefaultPeriodField,
   TradeMemberCell,
@@ -249,9 +249,7 @@ function OpsTab() {
           title={t("admin_trade_audit_detail_title")}
           onClose={() => setDetail(null)}
           footer={
-            <AdminActionButton variant="secondary" className="w-full" onClick={() => setDetail(null)}>
-              {t("admin_trade_close")}
-            </AdminActionButton>
+            <AdminFormSheetSaveBar onCancel={() => setDetail(null)} cancelLabel={t("admin_trade_close")} />
           }
         >
           <div className="space-y-3">

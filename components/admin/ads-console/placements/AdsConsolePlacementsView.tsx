@@ -8,6 +8,7 @@
  *  - 규칙 순서 자리: 표만 (순서는 규칙)
  * 자리 정의 = `lib/admin/ads-console/placements/placement-registry.ts`.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { Suspense, useContext, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -328,7 +329,7 @@ function StaticTable({ target }: { target: PlacementTargetView }) {
   const { t } = useI18n();
   if (target.items.length === 0) return <p className="text-[13px] text-sam-muted">{t("ads_v4_c_empty_spot")}</p>;
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+    <AdminManagementTableViewport className="px-3">
       <table className="w-full min-w-[560px] text-[13px]" data-ads-placements-table="policy">
         <TableHead withOrder={false} />
         <tbody>
@@ -339,7 +340,7 @@ function StaticTable({ target }: { target: PlacementTargetView }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }
 
@@ -427,7 +428,7 @@ function OrderTable({
       {order.length === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("ads_v4_c_empty_spot")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           <table className="w-full min-w-[640px] text-[13px]" data-ads-placements-table="admin">
             <TableHead withOrder />
             <tbody>
@@ -472,7 +473,7 @@ function OrderTable({
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {order.length > 1 ? (
         <div>
@@ -523,7 +524,7 @@ function RandomPanel({ spot, target }: { spot: PlacementSpot; target: PlacementT
       {total === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("ads_v4_c_random_none")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           <table className="w-full min-w-[520px] text-[13px]" data-ads-placements-table="random">
             <thead>
               <tr className="text-left text-[12px] text-sam-muted">
@@ -557,7 +558,7 @@ function RandomPanel({ spot, target }: { spot: PlacementSpot; target: PlacementT
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {total > 0 ? (
         <div className="space-y-1 rounded-ui-rect border border-sam-border-soft bg-sam-surface-muted p-3" data-ads-placements-shuffle="1">

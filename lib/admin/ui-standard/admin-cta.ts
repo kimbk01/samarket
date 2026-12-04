@@ -1,33 +1,40 @@
 
-import { catalogPair } from "@/lib/i18n/catalog-pair";/**
+import { catalogPair } from "@/lib/i18n/catalog-pair";
+import type { MessageKey } from "@/lib/i18n/messages";
+/**
  * Admin CTA 어휘 SSOT (수정 계획 2-1) — 같은 동작은 같은 단어. 화면 문구는 이 표에서만 가져온다.
  * 표 행 안 = 동사만(「승인」) · 헤더·상세 Drawer = 목적어+동사(「광고 승인」)는 호출부가 붙인다.
  * 금지 단어(`ADMIN_CTA_FORBIDDEN`)는 래칫 테스트가 표준 적용 화면에서 0건을 강제한다.
  * 클라이언트 안전.
  */
 
-export const ADMIN_CTA = {
-  search: catalogPair("admin_r4b_pay_search"),
-  reset: catalogPair("admin_biz_ops_filter_reset"),
-  refresh: catalogPair("admin_dash_v4_refresh"),
-  save: catalogPair("admin_save"),
-  cancel: catalogPair("admin_cancel"),
-  create: catalogPair("admin_banners_submit_register"),
-  edit: catalogPair("admin_banners_overview_edit"),
-  approve: catalogPair("admin_meeting_engine_action_approve"),
-  reject: catalogPair("admin_meeting_engine_action_reject"),
-  hold: catalogPair("admin_delivery_ads_action_request_changes"),
-  sanction: catalogPair("admin_sanction"),
-  liftSanction: catalogPair("admin_lift_sanction"),
-  exposeStart: catalogPair("admin_platform_popup_action_go_live"),
-  exposeStop: catalogPair("admin_platform_popup_action_pause"),
-  refund: catalogPair("admin_ops_console_focus_refund"),
-  payout: catalogPair("admin_pay_out"),
-  delete: catalogPair("admin_ad_delete_confirm"),
-  exportCsv: catalogPair("admin_export_csv"),
-  detail: catalogPair("admin_rel_action_detail"),
-  close: catalogPair("admin_close"),
-} as const;
+/** 같은 어휘를 화면 언어 훅(`t(ADMIN_CTA_KEY.save)`)으로 쓸 때의 카탈로그 키 — 언어 삼항 없이 고른다. */
+export const ADMIN_CTA_KEY = {
+  search: "admin_r4b_pay_search",
+  reset: "admin_biz_ops_filter_reset",
+  refresh: "admin_dash_v4_refresh",
+  save: "admin_save",
+  cancel: "admin_cancel",
+  create: "admin_banners_submit_register",
+  edit: "admin_banners_overview_edit",
+  approve: "admin_meeting_engine_action_approve",
+  reject: "admin_meeting_engine_action_reject",
+  hold: "admin_delivery_ads_action_request_changes",
+  sanction: "admin_sanction",
+  liftSanction: "admin_lift_sanction",
+  exposeStart: "admin_platform_popup_action_go_live",
+  exposeStop: "admin_platform_popup_action_pause",
+  refund: "admin_ops_console_focus_refund",
+  payout: "admin_pay_out",
+  delete: "admin_ad_delete_confirm",
+  exportCsv: "admin_export_csv",
+  detail: "admin_rel_action_detail",
+  close: "admin_close",
+} as const satisfies Record<string, MessageKey>;
+
+export const ADMIN_CTA = Object.fromEntries(
+  Object.entries(ADMIN_CTA_KEY).map(([k, key]) => [k, catalogPair(key)])
+) as { readonly [K in keyof typeof ADMIN_CTA_KEY]: ReturnType<typeof catalogPair> };
 
 export type AdminCtaKey = keyof typeof ADMIN_CTA;
 

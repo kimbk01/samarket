@@ -8,6 +8,7 @@
  * 버튼 켜짐·흐림 = 상세와 같은 판정 표(`resolveAdsConsoleButtons`) · 흐리면 바로 아래 이유 한 줄.
  * 여러 개 한 번에: 체크 → 일시중지 / 종료 / 삭제 — 확인창에 개수·돈 합계, 서버가 단건 조치를 한 건씩 부른다(`/action/bulk`).
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { adsConsoleIntroLocaleNoteKey } from "@/lib/admin/ads-console/intro-locale-note";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -53,7 +55,7 @@ import {
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import type { AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { AdminAdDeleteFault } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
-import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { adsConsoleWriteGuardPath, useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import { useAdsConsoleDelete, type AdsConsoleDeleteResult } from "@/components/admin/ads-console/use-ads-console-delete";
 import { AdsConsoleActionPanel, pickPreviewRefund, type AdsConsoleChoice } from "@/components/admin/ads-console/AdsConsoleActionPanel";
 import {
@@ -273,7 +275,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
   /** 단건 조치 (일시중지·재개·종료) — 확인창(사유) → 통합 조치 API */
   const runRowAction = useCallback(
     async (row: Row, action: "pause" | "resume" | "end", extra?: { endReason?: string; summary?: string }) => {
-      if (!writeGuard(row.kind)) return;
+      if (!writeGuard.allowed(row.kind)) return;
       const label = t(adsConsoleActionKey(action));
       const confirmed = await confirmAdminAction({
         ko,
@@ -363,7 +365,11 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setResult({ ok: false, code: "too_many", message: t(k("ads_v4_a_bulk_too_many"), { n: ADS_CONSOLE_BULK_MAX }) });
         return;
       }
-      if (!eligible.every((r) => writeGuard(r.kind))) return;
+      const denied = eligible.find((r) => !writeGuard.allowed(r.kind));
+      if (denied) {
+        setResult({ ok: false, code: "forbidden", message: writeGuard.reason(denied.kind) ?? t("admin_access_no_permission_for_action") });
+        return;
+      }
       const needsFault = eligible.some((r) => adsConsoleBulkNeedsFault(r, action));
       if (needsFault && !fault) {
         setBulkFault({ action, fault: null });
@@ -583,7 +589,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                 </AdminActionButton>
               ))}
             </div>
-            <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+            <AdminManagementTableViewport>
               <table className="w-full min-w-[1120px] text-[13px]" data-ads-console-table="1">
                 <thead>
                   <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -704,7 +710,8 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                               )
                             ) : null}
                             {toggle ? (
-                              <AdminActionButton
+                              <AdminGuardedButton
+                                guardPath={adsConsoleWriteGuardPath(r.kind)}
                                 size="sm"
                                 variant="secondary"
                                 disabled={!toggle.enabled || busy}
@@ -712,7 +719,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                                 onClick={() => void runRowAction(r, toggle.action === "resume" ? "resume" : "pause")}
                               >
                                 {actionLabel(toggle)}
-                              </AdminActionButton>
+                              </AdminGuardedButton>
                             ) : null}
                             {menu.length ? (
                               <AdminActionButton
@@ -746,7 +753,8 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                                       {actionLabel(b)}
                                     </AdminActionLink>
                                   ) : (
-                                    <AdminActionButton
+                                    <AdminGuardedButton
+                                      guardPath={adsConsoleWriteGuardPath(r.kind)}
                                       size="sm"
                                       variant="secondary"
                                       className={`w-full justify-start ${b.tone === "danger" ? "text-sam-danger" : ""}`}
@@ -754,14 +762,14 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                                       data-ads-console-menu-action={b.action}
                                       onClick={() => {
                                         setOpenMenu(null);
-                                        if (!writeGuard(r.kind)) return;
+                                        if (!writeGuard.allowed(r.kind)) return;
                                         if (b.action === "end") void startEnd(r);
                                         else if (b.action === "delete") void deleteFlow.startDelete(r);
                                         else if (b.action === "undelete") void deleteFlow.startUndelete(r);
                                       }}
                                     >
                                       {actionLabel(b)}
-                                    </AdminActionButton>
+                                    </AdminGuardedButton>
                                   )}
                                   {reasonLine(b)}
                                 </div>
@@ -774,7 +782,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                   })}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           </>
         )
       ) : null}

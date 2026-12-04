@@ -351,7 +351,7 @@ const STATUS_LABEL_KEY: Record<CampaignStatus, MessageKey> = {
 
 export function campaignStatusLabel(status: string, lang: "ko" | "en" = "ko"): string {
   if (!isCampaignStatus(status)) return status || "—";
-  return translate(lang === "en" ? "en" : "ko", STATUS_LABEL_KEY[status]);
+  return translate(lang, STATUS_LABEL_KEY[status]);
 }
 
 /** 목록 탭 이름 — 카탈로그 키 */

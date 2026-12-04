@@ -4,6 +4,7 @@
  * 정보 공유 › 알림 (공통) › 자동 알림 문구 — 보기 전용 (설계 v2 §5-2 · 시안 §4-9 · D5 「볼 화면 없음」).
  * 보내는 코드가 쓰는 문구 키(`community-auto-notification-keys.ts`)를 그대로 읽어 보여 준다. 문구 바꾸기는 저장 칸이 없어 하지 않는다.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { COMMUNITY_AUTO_NOTIFICATION_ROWS } from "@/lib/notifications/community-auto-notification-keys";
@@ -19,7 +20,7 @@ export function CommunityAutoNotificationCopyPage() {
       <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-fg">
         {t("admin_info_share_auto_notify_edit_gap")}
       </p>
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="min-w-full border-collapse">
           <thead>
             <tr className="border-b border-sam-border bg-sam-surface-muted">
@@ -38,7 +39,7 @@ export function CommunityAutoNotificationCopyPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
     </div>
   );
 }

@@ -12,20 +12,28 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 
 export type AdminGuardedButtonProps = ComponentProps<typeof AdminActionButton> & {
-  /** 접근표 경로 — 이 경로의 `action` 요구 권한으로 판정 */
-  guardPath: string;
+  /**
+   * 접근표 경로 — 이 경로의 `action` 요구 권한으로 판정.
+   * `null` = 이 화면 변형에는 권한 판정이 없음(같은 버튼을 판정 없이 그린다 — 예: 회원 공지/매장 공지를 같이 쓰는 폼).
+   */
+  guardPath: string | null;
   /** 꺼졌을 때 이유를 버튼 옆 보조 문구로도 보인다 (기본: title 만) */
   showReason?: boolean;
 };
 
-export function AdminGuardedButton({
+export function AdminGuardedButton({ guardPath, showReason, ...rest }: AdminGuardedButtonProps) {
+  if (guardPath === null) return <AdminActionButton {...rest} />;
+  return <GuardedButton guardPath={guardPath} showReason={showReason} {...rest} />;
+}
+
+function GuardedButton({
   guardPath,
   showReason = false,
   disabled,
   onClick,
   title,
   ...rest
-}: AdminGuardedButtonProps) {
+}: AdminGuardedButtonProps & { guardPath: string }) {
   const writeGuard = useAdminWriteGuard(guardPath);
   const gp = writeGuard.buttonProps;
   const button = (

@@ -108,6 +108,22 @@ function usageOf(n: ts.Node): ScannedString["usage"] {
   }
   if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && KEY_CALLEE.test(p.expression.text)) return "compare";
   if (ts.isCaseClause(p)) return "compare";
+  // 객체 속성 「이름」 자리의 문자열은 주소 값이 아니다 (`{ "/admin/x": state }` 조회표)
+  if (ts.isPropertyAssignment(p) && p.name === n) return "compare";
+  // 화면 권한 키 자리: JSX `guardPath="…"` · 권한 키를 돌려주는 함수(`…GuardPath()`)의 return
+  if (ts.isJsxAttribute(p.parent ?? p) && /^guardPath$/.test((p.parent as ts.JsxAttribute).name.getText())) return "compare";
+  if (ts.isJsxAttribute(p) && /^guardPath$/.test(p.name.getText())) return "compare";
+  if (ts.isReturnStatement(p)) {
+    let fn: ts.Node | undefined = p.parent;
+    while (fn && !ts.isFunctionDeclaration(fn) && !ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) fn = fn.parent;
+    const name =
+      fn && ts.isFunctionDeclaration(fn) && fn.name
+        ? fn.name.text
+        : fn && fn.parent && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)
+          ? fn.parent.name.text
+          : "";
+    if (/GuardPath$/.test(name)) return "compare";
+  }
   // 배열·조건식을 거슬러 올라가 「판정」 속성에 담기면 링크가 아니다
   let cur: ts.Node = n;
   while (

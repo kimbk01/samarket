@@ -714,7 +714,7 @@ export function AdminFeedAdCreatePage({
               )}
               <input
                 className="mb-2 w-full rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-helper"
-                placeholder="alt"
+                placeholder={t("admin_rv2_ad_alt_placeholder")}
                 value={s.altText}
                 onChange={(e) =>
                   setSlides((prev) => {
@@ -728,7 +728,7 @@ export function AdminFeedAdCreatePage({
               {domain === "community" ? null : (
                 <input
                   className="mb-2 w-full rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-helper"
-                  placeholder="headline"
+                  placeholder={t("admin_rv2_ad_headline_placeholder")}
                   value={s.headline}
                   onChange={(e) =>
                     setSlides((prev) => {

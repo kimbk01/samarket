@@ -36,7 +36,7 @@ function seedOverlays(iconKey: string, slug: string): TradeCompositionFieldOverl
 
 export function CategoryFieldCompositionEditor({ iconKey, slug, value, onChange }: Props) {
   const { language, t, safeT } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const [addOpen, setAddOpen] = useState(false);
 
   const rows = useMemo(() => {

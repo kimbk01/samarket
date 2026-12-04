@@ -1,8 +1,9 @@
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 
 export function adminDateLocaleTag(language: AppLanguageCode | string): string {
-  return language === "en" ? "en-US" : "ko-KR";
+  return appLocaleTag(language);
 }
 
 /**

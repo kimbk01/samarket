@@ -7,6 +7,7 @@
  * 값을 확인하지 못한 지표는 「확인 불가」 (0 으로 표시하지 않음).
  * URL: period=today|7d|30d|custom (+from,to)
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -486,7 +487,7 @@ export function TradeDashboardPage() {
           </Section>
 
           <Section title={t("admin_trade_v2_a_common_title")}>
-            <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+            <AdminManagementTableViewport>
               <table className="w-full min-w-[560px] border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-sam-border bg-sam-app text-left text-sam-muted">
@@ -529,7 +530,7 @@ export function TradeDashboardPage() {
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           </Section>
 
           <Section title={t("admin_trade_dash_period_stats")} hint={rangeText ? t("admin_trade_dash_range_pht", { range: rangeText }) : undefined}>

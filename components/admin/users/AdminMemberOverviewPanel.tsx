@@ -1,5 +1,6 @@
 "use client";
 
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useEffect, useState, type ReactNode } from "react";
@@ -124,7 +125,7 @@ export function AdminMemberOverviewPanel({
   onOpenTab: (tab: OverviewJumpTab) => void;
 }) {
   const { t, safeT, language } = useI18n();
-  const locale = language === "en" ? "en-US" : "ko-KR";
+  const locale = appLocaleTag(language);
   const empty = t("admin_users_empty_placeholder");
   const [state, setState] = useState<
     | { kind: "loading" }

@@ -4,6 +4,7 @@
  * 거래 Admin 화면 공통 부품 (설계 v2 §D). 목록·필터·탭·페이지네이션·조치 시트는 커뮤니티 Admin 키트를 그대로 쓴다
  * (`@/components/admin/community/kit/CommunityAdminKit` — 같은 UI/UX/CTA SSOT). 여기에는 거래 고유 부품만 둔다.
  */
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { getRuntimeAppLanguage } from "@/lib/i18n/runtime-app-language";
@@ -166,7 +167,7 @@ export function formatTradePostPrice(
   if (!meta) return "—";
   const model = buildPostListPreviewModel(row as Record<string, unknown>, {
     currency: normalizeTradePriceCurrency(currency) === "KRW" ? "KRW" : "PHP",
-    locale: lang === "en" ? "en-US" : "ko-KR",
+    locale: appLocaleTag(lang),
     preParsedMeta: meta,
   });
   const inquiry = translate(lang, "post_preview_price_inquiry");

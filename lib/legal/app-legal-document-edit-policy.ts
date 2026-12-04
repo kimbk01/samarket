@@ -24,6 +24,12 @@ import {
   isAppLegalLocale,
   type AppLegalDocumentRow,
 } from "@/lib/legal/app-legal-documents";
+import {
+  isLegalConsentRequirement,
+  isPublishedTextFixedLegalKind,
+  legalPublishNeedsConsentRequirement,
+  type LegalConsentRequirement,
+} from "@/lib/legal/app-legal-document-kind-rules";
 
 export type LegalDocPatchInput = {
   kind?: string;
@@ -43,33 +49,13 @@ export type LegalDocPatchInput = {
   consentRequirement?: string;
 };
 
-export type LegalConsentRequirement = "reconsent" | "notice";
-
-export function isLegalConsentRequirement(v: unknown): v is LegalConsentRequirement {
-  return v === "reconsent" || v === "notice";
-}
-
-/** terms/privacy text is a consent record once published — never edited in place. */
-export function isRequiredConsentLegalKind(kind: string | null | undefined): boolean {
-  return kind === "terms" || kind === "privacy";
-}
-
-/**
- * Published text is a signed record — terms/privacy (member consent) and store_partner_terms (store owner pledge).
- * Same kinds as the DB trigger `app_legal_documents_published_immutable`.
- */
-export function isPublishedTextFixedLegalKind(kind: string | null | undefined): boolean {
-  return isRequiredConsentLegalKind(kind) || kind === "store_partner_terms";
-}
-
-/**
- * The consent gate judges terms/privacy by version number regardless of language (R3 · 결정 14) —
- * every terms/privacy publish, ko or en, chooses a revision type. Without it an en publish would
- * fall to the DB default 'reconsent' and ask every member again.
- */
-export function legalPublishNeedsConsentRequirement(kind: string | null | undefined): boolean {
-  return isRequiredConsentLegalKind(kind);
-}
+export {
+  isLegalConsentRequirement,
+  isPublishedTextFixedLegalKind,
+  isRequiredConsentLegalKind,
+  legalPublishNeedsConsentRequirement,
+  type LegalConsentRequirement,
+} from "@/lib/legal/app-legal-document-kind-rules";
 
 /** A document in another language with the same kind and version (same edition). */
 export type LegalConsentSibling = {

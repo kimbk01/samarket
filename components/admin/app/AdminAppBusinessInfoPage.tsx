@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -174,7 +175,7 @@ export function AdminAppBusinessInfoPage() {
             {items.length === 0 ? (
               <AdminEmptyState ko={ko} message={t("admin_app_business_empty")} />
             ) : (
-              <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+              <AdminManagementTableViewport>
                 <table className="min-w-full text-left text-[13px]">
                   <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                     <tr>
@@ -222,7 +223,7 @@ export function AdminAppBusinessInfoPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
           </section>
         </>

@@ -278,7 +278,7 @@ export function AdminMemberControlCenter({
     <div className={`${ADMIN_USERS_LITE_PAGE_BG} space-y-3 pb-6`} data-member-detail-control-center="1">
       <div className="sticky top-0 z-20 space-y-3 bg-sam-surface-muted pb-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <nav className="text-xs font-medium text-sam-muted" aria-label="Breadcrumb">
+          <nav className="text-xs font-medium text-sam-muted" aria-label={t("admin_shell_breadcrumb")}>
             <span>{t("admin_users_lite_breadcrumb_members")}</span>
             <span className="mx-1.5 text-sam-meta">›</span>
             <AdminActionButton variant="quiet" size="sm" className="!h-auto !px-0 text-xs" onClick={goBackToList}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -128,7 +129,7 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
       ) : state.rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("admin_sanction_ledger_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[640px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -175,7 +176,7 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {state.status === "ok" && (trail.length > 0 || state.nextCursor) ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
@@ -228,7 +229,7 @@ export function AdminFinanceArchiveView() {
             <AdminEmptyState ko={ko} message={t("admin_finance_archive_table_empty")} />
           ) : page ? (
             <>
-              <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+              <AdminManagementTableViewport>
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr>
@@ -251,7 +252,7 @@ export function AdminFinanceArchiveView() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
               <div className="flex flex-wrap items-center justify-between gap-2 sam-text-helper text-sam-muted">
                 <span>
                   {t("admin_finance_archive_rows_range", {
@@ -291,7 +292,7 @@ export function AdminFinanceArchiveView() {
               rows: formatAdminNumber(totalRows),
             })}
           </p>
-          <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+          <AdminManagementTableViewport>
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="bg-sam-app text-left">
@@ -327,7 +328,7 @@ export function AdminFinanceArchiveView() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           {openGroup ? (
             <section className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -344,7 +345,7 @@ export function AdminFinanceArchiveView() {
                   </AdminActionButton>
                 ) : null}
               </div>
-              <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+              <AdminManagementTableViewport>
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-sam-app text-left">
@@ -386,7 +387,7 @@ export function AdminFinanceArchiveView() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             </section>
           ) : null}
         </>

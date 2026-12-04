@@ -910,7 +910,7 @@ export function AdminGiftProductDetailConsole({
                 <span>{safeT("gift_ops_field_image_upload")}</span>
                 {editImage ? (
                   <div className="relative h-20 w-20 overflow-hidden rounded-ui-rect border border-sam-border">
-                    <SamarketThumbnail src={editImage} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
+                    <SamarketThumbnail roundedClassName="rounded-ui-rect" src={editImage} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
                   </div>
                 ) : null}
                 <input

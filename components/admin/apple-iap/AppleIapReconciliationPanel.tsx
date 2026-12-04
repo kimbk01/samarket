@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -96,7 +97,7 @@ export function AppleIapReconciliationPanel({ ko }: { ko: boolean }) {
       ) : groups == null ? null : groups.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("admin_apple_iap_no_completed_apple_payments_in_this")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport>
           <table className="w-full text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border text-sam-muted">
               <tr>
@@ -148,7 +149,7 @@ export function AppleIapReconciliationPanel({ ko }: { ko: boolean }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </section>
   );
