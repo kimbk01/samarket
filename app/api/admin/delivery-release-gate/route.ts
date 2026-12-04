@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminReadFor } from "@/lib/admin/access/require-admin-read-for";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
@@ -81,7 +81,8 @@ async function loadManual(sbAny: any): Promise<ManualRow[] | null> {
 }
 
 export async function GET() {
-  const admin = await requireAdminApiUser();
+  // 재감사 v2 §4-3: 읽기 = 이 API 를 부르는 화면(/admin/delivery-release-gate · 최고관리자)과 같은 판정
+  const admin = await requireAdminReadFor("/api/admin/delivery-release-gate");
   if (!admin.ok) return admin.response;
 
   let sb: ReturnType<typeof getSupabaseServer>;

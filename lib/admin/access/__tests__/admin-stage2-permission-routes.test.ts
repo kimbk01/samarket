@@ -44,9 +44,13 @@ vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermissionForApiUser: async (_admin: unknown, key: AdminPermissionKey) =>
     who.isSuperAdmin || adminPermissionKeyAllowed(who.permissions, key) ? actorOk() : forbidden(key),
   requireSuperAdmin: async () => (who.isSuperAdmin ? actorOk() : forbidden("super_admin")),
+  gateAdminActorPermission: async (_base: unknown, key: AdminPermissionKey) =>
+    who.isSuperAdmin || adminPermissionKeyAllowed(who.permissions, key) ? actorOk() : forbidden(key),
 }));
 vi.mock("@/lib/admin/require-admin-permission-in-scope", () => ({
   requireAdminPermissionInScope: async (key: AdminPermissionKey) =>
+    who.isSuperAdmin || adminPermissionKeyAllowed(who.permissions, key) ? { ...actorOk(), via: "key" } : forbidden(key),
+  gateAdminActorPermissionInScope: async (_base: unknown, key: AdminPermissionKey) =>
     who.isSuperAdmin || adminPermissionKeyAllowed(who.permissions, key) ? { ...actorOk(), via: "key" } : forbidden(key),
 }));
 vi.mock("@/lib/admin/trade-admin/trade-admin-guards", () => ({

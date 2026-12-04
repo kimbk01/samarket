@@ -335,6 +335,11 @@ export function AdsConsoleDetailPage({
     ) => {
       const row0 = item?.row;
       if (!row0) return;
+      // 운영 귀책 종료(환불·환급) = 돈 처리 → 재무 키 (버튼 단계는 귀책 전이라 여기서 다시 본다)
+      if (!writeGuard.allowed(kind, action, choice.endReason ?? null)) {
+        toast.error(writeGuard.reason(kind, action, choice.endReason ?? null) ?? t("admin_access_no_permission_for_action"));
+        return;
+      }
       const label = t(
         adsConsoleActionKey(
           action === "preview_end"
@@ -424,7 +429,7 @@ export function AdsConsoleDetailPage({
         setPending(false);
       }
     },
-    [item, ko, post, load, t, lang, reportId, toast]
+    [item, ko, post, load, t, lang, reportId, toast, kind, writeGuard]
   );
 
   const loadedRow = item?.row ?? null;
@@ -568,7 +573,7 @@ export function AdsConsoleDetailPage({
                       title={b.reasonKey ? t(k(b.reasonKey)) : undefined}
                       data-ads-console-action={b.action}
                       onClick={() => {
-                        if (!b.enabled || !writeGuard.allowed(kind)) return;
+                        if (!b.enabled || !writeGuard.allowed(kind, b.action)) return;
                         // 상위노출 「수정」(API 방식) = 기간 수정 창
                         const a = (
                           b.action === "edit" ? "edit_period" : b.action

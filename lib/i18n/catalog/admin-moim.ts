@@ -388,7 +388,7 @@ export const adminMoimMessages = {
     admin_moim_policy_item_saved: "저장됨",
     admin_moim_policy_items_invalid: "코드는 영어 소문자·밑줄 2~40자, 한국어·영어 이름은 둘 다 1~{len}자로 적어 주세요",
 
-    admin_moim_metric_reports_received: "모임 신고 접수",
+    admin_moim_metric_reports_open: "모임 신고 처리 대기",
     admin_moim_metric_host_requests_pending: "모임장 변경 요청 대기",
     admin_moim_metric_new_7d: "새 모임 (7일)",
     admin_moim_metric_active_7d: "활동 모임 (7일)",
@@ -907,7 +907,7 @@ export const adminMoimMessages = {
     admin_moim_policy_item_saved: "Saved",
     admin_moim_policy_items_invalid: "Use 2–40 lowercase letters or _ for the code, and 1–{len} characters for both names",
 
-    admin_moim_metric_reports_received: "New group reports",
+    admin_moim_metric_reports_open: "Group reports to review",
     admin_moim_metric_host_requests_pending: "Organizer change requests",
     admin_moim_metric_new_7d: "New groups (7 days)",
     admin_moim_metric_active_7d: "Active groups (7 days)",

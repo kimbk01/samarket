@@ -5,7 +5,7 @@ import {
   loadAdProductDomain,
   readAdsScopeFromRequest,
 } from "@/lib/admin/ads-console/server/ads-scope-guard";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
@@ -61,12 +61,15 @@ async function readBody(req: NextRequest): Promise<Body | null> {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   const body = await readBody(req);
   if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   const scopeRead = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
   if (!scopeRead.ok) return scopeRead.response;
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다
-  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const gate = await gateAdminActorPermissionInScope(base, "ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
@@ -124,6 +127,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function DELETE(req: NextRequest): Promise<NextResponse> {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   const body = await readBody(req);
   if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   const source = String(body.source ?? "");
@@ -134,7 +140,7 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다(범위판은 피드만)
   const deleteScope = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
   if (!deleteScope.ok) return deleteScope.response;
-  const gate = await requireAdminPermissionInScope(source === "delivery_package" ? "business" : "ads", deleteScope.scope);
+  const gate = await gateAdminActorPermissionInScope(base, source === "delivery_package" ? "business" : "ads", deleteScope.scope);
   if (!gate.ok) return gate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });

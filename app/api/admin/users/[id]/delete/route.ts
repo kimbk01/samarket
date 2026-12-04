@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeMemberMarketingConsent } from "@/lib/legal/marketing-consent.server";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
 import {
   communityMemberCheckRequired,
@@ -42,6 +42,9 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const adminBase = await requireAdminFirst();
+  if (!adminBase.ok) return adminBase.response;
   const { id } = await context.params;
   const userId = id?.trim();
   if (!userId) {
@@ -68,7 +71,7 @@ export async function POST(
   /** withdraw · purge 모두 users 권한. */
   // 정보 공유 5단계 D7: 정보 공유 회원 상세(`scope: "community"`)의 탈퇴 처리만 `community`(정보 공유 운영) 키도 인정 —
   // 영구 삭제(purge)는 users 키만. 관리자 대상은 아래 대상 확인이 그대로 막는다.
-  const gate = await requireAdminPermissionInScope("users", parseAdminPermissionScope(body.scope));
+  const gate = await gateAdminActorPermissionInScope(adminBase, "users", parseAdminPermissionScope(body.scope));
   if (!gate.ok) return gate.response;
   if (gate.via === "community_scope" && mode !== "withdraw") {
     return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "users" }, { status: 403 });

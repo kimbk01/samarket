@@ -306,7 +306,10 @@ export async function GET(req: Request) {
     // not legacy store_settlements snapshots (stopped 2026-09-15).
     sb
       .from("store_sale_fee_obligations")
-      .select("id, store_id, order_id, confirmed_revenue_php, fee_due_minor, original_fee_due_minor, fee_snapshot, status, created_at")
+      // 재감사 v2 §5-8: 표본 매장 이름은 같은 쿼리로(store_id → stores FK) — 따로 stores 읽기 안 함
+      .select(
+        "id, store_id, order_id, confirmed_revenue_php, fee_due_minor, original_fee_due_minor, fee_snapshot, status, created_at, store:stores(store_name)"
+      )
       .not("fee_snapshot", "is", null)
       .order("created_at", { ascending: false })
       .limit(80),
@@ -363,17 +366,19 @@ export async function GET(req: Request) {
   const catById = new Map(categories.map((c) => [c.id, c]));
   const topicById = new Map(topics.map((tp) => [tp.id, tp]));
 
-  // 표시 라벨용 매장 이름 — 예약·최근 변경·검증 표본에 나오는 매장만 (id 로 조회, 상한 없음)
+  // 표시 라벨용 매장 이름 — 검증 표본은 붙여 받은 이름, 예약·최근 변경(정책 표는 stores FK 없음)에 나오는 매장만 id 로 조회(상한 없음).
+  // 재감사 v2 §5-8: 예전에는 표본 매장까지 다시 읽었다(요청마다 stores 1번 이상). 운영 2026-12-04: 정책 쪽 매장 0 → 읽기 0번.
+  const storeById = new Map<string, { store_name?: string | null }>();
+  for (const s of settlements as Array<{ store_id?: string | null; store?: { store_name?: string | null } | null }>) {
+    if (typeof s.store_id === "string" && s.store_id && s.store) storeById.set(s.store_id, { store_name: s.store.store_name });
+  }
   const labelStoreIds = [
     ...new Set(
-      [
-        ...scheduledRows.map((r) => r.store_id),
-        ...historyRows.map((r) => r.store_id),
-        ...settlements.map((s) => (s as { store_id?: string | null }).store_id),
-      ].filter((v): v is string => typeof v === "string" && v.length > 0)
+      [...scheduledRows.map((r) => r.store_id), ...historyRows.map((r) => r.store_id)].filter(
+        (v): v is string => typeof v === "string" && v.length > 0 && !storeById.has(v)
+      )
     ),
   ];
-  const storeById = new Map<string, { store_name?: string | null }>();
   for (let i = 0; i < labelStoreIds.length; i += 200) {
     const { data } = await sb
       .from("stores")

@@ -25,6 +25,8 @@ import {
   AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
+import { adsConsoleActionMovesMoney } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -119,6 +121,8 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string; message?: string } | null>(null);
   /** 쓰기 권한 = 광고 상세와 같은 키 (배달 광고·매장 팝업은 business 키를 처리기가 판정) */
   const adsGuard = useAdminWriteGuard("/admin/advertising/ads");
+  /** 재감사 v2 §4-1: 배달 광고 반려 = 충전금 환불(돈 처리) → 재무 키 (서버 돈 가드와 같은 판정) */
+  const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
 
   /** 다시 읽기가 겹치면 앞 요청을 끊고, 늦게 온 옛 응답이 새 결과를 덮지 않게 한다 (전체 광고 목록과 같은 방식) */
   const inflightRef = useRef<AbortController | null>(null);
@@ -175,6 +179,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   const ask = async (row: ApprovalRow, action: ApprovalAction) => {
     if (busy) return;
     if (!adsConsoleIsBusinessKind(row.kind) && !adsGuard.allowed) return;
+    if (adsConsoleActionMovesMoney(row.kind, action) && !moneyGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       ko,
       action: action === "approve" ? "approve" : "reject",

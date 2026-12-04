@@ -63,8 +63,11 @@ describe("ARO-OPS-UX-002-B2 domain dashboard contract", () => {
     const defs = read("lib/admin/metrics/chat-metrics.ts");
     expect(src).toContain("loadChatMetrics");
     expect(src).not.toContain('from("product_chats")');
-    expect(loader).toContain('"community_messenger_rooms"');
-    expect(loader).toContain('eq("chat_domain", domain)');
+    // 재감사 v2 §5-5: 방 수는 DB 함수 admin_messenger_room_counts 1회 — community_messenger_rooms 의 chat_domain 별로 센다
+    expect(loader).toContain('rpc("admin_messenger_room_counts"');
+    const roomCountsSql = read("supabase/migrations/20271204223000_admin_messenger_room_counts.sql");
+    expect(roomCountsSql).toContain("from public.community_messenger_rooms");
+    expect(roomCountsSql).toContain("r.chat_domain");
     // telRING SSOT (2026-12-02): 유형별 목록 = `/admin/chats?type=…`
     expect(defs).toContain("/admin/chats?type=general_direct");
     expect(defs).toContain("/admin/chats?type=group");

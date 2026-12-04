@@ -26,9 +26,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermission: async () => ({ ok: true, actor: { userId: "admin-1" }, sb: state.sb }),
+  requireAdminApiActor: async () => ({ ok: true, actor: { userId: "admin-1" }, sb: state.sb }),
+  gateAdminActorPermission: async () => ({ ok: true, actor: { userId: "admin-1" }, sb: state.sb }),
 }));
 vi.mock("@/lib/admin/require-admin-permission-in-scope", () => ({
   requireAdminPermissionInScope: async () => ({ ok: true, actor: { userId: "admin-1" }, sb: state.sb, via: "key" }),
+  gateAdminActorPermissionInScope: async () => ({ ok: true, actor: { userId: "admin-1" }, sb: state.sb, via: "key" }),
 }));
 vi.mock("@/lib/admin/notification-campaigns/campaign-scope-permission", () => ({ loadCampaignPermissionScope: async () => null }));
 vi.mock("@/lib/auth/is-route-admin", () => ({ isRouteAdmin: async () => true }));

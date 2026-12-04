@@ -34,8 +34,8 @@ describe("알림 지표 — 건수만", () => {
       const listMain = list.calls.find((c) => c.table === "admin_notification_campaigns" && !c.head)!;
       /** 같은 거르기 — 조건과 순서가 같다(가짜는 정렬을 기록하지 않는다) */
       expect(count.calls[0].filters).toEqual(listMain.filters);
-      /** 예전 경로의 호출 수 — 이것이 지표마다 들던 비용 */
-      expect(list.calls.length).toBeGreaterThan(1);
+      /** 목록 경로의 호출 수(목록 + 숫자 묶음 RPC — 재감사 v2 §5-5) — 이것이 지표마다 들던 비용 */
+      expect(list.calls.length + list.rpcCalls.length).toBeGreaterThan(1);
     });
   }
 

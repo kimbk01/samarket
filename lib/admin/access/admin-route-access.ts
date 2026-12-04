@@ -222,7 +222,13 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   //   광고 현황·전체 광고·상세 조회 = 활성 관리자 전원(`/api/admin/ads-console/list|item` = requireAdminApiUser) ·
   //   상세 조치 = ads 키(`/api/admin/ads-console/action` · 배달 광고·매장 팝업은 그 처리기가 business 키 — 공통 조치 API 와 같다).
   //   제재·결제·환불 내역 조회 API = ads 키(`ads-console/sanctions/restrictions` · `ads-console/payments`).
-  //   그 밖(승인 대기·광고 등록·상품·가격·충전 승인·광고 이력)은 위 `/admin/advertising` 접두(전원) — 쓰기는 각 기존 API 가드.
+  //   그 밖(승인 대기·광고 등록·상품·가격·광고 이력)은 위 `/admin/advertising` 접두(전원) — 쓰기는 각 기존 API 가드.
+  // 충전 승인 (재감사 v2 §4-3·§6-d · 2026-12-04): 화면 열람 = 목록 조회 API 와 같은 키 = 처리 대기 칸 권한.
+  //   포인트 탭 `/api/admin/point-charges` GET = point(user_charges 칸) · Cash 탭 `/api/admin/business-cash-charges` GET = business(cash_charges 칸) ·
+  //   「전체」 탭은 두 목록을 함께 읽는다 → 둘 중 하나. 예전엔 `/admin/advertising` 접두(전원)라 칸 숫자를 못 보는 관리자도 화면이 열렸다.
+  { path: "/admin/advertising/charges", query: { charge: "point" }, requirement: perm("point") },
+  { path: "/admin/advertising/charges", query: { charge: "cash" }, requirement: perm("business") },
+  { path: "/admin/advertising/charges", requirement: { kind: "any_permission", keys: ["point", "business"] } },
   { path: "/admin/advertising/ads", requirement: ANY, action: perm("ads") },
   { path: "/admin/advertising/sanctions", requirement: perm("ads") },
   { path: "/admin/advertising/payments", requirement: perm("ads") },

@@ -70,17 +70,35 @@ function guardCallsFor(req: AdminRouteRequirement): string[] {
     case "any_admin":
       return ["requireAdminApiUser(", "isRouteAdmin(", "requireAdminApiActor("];
     case "super_admin":
-      return ["requireSuperAdmin("];
+      // 재감사 v2 §4-3: 읽기 가드 requireAdminReadFor = 부르는 화면의 권한표 줄과 같은 판정 (등록부 시험이 화면을 강제)
+      return ["requireSuperAdmin(", "requireAdminReadFor("];
     case "permission":
       // 광고 SSOT §4 (2026-11-07): 상위노출 쓰기 = ads 키 전용 가드 `requireAdsWriteAdmin` (= requireAdminPermission("ads"))
       // 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`)도 같은 키
+      // 재감사 v2 §4-8 공통 틀: requireAdminFirst 뒤 같은 키 판정(gateAdminActorPermission(InScope)(base, "키"))
       return req.key === "ads"
-        ? [`requireAdminPermission("ads")`, `requireAdminPermissionInScope("ads"`, "requireAdsWriteAdmin"]
+        ? [
+            `requireAdminPermission("ads")`,
+            `requireAdminPermissionInScope("ads"`,
+            "requireAdsWriteAdmin",
+            `gateAdminActorPermission(base, "ads")`,
+            `gateAdminActorPermission(adminBase, "ads")`,
+            `gateAdminActorPermissionInScope(base, "ads"`,
+            `gateAdminActorPermissionInScope(adminBase, "ads"`,
+          ]
         : [
+            `gateAdminActorPermission(base, "${req.key}")`,
+            `gateAdminActorPermission(adminBase, "${req.key}")`,
+            `gateAdminActorPermissionInScope(base, "${req.key}"`,
+            `gateAdminActorPermissionInScope(adminBase, "${req.key}"`,
             `requireAdminPermission("${req.key}")`,
             `requireAdminPermissionInScope("${req.key}"`,
             // 어드민 감사 2단계: requireAdminApiUser 뒤 키 하나만 더 보는 같은 가드
             `requireAdminPermissionForApiUser(admin, "${req.key}")`,
+            // 재감사 v2 결정 1: 돈 처리 = 재무 키 단일 가드 (예전 point 보유자도 재무로 인정 — admin-permission-implication)
+            ...(req.key === "finance" || req.key === "point"
+              ? ["requireAdminMoneyAction(", "handleAdminUserPointsAdjust("]
+              : []),
           ];
     case "any_permission":
       // 자리·순서 (광고 설계 v4): 화면 버튼 = 셋 중 하나 · API 는 표(자리)마다 그 키 하나로 막는다

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { loadCampaignPermissionScope } from "@/lib/admin/notification-campaigns/campaign-scope-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
@@ -45,12 +45,15 @@ function isMissingRecallFunction(error: { code?: string; message?: string } | nu
  * - 권한 = 알림 발송과 같은 `manage` 키 (정보 공유 알림이면 `community` 키도 인정 — 캠페인 행 범위).
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId: string }> }) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   const { campaignId } = await ctx.params;
   const id = typeof campaignId === "string" ? campaignId.trim() : "";
   if (!id) return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
 
   const campaignScope = () => loadCampaignPermissionScope(tryCreateSupabaseServiceClient(), id);
-  const gate = await requireAdminPermissionInScope("manage", campaignScope);
+  const gate = await gateAdminActorPermissionInScope(base, "manage", campaignScope);
   if (!gate.ok) return gate.response;
 
   const body = (await req.json().catch(() => ({}))) as { reason?: unknown };

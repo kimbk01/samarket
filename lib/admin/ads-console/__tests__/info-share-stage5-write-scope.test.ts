@@ -54,6 +54,8 @@ vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceC
 vi.mock("@/lib/admin/require-admin-api", () => ({ requireAdminApiUser: async () => ({ ok: true, userId: ADMIN }) }));
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermission: async () => ({ ok: true, actor: { userId: ADMIN, isSuperAdmin: true, permissions: [] } }),
+  requireAdminApiActor: async () => ({ ok: true, actor: { userId: ADMIN, isSuperAdmin: true, permissions: [] } }),
+  gateAdminActorPermission: async () => ({ ok: true, actor: { userId: ADMIN, isSuperAdmin: true, permissions: [] } }),
 }));
 vi.mock("@/lib/admin/trade-admin/trade-admin-guards", () => ({ requireTradeAdmin: async () => ({ ok: true, userId: ADMIN }) }));
 vi.mock("@/lib/admin/community-admin/community-admin-guards", async (orig) => ({

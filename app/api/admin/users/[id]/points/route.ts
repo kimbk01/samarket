@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import {
@@ -14,10 +13,8 @@ import {
   loadPointFinancialSummary,
   serializePointFinancialPage,
 } from "@/lib/points/project-point-financial-history";
-import {
-  readUserPointBalance,
-  reconcileUserPointBalance,
-} from "@/lib/points/user-point-ledger";
+import { reconcileUserPointBalance } from "@/lib/points/user-point-ledger";
+import { handleAdminUserPointsAdjust } from "@/lib/admin/points/admin-user-points-adjust";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
 import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
@@ -205,78 +202,13 @@ export async function GET(
   });
 }
 
+/** 회원 상세·정산 회원 패널의 포인트 증감 — 중앙·마켓과 같은 처리기 하나 (재감사 v2 §7 · 돈 가드 §4-1). */
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const gate = await requireAdminPermission("point");
-  if (!gate.ok) return gate.response;
-
   const { id } = await params;
-  const userId = id?.trim();
-  if (!userId) {
-    return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
-  }
-
-  let body: { delta?: number; reason?: string; idempotencyKey?: string; adminMemo?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
-  }
-
-  const delta = Math.trunc(Number(body.delta));
-  const reason = String(body.reason ?? "").trim();
-  // 관리자 메모(회원에게 안 보임) — 원장 설명이 아닌 관리자 작업 기록에만 남긴다 (/admin/finance 포인트 조정)
-  const adminMemo = String(body.adminMemo ?? "").trim().slice(0, 500);
-  if (!Number.isFinite(delta) || delta === 0) {
-    return NextResponse.json({ ok: false, error: "invalid_delta" }, { status: 400 });
-  }
-  if (reason.length < 2) {
-    return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
-  }
-  // D-48: 재시도 시 이중 지급을 막으려면 화면이 만든 키가 반드시 있어야 한다 (서버 무작위 키 금지)
-  const idempotencyKey = String(body.idempotencyKey ?? "").trim();
-  if (idempotencyKey.length < 8 || idempotencyKey.length > 200) {
-    return NextResponse.json({ ok: false, error: "idempotency_key_required" }, { status: 400 });
-  }
-
-  // C-45: 관리자 조정 경로 단일화 — /api/admin/points/adjust 와 같은 원자 RPC.
-  const { sb, actor } = gate;
-  const current = await readUserPointBalance(sb, userId);
-  const { data: rpc, error: rpcErr } = await sb.rpc("admin_adjust_user_points", {
-    p_user_id: userId,
-    p_delta: delta,
-    p_description: reason.slice(0, 500),
-    p_actor_id: actor.userId,
-    p_idempotency_key: idempotencyKey,
-  });
-  const res = (rpc ?? {}) as { ok?: boolean; error?: string; balance_after?: number; ledger_id?: string; duplicate?: boolean };
-  if (rpcErr || res.ok !== true) {
-    const code = res.error ?? "adjust_failed";
-    const status =
-      code === "insufficient_balance" || code === "invalid_input" ? 400 : code === "user_not_found" ? 404 : 500;
-    return NextResponse.json({ ok: false, error: code }, { status });
-  }
-
-  await appendCommunityAdminAudit(sb, req, {
-    actorId: actor.userId,
-    targetType: "user_points",
-    targetId: userId,
-    action: delta > 0 ? "admin_point_credit" : "admin_point_debit",
-    reason,
-    before: { balance: current },
-    after: {
-      amount: delta,
-      balance_after: res.balance_after ?? null,
-      ledger_id: res.ledger_id ?? null,
-      idempotency_key: idempotencyKey,
-      ...(adminMemo ? { admin_memo: adminMemo } : {}),
-      duplicate: res.duplicate === true,
-    },
-  });
-
-  return NextResponse.json({ ok: true, balance: res.balance_after ?? null });
+  return handleAdminUserPointsAdjust(req, { source: "member_detail", pathUserId: String(id ?? "") });
 }
 
 /** Soft repair: project profiles.points from ledger SUM when mismatched. */

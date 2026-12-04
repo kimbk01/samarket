@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import {
   actorHasChatAdmin,
   chatAdminReasonRequired,
@@ -92,6 +93,10 @@ function parseSanctions(raw: unknown): { ok: true; value: CmReportSanctions | nu
 }
 
 export async function POST(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다.
+  // 신고 종류별 권한(방 도메인·거래)은 본문의 source·id 로 아래에서 판정한다.
+  const adminBase = await requireAdminFirst();
+  if (!adminBase.ok) return adminBase.response;
   let body: { source?: string; id?: string; action?: string; reason?: string; sanctions?: unknown };
   try {
     body = await req.json();

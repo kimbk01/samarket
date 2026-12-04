@@ -79,7 +79,8 @@ function handler(route: string, method: string): string {
 }
 
 /** 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`)도 같은 키 */
-const permRe = (key: string) => new RegExp(`requireAdminPermission(?:InScope)?\\("${key}"`);
+const permRe = (key: string) =>
+  new RegExp(`(?:requireAdminPermission(?:InScope)?\\(|gateAdminActorPermission(?:InScope)?\\(\\w+,\\s*)"${key}"`);
 const WEAK_GUARD = /requireAdminApiUser\(|isRouteAdmin\(/;
 
 function expectHandlerKey(route: string, method: string, key: string) {

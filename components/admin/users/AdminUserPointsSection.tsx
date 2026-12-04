@@ -4,6 +4,7 @@ import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminCard } from "@/components/admin/AdminCard";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { PointChargeBadge } from "@/components/points/PointChargeBadge";
 import { DibayOverlayButton, DibayOverlayRoot } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
@@ -60,7 +61,29 @@ function formatSigned(signed: number): string {
   return signed < 0 ? `-${abs} P` : `+${abs} P`;
 }
 
+/** 포인트 탭 판정 줄 — 조회 API `/api/admin/users/[id]/points` GET 과 같은 point 키 (접근표 `/admin/points`). */
+export const ADMIN_USER_POINTS_ACCESS_ROUTE = "/admin/points";
+
+/**
+ * 재감사 v2 §1-6: 회원 상세 포인트 탭은 point 키가 없으면 읽기 API 가 403 — 예전에는 탭이 열리고 오류만 났다.
+ * 권한이 없으면 API 를 부르지 않고 이유를 보인다(서버 가드는 그대로).
+ */
 export function AdminUserPointsSection({ userId }: AdminUserPointsSectionProps) {
+  const access = useAdminRouteAction(ADMIN_USER_POINTS_ACCESS_ROUTE);
+  if (access.loading) return null;
+  if (!access.allowed) {
+    return (
+      <AdminCard>
+        <p className="sam-text-body text-sam-muted" data-admin-user-points-denied="1">
+          {access.reason}
+        </p>
+      </AdminCard>
+    );
+  }
+  return <AdminUserPointsSectionBody userId={userId} />;
+}
+
+function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
   const { t, language, safeT } = useI18n();
   const ko = language !== "en";
   const [balance, setBalance] = useState<number | null>(null);

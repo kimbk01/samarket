@@ -5,10 +5,12 @@
 import {
   DAILY_TOTAL_ALERT_FACTOR,
   ROUTE_BUDGET_ALERT_FACTOR,
+  ROUTE_BUDGET_LOW_SAMPLE_MIN_REQUESTS_7D,
   ROUTE_BUDGET_MIN_REQUESTS,
   ROUTE_SUPABASE_CALL_BUDGET,
   ROUTE_SUPABASE_CALL_UNIT_BUDGET,
   UNBUDGETED_ROUTE_DAILY_CALL_ALERT,
+  UNBUDGETED_ROUTE_PER_REQUEST_ALERT,
 } from "@/lib/perf/request-budget";
 import { budgetKeyToRollupMetric } from "@/lib/perf/supabase-call-counter";
 
@@ -16,14 +18,25 @@ import { budgetKeyToRollupMetric } from "@/lib/perf/supabase-call-counter";
 export type RouteUsage = { metric: string; calls: number; requests: number; units?: number };
 
 export type RequestBudgetBreach =
-  | { kind: "route_over_budget"; route: string; perRequest: number; budget: number; calls: number; requests: number }
-  | { kind: "unbudgeted_route"; metric: string; calls: number; requests: number }
+  | {
+      kind: "route_over_budget";
+      route: string;
+      perRequest: number;
+      budget: number;
+      calls: number;
+      requests: number;
+      /** 7일 합계로 판정(24시간 요청이 적은 라우트, §5-9). 없으면 24시간 */
+      window?: "7d";
+    }
+  | { kind: "unbudgeted_route"; metric: string; calls: number; requests: number; window?: "7d" }
   | { kind: "daily_total"; total: number; baselineMedian: number; factor: number }
   | { kind: "counter_silent" };
 
 export type RequestBudgetWatchInput = {
   /** 최근 24시간 라우트별 합계 (실사용 category 만) */
   last24h: RouteUsage[];
+  /** 최근 7일 라우트별 합계(계수기) — 24시간 요청이 적은 라우트의 판정(§5-9). 없으면 저빈도 판정 생략 */
+  last7d?: RouteUsage[];
   /** 그 전 날들의 하루 합계 (최근 → 과거). 0건인 날은 계수기 설치 전으로 보고 제외 */
   previousDailyTotals: number[];
   /** 최근 24시간 시험 기기 호출 합계 (참고 표시용) */
@@ -77,7 +90,8 @@ export function evaluateRequestBudget(input: RequestBudgetWatchInput): RequestBu
     const route = METRIC_TO_ROUTE.get(u.metric);
     if (route) {
       const budget = ROUTE_SUPABASE_CALL_BUDGET[route]!;
-      if (u.requests >= ROUTE_BUDGET_MIN_REQUESTS) {
+      if (u.requests < ROUTE_BUDGET_MIN_REQUESTS) continue; // 7일 판정(아래)으로
+      {
         const perRequest = u.calls / u.requests;
         if (perRequest > budget * ROUTE_BUDGET_ALERT_FACTOR) {
           breaches.push({
@@ -98,6 +112,40 @@ export function evaluateRequestBudget(input: RequestBudgetWatchInput): RequestBu
       breaches.push({ kind: "unbudgeted_route", metric: u.metric, calls: u.calls, requests: u.requests });
     }
   }
+  /**
+   * §5-9 저빈도 판정 — 24시간 요청이 `ROUTE_BUDGET_MIN_REQUESTS` 미만(또는 24시간 기록 없음)인 라우트를 7일 합계로.
+   * 7일 요청이 최소 표본 미만이면 판정하지 않는다.
+   */
+  const judged24h = new Set(
+    input.last24h.filter((u) => u.requests >= ROUTE_BUDGET_MIN_REQUESTS).map((u) => u.metric)
+  );
+  const unbudgetedDaily = new Set(
+    breaches.filter((b) => b.kind === "unbudgeted_route").map((b) => (b as { metric: string }).metric)
+  );
+  for (const u of input.last7d ?? []) {
+    if (u.metric === "unknown" || judged24h.has(u.metric) || METRIC_TO_UNIT_ROUTE.has(u.metric)) continue;
+    if (u.requests < ROUTE_BUDGET_LOW_SAMPLE_MIN_REQUESTS_7D) continue;
+    const perRequest = u.calls / u.requests;
+    const route = METRIC_TO_ROUTE.get(u.metric);
+    if (route) {
+      const budget = ROUTE_SUPABASE_CALL_BUDGET[route]!;
+      if (perRequest > budget * ROUTE_BUDGET_ALERT_FACTOR) {
+        breaches.push({
+          kind: "route_over_budget",
+          route,
+          perRequest: Math.round(perRequest * 10) / 10,
+          budget,
+          calls: u.calls,
+          requests: u.requests,
+          window: "7d",
+        });
+      }
+      continue;
+    }
+    if (!unbudgetedDaily.has(u.metric) && perRequest > UNBUDGETED_ROUTE_PER_REQUEST_ALERT) {
+      breaches.push({ kind: "unbudgeted_route", metric: u.metric, calls: u.calls, requests: u.requests, window: "7d" });
+    }
+  }
   if (total === 0) breaches.push({ kind: "counter_silent" });
   const baselineMedian = median(input.previousDailyTotals);
   if (baselineMedian != null && total > baselineMedian * DAILY_TOTAL_ALERT_FACTOR) {
@@ -110,9 +158,9 @@ export function evaluateRequestBudget(input: RequestBudgetWatchInput): RequestBu
 export function summarizeBreach(b: RequestBudgetBreach): string {
   switch (b.kind) {
     case "route_over_budget":
-      return `${b.route} ${b.perRequest}/${b.budget} (${b.calls}/${b.requests})`;
+      return `${b.route} ${b.perRequest}/${b.budget} (${b.calls}/${b.requests}${b.window ? ` ${b.window}` : ""})`;
     case "unbudgeted_route":
-      return `${b.metric} ${b.calls} (${b.requests})`;
+      return `${b.metric} ${b.calls} (${b.requests}${b.window ? ` ${b.window}` : ""})`;
     case "daily_total":
       return `total ${b.total} / median ${Math.round(b.baselineMedian)} (x${b.factor})`;
     case "counter_silent":

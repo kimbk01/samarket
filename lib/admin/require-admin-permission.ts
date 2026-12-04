@@ -127,6 +127,14 @@ export async function requireAdminPermissionForApiUser(
   return gateAdminPermission(await adminActorFromApiUser(admin), key);
 }
 
+/**
+ * 이미 확인한 관리자(`requireAdminFirst` = `requireAdminApiActor`)에 키 하나를 판정 — 재조회 없음 (재감사 v2 §4-8 공통 처리기 틀).
+ * 판정·응답은 `requireAdminPermission(key)` 와 같다.
+ */
+export function gateAdminActorPermission(base: AdminActorResult, key: AdminPermissionKey): AdminActorResult {
+  return gateAdminPermission(base, key);
+}
+
 function gateAdminPermission(base: AdminActorResult, key: AdminPermissionKey): AdminActorResult {
   if (!base.ok) return base;
 

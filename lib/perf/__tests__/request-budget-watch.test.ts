@@ -71,3 +71,60 @@ describe("aggregateRollupForWatch", () => {
     expect(a.previousDailyTotals.slice(0, 2)).toEqual([30, 20]);
   });
 });
+
+/**
+ * 재감사 v2 §5-9 — 24시간 요청 30회 미만 라우트(어드민·cron)도 「요청당 호출 수」로 판정한다.
+ * 최소 표본: 24시간 30회 미만이면 7일 합계로, 7일 요청 3회 이상일 때만(어드민 처리기는 요청마다 호출 수가 거의 고정 —
+ * 하루 1회 cron 도 7일이면 7회). 예전엔 이런 라우트가 예산 초과여도 경보가 0 이었다.
+ */
+describe("evaluateRequestBudget — 저빈도 라우트 (§5-9)", () => {
+  const FEE = routeToRollupMetric("/api/admin/store-fee-policies/overview");
+  it("예산 등록 라우트: 24시간 요청이 적으면 7일 평균으로 경보", () => {
+    const r = evaluateRequestBudget({
+      last24h: [{ metric: HOME_FEED, calls: 300, requests: 3 }],
+      last7d: [{ metric: HOME_FEED, calls: 1400, requests: 10 }],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(r.breaches).toEqual([
+      { kind: "route_over_budget", route: "/api/stores/home-feed", perRequest: 140, budget: 10.5, calls: 1400, requests: 10, window: "7d" },
+    ]);
+  });
+  it("7일 요청 3회 미만은 표본 부족으로 제외", () => {
+    const r = evaluateRequestBudget({
+      last24h: [{ metric: HOME_FEED, calls: 200, requests: 2 }],
+      last7d: [{ metric: HOME_FEED, calls: 200, requests: 2 }],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(r.breaches).toEqual([]);
+  });
+  it("예산 없는 라우트: 7일 요청 3회 이상 + 요청당 5회 초과면 경보(하루 1,000건 미만이어도)", () => {
+    const r = evaluateRequestBudget({
+      last24h: [{ metric: "api.admin.new-thing", calls: 60, requests: 3 }],
+      last7d: [{ metric: "api.admin.new-thing", calls: 180, requests: 10 }],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(r.breaches).toEqual([{ kind: "unbudgeted_route", metric: "api.admin.new-thing", calls: 180, requests: 10, window: "7d" }]);
+  });
+  it("store-fee-policies/overview 운영 실측(7일 35/3 = 11.67, 예산 10) — 판정 대상이고 × 1.2 이내라 경보 없음", () => {
+    const r = evaluateRequestBudget({
+      last24h: [],
+      last7d: [{ metric: FEE, calls: 35, requests: 3 }],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(r.breaches.filter((b) => b.kind !== "counter_silent")).toEqual([]);
+  });
+  it("aggregateRollupForWatch 가 7일 라우트 합계를 만든다", () => {
+    const now = Date.parse("2026-12-04T12:00:00Z");
+    const rows = [
+      { bucket_hour: "2026-12-04T10:00:00Z", category: "server.supabase_route", metric: "a", event_count: 10, value_count: 1 },
+      { bucket_hour: "2026-12-01T10:00:00Z", category: "server.supabase_route", metric: "a", event_count: 20, value_count: 2 },
+      { bucket_hour: "2026-11-26T10:00:00Z", category: "server.supabase_route", metric: "a", event_count: 99, value_count: 9 },
+    ];
+    const agg = aggregateRollupForWatch(rows, now);
+    expect(agg.last7d).toEqual([{ metric: "a", calls: 30, requests: 3 }]);
+  });
+});

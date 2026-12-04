@@ -5,7 +5,7 @@
  * 1) 실시간 재시도 폭주 — 앱 감시 집계 `cm_monitoring_rollup_hourly`(category `realtime.subscription`)를 읽는다. 토큰 불필요.
  * 3) 관리자 화면 반복(대시보드·관리자 종) — 같은 집계의 서버 호출 계수기(category `server.supabase_route`). 토큰 불필요.
  * 2) 한 방 몰림 — Vercel 관측 `request_path` 별 요청 수. `VERCEL_OBSERVABILITY_TOKEN` 이 없으면 건너뛰고 결과에 `hotResourceCheck: "no_token"`.
- * 이상이 있을 때만 관리자 알림(대상별 하루 1건). Supabase 호출: 읽기 2번 + 이상 시 알림 쓰기.
+ * 이상이 있을 때만 관리자 알림(대상별 하루 1건). Supabase 호출: 읽기 1번(재감사 v2 §5-8, 예전 2번) + 이상 시 알림 쓰기.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminNotification } from "@/lib/admin/notifications/admin-notification-service";
@@ -41,30 +41,38 @@ export type HourlyAnomalyWatchResult = {
   notified: number;
 };
 
-async function readRealtimeSubscriptionRows(sb: SupabaseClient, startIso: string): Promise<RealtimeSubscriptionRow[]> {
-  const { data, error } = await sb
-    .from("cm_monitoring_rollup_hourly")
-    .select("platform, metric, event_count")
-    .eq("category", REALTIME_SUBSCRIPTION_CATEGORY)
-    .eq("bucket_hour", startIso)
-    .limit(2000);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RealtimeSubscriptionRow[];
-}
+type RollupWatchRow = { category: string; platform: string | null; metric: string; event_count: number; value_count: number };
 
-async function readAdminRouteRows(
+/** 실시간 집계 행은 운영 7일 최대 142행/시간(2026-12-04 조회) — 관리자 라우트 행 ≤ 감시 라우트 수 */
+const ROLLUP_WATCH_ROW_LIMIT = 2000 + ADMIN_ROUTE_METRICS.length;
+
+/**
+ * 재감사 v2 §5-8: 실시간 재시도 집계와 관리자 라우트 계수기를 따로 2번 읽던 것을 같은 표·같은 시간대 1번으로.
+ * 거름은 예전 두 쿼리의 합집합 그대로(실시간 분류 전체 + 서버 계수기 중 감시 라우트만).
+ */
+async function readWatchRollupRows(
   sb: SupabaseClient,
   startIso: string,
-): Promise<Array<{ metric: string; event_count: number; value_count: number }>> {
+): Promise<{ rtRows: RealtimeSubscriptionRow[]; adminRows: Array<{ metric: string; event_count: number; value_count: number }> }> {
+  const metricList = ADMIN_ROUTE_METRICS.map((m) => `"${m}"`).join(",");
   const { data, error } = await sb
     .from("cm_monitoring_rollup_hourly")
-    .select("metric, event_count, value_count")
-    .eq("category", SUPABASE_ROUTE_CATEGORY)
+    .select("category, platform, metric, event_count, value_count")
     .eq("bucket_hour", startIso)
-    .in("metric", ADMIN_ROUTE_METRICS)
-    .limit(100);
+    .or(
+      `category.eq.${REALTIME_SUBSCRIPTION_CATEGORY},and(category.eq.${SUPABASE_ROUTE_CATEGORY},metric.in.(${metricList}))`,
+    )
+    .limit(ROLLUP_WATCH_ROW_LIMIT);
   if (error) throw new Error(error.message);
-  return (data ?? []) as Array<{ metric: string; event_count: number; value_count: number }>;
+  const rows = (data ?? []) as RollupWatchRow[];
+  return {
+    rtRows: rows
+      .filter((r) => r.category === REALTIME_SUBSCRIPTION_CATEGORY)
+      .map((r) => ({ platform: r.platform, metric: r.metric, event_count: r.event_count }) as RealtimeSubscriptionRow),
+    adminRows: rows
+      .filter((r) => r.category === SUPABASE_ROUTE_CATEGORY)
+      .map((r) => ({ metric: r.metric, event_count: r.event_count, value_count: r.value_count })),
+  };
 }
 
 function rowPath(row: Record<string, unknown>): string | null {
@@ -127,9 +135,8 @@ export async function runHourlyAnomalyWatch(
 ): Promise<HourlyAnomalyWatchResult> {
   const window = previousHourWindow(nowMs);
   const startIso = new Date(window.start).toISOString();
-  const [rtRows, adminRows, hot] = await Promise.all([
-    readRealtimeSubscriptionRows(sb, startIso),
-    readAdminRouteRows(sb, startIso),
+  const [{ rtRows, adminRows }, hot] = await Promise.all([
+    readWatchRollupRows(sb, startIso),
     (deps.loadHot ?? loadHotResourceRows)(window),
   ]);
   const anomalies: HourlyAnomaly[] = [

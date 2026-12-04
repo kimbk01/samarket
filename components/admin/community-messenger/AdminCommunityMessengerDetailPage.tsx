@@ -18,6 +18,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { messengerPrivateBroadcastChannelOptions } from "@/lib/community-messenger/realtime/private-broadcast-client";
 import { useCmAdminLabels } from "./useCmAdminLabels";
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
+import { useHiddenAwareRefreshTrigger } from "@/lib/admin/use-hidden-aware-refresh";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   AdminErrorState,
@@ -163,7 +164,6 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
   const [memo, setMemo] = useState("");
   const [memoSaving, setMemoSaving] = useState(false);
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** 최종 감사 B11: 늦게 온 이전 응답이 최신 화면을 덮지 않게 — 마지막 요청 번호만 반영 */
   const refreshSeqRef = useRef(0);
@@ -247,20 +247,20 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
     [refresh]
   );
 
+  /**
+   * 최종 감사 B4: 이벤트마다 상세 전체(~16회 조회)를 다시 받지 않게 — 2초 안의 변경은 1번으로 묶는다.
+   * 재감사 v2 §5-4: 화면이 숨겨져 있으면 받지 않고, 다시 보일 때 1번 받는다(공통 훅).
+   */
+  const scheduleRefresh = useHiddenAwareRefreshTrigger(
+    useCallback(() => {
+      void refresh(true);
+    }, [refresh]),
+    2000
+  );
+
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
-    /**
-     * 최종 감사 B4: 이벤트마다 상세 전체(~16회 조회)를 다시 받지 않게 — 2초 안의 변경은 1번으로 묶는다
-     * (예전: 300ms 마다 미뤄지는 방식이라 대화 중인 방에서는 메시지마다 다시 받았다).
-     */
-    const scheduleRefresh = () => {
-      if (refreshTimeoutRef.current) return;
-      refreshTimeoutRef.current = setTimeout(() => {
-        refreshTimeoutRef.current = null;
-        void refresh(true);
-      }, 2000);
-    };
     const channel: RealtimeChannel = sb
       .channel(`admin-community-messenger-room:${roomId}`, messengerPrivateBroadcastChannelOptions())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_messenger_rooms", filter: `id=eq.${roomId}` }, scheduleRefresh)
@@ -280,11 +280,9 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
       /** audit_logs·reports 는 운영 실시간 전송 표에 없어 이벤트가 오지 않는다(2026-12-02 확인) — 구독하지 않음. 조치 뒤에는 시트가 직접 새로 고침 */
       .subscribe();
     return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      refreshTimeoutRef.current = null;
       void sb.removeChannel(channel);
     };
-  }, [refresh, roomId]);
+  }, [scheduleRefresh, roomId]);
 
   /** 시트 결과 공통 처리 (설계 §5 실패·충돌). */
   const onSheetSettled = useCallback(

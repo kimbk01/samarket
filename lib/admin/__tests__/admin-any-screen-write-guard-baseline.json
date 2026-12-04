@@ -1,13 +1,9 @@
 {
-  "components/admin/ads-console/charges/AdsConsoleChargesView.tsx": 1,
   "components/admin/ads-console/placements/AdsConsolePlacementsView.tsx": 1,
   "components/admin/launch-intro/launch-intro-pool-client.ts": 1,
   "components/admin/menus/AdminMenusPage.tsx": 1,
   "components/admin/messenger/AdminMessengerContactsSettings.tsx": 2,
   "components/admin/notifications/AdminNotificationCampaignCreatePage.tsx": 7,
   "components/admin/notifications/AdminNotificationCampaignsPage.tsx": 1,
-  "components/admin/notifications/AdminSentNotificationPanels.tsx": 2,
-  "components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx": 1,
-  "components/admin/platform-events/AdminPlatformEventEditorClient.tsx": 1,
-  "components/admin/platform-events/AdminPlatformEventsListClient.tsx": 1
+  "components/admin/notifications/AdminSentNotificationPanels.tsx": 2
 }

@@ -199,15 +199,15 @@ describe("관리자 지급·회수 — 정보 공유 화면만 원장 service_do
   const body = (extra: Row) => ({ op: "credit", userId: USER, amount: 10, reason: "보상", idempotencyKey: "adjust:abcdefgh", ...extra });
 
   it("serviceDomain community → RPC p_service_domain community", async () => {
-    const { handleAdminPointsAdjustPost } = await import("@/lib/admin/shared-handlers/admin-points-adjust");
-    await handleAdminPointsAdjustPost(gate(), req("http://x/api/admin/points/adjust", "POST", body({ serviceDomain: "community" })));
+    const { handleAdminUserPointsAdjust } = await import("@/lib/admin/points/admin-user-points-adjust");
+    await handleAdminUserPointsAdjust(req("http://x/api/admin/points/adjust", "POST", body({ serviceDomain: "community" })), { source: "central" });
     expect(state.rpcs[0]).toMatchObject({ fn: "admin_adjust_user_points", args: { p_service_domain: "community" } });
   });
 
   it("없음·허용 밖 값(trade 포함) → 인자 없음 (기존 5인자 호출)", async () => {
-    const { handleAdminPointsAdjustPost } = await import("@/lib/admin/shared-handlers/admin-points-adjust");
-    await handleAdminPointsAdjustPost(gate(), req("http://x/api/admin/points/adjust", "POST", body({})));
-    await handleAdminPointsAdjustPost(gate(), req("http://x/api/admin/points/adjust", "POST", body({ serviceDomain: "trade", idempotencyKey: "adjust:ijklmnop" })));
+    const { handleAdminUserPointsAdjust } = await import("@/lib/admin/points/admin-user-points-adjust");
+    await handleAdminUserPointsAdjust(req("http://x/api/admin/points/adjust", "POST", body({})), { source: "central" });
+    await handleAdminUserPointsAdjust(req("http://x/api/admin/points/adjust", "POST", body({ serviceDomain: "trade", idempotencyKey: "adjust:ijklmnop" })), { source: "central" });
     expect(state.rpcs.every((r) => !("p_service_domain" in r.args))).toBe(true);
   });
 

@@ -1,0 +1,334 @@
+{
+  "without": {
+    "ok": true,
+    "viewer": {
+      "can_edit_fee_policy": true
+    },
+    "summary": {
+      "stores_total": 2,
+      "applied_default": 0,
+      "applied_category": 2,
+      "applied_topic": 0,
+      "applied_business": 2,
+      "applied_store": 0,
+      "missing_policy": 0,
+      "reserved_future": 0,
+      "inactive_policies": 0,
+      "verification_mismatch": 1
+    },
+    "platform_default": {
+      "id": "pol-default",
+      "policy_name": "Default",
+      "fee_percent": 10,
+      "fixed_fee": 0,
+      "delivery_fee_mode": "none",
+      "delivery_fee_percent": 0,
+      "priority": 100,
+      "updated_at": "2026-11-01T00:00:00Z",
+      "starts_at": "2026-01-01T00:00:00Z",
+      "ends_at": null,
+      "memo": null
+    },
+    "apply_semantics": {
+      "industry_mode": "policy_row_upsert",
+      "store_override_wins": true,
+      "note": "Industry policy does not overwrite active store overrides."
+    },
+    "categories": [
+      {
+        "category_id": "00000000-0000-4000-8000-0000000000c1",
+        "name": "Food",
+        "name_en": "Food",
+        "slug": "food",
+        "is_active": true,
+        "store_count": 2,
+        "override_store_count": 0,
+        "topic_wins_store_count": 0,
+        "would_apply_store_count": 2,
+        "policy": {
+          "id": "pol-cat",
+          "policy_name": "Food",
+          "fee_percent": 8,
+          "fixed_fee": 0,
+          "priority": 100,
+          "starts_at": "2026-01-01T00:00:00Z",
+          "ends_at": null,
+          "updated_at": "2026-11-02T00:00:00Z",
+          "memo": null
+        }
+      }
+    ],
+    "topics": [],
+    "stores": [],
+    "scheduled_changes": [],
+    "policy_history": [
+      {
+        "id": "pol-cat",
+        "scope": "category",
+        "target_label": "Food",
+        "fee_percent": 8,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2026-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-02T00:00:00Z",
+        "policy_name": "Food"
+      },
+      {
+        "id": "pol-default",
+        "scope": "default",
+        "target_label": "Platform Default",
+        "fee_percent": 10,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2026-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z",
+        "policy_name": "Default"
+      }
+    ],
+    "verification": [
+      {
+        "settlement_id": "ob-1",
+        "settlement_id_short": "ob-1",
+        "order_id": "o-1",
+        "order_id_short": "o-1",
+        "store_id": "00000000-0000-4000-8000-0000000000a1",
+        "store_name": "Store One",
+        "gross_amount": 1000,
+        "policy_fee_percent": 8,
+        "policy_fixed_fee": 0,
+        "settlement_fee_percent": 8,
+        "settlement_fixed_fee": 0,
+        "settlement_delivery_income": 0,
+        "calculated_fee_amount": 80,
+        "settlement_fee_amount": 80,
+        "relief_amount": 0,
+        "matched": true,
+        "settlement_status": "due",
+        "created_at": "2026-11-10T00:00:00Z",
+        "applied_fee_policy_id": "pol-cat",
+        "source": "store_sale_fee_obligations.fee_snapshot"
+      },
+      {
+        "settlement_id": "ob-2",
+        "settlement_id_short": "ob-2",
+        "order_id": "o-2",
+        "order_id_short": "o-2",
+        "store_id": "00000000-0000-4000-8000-0000000000a2",
+        "store_name": "Store Two",
+        "gross_amount": 1000,
+        "policy_fee_percent": 8,
+        "policy_fixed_fee": 0,
+        "settlement_fee_percent": 8,
+        "settlement_fixed_fee": 0,
+        "settlement_delivery_income": 0,
+        "calculated_fee_amount": 80,
+        "settlement_fee_amount": 90,
+        "relief_amount": 0,
+        "matched": false,
+        "settlement_status": "due",
+        "created_at": "2026-11-09T00:00:00Z",
+        "applied_fee_policy_id": "pol-cat",
+        "source": "store_sale_fee_obligations.fee_snapshot"
+      }
+    ],
+    "settlements_error": null,
+    "scheduled_error": null,
+    "history_error": null,
+    "verification_source": "store_sale_fee_obligations.fee_snapshot"
+  },
+  "with": {
+    "ok": true,
+    "viewer": {
+      "can_edit_fee_policy": true
+    },
+    "summary": {
+      "stores_total": 2,
+      "applied_default": 0,
+      "applied_category": 2,
+      "applied_topic": 0,
+      "applied_business": 2,
+      "applied_store": 0,
+      "missing_policy": 0,
+      "reserved_future": 0,
+      "inactive_policies": 0,
+      "verification_mismatch": 1
+    },
+    "platform_default": {
+      "id": "pol-default",
+      "policy_name": "Default",
+      "fee_percent": 10,
+      "fixed_fee": 0,
+      "delivery_fee_mode": "none",
+      "delivery_fee_percent": 0,
+      "priority": 100,
+      "updated_at": "2026-11-01T00:00:00Z",
+      "starts_at": "2026-01-01T00:00:00Z",
+      "ends_at": null,
+      "memo": null
+    },
+    "apply_semantics": {
+      "industry_mode": "policy_row_upsert",
+      "store_override_wins": true,
+      "note": "Industry policy does not overwrite active store overrides."
+    },
+    "categories": [
+      {
+        "category_id": "00000000-0000-4000-8000-0000000000c1",
+        "name": "Food",
+        "name_en": "Food",
+        "slug": "food",
+        "is_active": true,
+        "store_count": 2,
+        "override_store_count": 0,
+        "topic_wins_store_count": 0,
+        "would_apply_store_count": 2,
+        "policy": {
+          "id": "pol-cat",
+          "policy_name": "Food",
+          "fee_percent": 8,
+          "fixed_fee": 0,
+          "priority": 100,
+          "starts_at": "2026-01-01T00:00:00Z",
+          "ends_at": null,
+          "updated_at": "2026-11-02T00:00:00Z",
+          "memo": null
+        }
+      }
+    ],
+    "topics": [],
+    "stores": [],
+    "scheduled_changes": [
+      {
+        "id": "pol-s2-future",
+        "scope": "store",
+        "target_label": "Store Two",
+        "fee_percent": 10,
+        "fixed_fee": 0,
+        "starts_at": "2099-01-01T00:00:00Z",
+        "ends_at": null,
+        "policy_name": "p",
+        "memo": null
+      }
+    ],
+    "policy_history": [
+      {
+        "id": "pol-cat",
+        "scope": "category",
+        "target_label": "Food",
+        "fee_percent": 8,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2026-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-02T00:00:00Z",
+        "policy_name": "Food"
+      },
+      {
+        "id": "pol-default",
+        "scope": "default",
+        "target_label": "Platform Default",
+        "fee_percent": 10,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2026-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z",
+        "policy_name": "Default"
+      },
+      {
+        "id": "pol-s2-future",
+        "scope": "store",
+        "target_label": "Store Two",
+        "fee_percent": 10,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2099-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-03T00:00:00Z",
+        "policy_name": "p"
+      },
+      {
+        "id": "pol-s3",
+        "scope": "store",
+        "target_label": "Store Three",
+        "fee_percent": 5,
+        "fixed_fee": 0,
+        "is_active": true,
+        "is_archived": false,
+        "starts_at": "2026-01-01T00:00:00Z",
+        "ends_at": null,
+        "memo": null,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-04T00:00:00Z",
+        "policy_name": "p"
+      }
+    ],
+    "verification": [
+      {
+        "settlement_id": "ob-1",
+        "settlement_id_short": "ob-1",
+        "order_id": "o-1",
+        "order_id_short": "o-1",
+        "store_id": "00000000-0000-4000-8000-0000000000a1",
+        "store_name": "Store One",
+        "gross_amount": 1000,
+        "policy_fee_percent": 8,
+        "policy_fixed_fee": 0,
+        "settlement_fee_percent": 8,
+        "settlement_fixed_fee": 0,
+        "settlement_delivery_income": 0,
+        "calculated_fee_amount": 80,
+        "settlement_fee_amount": 80,
+        "relief_amount": 0,
+        "matched": true,
+        "settlement_status": "due",
+        "created_at": "2026-11-10T00:00:00Z",
+        "applied_fee_policy_id": "pol-cat",
+        "source": "store_sale_fee_obligations.fee_snapshot"
+      },
+      {
+        "settlement_id": "ob-2",
+        "settlement_id_short": "ob-2",
+        "order_id": "o-2",
+        "order_id_short": "o-2",
+        "store_id": "00000000-0000-4000-8000-0000000000a2",
+        "store_name": "Store Two",
+        "gross_amount": 1000,
+        "policy_fee_percent": 8,
+        "policy_fixed_fee": 0,
+        "settlement_fee_percent": 8,
+        "settlement_fixed_fee": 0,
+        "settlement_delivery_income": 0,
+        "calculated_fee_amount": 80,
+        "settlement_fee_amount": 90,
+        "relief_amount": 0,
+        "matched": false,
+        "settlement_status": "due",
+        "created_at": "2026-11-09T00:00:00Z",
+        "applied_fee_policy_id": "pol-cat",
+        "source": "store_sale_fee_obligations.fee_snapshot"
+      }
+    ],
+    "settlements_error": null,
+    "scheduled_error": null,
+    "history_error": null,
+    "verification_source": "store_sale_fee_obligations.fee_snapshot"
+  }
+}

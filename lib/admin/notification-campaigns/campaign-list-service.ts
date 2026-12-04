@@ -236,48 +236,53 @@ export async function countAdminNotificationCampaigns(
   return { ok: true, total: res.count ?? 0 };
 }
 
-/** 분류 탭 숫자 — 지금 상태 탭 안에서 분류별 건수(검색어 제외). */
-export async function loadCampaignKindCounts(
-  svc: SupabaseClient,
-  q: CampaignListQuery
-): Promise<Record<"all" | CampaignListKind, number>> {
-  const kinds: Array<"all" | CampaignListKind> = ["all", ...CAMPAIGN_LIST_KINDS];
-  const counts = await Promise.all(
-    kinds.map(async (kind) => {
-      const base = svc.from("admin_notification_campaigns").select("id", { count: "exact", head: true }) as unknown as Builder;
-      const built = applyListFilters(base, { ...q, q: null, type: kind === "all" ? null : kind }, true) as unknown as PromiseLike<{
-        count: number | null;
-        error: unknown;
-      }>;
-      const res = await built;
-      return res.error ? 0 : res.count ?? 0;
-    })
-  );
-  return Object.fromEntries(kinds.map((k, i) => [k, counts[i]])) as Record<"all" | CampaignListKind, number>;
-}
-
 /** 상태 탭 숫자 (시안 v3) — 같은 분류·받는 사람·검색 조건, 상태·결과 거르기는 빼고 센다. */
 export const CAMPAIGN_COUNTED_TABS = ["completed", "in_progress", "drafting", "archived"] as const;
 
-export async function loadCampaignTabCounts(
+/**
+ * 분류 숫자(지금 상태 탭 안·검색어 제외) + 상태 탭 숫자(같은 분류·받는 사람·검색, 상태 거르기 제외) 인자.
+ * 재감사 v2 §5-5: 예전 count exact 9회(분류 5 + 탭 4, 탭은 앞 단계 뒤 차례 대기) → DB 함수 1회.
+ * 거르기 규칙은 `applyListFilters`·`applyKindFilter` 와 같고, 상태 묶음은 앱 단일 정의(CAMPAIGN_TAB_STATUSES)를 넘긴다.
+ */
+export function campaignListCountsRpcArgs(q: CampaignListQuery) {
+  return {
+    p: {
+      tab: q.tab,
+      status: q.status ?? null,
+      type: q.type ?? null,
+      aud: q.aud ?? null,
+      domain: q.domain ?? null,
+      title_pattern: q.q ? campaignTitleSearchPattern(q.q) : null,
+      tab_statuses: CAMPAIGN_TAB_STATUSES,
+      kinds: [...CAMPAIGN_LIST_KINDS],
+      counted_tabs: [...CAMPAIGN_COUNTED_TABS],
+    },
+  };
+}
+
+export async function loadCampaignListCounts(
   svc: SupabaseClient,
   q: CampaignListQuery
-): Promise<Record<(typeof CAMPAIGN_COUNTED_TABS)[number], number>> {
-  const counts = await Promise.all(
-    CAMPAIGN_COUNTED_TABS.map(async (tab) => {
-      const base = svc.from("admin_notification_campaigns").select("id", { count: "exact", head: true }) as unknown as Builder;
-      const built = applyListFilters(base, { ...q, tab, status: null, res: null }, true) as unknown as PromiseLike<{
-        count: number | null;
-        error: unknown;
-      }>;
-      const res = await built;
-      return res.error ? 0 : res.count ?? 0;
-    })
-  );
-  return Object.fromEntries(CAMPAIGN_COUNTED_TABS.map((t, i) => [t, counts[i]])) as Record<
-    (typeof CAMPAIGN_COUNTED_TABS)[number],
-    number
-  >;
+): Promise<{
+  kindCounts: Record<"all" | CampaignListKind, number> | undefined;
+  tabCounts: Record<(typeof CAMPAIGN_COUNTED_TABS)[number], number> | undefined;
+}> {
+  const { data, error } = await svc.rpc("admin_notification_campaign_list_counts", campaignListCountsRpcArgs(q));
+  if (error || !data || typeof data !== "object") return { kindCounts: undefined, tabCounts: undefined };
+  const d = data as { kinds?: Record<string, unknown>; tabs?: Record<string, unknown> };
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const kinds: Array<"all" | CampaignListKind> = ["all", ...CAMPAIGN_LIST_KINDS];
+  return {
+    kindCounts: d.kinds
+      ? (Object.fromEntries(kinds.map((k) => [k, num(d.kinds?.[k])])) as Record<"all" | CampaignListKind, number>)
+      : undefined,
+    tabCounts: d.tabs
+      ? (Object.fromEntries(CAMPAIGN_COUNTED_TABS.map((t) => [t, num(d.tabs?.[t])])) as Record<
+          (typeof CAMPAIGN_COUNTED_TABS)[number],
+          number
+        >)
+      : undefined,
+  };
 }
 
 /**
@@ -591,12 +596,11 @@ export async function listAdminNotificationCampaigns(
   const latestOccIds = [...statsOccByCampaign.values()]
     .map((o) => (o ? String(o.id ?? "") : ""))
     .filter(Boolean);
-  const [openedByOcc, statsByOcc, kindCounts] = await Promise.all([
+  const [openedByOcc, statsByOcc, { kindCounts, tabCounts }] = await Promise.all([
     loadOpenedCountsByOccurrence(svc, latestOccIds),
     loadMemberStatsByOccurrence(svc, latestOccIds),
-    loadCampaignKindCounts(svc, q).catch(() => undefined),
+    loadCampaignListCounts(svc, q).catch(() => ({ kindCounts: undefined, tabCounts: undefined })),
   ]);
-  const tabCounts = await loadCampaignTabCounts(svc, q).catch(() => undefined);
   // 「다시 보냄(원본 …)」(시안 v3) — 원본 알림의 보낸 시각.
   const resendOfIds = [
     ...new Set(

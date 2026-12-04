@@ -79,7 +79,7 @@ describe("admin member auth + address Slice 5", () => {
   it("delete API purge uses users permission", () => {
     const src = readFileSync(join(process.cwd(), "app/api/admin/users/[id]/delete/route.ts"), "utf8");
     // 정보 공유 5단계 D7: 같은 users 키의 범위 권한 가드 (정보 공유 탈퇴만 `community` 키 · purge 는 users 키만)
-    expect(src).toMatch(/requireAdminPermission(?:InScope)?\("users"/);
+    expect(src).toMatch(/(?:requireAdminPermission(?:InScope)?\(|gateAdminActorPermission(?:InScope)?\(\w+,\s*)"users"/);
     expect(src).not.toMatch(/requireSuperAdmin\(\)/);
   });
 

@@ -17,8 +17,28 @@ import {
 /** 처리 대기 신고 = 처리 대기 칸 `feed_ad_reports` 와 같은 상태·대상 (신고 대상 등록부 · 재감사 v2 §3) */
 const OPEN_REPORT_STATUSES: ReadonlySet<string> = new Set(REPORT_TABLE_ADMIN_ACTIONABLE.reports);
 const FEED_AD_REPORT_TARGET_TYPES = reportTargetTypesFor("reports", "feed_ad_reports");
-/** 한 번에 모으는 신고 수 상한 (최근 순) */
-const REPORT_SCAN_LIMIT = 1000;
+/**
+ * 재감사 v2 §6-c — 신고는 쪽(1,000건)씩 끝까지 읽는다. 예전 「최근 1,000건」 상한은 처리 대기 숫자(`feed_ad_reports`:
+ * 처리 대기 신고가 있는 광고 수, 상한 없음)와 달라서 오래된 처리 대기 신고의 광고가 목록에서 빠졌다.
+ */
+const REPORT_PAGE = 1000;
+
+async function readAllFeedAdReports(sb: SupabaseClient): Promise<{ rows: ReportRow[]; error: string | null }> {
+  const out: ReportRow[] = [];
+  for (let from = 0; ; from += REPORT_PAGE) {
+    const { data, error } = await sb
+      .from("reports")
+      .select("id, target_id, status, created_at")
+      .in("target_type", FEED_AD_REPORT_TARGET_TYPES)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + REPORT_PAGE - 1);
+    if (error) return { rows: out, error: error.message };
+    const batch = (data ?? []) as ReportRow[];
+    out.push(...batch);
+    if (batch.length < REPORT_PAGE) return { rows: out, error: null };
+  }
+}
 
 type ReportRow = { id: string; target_id: string; status: string | null; created_at: string };
 
@@ -50,17 +70,12 @@ export async function listReportedFeedAds(
   sb: SupabaseClient,
   input: { scope: "open" | "all" }
 ): Promise<{ ok: true; rows: ReportedFeedAdRow[] } | { ok: false; error: string }> {
-  const { data: reports, error } = await sb
-    .from("reports")
-    .select("id, target_id, status, created_at")
-    .in("target_type", FEED_AD_REPORT_TARGET_TYPES)
-    .order("created_at", { ascending: false })
-    .limit(REPORT_SCAN_LIMIT);
+  const { rows: reports, error } = await readAllFeedAdReports(sb);
   if (error) {
-    console.error("[sanction-reads] reports", error.message);
+    console.error("[sanction-reads] reports", error);
     return { ok: false, error: "load_failed" };
   }
-  const groups = groupFeedAdReports((reports ?? []) as ReportRow[]);
+  const groups = groupFeedAdReports(reports);
   const ids = [...groups.entries()].filter(([, g]) => input.scope === "all" || g.openCount > 0).map(([id]) => id);
   if (!ids.length) return { ok: true, rows: [] };
 

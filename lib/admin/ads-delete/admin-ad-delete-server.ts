@@ -14,6 +14,7 @@ import {
   type AdminAdDeleteKind,
 } from "@/lib/admin/access/admin-ads-authority";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import {
   ADMIN_AD_DELETE_PREVIEW_REASON,
   adminAdDeleteErrorMessageKey,
@@ -66,14 +67,19 @@ async function isOwnerPopup(sb: SupabaseClient, id: string): Promise<boolean | n
   return Boolean(row.owner_store_id || row.owner_request_id);
 }
 
-type AdminAdGate = { ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse };
+type AdminActorGate = { ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse };
 
-/** 권한 표 가드 — 관리자 확인(`base`)을 통과한 뒤에만 부른다. 통과하면 actor·sb. */
-async function requireAdminAdKindWriter(
-  base: { ok: true; actor: AdminApiActor; sb: SupabaseClient },
+/**
+ * 권한 표 가드 — 통과하면 actor·sb. 재감사 v2 §4-8: 관리자 확인(`requireAdminApiActor`)을 본문 검사보다 먼저 하고,
+ * 그 결과(`base`)로 종류별 키만 더 본다 — 관리자가 아닌 요청에 입력 검사 결과를 돌려주지 않는다.
+ */
+export async function requireAdminAdKindWriter(
   kind: AdminAdDeleteKind,
-  id: string
-): Promise<AdminAdGate> {
+  id: string,
+  baseGate?: AdminActorGate
+): Promise<AdminActorGate> {
+  const base = baseGate ?? (await requireAdminApiActor());
+  if (!base.ok) return base;
   let ownerPopup = false;
   if (kind === "popup_campaign") {
     const owner = await isOwnerPopup(base.sb, id);
@@ -107,7 +113,7 @@ async function gateThenParse(req: Request): Promise<{ parsed: ParsedBody; gate: 
   if (!base.ok) return base.response;
   const parsed = await parseAdminAdDeleteBody(req);
   if (parsed instanceof NextResponse) return parsed;
-  const gate = await requireAdminAdKindWriter(base, parsed.kind, parsed.id);
+  const gate = await requireAdminAdKindWriter(parsed.kind, parsed.id, base);
   if (!gate.ok) return gate.response;
   return { parsed, gate };
 }
@@ -123,6 +129,16 @@ async function handleAdminAdDeleteWithoutPoolInvalidate(req: Request): Promise<N
   if (parsed.raw.fault != null && faultFromBody(parsed.raw) == null) return adminAdDeleteError("invalid_fault");
 
   const preview = parsed.raw.preview === true;
+  // 재감사 v2 §4-1 결정 1: 삭제·종료 환급 = 돈 처리 → 재무 키 + 사유 2자 (`requireAdminMoneyAction("adDeleteRefund")`).
+  // DB 함수(admin_ad_delete)가 환급을 내는 경우는 결제된 진행 중 광고를 운영 귀책(fault=operator)으로 끝낼 때뿐이다
+  // (회원·사장님 귀책은 환급 0, 결제 없는 광고는 귀책 없음). 감사 줄은 DB 함수가 같은 트랜잭션에서 사유·귀책·환급을 담아 남긴다.
+  if (!preview && faultFromBody(parsed.raw) === "operator") {
+    const money = await requireAdminMoneyAction("adDeleteRefund", req, {
+      reason: parsed.raw.reason,
+      auditedBy: "admin_ad_delete → audit_logs ad.delete (20271107210001)",
+    });
+    if (!money.ok) return money.response;
+  }
   const { data, error } = await gate.sb.rpc("admin_ad_delete", {
     p_kind: parsed.kind,
     p_id: parsed.id,

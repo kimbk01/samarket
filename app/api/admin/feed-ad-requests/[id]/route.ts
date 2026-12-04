@@ -10,6 +10,7 @@ import { runFeedAdAdminAction } from "@/lib/admin/advertising-workspace/feed-ad-
 import { adsClientSafeErrorCode } from "@/lib/admin/advertising-workspace/ads-admin-action-audit";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import { adminRejectFeedAdRequest } from "@/lib/ads/admin-reject-feed-ad-request";
 import {
   feedAdCreativeUrlRejectReason,
@@ -349,6 +350,17 @@ export async function PATCH(
     // 설계 §6 · FB-A05/A06/A07 · D-5 · D-6: 공통 광고 화면과 같은 단일 구현 (같은 사유 규칙·감사 이름·before/after).
     const fault =
       body.fault === "operator" || body.fault === "member" || body.fault === "none" ? body.fault : null;
+    // 재감사 v2 §4-1 결정 1: 운영 귀책 진행 중 종료 = 남은 기간 환급(돈 처리) → 재무 키 + 사유 (감사 = DB 함수 1행).
+    // 회원 귀책 종료·미리보기는 돈이 움직이지 않아 ads 키만.
+    const money =
+      action === "end" && !endPreview && fault === "operator"
+        ? await requireAdminMoneyAction("promotionEndRefund", req, {
+            reason: body.reason,
+            // D-14: 종료 감사는 DB 함수 1행(사유·귀책·환급 포함) — TS 감사 줄을 더하지 않는다
+            auditedBy: "admin_feed_ad_end → audit_logs (D-14)",
+          })
+        : null;
+    if (money && !money.ok) return money.response;
     const out = await runFeedAdAdminAction(sb, req, {
       entityId: requestId,
       campaignIdHint: body.campaignId != null ? String(body.campaignId) : null,

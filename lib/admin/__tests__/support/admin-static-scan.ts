@@ -138,6 +138,10 @@ function usageOf(n: ts.Node): ScannedString["usage"] {
     cur = cur.parent;
   }
   if (cur.parent && ts.isPropertyAssignment(cur.parent) && MATCH_PROPERTY.test(cur.parent.name.getText())) return "compare";
+  // 접근표 권한 키 상수(`const X_ACCESS_ROUTE = "/admin/…"` · `X_ACTION_ROUTE`)는 링크가 아니다 — 화면 권한 판정 자리
+  if (cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name) && /_(ACCESS|ACTION)_ROUTE$/.test(cur.parent.name.text)) {
+    return "compare";
+  }
   // 경로 접두 판정 표(`const ADMIN_CRITICAL_PREFIXES = [...]`)도 링크가 아니다
   if (cur !== n && cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name) && /PREFIX/i.test(cur.parent.name.text)) {
     return "compare";

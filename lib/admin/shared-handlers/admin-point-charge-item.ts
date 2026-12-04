@@ -6,6 +6,7 @@ import "server-only";
 import type { SharedAdminHandlerGate } from "@/lib/admin/shared-handlers/shared-admin-handler-gate";
 import { NextRequest, NextResponse } from "next/server";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import {
   isMissingPointsTable,
   normalizeChargeRequest,
@@ -149,6 +150,25 @@ export async function handleAdminPointChargePatch(
   );
   if (scopeDenied) return scopeDenied;
 
+  // 재감사 v2 §4-1 결정 1: 승인(포인트 적립)·반려 = 돈 처리 → 재무 키 + 사유 2자 + 감사. 메모·보류는 위 point 범위 가드 그대로.
+  // 사유 = 승인은 입금 확인 근거(verificationNote), 반려는 반려 사유(rejectReason) — 화면 확인창 값 그대로.
+  const money =
+    body.action === "approve" || body.action === "reject"
+      ? await requireAdminMoneyAction(body.action === "approve" ? "pointChargeApprove" : "pointChargeReject", req, {
+          reason: body.action === "approve" ? body.verificationNote : body.rejectReason,
+        })
+      : null;
+  if (money && !money.ok) {
+    // 사유 코드는 예전 화면 오류 문구(verification_required · reject_reason_required)를 그대로 쓴다
+    if (money.response.status === 400) {
+      return NextResponse.json(
+        { ok: false, error: body.action === "approve" ? "verification_required" : "reject_reason_required" },
+        { status: 400 }
+      );
+    }
+    return money.response;
+  }
+
   if (body.adminMemo !== undefined) {
     const { data: memoBefore } = await sb
       .from("point_charge_requests")
@@ -253,8 +273,7 @@ export async function handleAdminPointChargePatch(
     const pointAmount = Math.max(0, Number(result.point_amount ?? row.point_amount) || 0);
     const nextBalance = Math.max(0, Number(result.balance_after) || 0);
 
-    await appendCommunityAdminAudit(sb, req, {
-      actorId: actor.userId,
+    await money!.audit({
       targetType: "point_charge_request",
       targetId: requestId,
       action: "approve",
@@ -299,15 +318,24 @@ export async function handleAdminPointChargePatch(
 
   const userId = String((updatedRow as { user_id?: string }).user_id ?? "");
 
-  await appendCommunityAdminAudit(sb, req, {
-    actorId: actor.userId,
-    targetType: "point_charge_request",
-    targetId: requestId,
-    action: nextStatus,
-    reason: action === "reject" ? rejectReason.slice(0, 500) : null,
-    before: { request_status: row.request_status },
-    after: { request_status: nextStatus },
-  });
+  if (money) {
+    await money.audit({
+      targetType: "point_charge_request",
+      targetId: requestId,
+      action: nextStatus,
+      before: { request_status: row.request_status },
+      after: { request_status: nextStatus },
+    });
+  } else {
+    await appendCommunityAdminAudit(sb, req, {
+      actorId: actor.userId,
+      targetType: "point_charge_request",
+      targetId: requestId,
+      action: nextStatus,
+      before: { request_status: row.request_status },
+      after: { request_status: nextStatus },
+    });
+  }
 
   if (action === "reject" && userId) {
     keepAliveAfterResponse(notifyUserPointChargeRejected(sb, { userId, requestId, reason: rejectReason }).catch(() => {}));

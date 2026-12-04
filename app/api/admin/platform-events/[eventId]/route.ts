@@ -1,4 +1,4 @@
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import {
   guardPlatformEventScope,
   PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED,
@@ -67,13 +67,16 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
  * Field edits + optional `action: "publish" | "unpublish" | "archive"` (editor confirms first).
  */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const adminBase = await requireAdminFirst();
+  if (!adminBase.ok) return adminBase.response;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   // 범위판(정보 공유 › 이벤트) — 목록 범위판과 같은 판정으로 범위 밖·판정 실패면 403 (5단계 D1)
   const scopeRead = readAdsScopeFromRequest(req, body);
   if (!scopeRead.ok) return scopeRead.response;
   // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 바로 아래 이벤트 범위를 검사한다
-  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const gate = await gateAdminActorPermissionInScope(adminBase, "ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
   const { eventId } = await ctx.params;
@@ -274,11 +277,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
  *   (노출 설정 행·방문 기록은 이벤트 삭제와 함께 DB 가 지운다 — ON DELETE CASCADE)
  */
 export async function DELETE(req: NextRequest, ctx: Ctx) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const adminBase = await requireAdminFirst();
+  if (!adminBase.ok) return adminBase.response;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const scopeRead = readAdsScopeFromRequest(req, body);
   if (!scopeRead.ok) return scopeRead.response;
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래 이벤트 범위를 검사한다
-  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const gate = await gateAdminActorPermissionInScope(adminBase, "ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const { eventId } = await ctx.params;
   const id = String(eventId ?? "").trim();

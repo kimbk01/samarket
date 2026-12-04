@@ -57,7 +57,8 @@ describe("POST /api/admin/coin-withdrawals mark_paid", () => {
     [{ payoutReference: "REF" }],
   ])("missing reference/method → 400 payout_reference_required (%j)", async (extra) => {
     const { POST } = await import("@/app/api/admin/coin-withdrawals/route");
-    const res = await POST(postReq({ action: "mark_paid", requestId: "w1", ...extra }));
+    // 재감사 v2 결정 1: 돈 처리 가드가 사유를 먼저 본다 — 사유를 채워 지급 증빙 검사만 확인
+    const res = await POST(postReq({ action: "mark_paid", requestId: "w1", reason: "지급 확인", ...extra }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ ok: false, error: "payout_reference_required" });
     expect(markCoinWithdrawalPaid).not.toHaveBeenCalled();

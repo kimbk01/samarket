@@ -97,6 +97,8 @@ describe("R17-OS admin boundaries", () => {
             rel === "components/admin/settings/OsLaunchAdminPage.tsx" ||
             // 앱 진입 어드민 v3 (2026-11-17): 어드민 전용 — 공통 그림 칸 규격(서버 검사 값) · 「한눈에 보기」 서버 조회
             rel === "lib/admin/media/image-slot-spec.ts" ||
+            // 재감사 v2 §4-3: 관리자 읽기 API → 부르는 화면 등록부 (주소 문자열만 · 값을 읽지 않음)
+            rel === "lib/admin/access/admin-read-api-registry.ts" ||
             rel === "lib/admin/app-entry/overview-server.ts";
           const text = readFileSync(p, "utf8");
           if (!allowed && (text.includes("@/lib/os-launch") || text.includes("/api/admin/os-launch"))) {

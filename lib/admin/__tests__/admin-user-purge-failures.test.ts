@@ -55,6 +55,8 @@ function makeSb() {
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   // 어드민 감사 2단계 PM3 (2026-12-03): 영구 삭제 = 최고관리자만 — 시험 관리자는 최고관리자
   requireAdminPermission: async () => ({ ok: true, sb: makeSb(), actor: { userId: "admin-1", isSuperAdmin: true } }),
+  requireAdminApiActor: async () => ({ ok: true, sb: makeSb(), actor: { userId: "admin-1", isSuperAdmin: true } }),
+  gateAdminActorPermission: async () => ({ ok: true, sb: makeSb(), actor: { userId: "admin-1", isSuperAdmin: true } }),
 }));
 
 async function call() {

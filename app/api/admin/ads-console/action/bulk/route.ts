@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { adsConsoleNeedsAdsGate } from "@/lib/admin/ads-console/server/run-ads-console-action";
@@ -20,6 +19,9 @@ export const dynamic = "force-dynamic";
  * 감사: 건마다 기존 처리 함수가 기록하고, 이 route 는 묶음 1건(조치·사유·성공/실패 건)을 `ads_console.bulk_<조치>` 로 1줄 남긴다.
  */
 export async function POST(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   const raw = (await req.clone().json().catch(() => null)) as Record<string, unknown> | null;
   const parsed = parseAdsConsoleBulkBody(raw);
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
@@ -29,13 +31,11 @@ export async function POST(req: NextRequest) {
   let adminUserId: string;
   if (parsed.items.some((it) => adsConsoleNeedsAdsGate(it.kind))) {
     // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 건마다 단건 조치가 같은 scope 로 범위 검사를 먼저 한다
-    const gate = await requireAdminPermissionInScope("ads", scope.scope);
+    const gate = await gateAdminActorPermissionInScope(base, "ads", scope.scope);
     if (!gate.ok) return gate.response;
     adminUserId = gate.actor.userId;
   } else {
-    const gate = await requireAdminApiUser();
-    if (!gate.ok) return gate.response;
-    adminUserId = gate.userId;
+    adminUserId = base.actor.userId;
   }
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });

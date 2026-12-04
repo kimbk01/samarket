@@ -37,6 +37,7 @@ import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { startOperatorFeedAdCampaign } from "@/lib/admin/ads-console/server/start-operator-feed-ad";
 import { sanctionEndAd } from "@/lib/ads/sanctions/sanction-end";
 import { adminEndOwnerPopupWithRefund } from "@/lib/ads/sanctions/owner-popup-end";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { adsConsoleEndFault, isAdsConsoleEndReason } from "@/lib/admin/ads-console/end-reasons";
@@ -376,8 +377,14 @@ export async function dispatchAdsConsoleAction(
     case "preview_end": {
       const preview = action === "preview_end";
       if (row.kind === "popup_owner" && family === "platform_popup_campaign") {
-        // 사장님 유료 팝업 중간 종료 — 다른 Cash 광고와 같은 규칙(운영 사유만 남은 기간 Cash 환급 · 제재 담당 RPC). 쓰기 = business 키.
-        const gate = await requireAdminPermission("business");
+        // 사장님 유료 팝업 중간 종료 — 다른 Cash 광고와 같은 규칙(운영 사유만 남은 기간 Cash 환급 · 제재 담당 RPC).
+        // 재감사 v2 §4-1 결정 1: 운영 사유 종료 = 남은 기간 Cash 환급(돈 처리) → 돈 처리 단일 가드(재무 키 + 사유 2자 + 감사).
+        // 사장님 사유 종료·미리보기는 돈이 움직이지 않아 예전 쓰기 키(business) 그대로.
+        const moneyGate =
+          !preview && payload.endReason === "operator"
+            ? await requireAdminMoneyAction("ownerPopupEndRefund", req, { reason })
+            : null;
+        const gate = moneyGate ?? (await requireAdminPermission("business"));
         if (!gate.ok) return gate.response;
         const endReason = preview ? "operator" : payload.endReason;
         if (!isAdsConsoleEndReason(endReason)) return fail("end_reason_required", 400);
@@ -390,6 +397,13 @@ export async function dispatchAdsConsoleAction(
           preview,
         });
         if (!ended.ok) return fail(ended.error, ended.httpStatus);
+        if (moneyGate?.ok) {
+          await moneyGate.audit({
+            targetType: "platform_popup_campaign",
+            targetId: row.id,
+            after: { fault: endReason, refundAmount: ended.refundAmount },
+          });
+        }
         return NextResponse.json({
           ok: true,
           preview: ended.preview ? { refundAmount: ended.refundAmount, paidAmount: ended.paidAmount } : null,

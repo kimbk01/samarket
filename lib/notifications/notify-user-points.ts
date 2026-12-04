@@ -92,7 +92,7 @@ export async function notifyUserPointChargeRejected(
 }
 
 /**
- * 관리자 수동 포인트 지급·회수 (정보 공유 4단계 C15) — 처리기 `handleAdminPointsAdjustPost` 가 원장 기록 성공 뒤 부른다.
+ * 관리자 수동 포인트 지급·회수 (정보 공유 4단계 C15) — 처리기 `adjustAdminUserPoints`(lib/admin/points/admin-user-points-adjust.ts) 가 원장 기록 성공 뒤 부른다.
  * 사유 = 원장 설명(회원에게 보이는 공개 사유). 내부 메모는 보내지 않는다. 같은 원장 행은 한 번만(dedupe = ledger id).
  * 화면은 meta 문구 키로 보는 사람 언어로 다시 그린다(`notificationCopyMeta`).
  */

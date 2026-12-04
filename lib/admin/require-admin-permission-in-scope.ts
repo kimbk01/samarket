@@ -18,6 +18,7 @@ import type { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import {
+  gateAdminActorPermission,
   requireAdminApiActor,
   requireAdminPermission,
   type AdminApiActor,
@@ -59,6 +60,27 @@ export async function requireAdminPermissionInScope(
   if (!scope || byKey.response.status !== 403) return byKey;
   const base = await requireAdminApiActor();
   if (!base.ok || !hasCommunityScopePermission(base.actor.permissions)) return byKey;
+  const resolved = typeof scope === "function" ? await scope() : scope;
+  if (scopedPermissionVerdict(base.actor, key, resolved) !== "community_scope") return byKey;
+  return { ...base, via: "community_scope" };
+}
+
+/**
+ * `requireAdminPermissionInScope` 와 같은 판정을 이미 확인한 관리자(`requireAdminFirst`)에 — 관리자 재조회 없음
+ * (재감사 v2 §4-8 공통 처리기 틀: 관리자 확인 → 본문 검사 → 키·범위 판정).
+ */
+export async function gateAdminActorPermissionInScope(
+  base: { ok: true; actor: AdminApiActor; sb: SupabaseClient },
+  key: AdminPermissionKey,
+  scope: AdminPermissionScopeInput
+): Promise<AdminPermissionInScopeGate> {
+  const byKey = gateAdminActorPermission(base, key);
+  if (byKey.ok) {
+    const viaContext =
+      currentAdminPermissionScope() === "community" && scopedPermissionVerdict(byKey.actor, key, null) !== "key";
+    return { ...byKey, via: viaContext ? "community_scope" : "key" };
+  }
+  if (!scope || !hasCommunityScopePermission(base.actor.permissions)) return byKey;
   const resolved = typeof scope === "function" ? await scope() : scope;
   if (scopedPermissionVerdict(base.actor, key, resolved) !== "community_scope") return byKey;
   return { ...base, via: "community_scope" };

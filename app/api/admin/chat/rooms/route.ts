@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  */
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
-import { requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
+import { requireTradeChatAdmin, tradeChatRoomTypeForbidden } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { CHAT_ROOM_ID_IN_CHUNK_SIZE, chunkIds } from "@/lib/chats/chat-list-limits";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
@@ -30,6 +30,9 @@ export async function GET(req: NextRequest) {
   const sbAny = sb;
 
   const roomType = req.nextUrl.searchParams.get("roomType")?.trim();
+  // 재감사 v2 §4-4: O-2(관리자 전원)는 거래 방 목록만 — 다른 방 종류 목록·미리보기는 chats 키
+  const roomTypeBlocked = tradeChatRoomTypeForbidden(admin.actor, roomType);
+  if (roomTypeBlocked) return roomTypeBlocked;
   const contextType = req.nextUrl.searchParams.get("contextType")?.trim();
   const tradeStatus = req.nextUrl.searchParams.get("tradeStatus")?.trim();
   const requestStatus = req.nextUrl.searchParams.get("requestStatus")?.trim();

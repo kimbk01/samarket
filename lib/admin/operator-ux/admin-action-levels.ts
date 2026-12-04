@@ -46,6 +46,10 @@ export const ADMIN_ACTION_LEVELS = {
    */
   communityAccountSuspend: "L3",
   moneyApprove: "L2",
+  /** 재감사 v2 §1-7·4-2: 포인트 회수 정책 켜기·끄기 = 돈 처리 → 사유 필수 (서버 `requireAdminMoneyAction("pointReclaimPolicy")`) */
+  pointReclaimPolicy: "L2",
+  /** 재감사 v2 §4-7: 운영자 해제·권한 제거 — 사유 필수 (서버 staff/[id] 가 감사에 남김) */
+  staffRevoke: "L2",
   pointPolicySave: "L2",
   /** 서비스 운영 설정 켜기·끄기 (런타임 설정 · 휴대폰 인증 서비스 등) — 회원 전체에 영향 */
   runtimeSettingChange: "L2",
@@ -74,6 +78,8 @@ export const ADMIN_ACTION_LEVELS = {
   /** 광고 삭제 취소 (A-2) — 삭제 표시만 되돌림. 사유 필수. */
   adUndelete: "L2",
   expireRun: "L3",
+  /** 재감사 v2 §4-6 · 결정 3: 회원 임시 비밀번호 = 계정을 넘겨받는 수단 → 최고관리자 전용 + 사유 + 감사 */
+  tempPassword: "L3",
   bulk: "L3",
   emergencyBlock: "L3",
   dataReset: "L3",

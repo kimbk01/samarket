@@ -3,8 +3,7 @@ import { memberOpsListRange, parseMemberOpsListPageIfRequested } from "@/lib/adm
 import { adminActorLabel, loadAdminActorNames } from "@/lib/admin/load-admin-actor-names";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
-import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
-import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import { isUuidLikeString } from "@/lib/shared/uuid-string";
 import { BUSINESS_CASH_CHARGE_REQUESTS_TABLE } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import {
@@ -157,8 +156,12 @@ type PostBody = {
 
 /** POST — approve | reject */
 export async function POST(req: NextRequest) {
-  /** 어드민 감사 2단계 PM1 캐시 충전 승인·반려 (2026-12-03) — 재무(예전 point 키도 인정) */
-  const gate = await requireAdminPermission("finance");
+  /** 재감사 v2 §4-1: 캐시 충전 승인·반려 = 돈 처리 단일 가드 (재무 키 + 사유 2자 + 감사) */
+  const raw = (await req.clone().json().catch(() => null)) as PostBody | null;
+  const gate = await requireAdminMoneyAction(
+    String(raw?.op ?? "").trim() === "reject" ? "businessCashChargeReject" : "businessCashChargeApprove",
+    req
+  );
   if (!gate.ok) return gate.response;
 
   let body: PostBody;
@@ -175,11 +178,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (op === "approve") {
-    // R2 — Cash 적립(moneyApprove L2)도 확인창 사유 필수 → 감사 after.reason.
-    const approveReason = parseAdminReason(body.reason);
-    if (!approveReason) {
-      return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
-    }
+    // R2 — Cash 적립(moneyApprove L2)도 확인창 사유 필수(가드가 2자 확인) → 감사 after.reason.
+    const approveReason = gate.reason ?? "";
     // FIN-04 — the approval RPC re-checks platform admin, refuses self-store approval and requests without a
     // deposit reference, and stores the reason (decided_reason).
     const result = await approveBusinessCashTopUpRequest(gate.sb, {
@@ -191,14 +191,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
     }
     const notify = await loadCashChargeNotifyFields(gate.sb, requestId);
-    await appendAdminRouteAudit(gate.sb, req, {
-      actorId: gate.actor.userId,
+    await gate.audit({
       targetType: "business_cash_charge_request",
       targetId: requestId,
-      action: "business_cash_charge.approve",
       after: {
         idempotent: result.idempotent,
-        reason: approveReason,
         ledgerId: result.ledgerId,
         balanceAfterMinor: result.balanceAfterMinor,
         ownerUserId: notify?.ownerUserId ?? null,
@@ -222,11 +219,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (op === "reject") {
-    // L2 — 거절 사유는 사장님에게 전달된다. 화면 검증(2자)과 같은 기준을 서버에서도 강제.
-    const rejectReason = parseAdminReason(body.reason);
-    if (!rejectReason) {
-      return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
-    }
+    // L2 — 거절 사유는 사장님에게 전달된다. 화면 검증(2자)과 같은 기준을 서버 가드가 강제.
     const result = await rejectBusinessCashTopUpRequest(gate.sb, {
       adminUserId: gate.actor.userId,
       requestId,
@@ -236,14 +229,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
     }
     const notify = await loadCashChargeNotifyFields(gate.sb, requestId);
-    await appendAdminRouteAudit(gate.sb, req, {
-      actorId: gate.actor.userId,
+    await gate.audit({
       targetType: "business_cash_charge_request",
       targetId: requestId,
-      action: "business_cash_charge.reject",
       after: {
         idempotent: result.idempotent,
-        reason: rejectReason,
         ownerUserId: notify?.ownerUserId ?? null,
         amountMinor: notify?.amountMinor ?? null,
       },

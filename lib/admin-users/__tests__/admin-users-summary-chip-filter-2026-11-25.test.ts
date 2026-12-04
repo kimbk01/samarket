@@ -15,10 +15,12 @@ describe("요약 칩 조건 해석", () => {
     expect(route).toContain("opts?.store === undefined ? storeFilter : opts.store");
     expect(route).toContain("opts?.privilege === undefined ? privilegeFilter : opts.privilege");
   });
-  it("전체·매장 운영·관리자 칩은 매장·관리 권한을 null(조건 없음)로 넘긴다", () => {
-    expect(route).toContain('runCount(includeAuthLoginEmail, { store: null, privilege: null, status: null, verify: null, origin: null })');
-    expect(route).toContain('runCount(includeAuthLoginEmail, { store: "has_store", privilege: null, status: null, verify: null, origin: null })');
-    expect(route).toContain('runCount(includeAuthLoginEmail, { privilege: "admin", store: null, status: null, verify: null, origin: null })');
+  it("전체·매장 운영·관리자 칩은 매장·관리 권한을 null(조건 없음)로 센다", () => {
+    // 재감사 v2 §5-5: 칩 숫자 = DB 함수 admin_member_list_counts 1회 — 화면의 매장·관리·상태 거름을 넘기지 않는다(검색·가입일만).
+    // 숫자가 예전 count 와 같은지는 admin-users-list-call-budget.test.ts(고치기 전 스냅샷) · 마이그레이션 머리말(로컬 Postgres 대조).
+    const call = route.slice(route.indexOf('.rpc("admin_member_list_counts"'), route.indexOf("})", route.indexOf('.rpc("admin_member_list_counts"')));
+    expect(call).toContain("p_search");
+    expect(call).not.toMatch(/storeFilter|privilegeFilter|statusFilter|\bverify\b|\borigin\b/);
   });
   it("null 이면 조건 없음", () => {
     expect(adminMemberStoreFilterPlan(null, ["a"])).toEqual({ empty: false, ops: [] });

@@ -18,6 +18,7 @@ import { MemberOpsListBody } from "@/components/admin/member-ops/MemberOpsListBo
 import { useMemberOpsPagedFetch } from "@/lib/admin/member-ops-list/use-member-ops-paged-fetch";
 import { ADMIN_LIST_QUERY_DEFAULT_SIZE, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
 import { adminFetch } from "@/lib/admin/admin-fetch-client";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -62,6 +63,8 @@ export function AdminPointExecutionPage() {
   const [activeTab, setActiveTab] = useState<TabId>("executions");
   const lq = useAdminListQuery({ statuses: POINT_EXECUTION_STATUSES, extras: POINT_EXECUTION_FILTER_EXTRAS });
   const action = useAdminRouteAction("/admin/point-executions");
+  /** 재감사 v2 §1-7·4-2: 회수 정책 = 돈 처리 → 재무 키 (서버 `requireAdminMoneyAction("pointReclaimPolicy")` 와 같은 판정) */
+  const moneyAction = useAdminRouteAction(ADMIN_MONEY_ACTION_ROUTE);
   const [refresh, setRefresh] = useState(0);
   const [grantBusy, setGrantBusy] = useState(false);
   const toast = useAdminToast();
@@ -86,10 +89,10 @@ export function AdminPointExecutionPage() {
   );
 
   const toggleReclaim = async (p: PointReclaimPolicy) => {
-    if (reclaimBusy || !action.allowed) return;
+    if (reclaimBusy || !moneyAction.allowed) return;
     const nextLabel = p.isActive ? t("admin_points_status_inactive") : t("admin_points_status_active");
     const c = await confirmAdminAction({
-      level: adminActionLevel(p.isActive ? "disable" : "resume"),
+      level: adminActionLevel("pointReclaimPolicy"),
       ko,
       title: t("admin_point_executions_change_reclaim_policy_status"),
       description: t("admin_point_executions_set_reclaim_policy", { nextLabel }),
@@ -102,7 +105,7 @@ export function AdminPointExecutionPage() {
       const res = await adminFetch(`/api/admin/point-executions/reclaim/${p.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !p.isActive }),
+        body: JSON.stringify({ isActive: !p.isActive, reason: c.reason }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || json.ok === false) {
@@ -344,7 +347,7 @@ export function AdminPointExecutionPage() {
           ) : (
             <PointReclaimPolicyTable
               policies={reclaimPolicies}
-              toggleDisabled={reclaimBusy || !action.allowed}
+              toggleDisabled={reclaimBusy || !moneyAction.allowed}
               onToggleActive={(p) => void toggleReclaim(p)}
             />
           )}

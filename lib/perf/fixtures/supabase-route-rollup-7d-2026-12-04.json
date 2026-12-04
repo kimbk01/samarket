@@ -1,0 +1,425 @@
+{
+ "source": "운영 cm_monitoring_rollup_hourly category=server.supabase_route (읽기 전용 조회 2026-12-04 19:24 PHT)",
+ "window": {
+  "from_hour_utc": "2026-11-27T11:00:00Z",
+  "to_hour_utc_exclusive": "2026-12-04T11:00:00Z"
+ },
+ "scope": "어드민 페이지(admin.*)·어드민 API(api.admin.*)·cron(api.cron.*) 중 요청당 호출 > 5",
+ "rows": [
+  {
+   "metric": "admin.community",
+   "calls": 684,
+   "requests": 27
+  },
+  {
+   "metric": "admin.community.sections",
+   "calls": 17,
+   "requests": 3
+  },
+  {
+   "metric": "admin.community.topics",
+   "calls": 42,
+   "requests": 5
+  },
+  {
+   "metric": "admin.delivery",
+   "calls": 368,
+   "requests": 16
+  },
+  {
+   "metric": "admin.messenger",
+   "calls": 409,
+   "requests": 11
+  },
+  {
+   "metric": "api.admin.ads-console.action",
+   "calls": 103,
+   "requests": 10
+  },
+  {
+   "metric": "api.admin.ads-console.payments",
+   "calls": 21,
+   "requests": 3
+  },
+  {
+   "metric": "api.admin.ads-console.placements",
+   "calls": 304,
+   "requests": 19
+  },
+  {
+   "metric": "api.admin.ads-console.update",
+   "calls": 134,
+   "requests": 7
+  },
+  {
+   "metric": "api.admin.ads-control-plane",
+   "calls": 286,
+   "requests": 29
+  },
+  {
+   "metric": "api.admin.advertising.other-surfaces",
+   "calls": 68,
+   "requests": 13
+  },
+  {
+   "metric": "api.admin.advertising.placement-inventory",
+   "calls": 93,
+   "requests": 9
+  },
+  {
+   "metric": "api.admin.app-entry.overview",
+   "calls": 68,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.business.ops-list",
+   "calls": 18,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.chat.report-queue.action",
+   "calls": 68,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.chat.rooms",
+   "calls": 14,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.chat.rooms.:id",
+   "calls": 15,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.chats",
+   "calls": 50,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.chats.trade-legacy",
+   "calls": 35,
+   "requests": 5
+  },
+  {
+   "metric": "api.admin.community-messenger.overview",
+   "calls": 10,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.community-messenger.rooms",
+   "calls": 132,
+   "requests": 23
+  },
+  {
+   "metric": "api.admin.community-messenger.rooms.:id",
+   "calls": 445,
+   "requests": 27
+  },
+  {
+   "metric": "api.admin.community-messenger.rooms.:id.action",
+   "calls": 40,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.community-reports",
+   "calls": 1095,
+   "requests": 157
+  },
+  {
+   "metric": "api.admin.community.engine.comments",
+   "calls": 31,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.community.engine.posts.:postid",
+   "calls": 175,
+   "requests": 17
+  },
+  {
+   "metric": "api.admin.community.sections.:id",
+   "calls": 11,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.dashboard.overview",
+   "calls": 24329,
+   "requests": 500
+  },
+  {
+   "metric": "api.admin.delivery-ads.commercial",
+   "calls": 16,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.delivery-launch",
+   "calls": 11,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.delivery-operation-alerts",
+   "calls": 8,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.delivery-release-gate",
+   "calls": 36,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.fee-reliefs.:id",
+   "calls": 11,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.finance-control-plane",
+   "calls": 299,
+   "requests": 23
+  },
+  {
+   "metric": "api.admin.gift-certificates.ops-summary",
+   "calls": 32,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.home-layout",
+   "calls": 19,
+   "requests": 3
+  },
+  {
+   "metric": "api.admin.launch-intro.pool",
+   "calls": 64,
+   "requests": 11
+  },
+  {
+   "metric": "api.admin.launch-intro.pool.:creativeid",
+   "calls": 11,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.member-notes",
+   "calls": 738,
+   "requests": 144
+  },
+  {
+   "metric": "api.admin.messenger.contacts-settings",
+   "calls": 40,
+   "requests": 3
+  },
+  {
+   "metric": "api.admin.messenger.contacts.users.:userid",
+   "calls": 60,
+   "requests": 10
+  },
+  {
+   "metric": "api.admin.moim.moims",
+   "calls": 28,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.moim.moims.:moimid",
+   "calls": 94,
+   "requests": 13
+  },
+  {
+   "metric": "api.admin.moim.moims.:moimid.lifecycle",
+   "calls": 42,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.moim.moims.:moimid.sanctions",
+   "calls": 21,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.moim.reports.:reportid",
+   "calls": 10,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.notification-campaigns",
+   "calls": 233,
+   "requests": 16
+  },
+  {
+   "metric": "api.admin.notification-campaigns.audience-preview",
+   "calls": 2002,
+   "requests": 14
+  },
+  {
+   "metric": "api.admin.notification-history",
+   "calls": 12,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.platform-popup-campaigns",
+   "calls": 14,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.platform-popup-campaigns.:campaignid",
+   "calls": 73,
+   "requests": 11
+  },
+  {
+   "metric": "api.admin.platform-popup-campaigns.:campaignid.creative",
+   "calls": 14,
+   "requests": 2
+  },
+  {
+   "metric": "api.admin.platform-promotion.todo-counts",
+   "calls": 6,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.staff",
+   "calls": 1434,
+   "requests": 159
+  },
+  {
+   "metric": "api.admin.startup-config",
+   "calls": 20,
+   "requests": 3
+  },
+  {
+   "metric": "api.admin.store-commission-ledger",
+   "calls": 66,
+   "requests": 6
+  },
+  {
+   "metric": "api.admin.store-coupons",
+   "calls": 44,
+   "requests": 5
+  },
+  {
+   "metric": "api.admin.store-fee-policies.overview",
+   "calls": 35,
+   "requests": 3
+  },
+  {
+   "metric": "api.admin.stores",
+   "calls": 844,
+   "requests": 156
+  },
+  {
+   "metric": "api.admin.stores-home-shelves",
+   "calls": 7,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.stores.:id.hub-summary",
+   "calls": 19,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.stores.delivery-menus",
+   "calls": 9,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.stores.partner-agreements",
+   "calls": 6,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.support.cases",
+   "calls": 207,
+   "requests": 28
+  },
+  {
+   "metric": "api.admin.support.cases.:caseid",
+   "calls": 102,
+   "requests": 14
+  },
+  {
+   "metric": "api.admin.system.data-reset.summary",
+   "calls": 48,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.trade-flow",
+   "calls": 66,
+   "requests": 4
+  },
+  {
+   "metric": "api.admin.trade-flow.confirm-buyer",
+   "calls": 29,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.trade.overview",
+   "calls": 683,
+   "requests": 17
+  },
+  {
+   "metric": "api.admin.trade.posts",
+   "calls": 123,
+   "requests": 7
+  },
+  {
+   "metric": "api.admin.trade.posts.:id",
+   "calls": 12,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.trade.reports",
+   "calls": 6,
+   "requests": 1
+  },
+  {
+   "metric": "api.admin.users",
+   "calls": 1665,
+   "requests": 94
+  },
+  {
+   "metric": "api.admin.users.:id",
+   "calls": 148,
+   "requests": 16
+  },
+  {
+   "metric": "api.admin.users.:id.delete",
+   "calls": 113,
+   "requests": 7
+  },
+  {
+   "metric": "api.admin.users.:id.ops-history",
+   "calls": 46,
+   "requests": 8
+  },
+  {
+   "metric": "api.admin.users.:id.overview",
+   "calls": 123,
+   "requests": 6
+  },
+  {
+   "metric": "api.admin.users.:id.phone-verification",
+   "calls": 6,
+   "requests": 1
+  },
+  {
+   "metric": "api.cron.app-releases-sync",
+   "calls": 398,
+   "requests": 20
+  },
+  {
+   "metric": "api.cron.crew-rep-daily-recompute",
+   "calls": 803,
+   "requests": 7
+  },
+  {
+   "metric": "api.cron.request-budget-watch",
+   "calls": 317,
+   "requests": 4
+  },
+  {
+   "metric": "api.cron.store-currency-recognition-reconcile",
+   "calls": 150,
+   "requests": 18
+  },
+  {
+   "metric": "api.cron.store-product-images-orphan-gc",
+   "calls": 962,
+   "requests": 7
+  }
+ ]
+}

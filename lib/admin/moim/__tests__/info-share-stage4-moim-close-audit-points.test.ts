@@ -66,7 +66,7 @@ import {
   resolveAdminMoimReportSearch,
 } from "@/lib/admin/moim/moim-admin-queries.server";
 import { notifyUserPointAdminAdjusted } from "@/lib/notifications/notify-user-points";
-import { handleAdminPointsAdjustPost } from "@/lib/admin/shared-handlers/admin-points-adjust";
+import { adjustAdminUserPoints } from "@/lib/admin/points/admin-user-points-adjust";
 import { resolveNotificationItem } from "@/lib/notifications/notification-item-registry";
 import { translate } from "@/lib/i18n/messages";
 import "@/lib/i18n/admin-catalog";
@@ -290,14 +290,24 @@ describe("C15 수동 포인트 지급·회수 회원 알림", () => {
     }
   });
 
+  // 재감사 v2 §7: 지급·회수 = 한 처리기 `adjustAdminUserPoints` (돈 가드 통과 결과를 받는다)
   const adjust = (rpcResult: Record<string, unknown>, op = "credit") =>
-    handleAdminPointsAdjustPost(
-      { actor: { userId: "admin-1" } as never, sb: { rpc: vi.fn(async () => ({ data: rpcResult, error: null })) } as never },
-      new Request("https://x.test/api/admin/points/adjust", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ op, userId: "u1", amount: 500, reason: "이벤트 보상", memo: "내부 메모", idempotencyKey: "admin_point:abcdefgh" }),
-      }) as never
+    adjustAdminUserPoints(
+      {
+        ok: true,
+        actor: { userId: "admin-1" } as never,
+        sb: { rpc: vi.fn(async () => ({ data: rpcResult, error: null })) } as never,
+        reason: "이벤트 보상",
+        audit: vi.fn(async () => undefined),
+      },
+      {
+        userId: "u1",
+        delta: op === "credit" ? 500 : -500,
+        reason: "이벤트 보상",
+        memo: "내부 메모",
+        idempotencyKey: "admin_point:abcdefgh",
+        serviceDomain: null,
+      }
     );
 
   it("처리기 — 새 원장 행이면 회원 알림 1건(내부 메모는 안 보냄) · 응답 notified=true", async () => {

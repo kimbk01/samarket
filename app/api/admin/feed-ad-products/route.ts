@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adsOutOfScopeResponse, loadAdProductDomain, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import {
   listFeedAdProducts,
@@ -34,6 +34,9 @@ export async function GET() {
  * 광고 감사 A-1: `ads` 권한 · 사유 필수 · `expectedUpdatedAt` 이 다르면 409 (덮어쓰기 없음).
  */
 export async function PATCH(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   let body: FeedAdProductPatch & { id?: string; expectedUpdatedAt?: string; reason?: string; scope?: unknown };
   try {
     body = (await req.json()) as typeof body;
@@ -44,7 +47,7 @@ export async function PATCH(req: NextRequest) {
   const scopeRead = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
   if (!scopeRead.ok) return scopeRead.response;
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다
-  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const gate = await gateAdminActorPermissionInScope(base, "ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
 

@@ -7,6 +7,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAdminActionQueueCounts } from "@/lib/admin/admin-action-queue";
+import { MOIM_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import { adminDomainCountExact } from "@/lib/admin/domain-dashboard/count-exact";
 import { applyCommunityPostStatusOriginFilter } from "@/lib/admin/metrics/admin-metric-filters";
 import { manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
@@ -275,7 +276,10 @@ export async function loadCommunityMetrics(
           )
         : Promise.resolve(null),
       // 모임 (M5) — 이동 화면(/admin/community/moims*)과 같은 조건
-      count("moim_reports_received", () => sbAny.from("moim_reports").select("id", head).eq("status", "received")),
+      // 재감사 v2 §6-b: 처리 대기 칸(사이드바·종 배지)과 같은 상태 상수 — 접수 + 검토 중
+      count("moim_reports_open", () =>
+        sbAny.from("moim_reports").select("id", head).in("status", [...MOIM_REPORT_ADMIN_ACTIONABLE])
+      ),
       count("moim_host_requests_pending", () =>
         sbAny.from("moim_host_transfers").select("id", head).eq("kind", "inactive_request").eq("status", "requested")
       ),
@@ -313,7 +317,7 @@ export async function loadCommunityMetrics(
     suspendedAuthors,
     promotionsRunning,
     pointChargesPending,
-    moimReportsReceived,
+    moimReportsOpen,
     moimHostRequestsPending,
     moimNew7d,
     moimActive7d,
@@ -333,7 +337,7 @@ export async function loadCommunityMetrics(
     "community.suspended_authors": suspendedAuthors,
     "community.promotions_running": promotionsRunning,
     "community.point_charges_pending": pointChargesPending,
-    "community.moim.reports_received": moimReportsReceived,
+    "community.moim.reports_open": moimReportsOpen,
     "community.moim.host_requests_pending": moimHostRequestsPending,
     "community.moim.new_7d": moimNew7d,
     "community.moim.active_7d": moimActive7d,

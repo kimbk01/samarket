@@ -173,7 +173,8 @@ export function AdminMemberMasterHeader({
       operator: {
         canModerate: canManageMember,
         canEditProfile: canManageMember,
-        canResetPassword: canManageMember,
+        // 재감사 v2 §4-6 · 결정 3: 임시 비밀번호 = 최고관리자 전용 (API 와 같은 판정)
+        canResetPassword: isSuperAdmin,
         canManagePrivilege: isSuperAdmin,
         canWithdraw: canManageMember,
         canPurge: /* 어드민 감사 2단계 PM3: purge = 최고관리자만 (API 와 같은 판정) */ isSuperAdmin,
