@@ -68,6 +68,12 @@ describe("기록 표 보관 정책 누락 금지 (§2-7)", () => {
     expect(insertOnly.filter((t) => !covered.has(t))).toEqual([]);
   });
 
+  it("보관 기간 미정으로 남은 표가 없다 (2026-12-05 권장안으로 6개 정리)", () => {
+    expect(DATA_RETENTION_EXCLUDED_TABLES.filter((x) => x.reasonKey === "admin_data_retention_excluded_undecided")).toEqual([]);
+    const days = Object.fromEntries(DATA_RETENTION_TARGETS.map((t) => [t.table, t.days]));
+    expect(days).toMatchObject({ notification_logs: 180, recommendation_alert_events: 180 });
+  });
+
   it("대상과 제외 목록에 같은 표가 두 번 나오지 않는다", () => {
     const all = [...DATA_RETENTION_TARGETS.map((t) => t.table), ...DATA_RETENTION_EXCLUDED_TABLES.map((x) => x.table)];
     expect(all.length).toBe(new Set(all).size);

@@ -226,7 +226,6 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/app/business", route: "app-business-info/route.ts", method: "POST" },
   // IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads (사장님 팝업 신청 처리는 business)
   { page: "/admin/feed-ads", route: "feed-ads/route.ts", method: "POST" },
-  { page: "/admin/ad-applications", route: "ad-applications/[id]/route.ts", method: "PATCH" },
   { page: "/admin/platform-popup", route: "platform-popup-campaigns/route.ts", method: "POST" },
   // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — platform-popup-requests/[requestId]/actions (아래 ACTION_WITHOUT_ROUTE)
   { page: "/admin/platform-events", route: "platform-events/route.ts", method: "POST" },

@@ -149,7 +149,6 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     ["feed-ads/route.ts", "POST"],
     ["feed-ads/[campaignId]/route.ts", "PATCH"],
     ["feed-ads/upload/route.ts", "POST"],
-    ["ad-applications/[id]/route.ts", "PATCH"],
     ["platform-popup-campaigns/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/route.ts", "PATCH"],
     ["platform-popup-campaigns/[campaignId]/transition/route.ts", "POST"],
@@ -186,7 +185,7 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     }
   });
 
-  it.each(["/admin/feed-ads/new", "/admin/feed-ads/abc/edit", "/admin/ad-applications/abc", "/admin/platform-popup", "/admin/platform-popup/abc", "/admin/platform-events/new", "/admin/my/banners", "/admin/my/banners/create", "/admin/platform-promotion/intro"])(
+  it.each(["/admin/feed-ads/new", "/admin/feed-ads/abc/edit", "/admin/platform-popup", "/admin/platform-popup/abc", "/admin/platform-events/new", "/admin/my/banners", "/admin/my/banners/create", "/admin/platform-promotion/intro"])(
     "화면 %s — 열람 전원 · 작업 ads (운영자 기본에 ads 있음)",
     (page) => {
       expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], `view ${page}`);

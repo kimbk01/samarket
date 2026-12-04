@@ -240,7 +240,8 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     priority: "P1_ACTION_REQUIRED",
     rt: "RT_REQUIRED",
     soundEligible: true,
-    requiredPermission: "reports",
+    // Owner 결정 O-2 유지(2026-12-04 「전체 승인」): 거래 신고 화면·API(requireTradeAdmin)는 관리자 전원 → 숫자도 관리자 전원
+    requiredPermission: null,
     listHref: "/admin/trade/reports?scope=user",
     // 「회원」 탭으로 여는 메뉴가 없다 (거래 신고 메뉴 = 거래글 탭) → 배지 없음
     sidebarMenuKeys: [],

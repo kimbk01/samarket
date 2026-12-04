@@ -270,7 +270,6 @@ describe("static contract — routes no longer refund in TS", () => {
   const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
   const routes = [
     "app/api/me/post-ads/[adId]/cancel/route.ts",
-    "app/api/admin/ad-applications/[id]/route.ts",
   ];
 
   it.each(routes)("%s has no creditUserPoints / refundPoints", (p) => {
