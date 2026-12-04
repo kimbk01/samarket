@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { loadAllCommunitySectionsForAdmin } from "@/lib/community-feed/queries";
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       if (error.code === "23505") {
         return NextResponse.json({ ok: false, error: "slug_duplicate" }, { status: 409 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/sections POST]", error);
     }
     const audit = await appendCommunityAdminAudit(sb, req, {
       actorId: gate.userId,
@@ -63,6 +64,6 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, section: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/sections POST]");
   }
 }

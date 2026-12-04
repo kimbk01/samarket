@@ -13,6 +13,7 @@ import {
 import { isValidStoreDeliverySoundUrlInput } from "@/lib/stores/store-delivery-alert-sound";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,7 +101,7 @@ export async function GET() {
       return NextResponse.json({ ok: true, url: null, from_db: false });
     }
     console.error("[GET order-match-chat-alert-sound]", error);
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/order-match-chat-alert-sound GET]", error);
   }
 
   const url = parseOrderMatchAlertSoundUrl(row?.value_json);
@@ -171,7 +172,7 @@ export async function POST(req: NextRequest) {
         { status: 503 }
       );
     }
-    return NextResponse.json({ ok: false, error: upErr.message || "upload_failed" }, { status: 500 });
+    return internalErrorResponse("upload_failed", "[/api/admin/order-match-chat-alert-sound POST]", upErr);
   }
 
   const {
@@ -205,7 +206,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
     console.error("[POST order-match-chat-alert-sound upsert]", dbErr);
-    return NextResponse.json({ ok: false, error: dbErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/order-match-chat-alert-sound POST]", dbErr);
   }
 
   const payload = { ok: true as const, url: publicUrl, from_db: true as const };
@@ -257,7 +258,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
     console.error("[DELETE order-match-chat-alert-sound]", error);
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/order-match-chat-alert-sound DELETE]", error);
   }
 
   const payload = { ok: true as const, url: null as string | null, from_db: false as const };
@@ -312,7 +313,7 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
       }
       console.error("[PUT order-match-chat-alert-sound delete]", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/order-match-chat-alert-sound PUT]", error);
     }
   } else {
     const url = String(raw).trim();
@@ -343,7 +344,7 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
       }
       console.error("[PUT order-match-chat-alert-sound upsert]", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/order-match-chat-alert-sound PUT]", error);
     }
   }
 

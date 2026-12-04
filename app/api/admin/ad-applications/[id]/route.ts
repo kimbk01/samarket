@@ -11,6 +11,7 @@ import {
 } from "@/lib/ads/post-ads-supabase";
 import { mapAdLogRow, mapPostAdRowToApplication } from "@/lib/ads/post-ad-application-adapter";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export async function GET(
     if ("notFound" in detail) {
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }
-    return NextResponse.json({ ok: false, error: detail.message ?? "db_failed" }, { status: 500 });
+    return internalErrorResponse("db_failed", "[/api/admin/ad-applications/[id] GET]", detail);
   }
 
   const application = mapPostAdRowToApplication({

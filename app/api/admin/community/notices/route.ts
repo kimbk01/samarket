@@ -8,6 +8,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,8 +67,8 @@ export async function GET(req: NextRequest) {
     .limit(100);
 
   const [noticesRes, pinnedRes] = await Promise.all([noticesP, pinnedP]);
-  if (noticesRes.error) return NextResponse.json({ ok: false, error: noticesRes.error.message }, { status: 500 });
-  if (pinnedRes.error) return NextResponse.json({ ok: false, error: pinnedRes.error.message }, { status: 500 });
+  if (noticesRes.error) return internalErrorResponse("load_failed", "[/api/admin/community/notices GET]", noticesRes.error);
+  if (pinnedRes.error) return internalErrorResponse("load_failed", "[/api/admin/community/notices GET]", pinnedRes.error);
 
   const notices = (noticesRes.data ?? []) as unknown as Array<Record<string, unknown>>;
   const total = paged ? (noticesRes as { count?: number | null }).count ?? notices.length : notices.length;

@@ -63,6 +63,7 @@ import {
 } from "@/lib/admin/users-patch-privilege";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { invalidateTradeSellerPublicSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -460,10 +461,7 @@ export async function GET(
     .maybeSingle();
 
   if (profileError) {
-    return NextResponse.json(
-      { ok: false, error: profileError.message ?? "load_failed" },
-      { status: 500 }
-    );
+    return internalErrorResponse("load_failed", "[/api/admin/users/[id] GET]", profileError);
   }
 
   if (profile) {
@@ -605,10 +603,7 @@ export async function GET(
     .maybeSingle();
 
   if (testUserError) {
-    return NextResponse.json(
-      { ok: false, error: testUserError.message ?? "load_failed" },
-      { status: 500 }
-    );
+    return internalErrorResponse("load_failed", "[/api/admin/users/[id] GET]", testUserError);
   }
   if (!testUser) {
     const { data: authData, error: authLoadError } = await supabase.auth.admin.getUserById(rawId);
@@ -827,7 +822,7 @@ export async function PATCH(
     String(authLookup.data?.user?.email ?? "").trim().toLowerCase() || null;
 
   if (profileError) {
-    return NextResponse.json({ ok: false, error: profileError.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/users/[id] PATCH]", profileError);
   }
   if (!initialProfile) {
     return NextResponse.json({ ok: false, error: "profile_required" }, { status: 403 });
@@ -1137,11 +1132,11 @@ export async function PATCH(
           ...(phoneChangeAudit ?? {}),
         },
       });
+      console.error("[/api/admin/users/[id] PATCH]", "auth_update_failed", authErr.message);
       return NextResponse.json(
         {
           ok: false,
           error: "auth_update_failed",
-          message: authErr.message || "Auth update failed after profile save",
         },
         { status: 500 }
       );

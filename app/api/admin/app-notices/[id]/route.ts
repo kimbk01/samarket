@@ -15,6 +15,7 @@ import { buildCustomerCenterBoardDetailPath } from "@/lib/notices/customer-cente
 import { normalizeCustomerCenterHeroImageUrl } from "@/lib/notices/customer-center-media";
 import { isMissingAppNoticesTableError } from "@/lib/notices/is-missing-app-notices-table-error";
 import { isAppNoticeAudience, isOwnerAnnouncementAudience } from "@/lib/notices/app-notice-audience";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     if (isMissingAppNoticesTableError(error.message ?? "")) {
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/app-notices/[id] GET]", error);
   }
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 
@@ -161,7 +162,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-notices/[id] PATCH]", error);
   }
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 

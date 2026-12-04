@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { loadFinanceStoresIndex } from "@/lib/finance/store-index/load-finance-stores-index";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,9 +26,6 @@ export async function GET(req: NextRequest) {
     const result = await loadFinanceStoresIndex(gate.sb, { period, limitStores, offset });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "load_failed", 500, "load_failed", "[/api/admin/finance/stores-index GET]");
   }
 }

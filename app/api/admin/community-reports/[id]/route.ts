@@ -7,6 +7,7 @@ import {
   resolveCommunityReportPatchTransition,
 } from "@/lib/admin/community-admin/community-report-transitions";
 import { getCommunityReportByIdForAdmin } from "@/lib/community-feed/admin-community-reports";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     }
     return NextResponse.json({ ok: true, row });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "load_failed", "[/api/admin/community-reports/[id] GET]");
   }
 }
 
@@ -77,7 +78,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     .eq("id", rid)
     .maybeSingle();
   if (beforeErr) {
-    return NextResponse.json({ ok: false, error: beforeErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/community-reports/[id] PATCH]", beforeErr);
   }
   if (!before) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -135,7 +136,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     .select("id");
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/community-reports/[id] PATCH]", error);
   }
   if (!changed || (changed as unknown[]).length === 0) {
     return NextResponse.json({ ok: false, error: "status_conflict" }, { status: 409 });

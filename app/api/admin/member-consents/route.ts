@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { hasAgeGateConsent } from "@/lib/legal/member-age-gate";
 import { readMemberAgeGateLegacy } from "@/lib/legal/member-age-gate-legacy.server";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   if (profileRes.error) {
-    return NextResponse.json({ ok: false, error: profileRes.error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/member-consents GET]", profileRes.error);
   }
   if (!profileRes.data) {
     return NextResponse.json({ ok: false, error: "member_not_found" }, { status: 404 });

@@ -10,6 +10,7 @@ import {
   type TradeDetailOpsSettings,
 } from "@/services/trade/trade-settings.service";
 import { invalidateTradeSoldVisibleWindowCache } from "@/lib/trade/marketplace/sold-visible-window.server";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,13 +77,13 @@ export async function GET() {
     const sb = admin.sb;
     const stored = await readStored(sb);
     if (stored.error && !stored.error.message?.includes("does not exist")) {
-      return NextResponse.json({ ok: false, error: stored.error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/trade/settings GET]", stored.error);
     }
     const settings = mergeTradeDetailOpsSettings(stored.raw ?? {});
     const history = await loadHistory(sb).catch(() => []);
     return NextResponse.json({ ok: true, settings, history });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "load_failed", "[/api/admin/trade/settings GET]");
   }
 }
 
@@ -108,7 +109,7 @@ export async function PUT(req: NextRequest) {
       if (stored.error.message?.includes("admin_settings") && stored.error.message.includes("does not exist")) {
         return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: stored.error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/trade/settings PUT]", stored.error);
     }
     const current = mergeTradeDetailOpsSettings(stored.raw ?? {});
     const conflict = () =>
@@ -134,7 +135,7 @@ export async function PUT(req: NextRequest) {
           ? q.filter("value_json->>revision", "eq", String(current.revision))
           : q.is("value_json->>revision", null);
       const { data: updated, error } = await q.select("key");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/trade/settings PUT]", error);
       if (!Array.isArray(updated) || updated.length === 0) return conflict();
     } else {
       const { error } = await sb
@@ -142,7 +143,7 @@ export async function PUT(req: NextRequest) {
         .insert({ key: TRADE_SETTINGS_KEY, value_json: merged as unknown as Record<string, unknown>, updated_at: now });
       if (error) {
         if (error.code === "23505") return conflict();
-        return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+        return internalErrorResponse("save_failed", "[/api/admin/trade/settings PUT]", error);
       }
     }
     invalidateTradeSoldVisibleWindowCache();
@@ -160,6 +161,6 @@ export async function PUT(req: NextRequest) {
     const history = await loadHistory(sb).catch(() => []);
     return NextResponse.json({ ok: true, settings: merged, history, ...(audit.ok ? {} : { auditWarning: true }) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/trade/settings PUT]");
   }
 }

@@ -6,6 +6,7 @@ import {
   parseAuditLogListQuery,
 } from "@/lib/admin/audit/admin-audit-log-list-query";
 import { adminListRange, escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
         return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
       }
       console.error("[admin/audit-logs]", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/audit-logs GET]", error);
     }
     return NextResponse.json({ ok: true, logs: rows ?? [] });
   }
@@ -90,7 +91,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
     console.error("[admin/audit-logs]", error);
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/audit-logs GET]", error);
   }
 
   const list = (rows ?? []) as { actor_id: string | null }[];

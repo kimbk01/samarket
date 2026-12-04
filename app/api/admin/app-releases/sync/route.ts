@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { clientSafeInternalErrorMessage } from "@/lib/http/api-route";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { APP_RELEASE_ADMIN_SCREEN_OUTDATED } from "@/lib/app-releases/app-release-notify-policy";
 import { syncAppReleases } from "@/lib/app-releases/app-release-sync";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -34,10 +34,6 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
-    console.error("[admin app-releases sync]", err);
-    return NextResponse.json(
-      { ok: false, error: clientSafeInternalErrorMessage(String(err)) },
-      { status: 500 }
-    );
+    return internalErrorResponse("temporarily_unavailable", "[admin app-releases sync]", err);
   }
 }

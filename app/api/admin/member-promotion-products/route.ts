@@ -18,6 +18,7 @@ import {
   loadMemberPromotionProducts,
   MEMBER_PROMOTION_PRODUCTS_TABLE,
 } from "@/lib/points/member-promotion-products-server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,7 +107,7 @@ export async function GET() {
   try {
     return NextResponse.json({ ok: true, ...(await loadSnapshot(sb)) });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
+    return serviceErrorResponse((e as Error).message, 500, "load_failed", "[/api/admin/member-promotion-products GET]");
   }
 }
 
