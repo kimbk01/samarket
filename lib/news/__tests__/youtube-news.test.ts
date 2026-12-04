@@ -130,17 +130,46 @@ describe("하루 1회 받기", () => {
     expect(writes[0]?.key).toBe(YOUTUBE_NEWS_ITEMS_KEY);
   });
 
-  it("한 채널 실패 = 그 채널은 전날 영상 유지, 어제 확인한 영상은 다시 확인하지 않는다", async () => {
+  it("한 채널 실패 = 그 채널은 전날 영상 유지, 어제 받은 영상도 퍼가기를 다시 확인한다", async () => {
     const prev: YoutubeNewsItems = { fetchedAt: null, items: [item("bbbbbbbbbb9", CH_B, NOW - 10 * H, "ko"), item("aaaaaaaaaa1", CH_A, NOW - 2 * H)], lastRun: null };
     const { sb } = fakeSb({ [YOUTUBE_NEWS_CONFIG_KEY]: config, [YOUTUBE_NEWS_ITEMS_KEY]: prev });
     const { fn, calls } = fakeFetch({
       [CH_A]: { status: 200, body: rss("A", [{ id: "aaaaaaaaaa1", title: "ok", at: NOW - 2 * H }]) },
       [CH_B]: { status: 500, body: "" },
+      aaaaaaaaaa1: OEMBED_OK,
+      bbbbbbbbbb9: OEMBED_OK,
     });
     const r = await refreshYoutubeNews(sb, { fetchImpl: fn, now: NOW });
     expect(r.failedChannels).toEqual([CH_B]);
     expect(r.items.map((i) => i.videoId).sort()).toEqual(["aaaaaaaaaa1", "bbbbbbbbbb9"]);
-    expect(calls.some((u) => u.includes("oembed"))).toBe(false);
+    expect(calls.some((u) => u.includes("oembed") && u.includes("aaaaaaaaaa1"))).toBe(true);
+  });
+
+  it("어제 받은 영상이 오늘 퍼가기를 막았으면 뺀다 · 확인 중 통신 오류면 유지", async () => {
+    const prev: YoutubeNewsItems = {
+      fetchedAt: null,
+      items: [item("aaaaaaaaaa1", CH_A, NOW - 2 * H), item("aaaaaaaaaa2", CH_A, NOW - 3 * H)],
+      lastRun: null,
+    };
+    const { sb } = fakeSb({ [YOUTUBE_NEWS_CONFIG_KEY]: { ...config, channels: [config.channels[0]] }, [YOUTUBE_NEWS_ITEMS_KEY]: prev });
+    const { fn } = fakeFetch({
+      [CH_A]: { status: 200, body: rss("A", [{ id: "aaaaaaaaaa1", title: "now blocked", at: NOW - 2 * H }, { id: "aaaaaaaaaa2", title: "net err", at: NOW - 3 * H }]) },
+      aaaaaaaaaa1: { status: 401, body: "" },
+      aaaaaaaaaa2: { status: 500, body: "" },
+    });
+    const r = await refreshYoutubeNews(sb, { fetchImpl: fn, now: NOW });
+    expect(r.items.map((i) => i.videoId)).toEqual(["aaaaaaaaaa2"]);
+    expect(r.excluded).toBe(1);
+  });
+
+  it("새 영상인데 확인 중 통신 오류면 넣지 않는다", async () => {
+    const { sb } = fakeSb({ [YOUTUBE_NEWS_CONFIG_KEY]: { ...config, channels: [config.channels[0]] } });
+    const { fn } = fakeFetch({
+      [CH_A]: { status: 200, body: rss("A", [{ id: "aaaaaaaaaa3", title: "new", at: NOW - H }]) },
+      aaaaaaaaaa3: { status: 500, body: "" },
+    });
+    const r = await refreshYoutubeNews(sb, { fetchImpl: fn, now: NOW });
+    expect(r.items).toEqual([]);
   });
 
   it("전부 실패 = 목록은 그대로, 실행 기록만 남긴다", async () => {

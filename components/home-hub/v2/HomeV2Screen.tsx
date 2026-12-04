@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -12,6 +12,7 @@ import { useTelringChatBadgeDisplayCount } from "@/components/layout/use-bottom-
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { HOME_MENU_CATALOG, type HomeLayoutConfig, type HomeMenuKey } from "@/lib/home/home-layout-contract";
 import { resolveHomeV2Look, type HomeV2IconSlot } from "@/lib/home/home-v2-hero-contract";
+import { rememberHomeV2Preset } from "@/lib/home/home-v2-preset-memory";
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { orderYoutubeNewsForLang, YOUTUBE_NEWS_HOME_MAX, type YoutubeNewsItem } from "@/lib/news/youtube-news-contract";
@@ -28,7 +29,6 @@ const SLOT_LOUNGE: Partial<Record<HomeV2IconSlot, LoungeServiceId>> = { philife:
 export function HomeV2Screen({
   layout,
   memberProfile,
-  isGuest,
   memberPending,
   headerMember,
   addressLabel,
@@ -46,7 +46,6 @@ export function HomeV2Screen({
 }: {
   layout: HomeLayoutConfig;
   memberProfile: Profile | null;
-  isGuest: boolean;
   memberPending: boolean;
   headerMember: boolean;
   addressLabel: string | null;
@@ -66,6 +65,10 @@ export function HomeV2Screen({
   const router = useRouter();
   const isMember = !!memberProfile;
   const { look, presetId } = useMemo(() => resolveHomeV2Look(layout.v2Hero, now), [layout.v2Hero, now]);
+  /** 첫 화면 뼈대가 같은 묶음으로 그리도록 기억 (서버 시각으로 정한 값) */
+  useEffect(() => {
+    rememberHomeV2Preset(presetId);
+  }, [presetId]);
 
   /** 뱃지 = 하단 메뉴와 같은 값 (telRING = 하단 telRING 탭 숫자 · DIPICK = 하단 DIPICK 탭) */
   const chatBadge = useTelringChatBadgeDisplayCount();
@@ -146,7 +149,6 @@ export function HomeV2Screen({
           look={look}
           language={language}
           memberProfile={memberProfile}
-          isGuest={isGuest}
           pending={memberPending}
           unreadChats={chatBadge}
           refreshSeq={refreshSeq}

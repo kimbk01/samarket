@@ -51,6 +51,10 @@ export async function POST(req: NextRequest) {
   }
   const validated = validateCampaignImageFile(file, { maxBytes: MAX_BYTES[kind] });
   if (!validated.ok) return NextResponse.json({ ok: false, error: validated.error }, { status: 400 });
+  /** 사람 그림은 배경 없는 그림만 (설계 §2-1 — PNG/WebP 투명) */
+  if (kind === "person" && validated.mime !== "image/png" && validated.mime !== "image/webp") {
+    return NextResponse.json({ ok: false, error: "invalid_type" }, { status: 400 });
+  }
 
   const ext = extForCampaignImageMime(validated.mime);
   const path = `_admin/home-v2/${kind}/${randomUUID()}.${ext}`;

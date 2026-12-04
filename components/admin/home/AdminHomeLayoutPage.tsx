@@ -1074,6 +1074,8 @@ export function AdminHomeLayoutPage() {
     [toast]
   );
   const [tab, setTab] = useState<TabKey>("sections");
+  /** 취소·다시 불러오기 때 「홈 디자인」 칸의 입력 중 값(기간 등)을 비운다 */
+  const [designResetSeq, setDesignResetSeq] = useState(0);
   const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
   const setDraft = useCallback<SetDraft>((fn) => {
@@ -1090,6 +1092,7 @@ export function AdminHomeLayoutPage() {
       setSaved(cloneHomeLayout(data.config));
       setDraftState(cloneHomeLayout(data.config));
       setRevision(data.revision ?? null);
+      setDesignResetSeq((n) => n + 1);
       setSource(data.source ?? "default");
       setCatalog(data.catalog ?? EMPTY_CATALOG);
     } catch (e) {
@@ -1185,7 +1188,13 @@ export function AdminHomeLayoutPage() {
             {saving ? tr("admin_home_layout_saving") : tr("admin_home_layout_save")}
           </AdminActionButton>
           {dirty ? (
-            <AdminActionButton disabled={saving} onClick={() => setDraftState(saved ? cloneHomeLayout(saved) : draft)}>
+            <AdminActionButton
+              disabled={saving}
+              onClick={() => {
+                setDraftState(saved ? cloneHomeLayout(saved) : draft);
+                setDesignResetSeq((n) => n + 1);
+              }}
+            >
               {tr("admin_home_layout_revert")}
             </AdminActionButton>
           ) : null}
@@ -1194,7 +1203,7 @@ export function AdminHomeLayoutPage() {
 
       {!adminAction.allowed && adminAction.reason ? <p className="sam-text-body-secondary text-sam-muted">{adminAction.reason}</p> : null}
 
-      <AdminHomeV2DesignSection draft={draft} setDraft={setDraft} />
+      <AdminHomeV2DesignSection key={`${revision ?? "default"}:${designResetSeq}`} draft={draft} setDraft={setDraft} />
 
       <AdminTabs
         tabs={TABS.map((x) => ({

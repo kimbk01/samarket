@@ -2,7 +2,7 @@
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
@@ -72,9 +72,12 @@ export function HomeScreen({
   initialLayoutMeta = null,
   initialCatalog,
   initialNews = [],
+  initialServerNow,
 }: {
   /** 홈 v2 「오늘 영상 뉴스」 — 서버가 v2 일 때만 채운다 */
   initialNews?: YoutubeNewsItem[];
+  /** 서버가 그린 시각 — 홈 v2 꾸미기 기간 판정 기준 */
+  initialServerNow?: number;
   initialLayout: HomeLayoutConfig;
   /** 서버 구성의 출처·판 — 첫 화면 자리용 공개 설정(`hub-public-config`)을 고치는 데만 쓴다 */
   initialLayoutMeta?: { source: "db" | "default"; revision: string | null } | null;
@@ -99,10 +102,17 @@ export function HomeScreen({
     prewarmHomePressFeedback();
   }, []);
   const [rateCalcOpen, setRateCalcOpen] = useState(false);
-  /** 홈 v2 꾸미기 기간 판정 시각 — 화면을 연 때·새로고침 때만 바뀐다(그리는 중에 바뀌지 않게) */
-  const [v2Now, setV2Now] = useState(() => Date.now());
+  /**
+   * 홈 v2 꾸미기 기간 판정 시각 = 서버 시각 (설계 §2-1). 서버 HTML 과 같은 값으로 그리고(hydration 일치),
+   * 당겨서 새로고침 때는 「처음 잰 서버−기기 차이」를 더해 서버 시각으로 맞춘다 — 기기 시계가 틀려도 같은 묶음.
+   */
+  const serverClockOffset = useRef<number | null>(null);
+  const [v2Now, setV2Now] = useState(() => initialServerNow ?? 0);
   useEffect(() => {
-    if (refreshSeq > 0) setV2Now(Date.now());
+    if (initialServerNow != null && serverClockOffset.current == null) serverClockOffset.current = initialServerNow - Date.now();
+  }, [initialServerNow]);
+  useEffect(() => {
+    if (refreshSeq > 0 && serverClockOffset.current != null) setV2Now(Date.now() + serverClockOffset.current);
   }, [refreshSeq]);
   /** 「내 진행 중」 받은 줄 종류 — null = 아직 받기 전(그동안은 지난번 기억으로 자리, 감사 H5) */
   const [myKinds, setMyKinds] = useState<HomeMyActivityKind[] | null>(null);
@@ -286,7 +296,6 @@ export function HomeScreen({
         <HomeV2Screen
           layout={layout}
           memberProfile={membership.status === "member" ? membership.profile : null}
-          isGuest={isGuest || (membershipChecking && !authCookieHint)}
           memberPending={memberPending}
           headerMember={headerMember}
           addressLabel={headerPending ? null : addressLabel}

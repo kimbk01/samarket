@@ -14,6 +14,7 @@ import { buildCrewRepView, CREW_REP_MAX } from "@/lib/trust/crew-rep";
 import { HomeV2Icon } from "@/components/home-hub/v2/home-v2-icons";
 import { HomeV2SellImage } from "@/components/home-hub/v2/HomeV2Hero";
 import type { Profile } from "@/lib/types/profile";
+import type { MessageKey } from "@/lib/i18n/message-key";
 
 const SELL_HREF = "/write";
 const POINTS_HREF = "/mypage/points";
@@ -21,6 +22,15 @@ const TRUST_HREF = "/mypage/trust";
 const MYPAGE_HREF = "/mypage";
 const CHATS_HREF = "/community-messenger?section=chats";
 const MY_PRODUCTS_HREF = "/mypage/products";
+
+/** 승인 전 매장 상태 문구 — 매장 관리와 같은 키(`store_approval_status_*`). 모르는 값은 「검토중」 */
+const APPROVAL_LABEL: Record<string, MessageKey> = {
+  pending: "store_approval_status_pending",
+  under_review: "store_approval_status_under_review",
+  revision_requested: "store_approval_status_revision_requested",
+  rejected: "store_approval_status_rejected",
+  suspended: "store_approval_status_suspended",
+};
 
 /** 같은 문서 안 홈 다시 열기 — 지난 값으로 먼저 그린다(대기 칸 깜빡임 방지) */
 let lastCard: { userId: string; data: HomeHeroCardResponse } | null = null;
@@ -67,7 +77,6 @@ export function HomeV2Card({
   look,
   language,
   memberProfile,
-  isGuest,
   pending,
   unreadChats,
   refreshSeq,
@@ -75,7 +84,6 @@ export function HomeV2Card({
   look: HomeV2Look;
   language: string;
   memberProfile: Profile | null;
-  isGuest: boolean;
   /** 회원 확인 중(로그인 쿠키 있음) — 회원 모양 자리만 */
   pending: boolean;
   unreadChats: number;
@@ -87,7 +95,8 @@ export function HomeV2Card({
   const member = !!memberProfile || pending;
   const sellText = pickHomeText(look.sellTab.text, language);
 
-  if (!member && isGuest) {
+  /** 회원 정보가 없고 확인 중도 아니면 비회원 카드 (로그인 쿠키만 남은 복구 실패 포함 — 팔기 탭·회원 칸 없음) */
+  if (!member) {
     return (
       <div className="hv2-me" data-home-v2-card="guest">
         <div className="hv2-guest">
@@ -232,7 +241,7 @@ export function HomeV2Card({
                       <span>{store.isOpen ? t("home_v2_store_open") : t("home_v2_store_closed")}</span>
                     </>
                   ) : (
-                    <span>{t("home_v2_store_reviewing")}</span>
+                    <span>{t(APPROVAL_LABEL[store.approvalStatus] ?? "store_approval_status_under_review")}</span>
                   )}
                   {!store.isVisible ? (
                     <>

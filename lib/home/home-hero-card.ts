@@ -12,6 +12,8 @@ export type HomeHeroCardStore = {
   /** 손님 화면에 보이는지 */
   isVisible: boolean;
   approved: boolean;
+  /** 승인 상태 원값 (pending·under_review·revision_requested·rejected·suspended …) — 승인 전 문구용 */
+  approvalStatus: string;
 };
 
 export type HomeHeroCardResponse = {

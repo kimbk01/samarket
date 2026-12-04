@@ -14,11 +14,13 @@ export async function HomeSurface() {
   const [{ config, source, revision }, catalog] = await Promise.all([loadHomeLayoutServerCached(), loadHomeCatalogServerCached()]);
   /** 홈 v2 「오늘 영상 뉴스」 — 서버 캐시(하루 1번 만료)만 읽는다. v1 이면 읽지 않는다 */
   const news = config.design === "v2" ? (await loadYoutubeNewsPublicCached()).items : [];
+  /** 홈 v2 꾸미기 기간 판정 = 서버 시각 (설계 §2-1 — 기기 시계를 믿지 않는다) */
+  const serverNow = new Date().getTime();
   return (
     <>
       {/* 앱 진입 실기 F3-b — 첫 화면 배너 그림 미리 받기 (서버 HTML) */}
       <HomeAboveFoldImagePreload urls={resolveHomeAboveFoldBannerImageUrls(config)} />
-      <HomeScreen initialLayout={config} initialLayoutMeta={{ source, revision }} initialCatalog={catalog} initialNews={news} />
+      <HomeScreen initialLayout={config} initialLayoutMeta={{ source, revision }} initialCatalog={catalog} initialNews={news} initialServerNow={serverNow} />
     </>
   );
 }

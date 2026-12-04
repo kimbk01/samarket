@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   youtubeEmbedUrl,
@@ -10,9 +10,20 @@ import {
 } from "@/lib/news/youtube-news-contract";
 
 /** 「3시간 전」 — 화면 언어 키로만 */
-export function useYoutubeAgo(): (iso: string, now?: number) => string {
+/** 문서당 한 번 잰 기기 시각 — 서버 HTML·hydration 때는 null(「~전」 안 그림), 그 뒤 같은 값 */
+let pageClock: number | null = null;
+const noSubscribe = () => () => undefined;
+function readPageClock(): number {
+  pageClock ??= Date.now();
+  return pageClock;
+}
+
+/** 「N분 전」 — hydration 이 끝난 뒤에만 값이 나온다(서버·기기 시각 차이로 hydration 이 어긋나지 않게) */
+export function useYoutubeAgo(): (iso: string) => string {
   const { t } = useI18n();
-  return (iso, now = Date.now()) => {
+  const now = useSyncExternalStore(noSubscribe, readPageClock, () => null);
+  return (iso) => {
+    if (now == null) return "";
     const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000));
     if (min < 60) return t("news_youtube_minutes_ago", { n: min });
     const h = Math.floor(min / 60);
@@ -59,7 +70,8 @@ export function YoutubeNewsCards({ items, className = "" }: { items: YoutubeNews
             <b>{it.title}</b>
             <div className="ytn-src">
               <span className="min-w-0 truncate">
-                {it.channelName} · {ago(it.publishedAt)}
+                {it.channelName}
+                {ago(it.publishedAt) ? ` · ${ago(it.publishedAt)}` : null}
               </span>
               <a href={youtubeWatchUrl(it.videoId)} target="_blank" rel="noopener noreferrer">
                 {t("news_youtube_open_in_app")}

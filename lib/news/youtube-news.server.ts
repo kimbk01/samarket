@@ -106,6 +106,8 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 const FETCH_TIMEOUT_MS = 8_000;
 const OEMBED_CONCURRENCY = 4;
+/** 퍼가기 확인 시간 한도 — RSS(최대 8초) + 확인 35초 + 마지막 묶음 8초 + 저장 < 예약 작업 60초 */
+const CHECK_DEADLINE_MS = 35_000;
 
 async function fetchText(fetchImpl: FetchLike, url: string): Promise<{ ok: true; status: number; text: string } | { ok: false; status: number }> {
   const ctrl = new AbortController();
@@ -172,16 +174,17 @@ export async function refreshYoutubeNews(
 
   const prevFresh = filterYoutubeNewsFresh(prev.items, config, now);
   const prevIds = new Set(prev.items.map((i) => i.videoId));
-  let oembedBudget = YOUTUBE_NEWS_OEMBED_MAX;
   const byChannel: YoutubeNewsItem[][] = [];
 
-  for (const ch of channels) {
-    const r = await fetchText(fetchImpl, youtubeChannelRssUrl(ch.channelId));
+  // 채널 RSS 는 동시에 받는다 (채널 최대 10개 · 각 8초 한도 → 예약 작업 60초 안)
+  const feeds = await Promise.all(channels.map((ch) => fetchText(fetchImpl, youtubeChannelRssUrl(ch.channelId))));
+  channels.forEach((ch, idx) => {
+    const r = feeds[idx]!;
     const parsed = r.ok ? parseYoutubeChannelRss(r.text) : null;
     if (!parsed) {
       result.failedChannels.push(ch.channelId);
       byChannel.push(prevFresh.filter((i) => i.channelId === ch.channelId));
-      continue;
+      return;
     }
     result.okChannels.push(ch.channelId);
     const candidates: YoutubeNewsItem[] = filterYoutubeNewsFresh(
@@ -197,28 +200,37 @@ export async function refreshYoutubeNews(
       now
     );
     byChannel.push(candidates);
-  }
+  });
 
-  // 퍼가기 확인 — 이미 어제 확인한 영상은 다시 확인하지 않는다(새 영상만, 하루 최대 40번)
-  const toCheck = byChannel.flat().filter((i) => !prevIds.has(i.videoId));
+  /**
+   * 퍼가기 확인 — 매일 다시 확인한다(설계 §3-1: 어제 받아들인 영상도 퍼가기를 막았으면 뺀다).
+   * 최신순으로 하루 최대 40번, 4개씩. 시간 한도(시작 뒤 35초)를 넘으면 더 확인하지 않는다.
+   * 확인 못 한 영상: 어제 받아들인 것은 유지, 새 영상은 넣지 않음. 확인 중 통신 오류도 같다(막힘 확인이 아님).
+   */
+  const startedAt = Date.now();
+  const candidatesAll = byChannel.flat();
+  const ordered = [...new Map(candidatesAll.map((i) => [i.videoId, i])).values()].sort(
+    (x, y) => Date.parse(y.publishedAt) - Date.parse(x.publishedAt)
+  );
   const verdict = new Map<string, Awaited<ReturnType<typeof checkYoutubeEmbeddable>>>();
-  const queue = toCheck.slice(0, oembedBudget);
-  oembedBudget -= queue.length;
+  const queue = ordered.slice(0, YOUTUBE_NEWS_OEMBED_MAX);
   for (let i = 0; i < queue.length; i += OEMBED_CONCURRENCY) {
+    if (Date.now() - startedAt > CHECK_DEADLINE_MS) break;
     const batch = queue.slice(i, i + OEMBED_CONCURRENCY);
     const out = await Promise.all(batch.map((it) => checkYoutubeEmbeddable(fetchImpl, it.videoId)));
     batch.forEach((it, k) => verdict.set(it.videoId, out[k]!));
   }
-  result.checked = queue.length;
-  const unchecked = new Set(toCheck.slice(queue.length).map((i) => i.videoId));
+  result.checked = verdict.size;
   const accepted = byChannel.map((list) =>
     list.filter((it) => {
-      if (unchecked.has(it.videoId)) return false;
       const v = verdict.get(it.videoId);
-      if (v === undefined) return true; // 어제 확인한 영상
       if (v === "ok") return true;
-      result.excluded += 1;
-      return false;
+      if (v === "blocked" || v === "vertical") {
+        result.excluded += 1;
+        return false;
+      }
+      // 확인 못 함·통신 오류 — 어제 받아들인 영상만 유지
+      return prevIds.has(it.videoId);
     })
   );
 

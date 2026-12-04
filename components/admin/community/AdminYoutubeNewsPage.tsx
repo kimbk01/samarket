@@ -242,10 +242,6 @@ export function AdminYoutubeNewsPage() {
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="mb-1 block sam-text-helper text-sam-muted">{tr("admin_youtube_news_topic")}</span>
-            <input className={INPUT_CLS} value={draft.newsTopicSlug} maxLength={60} onChange={(e) => setDraft({ ...draft, newsTopicSlug: e.target.value.trim() })} />
-          </label>
         </div>
       </section>
 

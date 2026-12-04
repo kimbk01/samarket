@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { YoutubeMark, YoutubeNewsCards } from "@/components/news/YoutubeNewsCards";
-import type { YoutubeNewsPublicPayload } from "@/lib/news/youtube-news-contract";
+import { DEFAULT_YOUTUBE_NEWS_TOPIC_SLUG, type YoutubeNewsPublicPayload } from "@/lib/news/youtube-news-contract";
 
 /**
  * 정보 공유 「뉴스」 주제 맨 위 영상 띠 (설계 §3-6). 회원 글 목록은 그대로 아래.
- * 데이터 = `GET /api/public/youtube-news` — 엣지 1시간 캐시 · 서버 캐시 하루 1번 만료. 앱 실행(문서)당 언어별 1번만 받는다.
+ * 데이터 = `GET /api/public/youtube-news` — 엣지 60초 캐시 · 서버 캐시 하루 1번 만료. 앱 실행(문서)당 언어별 1번만 받는다.
  * 목록이 비었거나 꺼져 있으면 아무것도 그리지 않는다(빈 상자·실패 문구 없음).
  */
 const memo = new Map<string, Promise<YoutubeNewsPublicPayload | null>>();
@@ -32,7 +32,10 @@ export function YoutubeNewsStrip({ topicSlug }: { topicSlug: string }) {
   const lang = language === "ko" ? "ko" : "en";
   const [data, setData] = useState<YoutubeNewsPublicPayload | null>(null);
 
+  /** 「뉴스」 주제를 열었을 때만 부른다 (설계 §3-5) — 다른 주제에서는 요청하지 않는다 */
+  const isNewsTopic = topicSlug === DEFAULT_YOUTUBE_NEWS_TOPIC_SLUG;
   useEffect(() => {
+    if (!isNewsTopic) return;
     let alive = true;
     void loadOnce(lang).then((v) => {
       if (alive) setData(v);
@@ -40,9 +43,9 @@ export function YoutubeNewsStrip({ topicSlug }: { topicSlug: string }) {
     return () => {
       alive = false;
     };
-  }, [lang]);
+  }, [lang, isNewsTopic]);
 
-  if (!data || !data.enabled || data.items.length === 0 || !topicSlug || data.newsTopicSlug !== topicSlug) return null;
+  if (!isNewsTopic || !data || !data.enabled || data.items.length === 0 || !topicSlug || data.newsTopicSlug !== topicSlug) return null;
   const updated = data.fetchedAt
     ? new Intl.DateTimeFormat(lang === "ko" ? "ko-KR" : "en-PH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Manila" }).format(new Date(data.fetchedAt))
     : null;
