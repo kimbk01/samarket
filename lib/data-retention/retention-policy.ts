@@ -46,6 +46,12 @@ export const DATA_RETENTION_TARGETS: readonly DataRetentionTarget[] = [
   { key: "phone_otp_delivery_events", table: "phone_otp_delivery_events", timeColumn: "created_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_phone_otp_events" },
   { key: "chat_event_logs", table: "chat_event_logs", timeColumn: "created_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_chat_event_logs" },
   { key: "launch_intro_events", table: "launch_intro_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_launch_intro_events" },
+  /**
+   * 2026-12-05 권장안(Owner 「권장안으로 구현」) — 보관 기간 미정 6개 정리.
+   * 채팅 알림 발송 기록 = 알림 발송 기록(notification_deliveries)과 같은 180일 · 운영 지표 경보 = 알림 이벤트와 같은 180일.
+   */
+  { key: "notification_logs", table: "notification_logs", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_notification_logs" },
+  { key: "recommendation_alert_events", table: "recommendation_alert_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_recommendation_alerts" },
 ];
 
 /** 자동 삭제하지 않는 표 (화면에 「삭제 안 함」으로 보인다) */
@@ -94,12 +100,12 @@ export const DATA_RETENTION_EXCLUDED_TABLES: readonly { table: string; reasonKey
   { table: "post_trade_status_logs", reasonKey: "admin_data_retention_excluded_business_record" },
   { table: "member_consent_events", reasonKey: "admin_data_retention_excluded_business_record" },
   { table: "reputation_logs", reasonKey: "admin_data_retention_excluded_business_record" },
-  { table: "ad_logs", reasonKey: "admin_data_retention_excluded_undecided" },
-  { table: "delivery_operation_alert_event_logs", reasonKey: "admin_data_retention_excluded_undecided" },
-  { table: "delivery_operation_recovery_logs", reasonKey: "admin_data_retention_excluded_undecided" },
-  { table: "moim_events", reasonKey: "admin_data_retention_excluded_undecided" },
-  { table: "notification_logs", reasonKey: "admin_data_retention_excluded_undecided" },
-  { table: "recommendation_alert_events", reasonKey: "admin_data_retention_excluded_undecided" },
+  /** 2026-12-05 권장안 — 광고 신청 입금·처리 이력(돈 근거) */
+  { table: "ad_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  /** 2026-12-05 권장안 — 배달 운영 경보 처리·복구는 관리자 처리 기록, 모임 이벤트는 모임 관리 화면 「기록」 탭의 근거 */
+  { table: "delivery_operation_alert_event_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "delivery_operation_recovery_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "moim_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
 ];
 
 /** 실제 삭제·이동 켜짐 — 공통 판정 `isEnvFlagOn` (trim 뒤 "1"·"true") */

@@ -11,7 +11,6 @@
  */
 
 export const ADMIN_READ_API_SCREENS: Readonly<Record<string, readonly string[]>> = {
-  "/api/admin/ad-applications/[id]": ["/admin/ad-applications/[id]"],
   "/api/admin/ads-console/approvals": ["/admin/advertising/approvals", "/admin/community/ads/approvals", "/admin/delivery/ads/approvals", "/admin/trade/ads/approvals"],
   "/api/admin/ads-console/history": ["/admin/advertising/history"],
   "/api/admin/ads-console/item": ["/admin/advertising/ads/[kind]/[id]", "/admin/community/ads/[kind]/[id]", "/admin/delivery/ads/[kind]/[id]", "/admin/trade/ads/[kind]/[id]"],
@@ -32,12 +31,14 @@ export const ADMIN_READ_API_SCREENS: Readonly<Record<string, readonly string[]>>
   "/api/admin/app-releases": ["/admin/app/meta"],
   "/api/admin/app-releases/notify": ["/admin/app/meta"],
   "/api/admin/app-settings": ["/admin/business/[id]/sample-menu", "/admin/business/[id]/sample-menu/categories", "/admin/business/[id]/sample-menu/products/[productId]/edit", "/admin/business/[id]/sample-menu/products/new", "/admin/menus/trade", "/admin/settings", "/admin/trade/settings"],
+  "/api/admin/banners": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/new", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/new", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/new", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/new"],
   "/api/admin/banners/[id]": ["/admin/my/banners/create"],
   "/api/admin/business/ops-list": ["/admin/business"],
   "/api/admin/commerce-settings": ["/admin/commerce-settings"],
   "/api/admin/dashboard/overview": ["/admin"],
   "/api/admin/delivery-ads": ["/admin/delivery-screens", "/admin/stores-category-policy", "/admin/stores-home-shelves"],
   "/api/admin/delivery-ads/[campaignId]": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/products", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/products", "/admin/delivery-ads/[campaignId]/creative", "/admin/delivery-ads/partner", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/products", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/products"],
+  "/api/admin/delivery-ads/[campaignId]/messages": ["/admin/advertising/ads/[kind]/[id]", "/admin/community/ads/[kind]/[id]", "/admin/delivery/ads/[kind]/[id]", "/admin/trade/ads/[kind]/[id]"],
   "/api/admin/delivery-ads/commercial": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/products", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/products", "/admin/delivery-ads/partner", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/products", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/products"],
   "/api/admin/delivery-ads/partner/memberships": ["/admin/delivery-ads/partner"],
   "/api/admin/delivery-auto-actions": ["/admin/delivery-auto-actions"],
@@ -54,6 +55,7 @@ export const ADMIN_READ_API_SCREENS: Readonly<Record<string, readonly string[]>>
   "/api/admin/fee-reliefs": ["/admin/store-fee-reliefs"],
   "/api/admin/fee-reliefs/[id]": ["/admin/store-fee-reliefs"],
   "/api/admin/feed-ad-products": ["/admin/advertising/products", "/admin/community/ads/products", "/admin/delivery/ads/products", "/admin/trade/ads/products"],
+  "/api/admin/feed-ad-requests/[id]": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/new", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/new", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/new", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/new"],
   "/api/admin/feed-ads": ["/admin/feed-ads/new"],
   "/api/admin/feed-ads/[campaignId]": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/new", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/new", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/new", "/admin/feed-ads/new", "/admin/platform-popup/[campaignId]", "/admin/platform-promotion/intro", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/new"],
   "/api/admin/feed-ads/lounge-slots": ["/admin/feed-ads/new"],
@@ -85,6 +87,7 @@ export const ADMIN_READ_API_SCREENS: Readonly<Record<string, readonly string[]>>
   "/api/admin/platform-events": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/new", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/new", "/admin/community/events", "/admin/community/notifications", "/admin/community/notifications/new", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/new", "/admin/notifications", "/admin/notifications/create", "/admin/platform-events", "/admin/platform-popup/[campaignId]", "/admin/platform-promotion/intro", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/new", "/admin/trade/events"],
   "/api/admin/platform-events/[eventId]": ["/admin/community/events/[eventId]", "/admin/community/events/new", "/admin/community/notifications", "/admin/community/notifications/[campaignId]", "/admin/community/notifications/new", "/admin/notifications", "/admin/notifications/[campaignId]", "/admin/notifications/create", "/admin/platform-events/[eventId]", "/admin/platform-events/new", "/admin/platform-popup/[campaignId]", "/admin/trade/events/[eventId]", "/admin/trade/events/new"],
   "/api/admin/platform-events/[eventId]/distribution": ["/admin/community/events/[eventId]", "/admin/community/events/new", "/admin/platform-events/[eventId]", "/admin/platform-events/new", "/admin/trade/events/[eventId]", "/admin/trade/events/new"],
+  "/api/admin/platform-popup-campaigns": ["/admin/advertising/ads/[kind]/[id]", "/admin/advertising/new", "/admin/community/ads/[kind]/[id]", "/admin/community/ads/new", "/admin/delivery/ads/[kind]/[id]", "/admin/delivery/ads/new", "/admin/trade/ads/[kind]/[id]", "/admin/trade/ads/new"],
   "/api/admin/platform-popup-campaigns/[campaignId]": ["/admin/platform-popup/[campaignId]"],
   "/api/admin/platform-popup-campaigns/[campaignId]/audit": ["/admin/platform-popup/[campaignId]"],
   "/api/admin/platform-popup-campaigns/destination-lookup": ["/admin/platform-popup/[campaignId]"],
@@ -106,9 +109,11 @@ export const ADMIN_READ_API_SCREENS: Readonly<Record<string, readonly string[]>>
   "/api/admin/stores-home-shelves": ["/admin/delivery-screens", "/admin/stores-home-shelves"],
   "/api/admin/stores/[id]": ["/admin/business", "/admin/business/[id]", "/admin/delivery-menus", "/admin/delivery-screens", "/admin/store-fee-reliefs", "/admin/stores/application-settings", "/admin/stores/owner-notices", "/admin/stores/partner-agreements"],
   "/api/admin/stores/[id]/application": ["/admin/business", "/admin/business/[id]", "/admin/stores"],
+  "/api/admin/stores/[id]/banners": ["/admin/business/[id]"],
   "/api/admin/stores/[id]/delivery-menus": ["/admin/business", "/admin/business/[id]", "/admin/stores"],
   "/api/admin/stores/[id]/delivery-service-areas": ["/admin/business/[id]"],
   "/api/admin/stores/[id]/hub-summary": ["/admin/business/[id]"],
+  "/api/admin/stores/[id]/notices": ["/admin/business/[id]"],
   "/api/admin/stores/[id]/owner-notification-settings": ["/admin/business/[id]"],
   "/api/admin/stores/[id]/partner-agreement": ["/admin/business", "/admin/business/[id]", "/admin/stores"],
   "/api/admin/stores/delivery-menus": ["/admin/delivery-menus"],
@@ -126,14 +131,9 @@ export const ADMIN_READ_API_COMMON: Readonly<Record<string, "shell_common">> = {
 
 /**
  * 이유 코드 — 「no_screen_caller」 = 관리자 화면 import 그래프에서 이 GET 을 부르는 화면을 찾지 못함 (2026-12-04 정적 추적).
+ * 2026-12-05: 광고 수정(ads-console update)이 서버에서 부르는 3개·매장 상세(/admin/business/[id])가 부르는 2개는 화면에 등록,
+ *   수수료 정책 목록 GET 은 부르는 곳이 없어 처리기를 지웠다. 배달 광고 운영 메시지는 광고 상세에 패널을 복구해 등록(2026-12-05). 지금 남은 것 없음.
  * 화면 권한표로 판정할 수 없어, 표에 화면을 정하기 전까지 관리자 전원으로 둔다(숨기지 않고 목록으로 남긴다).
  */
 export const ADMIN_READ_API_NO_SCREEN: Readonly<Record<string, "no_screen_caller">> = {
-  "/api/admin/banners": "no_screen_caller",
-  "/api/admin/delivery-ads/[campaignId]/messages": "no_screen_caller",
-  "/api/admin/feed-ad-requests/[id]": "no_screen_caller",
-  "/api/admin/platform-popup-campaigns": "no_screen_caller",
-  "/api/admin/store-fee-policies": "no_screen_caller",
-  "/api/admin/stores/[id]/banners": "no_screen_caller",
-  "/api/admin/stores/[id]/notices": "no_screen_caller",
 };

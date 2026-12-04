@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
+import { DeliveryAdOperationsPanel } from "@/components/stores/advertising/DeliveryAdOperationsPanel";
 import {
   AdminActionButton,
   AdminActionLink,
@@ -862,6 +863,20 @@ export function AdsConsoleDetailPage({
               )}
             </Field>
           </AdminCard>
+
+          {kind === "delivery_banner" || kind === "delivery_sponsored" ? (
+            // 배달 광고 운영 메시지 — 사장님이 보낸 메시지를 관리자가 읽고 답한다.
+            // 옛 배달 광고 상세(AdminDeliveryAdDetailWorkspace)에만 있다가 2026-12-04 9단계 부품 삭제(e087c39ea)로 사라졌던 것을 복구(2026-12-05).
+            <AdminCard>
+              <div data-ads-console-delivery-ops="1">
+                <DeliveryAdOperationsPanel
+                  actorRole="admin"
+                  productKind={kind === "delivery_banner" ? "banner" : "store_sponsored"}
+                  campaignId={id}
+                />
+              </div>
+            </AdminCard>
+          ) : null}
 
           <div className="flex items-center gap-2">
             <AdminToneBadge tone={adsConsoleStatusTone(row.status)}>

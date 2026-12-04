@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import {
   auditAdminFeePolicyWrite,
@@ -13,56 +12,6 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const FEE_POLICY_LIST_SELECT =
-  "id, policy_name, store_id, category_id, topic_id, fee_percent, fixed_fee, delivery_fee_mode, delivery_fee_percent, is_active, starts_at, ends_at, priority, memo, is_archived, archived_at, archived_by, archive_reason, created_at, updated_at";
-
-const FEE_POLICY_LIST_SELECT_LEGACY =
-  "id, policy_name, store_id, category_id, fee_percent, fixed_fee, delivery_fee_mode, delivery_fee_percent, is_active, starts_at, ends_at, priority, memo, is_archived, archived_at, archived_by, archive_reason, created_at, updated_at";
-
-export async function GET(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
-  const sb = tryGetSupabaseForStores();
-  if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
-
-  const sp = req.nextUrl.searchParams;
-  const activeOnly = sp.get("active_only") !== "0";
-  const includeArchived = sp.get("include_archived") === "1";
-
-  const run = async (select: string) => {
-    let q = sb
-      .from("store_fee_policies")
-      .select(select)
-      .order("priority", { ascending: true })
-      .order("starts_at", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (activeOnly) q = q.eq("is_active", true);
-    if (!includeArchived) q = q.eq("is_archived", false);
-    return q;
-  };
-
-  let { data, error } = await run(FEE_POLICY_LIST_SELECT);
-  if (error && /topic_id/i.test(error.message ?? "") && /does not exist|unknown column/i.test(error.message ?? "")) {
-    ({ data, error } = await run(FEE_POLICY_LIST_SELECT_LEGACY));
-  }
-  if (error) {
-    if (error.message?.includes("store_fee_policies") && error.message.includes("does not exist")) {
-      return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
-    }
-    console.error("[admin store-fee-policies GET]", error);
-    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
-  }
-
-  const policies = ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
-    ...r,
-    topic_id: (r.topic_id as string | null | undefined) ?? null,
-  }));
-
-  return NextResponse.json({ ok: true, policies });
-}
 
 type PostBody = {
   policy_name?: string;

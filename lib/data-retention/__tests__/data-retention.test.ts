@@ -136,6 +136,9 @@ describe("보관 기간 SSOT (감사 §5-8 결정 7)", () => {
       phone_otp_delivery_events: 90,
       chat_event_logs: 90,
       launch_intro_events: 180,
+      // 2026-12-05 권장안 (Owner 「권장안으로 구현」)
+      notification_logs: 180,
+      recommendation_alert_events: 180,
     });
   });
 

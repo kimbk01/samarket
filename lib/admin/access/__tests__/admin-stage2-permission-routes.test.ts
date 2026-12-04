@@ -103,7 +103,6 @@ describe("2단계 — 막혀야 함 (권한 키 없는 운영자 → 403)", () =
     { name: "PM1 상품권 현금화 처리", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/cash-outs/[id]/route"), "POST", req("/api/admin/gift-certificates/cash-outs/c1", "POST", {}), params({ id: "c1" })) },
     { name: "PM1 상품권 회수", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/recovery/route"), "POST", req("/api/admin/gift-certificates/recovery", "POST", {})) },
     { name: "PM1 상품권 정정", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/instances/[id]/corrective/route"), "POST", req("/api/admin/gift-certificates/instances/i1/corrective", "POST", {}), params({ id: "i1" })) },
-    { name: "PM1 광고 신청 입금 확인 — 화면이 실제로 부르는 길 (finance 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/ad-applications/[id]/route"), "PATCH", req("/api/admin/ad-applications/a1", "PATCH", { action: "confirm_payment" }), params({ id: "a1" })) },
     { name: "PM9 일반 설정 칸 저장 (settings 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { settings: { defaultCurrency: "PHP" } })) },
     { name: "PM9 통째 교체 bundle (settings 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { bundle: { version: 1, settings: {}, changeLogs: [] } })) },
     { name: "PM1 캐시 충전 승인", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/business-cash-charges/route"), "POST", req("/api/admin/business-cash-charges", "POST", {})) },
@@ -180,13 +179,6 @@ describe("2단계 — 통과해야 함 (오늘 하던 일은 그대로)", () => 
     who.permissions = OPERATOR_C;
     const key = TRADE_APP_SETTINGS_KEYS[0]!;
     await notForbidden(() => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { settings: { [key]: 1 } })));
-  });
-
-  it("광고 신청 반려·승인은 ads 키로 그대로 (입금 확인만 finance)", async () => {
-    who.permissions = OPERATOR_C;
-    await notForbidden(() =>
-      call(import("@/app/api/admin/ad-applications/[id]/route"), "PATCH", req("/api/admin/ad-applications/a1", "PATCH", { action: "reject" }), params({ id: "a1" }))
-    );
   });
 
   it("한 회원의 쪽지 목록은 users 권한(회원 상세)으로도 열린다", async () => {

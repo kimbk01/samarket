@@ -9,12 +9,9 @@ import { canAccessAdminRoute, type AdminRouteAccessActor } from "@/lib/admin/acc
 /**
  * 2026-12-04 이 시험이 찾은 다른 칸의 어긋남 — 칸 권한이 화면보다 좁음(화면은 관리자 전원). 새 어긋남은 이 목록에 넣지 말고 고친다.
  * - user_charges·cash_charges: 2026-12-04 고침(충전 승인 화면 = 탭별 목록 API 키 · admin-route-access.ts).
- * - trade_user_reports: 거래 신고 화면은 Owner 결정 O-2(거래 = 활성 관리자 전원)이고 승인 설계 §4-3 도 거래를 제외한다 →
- *   화면을 reports 키로 좁히면 O-2 와 충돌. 충돌 그대로 보고(Owner 결정 대기) — 결정되면 여기서 지운다.
+ * - trade_user_reports: 2026-12-05 고침 — Owner 결정 O-2 유지(거래 신고 화면·API = 관리자 전원)에 맞춰 칸 권한도 관리자 전원.
  */
-const REPORTED_OUT_OF_SCOPE = new Set([
-  "trade_user_reports: reports but anyone opens /admin/trade/reports?scope=user",
-]);
+const REPORTED_OUT_OF_SCOPE = new Set<string>([]);
 
 const BARE: AdminRouteAccessActor = { role: "admin", permissions: ["__none__"] };
 const withKey = (k: string): AdminRouteAccessActor => ({ role: "admin", permissions: [k] });

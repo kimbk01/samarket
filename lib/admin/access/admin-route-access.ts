@@ -207,11 +207,12 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/delivery-ads", requirement: ANY, action: perm("business") },
 
   // ── 광고·홍보 콘텐츠 쓰기 (IA-04 K-2 · G-18, Owner 승인 2026-10-30) = ads 키 — 조회는 전원 그대로.
-  // API: feed-ads POST·[id] PATCH·upload / ad-applications/[id] PATCH / platform-popup-campaigns POST·[id] PATCH·transition·copy·
+  // API: feed-ads POST·[id] PATCH·upload / platform-popup-campaigns POST·[id] PATCH·transition·copy·
   //      creative·bulk-delete-draft / platform-events POST·[id] PATCH·distribution PUT·upload-image / banners POST·[id] PATCH·DELETE
   //      = requireAdminPermission("ads"). 광고 워크스페이스(/admin/advertising) 조치는 계열별 키 — `advertisingWorkspaceFamilyActionRequirement`.
   { path: "/admin/feed-ads", requirement: ANY, action: perm("ads") },
-  { path: "/admin/ad-applications", requirement: ANY, action: perm("ads") },
+  // 옛 광고 신청 목록·상세 = 광고 승인 대기로 이동만 (2026-12-05 상세 화면·쓰기 API 삭제 — 쓰기 없음)
+  { path: "/admin/ad-applications", requirement: ANY },
   // 사장님 팝업 신청 승인·반려 = `platform-popup-requests/[id]/actions` (business) — 캠페인 규칙보다 먼저
   { path: "/admin/platform-popup/requests", requirement: ANY, action: perm("business") },
   { path: "/admin/platform-popup", requirement: ANY, action: perm("ads") },
