@@ -66,7 +66,6 @@ import {
 import { tradeMarketPath } from "@/lib/categories/tradeMarketPath";
 import { TRADE_FEED_LIST_END_CLEARANCE_CLASS, TRADE_FEED_LIST_WRAP_CLASS } from "@/lib/philife/philife-flat-ui-classes";
 import { recordTradeListMetric } from "@/lib/runtime/trade-list-entry-debug";
-import { capRecordByOldestTimestamps } from "@/lib/http/memory-map-prune";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { TradeListLoadMoreFooter } from "@/components/trade/TradeListLoadMoreFooter";
 import { awaitTradeListLoadMoreMinDelay } from "@/lib/trade/trade-list-load-more-delay";
@@ -96,7 +95,6 @@ import {
 import { planTradeShowcaseInterleave, type TradeShowcaseItem } from "@/lib/trade/showcase/trade-showcase-model";
 import { filterTradeShowcaseForSearch } from "@/lib/trade/showcase/trade-showcase-filter";
 
-const ROUTE_PREFETCH_TS_MAX_KEYS = 120;
 
 interface PostListByCategoryProps {
   categoryId: string;
@@ -416,7 +414,6 @@ export function PostListByCategory({
   const listRootRef = useRef<HTMLUListElement | null>(null);
   const firstCardPaintStartRef = useRef(0);
   const firstCardPaintFeedKeyRef = useRef("");
-  const routePrefetchAtRef = useRef<Record<string, number>>({});
   const favoriteFetchEpochRef = useRef(0);
   /** 의존성에 객체 참조를 넣지 않아 부모 리렌더만으로 피드 epoch·네트워크 중복 방지 */
   const initialTradeFeedRef = useRef(initialTradeFeed);
@@ -587,35 +584,11 @@ export function PostListByCategory({
     ) : null;
 
   /**
-   * 마켓 카테고리 리스트→상세: 상단 10건 `/post/:id` prefetch (제거·약화 시 회귀).
-   * `.cursor/rules/trade-post-detail-chat-hot-path.mdc`
+   * 마켓 카테고리 리스트→상세 미리받기 — 상단 10건 일괄 `router.prefetch` 는 제거했다
+   * (설계 `app-resume-nav-flicker-design-2026-12-04` 3-1 · Owner 「승인, 구현」 2026-12-04). 목록이 바뀔 때마다 상세 10개를 서버에서
+   * 그려 `/post/[id]` 가 하루 서버 실행 1위(7,255번)였고, 복귀 직후 요청 몰림의 한 축이었다. 카드는 `PostCard` 누름 의도
+   * 미리받기(누르고 있는 1장)만 — `.cursor/rules/trade-post-detail-chat-hot-path.mdc` §4.
    */
-  const routePrefetchTopIdsKey = useMemo(
-    () =>
-      posts
-        .slice(0, 10)
-        .map((p) => String(p.id ?? "").trim())
-        .filter(Boolean)
-        .join("|"),
-    [posts]
-  );
-
-  useEffect(() => {
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-    const row = postsRef.current;
-    if (row.length === 0) return;
-    const now = Date.now();
-    for (const post of row.slice(0, 10)) {
-      const postId = (post.id ?? "").trim();
-      if (!postId) continue;
-      const href = `/post/${encodeURIComponent(postId)}`;
-      const last = routePrefetchAtRef.current[href] ?? 0;
-      if (now - last < 15_000) continue;
-      routePrefetchAtRef.current[href] = now;
-      capRecordByOldestTimestamps(routePrefetchAtRef.current, ROUTE_PREFETCH_TS_MAX_KEYS);
-      void router.prefetch(href);
-    }
-  }, [routePrefetchTopIdsKey, router]);
 
   useLayoutEffect(() => {
     let cancelled = false;

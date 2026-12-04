@@ -23,6 +23,7 @@ import {
   type EntryStallDetail,
   type EntryStallFailure,
   type EntryStallResult,
+  type EntryStallWaitedOn,
   type EntryUpdateSkipReason,
   type EntryTelemetryEvent,
 } from "@/lib/telemetry/entry-telemetry-contract";
@@ -60,6 +61,8 @@ type State = {
   hiddenAt: number | null;
   /** 숨김 뒤 다시 보인 마지막 벽시계 시각 — 멈춤 계측의 sinceShownMs (방치 연관) */
   lastShownAt: number | null;
+  /** 마지막 복귀 전 숨긴 시간 — 실패 기록에도 넣는다(설계 app-resume-nav-flicker 4단계: 14일 동안 실패 기록 hidden_ms 0건) */
+  lastHiddenMs: number | null;
   lastResumeSentAt: number | null;
   appInfo: { version: string | null; build: string | null } | null;
   appInfoPromise: Promise<void> | null;
@@ -78,6 +81,7 @@ function freshState(): State {
     noReleaseSent: false,
     hiddenAt: null,
     lastShownAt: null,
+    lastHiddenMs: null,
     lastResumeSentAt: null,
     appInfo: null,
     appInfoPromise: null,
@@ -355,6 +359,7 @@ export function startEntryTelemetry(): void {
         const hiddenMs = Date.now() - state.hiddenAt;
         state.hiddenAt = null;
         state.lastShownAt = Date.now();
+        state.lastHiddenMs = hiddenMs;
         if (hiddenMs < ENTRY_RESUME_MIN_HIDDEN_MS) return;
         const now = Date.now();
         if (state.lastResumeSentAt != null && now - state.lastResumeSentAt < ENTRY_RESUME_MIN_GAP_MS) return;
@@ -390,13 +395,14 @@ export function noteEntryFailure(failure: EntryFailureClass): void {
     const w = win();
     if (!w) return;
     const kind: EntryEventKind = state.released ? "resume" : "cold";
+    const hiddenMs = state.lastHiddenMs;
     if (failure === "chunk_reload") {
       writeSession(RECOVERY_KEY, failure);
       writeSession(RELOADS_KEY, String(readReloadCount() + 1));
-      sendNow(kind, "failure", { failure });
+      sendNow(kind, "failure", { failure, hiddenMs });
       return;
     }
-    sendIdle(kind, "failure", { failure });
+    sendIdle(kind, "failure", { failure, hiddenMs });
   } catch {
     /* ignore */
   }
@@ -408,7 +414,15 @@ export function noteEntryFailure(failure: EntryFailureClass): void {
  */
 export function noteNavigationStall(
   failure: EntryStallFailure,
-  info: { waitedMs: number; target?: string | null; result?: EntryStallResult | null },
+  info: {
+    waitedMs: number;
+    target?: string | null;
+    result?: EntryStallResult | null;
+    waitedOn?: EntryStallWaitedOn | null;
+    inflight?: number | null;
+    sinceOkMs?: number | null;
+    prefetchAborted?: boolean | null;
+  },
   opts: { reloadFollows: boolean }
 ): void {
   try {
@@ -421,8 +435,13 @@ export function noteNavigationStall(
       target: info.target ?? null,
       result: info.result ?? null,
     };
+    // 선택 필드는 값이 있을 때만 — 예전 기록과 같은 모양.
+    if (info.waitedOn) stall.waitedOn = info.waitedOn;
+    if (info.inflight != null) stall.inflight = info.inflight;
+    if (info.sinceOkMs != null) stall.sinceOkMs = Math.max(0, Math.round(info.sinceOkMs));
+    if (info.prefetchAborted != null) stall.prefetchAborted = info.prefetchAborted;
     if (opts.reloadFollows) writeSession(RECOVERY_KEY, failure);
-    sendNow(kind, "failure", { failure, stall });
+    sendNow(kind, "failure", { failure, stall, hiddenMs: state.lastHiddenMs });
   } catch {
     /* 관측 실패는 무시 */
   }

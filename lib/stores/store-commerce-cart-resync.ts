@@ -43,6 +43,9 @@ function resyncFromStorage(handlers: CommerceCartResyncHandlers, reason: string)
   handlers.apply(incoming);
 }
 
+/** 문서 보임·창 포커스를 한 복귀로 묶는 창 */
+export const COMMERCE_CART_RESUME_RESYNC_DEDUPE_MS = 1_000;
+
 /**
  * multi-tab storage · visibility · focus · BFCache · online 복구 시 cart resync.
  */
@@ -55,13 +58,25 @@ export function bindCommerceCartResync(handlers: CommerceCartResyncHandlers): ()
     resyncFromStorage(handlers, "storage");
   };
 
+  /**
+   * 복귀 1번에 1번 — 같은 복귀에 문서 보임·창 포커스가 거의 동시에 와서 다시 읽기가 2번 돌았다
+   * (설계 `app-resume-nav-flicker-design-2026-12-04` 3-3 · 감사 4절 중복). 다른 탭 저장(storage)·bfcache·online 은 그대로.
+   */
+  let lastResumeResyncAt = 0;
+  const resyncOncePerResume = (reason: "visibility" | "focus") => {
+    const now = Date.now();
+    if (now - lastResumeResyncAt < COMMERCE_CART_RESUME_RESYNC_DEDUPE_MS) return;
+    lastResumeResyncAt = now;
+    resyncFromStorage(handlers, reason);
+  };
+
   const onVisible = () => {
     if (document.visibilityState !== "visible") return;
-    resyncFromStorage(handlers, "visibility");
+    resyncOncePerResume("visibility");
   };
 
   const onFocus = () => {
-    resyncFromStorage(handlers, "focus");
+    resyncOncePerResume("focus");
   };
 
   const onPageShow = (e: PageTransitionEvent) => {

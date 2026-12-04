@@ -11,6 +11,8 @@ import type { AppResumeTask } from "@/lib/app-resume/app-resume-coordinator";
 const tasks: AppResumeTask[] = [];
 vi.mock("@/lib/app-resume/app-resume-coordinator.client", () => ({
   registerAppResumeTask: (task: AppResumeTask) => {
+    // 허브 데이터 복귀 표시(설계 app-resume-nav-flicker 2-4)는 이 시험의 대상이 아니다.
+    if (task.id === "hub-data-epoch-resume") return () => {};
     tasks.push(task);
     return () => {
       const i = tasks.indexOf(task);

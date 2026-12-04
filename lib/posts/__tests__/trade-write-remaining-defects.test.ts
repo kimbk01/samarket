@@ -170,6 +170,25 @@ describe("D7 사진 축소는 한 장씩", () => {
   });
 });
 
+describe("사진 보내기 동시 2장 (설계 app-resume-nav-flicker 3-2)", () => {
+  it("보내기는 동시에 최대 2장 · 결과는 입력 순서", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const send = async (f: File) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active -= 1;
+      return { ok: true as const, url: `https://cdn/${f.name}` };
+    };
+    const prepare = async (f: File) => ({ ok: true as const, file: f, resized: false });
+    const files = ["1", "2", "3", "4", "5"].map((n) => new File([new Uint8Array([1])], n));
+    const results = await uploadPostImagesDetailed(files, prepare, send);
+    expect(maxActive).toBe(2);
+    expect(results.map((r) => (r.ok ? r.url : null))).toEqual(["1", "2", "3", "4", "5"].map((n) => `https://cdn/${n}`));
+  });
+});
+
 describe("D8 성공한 사진은 다시 올리지 않음", () => {
   it("성공분은 주소로, 실패분만 파일로 남고 순서 유지", () => {
     const fa = new File([new Uint8Array([1])], "a.jpg");

@@ -366,7 +366,10 @@ export function AndroidPlayInAppUpdateHost() {
       const { App } = await import("@capacitor/app");
       const appStateHandle = await App.addListener("appStateChange", ({ isActive }) => {
         if (!isActive || cancelled) return;
-        nextPlayCheckAtRef.current = 0;
+        /**
+         * 복귀마다 간격 기록(통화 중 보류 뒤 다시 확인 시각)을 0으로 지우지 않는다 — 원래 간격을 지킨다
+         * (설계 `app-resume-nav-flicker-design-2026-12-04` 3-3 · 감사 4절 중복). 간격이 지났으면 아래 presentSoon 이 그대로 확인한다.
+         */
         presentSoon();
         void runAndroidPlayInAppUpdateCheck();
       });
