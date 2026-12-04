@@ -21,7 +21,7 @@ import {
   TRADE_FB_DETAIL_META_DD,
   TRADE_FB_DETAIL_META_DT,
   TRADE_FB_DETAIL_META_ROW,
-  TRADE_WRITE_FB_BLOCK_TITLE,
+  TRADE_FB_DETAIL_SECTION_HEAD,
 } from "@/lib/ui/trade-write-fb-ui";
 
 function parseMetaAmount(raw: string): number {
@@ -39,8 +39,6 @@ export function TradeCompositionDetailSection(props: {
   currency?: string;
   adapterCtx?: TradeBehaviorContext;
   skipFieldIds?: readonly string[];
-  /** Real-estate: spec table after location, before description */
-  framed?: boolean;
   formatField?: (
     fieldId: string,
     rawValue: string,
@@ -101,8 +99,8 @@ export function TradeCompositionDetailSection(props: {
   if (attrs.length === 0) return null;
   const body = (
     <>
-      <h3 className={TRADE_WRITE_FB_BLOCK_TITLE}>{props.title}</h3>
-      <dl className="mt-2 space-y-2 text-[15px] leading-snug">
+      <h3 className={TRADE_FB_DETAIL_SECTION_HEAD}>{props.title}</h3>
+      <dl className="space-y-2 text-[15px] leading-snug">
         {attrs.map((a) => (
           <div key={a.fieldId} className={TRADE_FB_DETAIL_META_ROW}>
             <dt className={TRADE_FB_DETAIL_META_DT}>
@@ -117,8 +115,5 @@ export function TradeCompositionDetailSection(props: {
       </dl>
     </>
   );
-  if (props.framed) {
-    return <div className="mt-3 border-t border-sam-border-soft pt-3">{body}</div>;
-  }
   return body;
 }

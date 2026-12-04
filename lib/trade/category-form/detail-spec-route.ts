@@ -10,7 +10,6 @@ import {
   hasRentCarMeta,
   hasUsedCarMeta,
 } from "@/lib/posts/post-variant";
-import { TRADE_SKIN_MESSAGE_KEYS } from "@/lib/types/category-label-i18n";
 import type { TradeBehaviorContext } from "./behavior-adapters";
 import { resolveTradeCompositionProfileId } from "./composition-seeds";
 import type { TradeCompositionProfileId } from "./types";
@@ -21,6 +20,28 @@ export const REAL_ESTATE_HERO_SKIP_FIELD_IDS = [
   "deposit",
   "monthly",
 ] as const;
+
+/**
+ * 거래 상세 정보 칸에서 뺄 줄 — 위 큰 금액·구분 칩과 같은 내용 (읽기 감사 2026-12-05 결함 5·8).
+ * - 부동산: 위 금액 요약에 있는 줄 (`REAL_ESTATE_HERO_SKIP_FIELD_IDS`).
+ * - 구인: 그대로 (구인 머리글이 금액을 따로 그림).
+ * - 그 밖: 위 금액 줄이 보이면 「가격」(렌터카 일 요금·환전 금액 포함)을 뺀다. 단 중고차 「삽니다」의 가격 줄은 「예산(이하)」 뜻이 있어 둔다(감사 C5).
+ * - 중고차: 「삽니다/팝니다」(car_trade) — 위 칩과 같은 내용.
+ */
+export function resolveTradeDetailSpecSkipFieldIds(input: {
+  profileId: TradeCompositionProfileId;
+  heroShowsPrice: boolean;
+  meta: Record<string, unknown> | null | undefined;
+}): readonly string[] | undefined {
+  if (input.profileId === "real-estate") return REAL_ESTATE_HERO_SKIP_FIELD_IDS;
+  if (input.profileId === "jobs") return undefined;
+  const isUsedCar = input.profileId === "used-car";
+  const usedCarBuy = isUsedCar && input.meta?.car_trade === "buy";
+  /** 가격 칸에 저장되는 줄 — 렌터카 일 요금(daily_price)·환전 금액(amount)도 위 금액 줄과 같은 값 (`field-library` storage column price) */
+  const heroPriceFieldIds =
+    input.profileId === "rent-car" ? ["price", "daily_price"] : input.profileId === "exchange" ? ["price", "amount"] : ["price"];
+  return [...(input.heroShowsPrice && !usedCarBuy ? heroPriceFieldIds : []), ...(isUsedCar ? ["car_trade"] : [])];
+}
 
 export function resolveDetailSpecProfileId(input: {
   icon_key?: string | null;
@@ -40,16 +61,16 @@ export function resolveDetailSpecProfileId(input: {
   return "general";
 }
 
-export function detailSpecSectionTitleKey(
-  profileId: TradeCompositionProfileId,
-  iconKey?: string | null
-): MessageKey {
+export function detailSpecSectionTitleKey(profileId: TradeCompositionProfileId): MessageKey {
   if (profileId === "used-car") return "trade_112";
   if (profileId === "exchange") return "trade_132";
   if (profileId === "real-estate") return "ui_post_real_estate_info";
   if (profileId === "rent-car") return "cat_skin_rent_car";
-  const skin = iconKey ? TRADE_SKIN_MESSAGE_KEYS[iconKey] : undefined;
-  return skin ?? "ui_post_product_description_heading";
+  /**
+   * 읽기 감사 2026-12-05 결함 6: 카테고리 분류 이름(「일반」 등)·「상품 설명」(아래 설명 칸과 같은 이름)을
+   * 정보 칸 제목으로 쓰지 않는다 — 특수 프로필 밖은 모두 「상품 정보」.
+   */
+  return "trade_detail_item_info_section";
 }
 
 export function behaviorContextFromDetailMeta(meta: Record<string, unknown>): TradeBehaviorContext {

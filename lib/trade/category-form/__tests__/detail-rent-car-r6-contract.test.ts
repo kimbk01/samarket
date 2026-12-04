@@ -64,8 +64,11 @@ describe("detail composition + rent-car (R6)", () => {
     expect(idx).toBeGreaterThan(-1);
     const slice = src.slice(idx, idx + 2200);
     expect(slice).toContain("JobDetailContextNote");
-    expect(slice).toContain("TradeCompositionDetailSection");
-    expect(slice).toContain("iconKey={detailSpecProfileId}");
+    /** 읽기 감사 2026-12-05: 구인·거래가 같은 정보 칸 하나(`detailSpecSection`)를 함께 쓴다 */
+    expect(slice).toContain("{detailSpecSection}");
+    const specDef = src.slice(src.indexOf("const detailSpecSection ="), src.indexOf("const detailSpecSection =") + 1200);
+    expect(specDef).toContain("TradeCompositionDetailSection");
+    expect(specDef).toContain("iconKey={detailSpecProfileId}");
     expect(slice).toContain("JobsExtendedDetailExtras");
     expect(slice).not.toContain("JobHiringDetailCards");
     expect(slice).not.toContain("JobSeekingDetailCards");
