@@ -33,6 +33,7 @@ import {
   ADMIN_OWNER_NOTICES_PATH,
   adminOwnerNoticeEditPath,
 } from "@/lib/notices/admin-owner-notices-model";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /**
  * 공지 폼 종류 (설계 v3.2 §3-4 · Owner 2026-11-10)
@@ -114,7 +115,7 @@ export function AdminAppNoticeForm({
   );
   const [loading, setLoading] = useState(isEdit);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** 수정 화면 원본 불러오기 실패 — 표준 오류 상태 + [새로고침] (저장 오류와 분리) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -205,7 +206,7 @@ export function AdminAppNoticeForm({
     try {
       const url = await uploadContentImage("hero", file);
       if (!url) {
-        setErr(
+        toast.error(
           safeT("admin_cc_upload_failed")
         );
         return;
@@ -233,7 +234,6 @@ export function AdminAppNoticeForm({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch(`/api/admin/app-notices/${encodeURIComponent(noticeId)}`, {
         method: "PATCH",
@@ -243,12 +243,12 @@ export function AdminAppNoticeForm({
       });
       const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !json?.ok) {
-        setErr(t("admin_dipick_v2_notice_archive_failed", { code: String(json?.error ?? res.status) }));
+        toast.error(t("admin_dipick_v2_notice_archive_failed", { code: String(json?.error ?? res.status) }));
         return;
       }
       router.push(ADMIN_OWNER_NOTICES_PATH);
     } catch {
-      setErr(t("admin_dipick_v2_notice_archive_failed", { code: "network_error" }));
+      toast.error(t("admin_dipick_v2_notice_archive_failed", { code: "network_error" }));
     } finally {
       setBusy(false);
     }
@@ -269,7 +269,6 @@ export function AdminAppNoticeForm({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     const payload = {
       content_type: form.content_type,
       title: form.title,
@@ -307,7 +306,7 @@ export function AdminAppNoticeForm({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setErr(
+        toast.error(
           res.status === 403 ? t("admin_access_no_permission_for_action") : t("admin_notice_v3_save_failed")
         );
         return;
@@ -350,7 +349,7 @@ export function AdminAppNoticeForm({
       }
       router.push("/admin/app/notices");
     } catch {
-      setErr(t("admin_notice_v3_save_failed"));
+      toast.error(t("admin_notice_v3_save_failed"));
     } finally {
       setBusy(false);
     }
@@ -420,7 +419,6 @@ export function AdminAppNoticeForm({
         {isOwner ? t("admin_owner_notices_form_help") : safeT("admin_cc_content_vs_campaign")}
       </p>
 
-      {err ? <p className="sam-text-body text-sam-danger">{err}</p> : null}
 
       {isOwner ? null : (
       <label className="block space-y-1">

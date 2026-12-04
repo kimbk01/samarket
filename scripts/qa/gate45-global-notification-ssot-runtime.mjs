@@ -1112,19 +1112,8 @@ async function main() {
 
   if (originReady.ok && adminAuth) {
     const bell = await apiFetch("/api/admin/admin-bell", adminAuth);
-    const overview = await apiFetch("/api/admin/customer-platform/overview", adminAuth);
-    report.adminQueue = {
-      bellStatus: bell.status,
-      overviewStatus: overview.status,
-      bellTotal: bell.json?.total ?? null,
-      overviewTotal: overview.json?.action_queue?.total ?? overview.json?.total ?? null,
-      bellBy: bell.json?.by_category ?? null,
-      overviewActionQueue: overview.json?.action_queue ?? null,
-      sameTotal:
-        bell.json?.ok &&
-        (overview.json?.action_queue?.total ?? overview.json?.total) != null &&
-        Number(bell.json?.total) === Number(overview.json?.action_queue?.total ?? overview.json?.total),
-    };
+    // 처리 대기 합계 대조 단계 삭제 (2026-12-04 재감사 v2 정리): /api/admin/customer-platform/overview 가 지워져 비교 대상이 없다.
+    report.adminQueue = { bellStatus: bell.status, bellTotal: bell.json?.total ?? null, bellBy: bell.json?.by_category ?? null };
     try {
       report.adminLegacy = await runAdminUi(adminAuth);
     } catch (e) {
@@ -1161,7 +1150,7 @@ async function main() {
             : "OPEN",
     OWNER_SOLD_OUT: report.ownerSoldOut?.rpcHasSold || report.ownerRuntimeInbox?.ownerHasSold ? "PASS" : "FAIL",
     OWNER_MEMBER_ISOLATION: report.ownerRuntimeInbox && !report.ownerRuntimeInbox.memberHasPoint ? "PASS" : report.ownerRuntimeInbox ? "FAIL" : "NOT_PROVEN",
-    ADMIN_ACTION_QUEUE: report.adminQueue?.sameTotal ? "PASS" : report.adminQueue ? "FAIL" : "NOT_PROVEN",
+    ADMIN_ACTION_QUEUE: "NOT_PROVEN",
     STORE_CHARGE_RT: report.adminRt?.storeCharge?.rtReceived > 0 ? "PASS" : "FAIL",
     FEED_AD_RT: report.adminRt?.feedAd?.rtReceived > 0 ? "PASS" : "FAIL",
     DELIVERY_P0_RT: report.adminRt?.delivery?.rtReceived > 0 ? "PASS" : "FAIL",

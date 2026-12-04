@@ -77,16 +77,37 @@ function tables(withStorePolicies: boolean): Record<string, MemRow[]> {
 }
 
 let mem: ReturnType<typeof makeMemorySupabase>;
-vi.mock("@/lib/auth/is-route-admin", () => ({ isRouteAdmin: async () => true }));
+/** 가드 호출 계수 — 재감사 v2 §5-8 잔여: 예전에는 isRouteAdmin + requireAdminApiActor 2중(요청마다 로그인·운영자 확인 2번) */
+const guardCalls = { isRouteAdmin: 0, requireAdminApiActor: 0, requireAdminApiUser: 0 };
+vi.mock("@/lib/auth/is-route-admin", () => ({
+  isRouteAdmin: async () => {
+    guardCalls.isRouteAdmin += 1;
+    return true;
+  },
+}));
 vi.mock("@/lib/admin/require-admin-permission", () => ({
-  requireAdminApiActor: async () => ({ ok: true, actor: { userId: "u", isSuperAdmin: true } }),
+  requireAdminApiActor: async () => {
+    guardCalls.requireAdminApiActor += 1;
+    return { ok: true, actor: { userId: "u", isSuperAdmin: true } };
+  },
+}));
+vi.mock("@/lib/admin/require-admin-api", () => ({
+  requireAdminApiUser: async () => {
+    guardCalls.requireAdminApiUser += 1;
+    return { ok: true, userId: "u", profile: { id: "u" }, membership: { role: "super_admin", admin_tier: null } };
+  },
 }));
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => mem.sb }));
 
-async function run(withStorePolicies: boolean) {
+async function run(withStorePolicies: boolean, query = "") {
+  guardCalls.isRouteAdmin = 0;
+  guardCalls.requireAdminApiActor = 0;
+  guardCalls.requireAdminApiUser = 0;
   mem = makeMemorySupabase({
     tables: tables(withStorePolicies),
     rpc: {
+      admin_store_fee_store_page: () => ({ data: { total: 0, rows: [] }, error: null }),
+      admin_store_fee_active_policy_json: () => ({ data: null, error: null }),
       admin_store_fee_overview_summary: () => ({
         data: { stores_total: 2, applied_category: 2, categories: { [C1]: { store_count: 2 } } },
         error: null,
@@ -94,8 +115,8 @@ async function run(withStorePolicies: boolean) {
     },
   });
   const { GET } = await import("@/app/api/admin/store-fee-policies/overview/route");
-  const res = await GET(new Request("http://x/api/admin/store-fee-policies/overview"));
-  return { body: await res.json(), calls: mem.calls };
+  const res = await GET(new Request(`http://x/api/admin/store-fee-policies/overview${query}`));
+  return { body: await res.json(), calls: mem.calls, guards: { ...guardCalls } };
 }
 
 const SNAPSHOT = path.join(__dirname, "fixtures/admin-store-fee-overview-snapshot.json");
@@ -120,5 +141,14 @@ describe("GET store-fee-policies/overview — 매장 이름 읽기 줄이기 (§
     const storeReads = calls.filter((c) => c.name === "stores");
     expect(storeReads).toHaveLength(1);
     expect(storeReads[0].ops.find(([op]) => op === "in")?.[1][1]).toEqual([S3]);
+  });
+
+  it("관리자 확인은 공통 가드 1번 — 개요·매장 탭 모두 (2중 가드 금지)", async () => {
+    for (const q of ["", "?section=stores"]) {
+      const { guards } = await run(false, q);
+      expect(guards.isRouteAdmin, q).toBe(0);
+      expect(guards.requireAdminApiActor, q).toBe(0);
+      expect(guards.requireAdminApiUser, q).toBe(1);
+    }
   });
 });

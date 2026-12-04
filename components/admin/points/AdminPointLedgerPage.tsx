@@ -70,7 +70,7 @@ function AdminPointLedgerPageInner() {
         </p>
       ) : null}
 
-      <AdminPointAdjustPanel actionAllowed={action.allowed} onChanged={list.reload} />
+      <AdminPointAdjustPanel onChanged={list.reload} />
       <AdminPointRefundPendingPanel ko={ko} />
 
       <AdminFilterBar

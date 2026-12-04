@@ -28,6 +28,7 @@ import {
   ADMIN_STORE_REVIEW_RATINGS,
   ADMIN_STORE_REVIEW_STATUSES,
 } from "@/lib/admin-business/admin-store-moderation-list";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Row = {
   id: string;
@@ -202,7 +203,7 @@ export function AdminStoreReviewsPage() {
           />
         )
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·상태·작성·평점·리뷰·사장님 답글·처리 */}
           <table className="w-full min-w-[60rem] border-collapse text-left sam-text-body-secondary" data-admin-store-reviews-table="1">
             <thead>
@@ -297,7 +298,7 @@ export function AdminStoreReviewsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {rows.length > 0 ? (
         <AdminPagination

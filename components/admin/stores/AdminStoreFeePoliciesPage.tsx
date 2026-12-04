@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -25,6 +26,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
 import { useSearchParams } from "next/navigation";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type RateLite = {
   fee_percent: number | null;
@@ -410,7 +412,7 @@ function AdminStoreFeePoliciesPageInner() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** 화면 불러오기 실패 (작업 실패 `error` 와 분리) — 직전 화면은 지우지 않는다 (§8-5). */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [result, setResult] = useState<{ ok: true; message: string } | null>(null);
@@ -454,7 +456,6 @@ function AdminStoreFeePoliciesPageInner() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     setLoadError(null);
     try {
       const oRes = await fetch("/api/admin/store-fee-policies/overview", { credentials: "include" });
@@ -588,7 +589,6 @@ function AdminStoreFeePoliciesPageInner() {
       setStartsAt("");
       setEndsAt("");
       setMemo("");
-      setError(null);
     },
     []
   );
@@ -604,23 +604,22 @@ function AdminStoreFeePoliciesPageInner() {
     const pct = Number(feePercent);
     if (!Number.isFinite(pct)) return;
     if (memo.trim().length < 2) {
-      setError("reason_required");
+      toast.error(feePolicyErrorMessage(t, "reason_required"));
       return;
     }
     if (timing === "schedule" && !startsAt.trim()) {
-      setError("invalid_window");
+      toast.error(feePolicyErrorMessage(t, "invalid_window"));
       return;
     }
     const fixed = Math.max(0, Math.round(Number(fixedFee) || 0));
     const startsAtIso = timing === "schedule" ? dateInputToIsoRangeStart(startsAt) : null;
     const endsAtIso = timing === "schedule" ? dateInputToIsoRangeEnd(endsAt) : null;
     if (timing === "schedule" && !startsAtIso) {
-      setError("invalid_window");
+      toast.error(feePolicyErrorMessage(t, "invalid_window"));
       return;
     }
 
     setBusy(true);
-    setError(null);
     setResult(null);
     setPartialApply(null);
     try {
@@ -694,7 +693,7 @@ function AdminStoreFeePoliciesPageInner() {
         });
         if (!res.ok) {
           if (targets.length === 1) {
-            setError(res.error);
+            toast.error(feePolicyErrorMessage(t, res.error));
             await load();
             setHistoryToken((n) => n + 1);
             return;
@@ -724,16 +723,16 @@ function AdminStoreFeePoliciesPageInner() {
       await load();
       setHistoryToken((n) => n + 1);
     } catch {
-      setError("network_error");
+      toast.error(feePolicyErrorMessage(t, "network_error"));
     } finally {
       setBusy(false);
     }
-  }, [applyTarget, feePercent, fixedFee, load, memo, startsAt, endsAt, timing, policyUpdatedAt, t]);
+  }, [applyTarget, feePercent, fixedFee, load, memo, startsAt, endsAt, timing, policyUpdatedAt, t, toast]);
 
   const deactivate = useCallback(
     async (id: string) => {
       if (!canEdit) {
-        setError("super_admin_only");
+        toast.error(feePolicyErrorMessage(t, "super_admin_only"));
         return;
       }
       // L3 (DEF-62): 정책 종료·매장 개별 수수료 해제는 주문 수수료에 바로 영향 — 사유 + 대상 재입력.
@@ -751,7 +750,6 @@ function AdminStoreFeePoliciesPageInner() {
       });
       if (!c.ok) return;
       setBusy(true);
-      setError(null);
       setResult(null);
       try {
         const res = await fetch(`/api/admin/store-fee-policies/${encodeURIComponent(id)}`, {
@@ -766,19 +764,19 @@ function AdminStoreFeePoliciesPageInner() {
         });
         const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!json.ok) {
-          setError(feePolicyApiErrorCode(json.error, res.status));
+          toast.error(feePolicyErrorMessage(t, feePolicyApiErrorCode(json.error, res.status)));
           return;
         }
         setResult({ ok: true, message: t("admin_r4c_fee_result_deactivated") });
         await load();
         setHistoryToken((n) => n + 1);
       } catch {
-        setError("network_error");
+        toast.error(feePolicyErrorMessage(t, "network_error"));
       } finally {
         setBusy(false);
       }
     },
-    [canEdit, language, load, policyLabel, policyUpdatedAt, t]
+    [canEdit, language, load, policyLabel, policyUpdatedAt, t, toast]
   );
 
   const selectedCategory = useMemo(
@@ -874,15 +872,6 @@ function AdminStoreFeePoliciesPageInner() {
         >
           {t("admin_dfa_fee_partial_apply", { applied: partialApply.applied, failed: partialApply.failed })}{" "}
           {feePolicyErrorMessage(t, partialApply.code)}
-        </p>
-      ) : null}
-
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-warning"
-        >
-          {feePolicyErrorMessage(t, error)}
         </p>
       ) : null}
 
@@ -1141,7 +1130,6 @@ function AdminStoreFeePoliciesPageInner() {
           onRequestConfirm={() => setConfirmOpen(true)}
           onCancelConfirm={() => setConfirmOpen(false)}
           onSubmit={() => void submitApply()}
-          errorText={error ? feePolicyErrorMessage(t, error) : null}
         />
       ) : null}
     </div>
@@ -1465,7 +1453,7 @@ function StoresApplyTab({
           />
         </div>
       ) : null}
-      <div className={`mt-3 overflow-x-auto ${filteredStores.length === 0 ? "hidden" : ""}`}>
+      <AdminManagementTableViewport frame="none" className={`mt-3 ${filteredStores.length === 0 ? "hidden" : ""}`}>
         <table className="min-w-[920px] w-full text-left sam-text-body-secondary">
           <thead className="border-b border-sam-border-soft bg-sam-app text-sam-muted">
             <tr>
@@ -1518,7 +1506,7 @@ function StoresApplyTab({
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
       <AdminPagination
         className="mt-3"
         ko={ko}
@@ -1591,7 +1579,7 @@ function VerifyTab({
       {loadFailed ? null : rows.length === 0 ? (
         <p className="mt-3 text-sm text-sam-muted">{t("admin_stores_fee_verify_empty")}</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
+        <AdminManagementTableViewport frame="none" className="mt-3">
           <table className="min-w-[980px] w-full text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border-soft bg-sam-app text-sam-muted">
               <tr>
@@ -1635,7 +1623,7 @@ function VerifyTab({
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </section>
   );
@@ -1711,7 +1699,6 @@ function ApplyModal({
   onRequestConfirm,
   onCancelConfirm,
   onSubmit,
-  errorText,
 }: {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   busy: boolean;
@@ -1741,7 +1728,6 @@ function ApplyModal({
   onCancelConfirm: () => void;
   onSubmit: () => void;
   /** 저장 실패 사유 — 모달이 열린 채 남으므로 페이지 배너(오버레이 뒤) 대신 모달 안에도 표시한다. */
-  errorText: string | null;
 }) {
   const targetLabel =
     applyTarget.kind === "default"
@@ -1906,14 +1892,6 @@ function ApplyModal({
             </>
           )}
         </div>
-        {errorText ? (
-          <p
-            role="alert"
-            className="mt-3 rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-warning"
-          >
-            {errorText}
-          </p>
-        ) : null}
         <div className={`${OverlayUi.actionsRow} mt-4`}>
           {confirmOpen ? (
             <>

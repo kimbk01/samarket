@@ -8,6 +8,7 @@ import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/component
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { APPLE_IAP_SANDBOX_POINT_CAP, appleIapIsUuid } from "@/lib/apple-iap/apple-iap-contract";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type SandboxAccountRow = {
   userId: string;
@@ -125,7 +126,7 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("apple_iap_admin_sandbox_empty")} />
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border text-sam-muted">
               <tr>
@@ -162,7 +163,7 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </section>
   );

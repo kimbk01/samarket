@@ -21,6 +21,7 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import type { AdminAuthProvider } from "@/lib/types/admin-user";
 import type { AdminLinkedIdentity } from "@/lib/admin-users/resolve-admin-user-display";
 import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type AuthPayload = {
   signupProvider?: AdminAuthProvider;
@@ -182,7 +183,7 @@ export function AdminMemberAuthPanel({ user }: { user: AdminUserDetailPayload })
               : t("admin_users_auth_no_linked_sns")}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full text-left text-[13px]">
               <thead className="text-[12px] text-sam-muted">
                 <tr>
@@ -227,7 +228,7 @@ export function AdminMemberAuthPanel({ user }: { user: AdminUserDetailPayload })
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </section>
             <section className={`${ADMIN_USERS_LITE_CARD} space-y-3 p-3 lg:col-span-2`} data-member-auth-password-note="1">

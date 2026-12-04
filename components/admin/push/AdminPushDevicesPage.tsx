@@ -25,6 +25,8 @@ import { pushDeliveryEventLabel } from "@/lib/admin/push/push-delivery-event-lab
 import { NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS } from "@/lib/admin/status-labels/notifications-status-labels";
 import { pushDeliveryReason, type PushDeliveryReasonCode } from "@/lib/admin/push/push-delivery-reason";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type DeviceRow = {
   id: string;
@@ -89,6 +91,7 @@ export function AdminPushDevicesPage() {
 
 function AdminPushDevicesPageInner() {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const lq = useAdminListQuery();
   const userId = lq.query.q.trim();
@@ -115,14 +118,12 @@ function AdminPushDevicesPageInner() {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [testBusy, setTestBusy] = useState(false);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
-  const [testResult, setTestResult] = useState<string | null>(null);
 
   const pick = useCallback(
     (m: MemberHit) => {
       setSelected(m);
       setHits(null);
       setSearchErr(null);
-      setTestResult(null);
       if (m.id !== userId) {
         setDevices([]);
         setDeliveries([]);
@@ -220,7 +221,6 @@ function AdminPushDevicesPageInner() {
     });
     if (!confirmed.ok) return;
     setTestBusy(true);
-    setTestResult(null);
     setErr(null);
     try {
       const res = await fetch("/api/admin/push/test", {
@@ -231,21 +231,21 @@ function AdminPushDevicesPageInner() {
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j?.ok) {
-        if (res.status === 403) setTestResult(t("admin_notif_snd_push_test_forbidden"));
-        else if (j?.error === "no_deliveries_recorded") setTestResult(t("admin_notif_snd_push_test_no_record"));
-        else setTestResult(t("admin_notif_snd_push_test_failed"));
+        if (res.status === 403) toast.error(t("admin_notif_snd_push_test_forbidden"));
+        else if (j?.error === "no_deliveries_recorded") toast.error(t("admin_notif_snd_push_test_no_record"));
+        else toast.error(t("admin_notif_snd_push_test_failed"));
         if (Array.isArray(j?.deliveries) && j.deliveries.length > 0) setDeliveries(j.deliveries);
         return;
       }
-      setTestResult(t("admin_notif_snd_push_test_sent"));
+      toast.success(t("admin_notif_snd_push_test_sent"));
       // 시험 결과를 보여 준 뒤 같은 조건으로 최근 푸시를 다시 읽는다.
       lq.refresh();
     } catch {
-      setTestResult(t("admin_notif_snd_push_test_failed"));
+      toast.error(t("admin_notif_snd_push_test_failed"));
     } finally {
       setTestBusy(false);
     }
-  }, [ko, lq, t, userId]);
+  }, [ko, lq, t, toast, userId]);
 
   const platformLabel = (p: string): string => {
     const v = p.trim().toLowerCase();
@@ -310,11 +310,9 @@ function AdminPushDevicesPageInner() {
             <span className="font-semibold">{memberLabel(selected)}</span>
           </p>
         ) : null}
-        {err ? (
-          <div className="mt-3">
-            <AdminErrorState ko={ko} code={err.code} httpStatus={err.httpStatus} onRetry={lq.refresh} />
-          </div>
-        ) : null}
+        <div className="mt-3 empty:hidden">
+          {err ? <AdminErrorState ko={ko} code={err.code} httpStatus={err.httpStatus} onRetry={lq.refresh} /> : null}
+        </div>
       </AdminCard>
 
       <AdminCard titleKey="admin_notif_snd_push_devices_title">
@@ -332,9 +330,8 @@ function AdminPushDevicesPageInner() {
               {sendToOthers.reason}
             </p>
           ) : null}
-          {testResult ? <p className="text-[13px] text-sam-fg">{testResult}</p> : null}
         </div>
-        <div className="mt-2 overflow-x-auto">
+        <AdminManagementTableViewport frame="none" className="mt-2">
           <table className="w-full min-w-[560px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-sam-border text-sam-muted">
@@ -372,11 +369,11 @@ function AdminPushDevicesPageInner() {
               )}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </AdminCard>
 
       <AdminCard titleKey="admin_notif_snd_push_recent_title">
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-sam-border text-sam-muted">
@@ -444,7 +441,7 @@ function AdminPushDevicesPageInner() {
               )}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </AdminCard>
     </div>
   );

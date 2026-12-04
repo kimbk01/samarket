@@ -57,6 +57,7 @@ import { adminMemberIdV3Messages } from "./catalog/admin-member-id-v3";
 import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partner-agreements";
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
 import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminApiAuditNotesMessages } from "./catalog/admin-api-audit-notes";
 import { adminAuditS5bMessages } from "./catalog/admin-audit-s5b";
 import { adminAuditS7Messages } from "./catalog/admin-audit-s7";
 import { adminAuditS7SharedMessages } from "./catalog/admin-audit-s7-shared";
@@ -159,6 +160,7 @@ const ADMIN_KO = {
   ...adminStorePartnerAgreementsMessages.ko,
   ...adminDeliveryLaunchMessages.ko,
   ...adminFeeReliefMessages.ko,
+  ...adminApiAuditNotesMessages.ko,
   ...adminAuditS5bMessages.ko,
   ...adminAuditS7Messages.ko,
   ...adminAuditS7SharedMessages.ko,
@@ -265,6 +267,7 @@ const ADMIN_EN = {
   ...adminStorePartnerAgreementsMessages.en,
   ...adminDeliveryLaunchMessages.en,
   ...adminFeeReliefMessages.en,
+  ...adminApiAuditNotesMessages.en,
   ...adminAuditS5bMessages.en,
   ...adminAuditS7Messages.en,
   ...adminAuditS7SharedMessages.en,

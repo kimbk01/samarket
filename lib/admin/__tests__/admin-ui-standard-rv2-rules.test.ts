@@ -38,6 +38,9 @@ describe("S2 rawTable — 표준 틀 없는 표", () => {
   it("AdminManagementTableViewport 안의 표는 통과", () => {
     expect(R.rawTable(`<AdminManagementTableViewport><table>`, F)).toEqual([]);
   });
+  it("표가 여러 개면 표마다 틀로 감싼다 — 틀 1개에 표 2개는 1 위반", () => {
+    expect(R.rawTable(`<AdminManagementTableViewport><table></table></AdminManagementTableViewport><div className="overflow-x-auto"><table>`, F)).toHaveLength(1);
+  });
 });
 
 describe("S5 localErrorState — error·err 이름 (변경 요청 + 토스트 없음)", () => {
@@ -47,6 +50,19 @@ describe("S5 localErrorState — error·err 이름 (변경 요청 + 토스트 �
   });
   it("토스트를 쓰면 error state 는 읽기 오류로 보고 통과", () => {
     expect(R.localErrorState(`const toast = useAdminToast(); const [error, setError] = useState(null); ${save}`, F)).toEqual([]);
+  });
+  it("토스트를 써도 error state 를 글자로 직접 그리면 위반 — 실패 안내는 토스트, 화면 자리 오류는 AdminErrorState", () => {
+    expect(
+      R.localErrorState(`const toast = useAdminToast(); const [error, setError] = useState(null); ${save}\n<p className="text-sam-danger">{error}</p>`, F)
+    ).toEqual(["error"]);
+    expect(
+      R.localErrorState(`const toast = useAdminToast(); const [err, setErr] = useState(null); ${save}\n{err ? <p>{err}</p> : null}`, F)
+    ).toEqual(["err"]);
+  });
+  it("목록을 처음 읽다 실패한 상태를 AdminErrorState 로 화면 자리에 남기면 통과", () => {
+    expect(
+      R.localErrorState(`const toast = useAdminToast(); const [error, setError] = useState(null); ${save}\n{error ? <AdminErrorState ko={ko} code={error} onRetry={load} /> : null}`, F)
+    ).toEqual([]);
   });
   it("읽기만 하는 화면의 error state 는 통과", () => {
     expect(R.localErrorState(`const [error, setError] = useState(null); await fetch(u);`, F)).toEqual([]);

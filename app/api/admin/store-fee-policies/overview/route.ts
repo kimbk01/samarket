@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
-import { requireAdminApiActor } from "@/lib/admin/require-admin-permission";
+import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { isSuperAdminRole } from "@/lib/admin/admin-user-server";
 import { calculateOrderCommission, type StoreFeePolicyScope } from "@/lib/stores/store-fee-policy-resolve";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 
@@ -249,9 +249,10 @@ async function loadStoresSection(
  * R7: 매장 수 집계는 DB `admin_store_fee_overview_summary` (전체 매장), 매장 목록은 `?section=stores` 서버 페이지.
  */
 export async function GET(req: Request) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  // 재감사 v2 §5-8 잔여: 관리자 확인은 공통 가드 1번(로그인·세션·운영자·정지 — 인증 1 + DB 함수 1).
+  // 예전에는 isRouteAdmin + requireAdminApiActor 2중으로 같은 요청에서 확인을 두 번 돌았다(운영 11.67/요청 · 예산 10 초과).
+  const admin = await requireAdminApiUser();
+  if (!admin.ok) return admin.response;
   const sb = tryGetSupabaseForStores();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
@@ -260,9 +261,8 @@ export async function GET(req: Request) {
   if (sp.get("section") === "stores") {
     return loadStoresSection(sb, sp);
   }
-  // B-2: 화면은 조회 가능, 변경 CTA 는 super_admin 만 (서버 쓰기 API 도 requireSuperAdmin).
-  const actorGate = await requireAdminApiActor().catch(() => null);
-  const canEditFeePolicy = Boolean(actorGate && actorGate.ok && actorGate.actor.isSuperAdmin);
+  // B-2: 화면은 조회 가능, 변경 CTA 는 super_admin 만 (서버 쓰기 API 도 requireSuperAdmin) — 같은 가드 결과의 운영자 역할로 판정.
+  const canEditFeePolicy = isSuperAdminRole(admin.membership.role);
 
   const nowIso = new Date().toISOString();
   const [polRes, catRes, topicRes, schedRes, histRes, summaryRes, setRes] = await Promise.all([

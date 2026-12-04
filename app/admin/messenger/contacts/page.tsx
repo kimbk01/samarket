@@ -8,5 +8,5 @@ export const dynamic = "force-dynamic";
 export default async function AdminMessengerContactsPage() {
   const access = await requireAdminPageAccess("/admin/messenger");
   if (!access.ok) return <AdminAccessDeniedPanel backHref="/admin" />;
-  return <AdminMessengerContactsSettings canSave={access.actor.isSuperAdmin} />;
+  return <AdminMessengerContactsSettings />;
 }

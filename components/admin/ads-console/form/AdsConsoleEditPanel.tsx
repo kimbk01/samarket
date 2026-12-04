@@ -18,7 +18,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
-import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adsConsoleWriteGuardPath, useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import type { AdsConsoleAdvertiserClass, AdsConsoleKind } from "@/lib/admin/ads-console/types";
@@ -37,6 +37,8 @@ import {
 import { isPlacementSpotKey, placementSpot, placementSpotsOfKind } from "@/lib/admin/ads-console/placements/placement-registry";
 import { AdsForm } from "./AdsForm";
 import { ADS_FORM_FIELD_LABEL } from "./ads-form-ui";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 type Loaded = {
   formKind: AdsFormKind;
@@ -84,7 +86,14 @@ export function AdsConsoleEditPanel({
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [pending, setPending] = useState(false);
   const [problems, setProblems] = useState<AdsFormProblem[]>([]);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string; message?: string } | null>(null);
+  const toast = useAdminToast();
+  const setResult = useCallback(
+    (r: { ok: true; message: string } | { ok: false; code: string; message?: string }) => {
+      if (r.ok) toast.success(r.message);
+      else toast.error(r.message ?? adminOperatorErrorMessage(r.code, ko));
+    },
+    [toast, ko]
+  );
 
   const load = useCallback(async () => {
     setError(null);
@@ -168,7 +177,6 @@ export function AdsConsoleEditPanel({
     });
     if (!confirmed.ok) return;
     setPending(true);
-    setResult(null);
     try {
       const res = await fetch("/api/admin/ads-console/update", {
         method: "POST",
@@ -207,7 +215,6 @@ export function AdsConsoleEditPanel({
 
   return (
     <section className="space-y-3" data-ads-edit-panel={loaded.formKind}>
-      <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       <div className="flex flex-wrap items-center gap-2" data-ads-edit-actions="1">
         <AdminGuardedButton
           guardPath={adsConsoleWriteGuardPath(kind)}

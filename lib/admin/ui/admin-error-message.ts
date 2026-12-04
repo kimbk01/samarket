@@ -33,6 +33,7 @@ export const ADMIN_ERROR_CODE_KEYS: Readonly<Record<string, MessageKey>> = {
   point_charge_rpc_missing: "admin_points_charge_err_rpc_missing",
   not_found_or_already_processed: "admin_api_err_not_found_or_processed",
   already_processed: "admin_api_err_already_processed",
+  reason_required: "admin_api_err_reason_required",
   approve_failed: "admin_api_err_approve_failed",
   not_found: "admin_api_err_not_found",
   missing_id: "common_error",

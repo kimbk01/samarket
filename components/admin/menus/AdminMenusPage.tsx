@@ -10,6 +10,8 @@ import { TRADE_TOPIC_BADGE_PICKER_START_HEX } from "@/lib/categories/to-category
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -101,11 +103,18 @@ export function AdminMenusPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [bottomNavSyncError, setBottomNavSyncError] = useState<string | null>(null);
 
+  /**
+   * 하단 탭 정리는 목록을 다시 읽을 때 자동으로 부른다(버튼 없음). 서버(`prune-orphan-market`)는 settings 키 또는
+   * 이 화면의 쓰기 판정으로 허용하므로, 같은 판정이 없으면 요청하지 않는다 (재감사 v2 §4-5 — 403 요청·실패 안내를 만들지 않음).
+   */
+  const pruneWriteGuard = useAdminWriteGuard(ADMIN_WRITE_GUARD_PATHS.tradeMenuWrite);
+  const canPruneBottomNav = pruneWriteGuard.allowed;
   const syncBottomNav = useCallback(async () => {
+    if (!canPruneBottomNav) return;
     const failCode = await requestPruneOrphanMarketBottomNav();
     setBottomNavSyncError(failCode);
     notifyMainBottomNavConfigChanged();
-  }, []);
+  }, [canPruneBottomNav]);
 
   const refresh = useCallback(async () => {
     await load();

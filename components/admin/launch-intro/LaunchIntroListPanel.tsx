@@ -41,6 +41,7 @@ import {
   type LaunchIntroPoolAdminItem,
 } from "@/lib/launch-intro/pool-admin-view";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const REASON_KEY: Record<LaunchIntroPoolOffReason, MessageKey> = {
   policy_off: "admin_launch_intro_v3_reason_policy_off",
@@ -428,7 +429,7 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
           ) : null}
 
           {items ? (
-            <div className="overflow-x-auto">
+            <AdminManagementTableViewport frame="none">
               <table className="w-full min-w-[1080px] border-collapse sam-text-body text-sam-fg" data-launch-intro-table="">
                 <thead>
                   <tr className="border-b border-sam-border text-left sam-text-helper text-sam-muted">
@@ -584,7 +585,7 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
                   ) : null}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           ) : null}
 
           <p className="rounded-ui-rect border border-sam-border bg-sam-surface-muted px-3 py-2 sam-text-helper text-sam-fg">

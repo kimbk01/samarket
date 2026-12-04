@@ -56,11 +56,12 @@ describe("적립 시점 만료일 고정 (결정 4)", () => {
     expect(body).toMatch(/coalesce\s*\(\s*p_earned_at\s*,/i);
   });
 
-  it("admin_run_point_expire 의 마지막 정의는 제외 유형·기한 조건을 LIMIT 안쪽에서 건다 (§2-3)", () => {
+  it("admin_run_point_expire 의 마지막 정의는 기한 조건을 LIMIT 안쪽에서 걸고, 만료 여부는 적립 때 정한 만료일만 본다 (§2-3 · 병합 전 재감사 결함 3)", () => {
     const { body } = latestDefinition("admin_run_point_expire");
     const window = /v_ids\s*:=\s*array\s*\(([\s\S]*?)\)\s*;/i.exec(body)?.[1] ?? "";
     const beforeLimit = window.slice(0, window.search(/limit\s+5000/i));
-    expect(beforeLimit).toMatch(/exclude_entry_types/i);
+    expect(beforeLimit).not.toMatch(/exclude_entry_types/i);
+    expect(beforeLimit).toMatch(/expires_at\s+is\s+not\s+null/i);
     expect(beforeLimit).toMatch(/expires_at\s*<=\s*v_run_time/i);
     expect(window).toMatch(/limit\s+5000/i);
   });
@@ -73,5 +74,35 @@ describe("적립 시점 만료일 고정 (결정 4)", () => {
     expect(sql).toMatch(/expires_at\s+is\s+null/i);
     expect(sql).toMatch(/expired_amount\s+is\s+null/i);
     expect(sql).toMatch(/amount\s*>\s*0/i);
+  });
+});
+
+describe("만료 규칙 단일 정의 — 모든 적립 경로 (병합 전 재감사 1·2)", () => {
+  it("원장 BEFORE INSERT 트리거가 양수·만료일 빈 행을 공통 규칙으로 채운다 (함수마다 채우다 빠뜨린 관리자 지급·환급 경로 포함)", () => {
+    const { body } = latestDefinition("point_ledger_fill_expiry");
+    expect(body).toMatch(/new\.amount\s*>\s*0/i);
+    expect(body).toMatch(/new\.expires_at\s+is\s+null/i);
+    expect(body).toMatch(/new\.expires_at\s*:=\s*public\.point_ledger_policy_expires_at\s*\(\s*new\.entry_type/i);
+    const all = files.map((f) => readFileSync(join(DIR, f), "utf8")).join("\n");
+    expect(all).toMatch(
+      /create\s+trigger\s+trg_point_ledger_fill_expiry\s+before\s+insert\s+on\s+public\.point_ledger\s+for\s+each\s+row\s+execute\s+function\s+public\.point_ledger_fill_expiry\(\)/i
+    );
+  });
+
+  it("돌려받는 포인트(ad_refund·ad_hold_release·refund)는 만료일 없음 — 충전분이 환급 뒤 1년 만에 사라지지 않게", () => {
+    const { body } = latestDefinition("point_ledger_policy_expires_at");
+    expect(body).toMatch(/in\s*\(\s*'ad_refund'\s*,\s*'ad_hold_release'\s*,\s*'refund'\s*\)\s*then\s+null/i);
+  });
+
+  it("관리자 지급 admin_credit 은 정책의 admin_adjust 제외를 따른다 (운영 정책 이름과 실제 유형 이름 불일치)", () => {
+    const { body } = latestDefinition("point_ledger_policy_expires_at");
+    expect(body).toMatch(/when\s+p_entry_type\s*=\s*'admin_credit'\s+then\s+'admin_adjust'/i);
+  });
+
+  it("예약 작업 검사 함수는 같은 규칙으로 「만료일이 있어야 하는데 빈 행」만 센다 — 지금 정책으로 적립된 행만(정책을 바꿔도 과거 행을 다시 판정하지 않음)", () => {
+    const { body } = latestDefinition("point_ledger_missing_expiry_count");
+    expect(body).toMatch(/expires_at\s+is\s+null/i);
+    expect(body).toMatch(/coalesce\s*\(\s*l\.earned_at\s*,\s*l\.created_at\s*\)\s*>=\s*pol\.updated_at/i);
+    expect(body).toMatch(/point_ledger_policy_expires_at\s*\(\s*l\.entry_type[\s\S]*is\s+not\s+null/i);
   });
 });

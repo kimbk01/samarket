@@ -5,7 +5,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadAdminActionQueueCounts, type AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
+import { loadAdminActionQueueCounts, restrictAdminQueueResultsToScope, type AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
 import { readThroughAdminBellCountCache } from "@/lib/admin/admin-bell-count-cache";
 import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
 import { loadAdminBusinessListOps } from "@/lib/admin-business/load-admin-business-list";
@@ -55,7 +55,15 @@ function rpcCount(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Date()): Promise<DeliveryMetricsSnapshot> {
+/**
+ * @param viewerScope 보는 관리자 범위 — 처리 대기 칸은 공유 캐시(전체 범위)를 이 범위로 걸러 숫자를 만든다
+ *   (종·소리와 같은 판정 · 병합 전 재감사 2026-12-04 결함 4). 생략 = 전체(내부 집계용).
+ */
+export async function loadDeliveryMetrics(
+  sb: SupabaseClient,
+  now: Date = new Date(),
+  viewerScope: AdminActionQueuePermissionScope = FULL_QUEUE_SCOPE
+): Promise<DeliveryMetricsSnapshot> {
   const sectionErrors: string[] = [];
   const sbAny = sb as any;
   const today = manilaTodayRangeUtc(now);
@@ -152,6 +160,7 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       ),
   ]);
 
+  const queueCategories = queueRes?.categories ? restrictAdminQueueResultsToScope(queueRes.categories, viewerScope) : null;
   const kpi = "ok" in listRes && listRes.ok ? listRes.kpi : null;
   if (!kpi) {
     sectionErrors.push(
@@ -205,7 +214,7 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
     values.set(
       def.id,
       def.source.kind === "queue"
-        ? resolveDeliveryQueueMetric(def, queueRes?.categories ?? null)
+        ? resolveDeliveryQueueMetric(def, queueCategories)
         : resolveDeliveryDirectMetric(
             def,
             directValues[def.id],

@@ -43,6 +43,7 @@ import { ADMIN_CHECKER_BG, AdminImageSlot } from "@/components/admin/media/Admin
 import { OS_LOGO_SLOT } from "@/lib/admin/media/image-slot-spec";
 import type { AppEntryOverviewInstalls } from "@/lib/admin/app-entry/overview-types";
 import { FirstEntrySurfaceCard } from "@/components/admin/settings/StartupConfigAdminPage";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Snapshot = {
   ok: true;
@@ -434,7 +435,7 @@ export function OsLaunchAdminPage() {
                       {snap.pendingChanged ? t("admin_os_launch_status_changed") : t("admin_os_launch_status_same")}
                     </AdminToneBadge>
                   </div>
-                  <div className="overflow-x-auto">
+                  <AdminManagementTableViewport frame="none">
                     <table className="w-full text-[13px]" data-os-launch-compare="1">
                       <thead>
                         <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -471,7 +472,7 @@ export function OsLaunchAdminPage() {
                         </tr>
                       </tbody>
                     </table>
-                  </div>
+                  </AdminManagementTableViewport>
                   {installs && installs.ok ? (
                     <p className="text-[12px] text-sam-muted">
                       {t("admin_app_entry_os_installed_note", { days: installs.windowDays })}

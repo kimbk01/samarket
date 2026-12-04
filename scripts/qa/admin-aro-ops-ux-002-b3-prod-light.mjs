@@ -174,14 +174,8 @@ async function main() {
   checks.deliveryEntry =
     (await page.locator('[data-admin-domain-entry="store_financial_statement"]').count()) > 0;
 
-  const shaProbe = await page.evaluate(async () => {
-    try {
-      const r = await fetch("/api/admin/health", { credentials: "include" });
-      return { status: r.status };
-    } catch (e) {
-      return { error: String(e) };
-    }
-  }).catch(() => null);
+  // /api/admin/health 는 저장소에 route 가 없다(항상 404) — 확인 단계 삭제 (2026-12-04 재감사 v2 정리)
+  const shaProbe = null;
 
   const ok = Object.values(checks).every(Boolean);
   const report = {

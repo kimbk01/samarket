@@ -19,6 +19,8 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { PlacementPhonePreview } from "@/components/admin/ads-console/placements/PlacementPhonePreview";
 import { IntroPolicyPanel } from "@/components/admin/ads-console/placements/IntroPolicyPanel";
 import {
@@ -648,9 +650,16 @@ function CapacityEditor({
           onChange={(e) => setValue(e.target.value)}
           className="h-8 w-20 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-[13px]"
         />
-        <AdminActionButton variant="secondary" size="sm" disabled={!changed || busy} onClick={() => void save()}>
+        {/* 상한 저장 = feed-ads/lounge-slots PATCH (ads 키) — 화면 버튼 판정(셋 중 하나)보다 좁아 이 버튼만 같은 키로 판정 */}
+        <AdminGuardedButton
+          guardPath={ADMIN_WRITE_GUARD_PATHS.loungeSlotsWrite}
+          variant="secondary"
+          size="sm"
+          disabled={!changed || busy}
+          onClick={() => void save()}
+        >
           {t("ads_v4_c_max_save")}
-        </AdminActionButton>
+        </AdminGuardedButton>
       </div>
       {!valid ? <p className="text-[12px] text-sam-danger">{t("ads_v4_c_max_invalid")}</p> : null}
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />

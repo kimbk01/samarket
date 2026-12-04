@@ -1,0 +1,633 @@
+[
+ {
+  "file": "components/admin/ads-console/products/AdsConsoleProductsView.tsx",
+  "before": "mt-2 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-2"
+  }
+ },
+ {
+  "file": "components/admin/ads-console/sanctions/AdminAdsSanctionsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/ads-console/sanctions/AdminAdsSanctionsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/ads-console/sanctions/AdminAdsSanctionsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/app-entry/AdminAppEntryOverviewPage.tsx",
+  "before": null,
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/app/AdminAppLegalDocumentsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/app/AdminAppLegalDocumentsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border",
+  "after": {
+   "frame": "none",
+   "className": "rounded-ui-rect border border-sam-border"
+  }
+ },
+ {
+  "file": "components/admin/app/AdminAppReleasesStatus.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/apple-iap/AppleIapSandboxAccountsPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/business/AdminBusinessCcPanels.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/business/AdminBusinessTable.tsx",
+  "before": "w-full min-w-0 max-w-full overflow-x-auto overflow-y-visible overscroll-x-contain rounded-ui-rect border border-sam-border bg-white shadow-sm [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] touch-pan-x",
+  "after": {
+   "frame": "none",
+   "className": "min-w-0 overscroll-x-contain rounded-ui-rect border border-sam-border bg-white shadow-sm [scrollbar-width:thin] touch-pan-x"
+  }
+ },
+ {
+  "file": "components/admin/community-messenger/AdminCommunityMessengerDetailPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community-messenger/AdminMessengerMonitoringPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community-messenger/AdminMessengerMonitoringPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community-messenger/AdminMessengerMonitoringPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community-messenger/AdminMessengerMonitoringPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/AdminCommunityPointPoliciesPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/AdminCommunitySectionsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/AdminCommunityTopicsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/audit/AdminCommunityAuditPage.tsx",
+  "before": null,
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/dashboard/CommunityDashboard.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/community/external-import/ImportEditorPanel.tsx",
+  "before": null,
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/external-import/ImportSourcesPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/external-import/ImportSourcesPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/community/kit/CommunityAdminKit.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-alerts/AdminDeliveryAutoActionsPage.tsx",
+  "before": "overflow-x-auto border-t border-sam-border",
+  "after": {
+   "frame": "none",
+   "className": "border-t border-sam-border"
+  }
+ },
+ {
+  "file": "components/admin/delivery-alerts/AdminDeliveryAutoActionsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/delivery-operations/DeliveryOperationsDashboardPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-operations/DeliveryOperationsDashboardPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-operations/DeliveryOperationsDashboardPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/delivery-riders/AdminDeliveryRidersPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/delivery-riders/AdminDeliveryRidersPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/delivery/AdminDeliveryDistanceSettingsPage.tsx",
+  "before": "mt-4 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-4"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftAuditPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftInstancesPanel.tsx",
+  "before": "hidden overflow-x-auto md:block",
+  "after": {
+   "frame": "none",
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftIssuancePanel.tsx",
+  "before": "hidden overflow-x-auto md:block",
+  "after": {
+   "frame": "none",
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftIssuancePanel.tsx",
+  "before": "hidden overflow-x-auto md:block",
+  "after": {
+   "frame": "none",
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftRecoveryPanel.tsx",
+  "before": "hidden overflow-x-auto md:block",
+  "after": {
+   "frame": "none",
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftRedemptionsPanel.tsx",
+  "before": "hidden overflow-x-auto md:block",
+  "after": {
+   "frame": "none",
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftRevenuePanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/gift/panels/AdminGiftRevenuePanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/launch-intro/LaunchIntroListPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/menus/MainBottomNavFabInlineSection.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/notifications/AdminNotificationCampaignDetailPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/notifications/AdminNotificationCampaignDetailPage.tsx",
+  "before": "mt-2 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-2"
+  }
+ },
+ {
+  "file": "components/admin/notifications/AdminNotificationCampaignDetailPage.tsx",
+  "before": "mt-2 max-h-72 overflow-auto",
+  "after": {
+   "frame": "none",
+   "scrollY": true,
+   "className": "mt-2 max-h-72"
+  }
+ },
+ {
+  "file": "components/admin/notifications/AdminNotificationCampaignsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border",
+  "after": {
+   "frame": "none",
+   "className": "rounded-ui-rect border border-sam-border"
+  }
+ },
+ {
+  "file": "components/admin/ops-console/AdminOpsConsolePage.tsx",
+  "before": "mt-4 overflow-auto border border-sam-border rounded-ui-rect",
+  "after": {
+   "frame": "none",
+   "scrollY": true,
+   "className": "mt-4 border border-sam-border rounded-ui-rect"
+  }
+ },
+ {
+  "file": "components/admin/push/AdminPushDevicesPage.tsx",
+  "before": "mt-2 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-2"
+  }
+ },
+ {
+  "file": "components/admin/push/AdminPushDevicesPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/settings/OsLaunchAdminPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderAuditTable.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderBuyersScreen.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderDetailView.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderOpsScreen.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${busy ? \"opacity-70\" : \"\"}",
+  "after": {
+   "className": "${busy ? \"opacity-70\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderOpsScreen.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${busy ? \"opacity-70\" : \"\"}",
+  "after": {
+   "className": "${busy ? \"opacity-70\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/store-orders/AdminOrderOpsScreen.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${busy ? \"opacity-70\" : \"\"}",
+  "after": {
+   "className": "${busy ? \"opacity-70\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreCommissionLedgerPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-signature",
+  "after": {
+   "frame": "none",
+   "className": "rounded-ui-rect border border-sam-border-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-signature"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreCouponControlList.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreDiscoveryControlPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreFeePoliciesPage.tsx",
+  "before": "mt-3 overflow-x-auto ${filteredStores.length === 0 ? \"hidden\" : \"\"}",
+  "after": {
+   "frame": "none",
+   "className": "mt-3 ${filteredStores.length === 0 ? \"hidden\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreFeePoliciesPage.tsx",
+  "before": "mt-3 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-3"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreInquiriesPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3",
+  "after": {
+   "className": "px-3"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreProductsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${loading ? \"opacity-70\" : \"\"}",
+  "after": {
+   "className": "${loading ? \"opacity-70\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreReportsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3",
+  "after": {
+   "className": "px-3"
+  }
+ },
+ {
+  "file": "components/admin/stores/AdminStoreReviewsPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3",
+  "after": {
+   "className": "px-3"
+  }
+ },
+ {
+  "file": "components/admin/stores/fee-relief/AdminFeeReliefCreateSheet.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/stores/fee-relief/AdminFeeReliefDetail.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/stores/fee-relief/AdminFeeReliefTab.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/system/AdminDataResetPage.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface",
+  "after": {}
+ },
+ {
+  "file": "components/admin/system/AdminDeliveryReleaseGatePage.tsx",
+  "before": "mt-3 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-3"
+  }
+ },
+ {
+  "file": "components/admin/system/AdminDeliveryReleaseGatePage.tsx",
+  "before": "mt-3 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-3"
+  }
+ },
+ {
+  "file": "components/admin/system/AdminRuntimeHealthPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/system/AdminRuntimeHealthPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/trade/posts/TradePostDetailPage.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminDeletionRequestsQueue.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminMemberAuthPanel.tsx",
+  "before": "overflow-x-auto",
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminMemberCommunityPanel.tsx",
+  "before": "${ADMIN_USERS_LITE_CARD} overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "${ADMIN_USERS_LITE_CARD}"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminMemberDeliveryPanel.tsx",
+  "before": "${ADMIN_USERS_LITE_CARD} overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "${ADMIN_USERS_LITE_CARD}"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminMemberNeighborFollowSection.tsx",
+  "before": null,
+  "after": {
+   "frame": "none"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminMemberTradePanel.tsx",
+  "before": "${ADMIN_USERS_LITE_CARD} overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "${ADMIN_USERS_LITE_CARD}"
+  }
+ },
+ {
+  "file": "components/admin/users/AdminUserPointsSection.tsx",
+  "before": "overflow-x-auto rounded-ui-rect border border-sam-border ${loading || historyPaging ? \"opacity-50\" : \"\"}",
+  "after": {
+   "frame": "none",
+   "className": "rounded-ui-rect border border-sam-border ${loading || historyPaging ? \"opacity-50\" : \"\"}"
+  }
+ },
+ {
+  "file": "components/admin/users/CrewRepPolicyPanel.tsx",
+  "before": "mt-2 overflow-x-auto",
+  "after": {
+   "frame": "none",
+   "className": "mt-2"
+  }
+ },
+ {
+  "file": "components/finance/FinanceTransactionList.tsx",
+  "before": "hidden overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface md:block",
+  "after": {
+   "className": "hidden md:block"
+  }
+ },
+ {
+  "file": "components/finance/OrderMoneyChainView.tsx",
+  "before": null,
+  "after": {
+   "frame": "none"
+  }
+ }
+]

@@ -8,6 +8,7 @@ import { MemberAdminDialog } from "@/components/admin/users/MemberAdminDialog";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot";
 import { memberDetailContactEmail } from "@/lib/admin-users/member-detail-control-center-ia";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 interface EditMemberFormProps {
   user: AdminUser;
@@ -21,13 +22,13 @@ interface EditMemberFormProps {
  */
 export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps) {
   const { t } = useI18n();
+  const toast = useAdminToast();
   const { showMemberUuid, setShowMemberUuid } = useAdminMemberUuidVisibility();
   const contactEmailInitial = memberDetailContactEmail(user.email) ?? "";
   const [nickname, setNickname] = useState(user.nickname);
   const [email, setEmail] = useState(contactEmailInitial);
   const [phone, setPhone] = useState(user.phone ?? "");
   const [pending, setPending] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     setNickname(user.nickname);
@@ -45,14 +46,13 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
   }, [nickname, email, phone, user]);
 
   const handleSave = async () => {
-    setErrorText(null);
     const nextNickname = nickname.trim();
     if (!nextNickname) {
-      setErrorText(t("admin_users_err_nickname_required"));
+      toast.error(t("admin_users_err_nickname_required"));
       return;
     }
     if (nextNickname.length > 20) {
-      setErrorText(t("admin_users_err_nickname_max"));
+      toast.error(t("admin_users_err_nickname_max"));
       return;
     }
     const body: { nickname?: string; email?: string; phone?: string } = {};
@@ -77,7 +77,7 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        setErrorText(
+        toast.error(
           data.error === "nickname_taken"
             ? t("admin_users_err_nickname_taken")
             : data.error === "phone_taken"
@@ -98,7 +98,7 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
       }
       onSuccess();
     } catch {
-      setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+      toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
     } finally {
       setPending(false);
     }
@@ -111,7 +111,6 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
       size="standard"
       dirty={dirty}
       pending={pending}
-      errorText={errorText}
       primaryLabel={t(MEMBER_ADMIN_COPY_KEY.save_changes)}
       primaryDisabled={!dirty}
       onCancel={onClose}

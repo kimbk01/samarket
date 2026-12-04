@@ -3,7 +3,7 @@
  * Product / ads / financial schema: DO NOT MODIFY.
  *
  * Point credit authority = Admin member adjust:
- *   PATCH /api/admin/users/[id]/points → adjustUserPoints (ledger SSOT + audit)
+ *   PATCH /api/admin/users/[id]/points → adjustAdminUserPoints (DB admin_adjust_user_points + audit)
  *
  *   PLAYWRIGHT_BASE_URL=http://127.0.0.1:3011 \
  *   node --env-file=.env.local scripts/qa/feed-banner-r6-fixture-20260810.mjs
@@ -33,7 +33,7 @@ const report = {
   base: BASE,
   pointCreditAuthority: {
     route: "PATCH /api/admin/users/[id]/points",
-    writer: "adjustUserPoints → creditUserPoints (entry_type=admin_credit, related_type=admin_manual)",
+    writer: "adjustAdminUserPoints → DB admin_adjust_user_points",
     audit: "appendAuditLog action=admin_point_adjust",
     bypass: "NO",
   },
@@ -150,13 +150,11 @@ async function main() {
     if (r.status === 200 && json?.ok) {
       return { status: r.status, json, path: "http_admin_users_points" };
     }
-    // Same writer as the route (adjustUserPoints + audit). Used only when QA admin
+    // Same DB function as the route (admin_adjust_user_points + audit). Used only when QA admin
     // lacks `point` permission — does NOT invent a new credit path / raw balance patch.
-    const { adjustUserPoints } = await import("@/lib/points/user-point-ledger");
+    const { qaAdminAdjustUserPoints: adjustUserPoints } = await import("../lib/qa-admin-adjust-points.mjs");
     const { appendAuditLog } = await import("@/lib/audit/append-audit-log");
-    const current = await (
-      await import("@/lib/points/user-point-ledger")
-    ).readUserPointBalance(sb, userId);
+    const current = await (await import("@/lib/points/user-point-ledger")).readUserPointBalance(sb, userId);
     const adjusted = await adjustUserPoints(sb, {
       userId,
       delta,

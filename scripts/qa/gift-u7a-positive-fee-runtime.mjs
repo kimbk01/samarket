@@ -210,7 +210,7 @@ const report = {
 };
 
 async function creditBuyerPointsLedger(userId, delta, actorUserId) {
-  const { adjustUserPoints } = await import("../../lib/points/user-point-ledger.ts");
+  const { qaAdminAdjustUserPoints: adjustUserPoints } = await import("../lib/qa-admin-adjust-points.mjs");
   return adjustUserPoints(sbService(), {
     userId,
     delta,

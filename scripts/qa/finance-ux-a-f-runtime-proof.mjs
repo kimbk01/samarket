@@ -143,7 +143,6 @@ const report = {
   UX_E: { RESULT: "NOT_RUN" },
   UX_F: { RESULT: "NOT_RUN" },
   POINT: {},
-  TODAY: {},
   CODE_CHANGE: "NONE",
   FILES_CHANGED: [],
   TYPECHECK: "PRIOR_PASS_NOT_RE_RUN",
@@ -873,51 +872,7 @@ async function runPoint(page) {
   write();
 }
 
-async function runToday(page) {
-  const out = {};
-  const planePromise = page.waitForResponse(
-    (r) => r.url().includes("/api/admin/finance-control-plane") && r.status() === 200,
-    { timeout: 120000 }
-  );
-  await goto(page, "/admin/finance", "[data-admin-finance-hub='1']");
-  await planePromise.catch(() => null);
-  await page.waitForTimeout(800);
-  await page.locator("[data-finance-summary-strip='1']").waitFor({ timeout: 60000 });
-  await page.waitForFunction(() => {
-    const el = document.querySelector('[data-finance-summary="cash_in"]');
-    const v = (el?.textContent || "").split("\n").pop()?.trim() || "";
-    return v && v !== "…" && v.length > 0;
-  }, { timeout: 120000 });
-  const cashIn = await page.locator('[data-finance-summary="cash_in"]').innerText();
-  const cashOut = await page.locator('[data-finance-summary="cash_out"]').innerText();
-  const coin = await page.locator('[data-finance-summary="coin"]').innerText();
-  out.TODAY_CASH_IN = cashIn;
-  out.TODAY_CASH_OUT = cashOut;
-  out.TODAY_COIN_EARN = coin;
-  const plane = await apiJson(page, "/api/admin/finance-control-plane");
-  const today = plane.json?.plane?.todaySummary;
-  out.loader = today;
-  const valueOf = (text) => (text.split("\n").pop() || "").trim();
-  const uiDashIn = /—|–/.test(valueOf(cashIn));
-  if (today?.unavailable) {
-    out.dash_contract = uiDashIn ? "PASS_UNAVAILABLE_DASH" : "FAIL_SHOULD_DASH";
-  } else if (today && today.cashInMinor === 0) {
-    out.dash_contract = uiDashIn ? "FAIL_ZERO_AS_DASH" : "PASS_ZERO_SHOWN";
-  } else {
-    out.dash_contract = uiDashIn ? "FAIL_VALUE_AS_DASH" : "PASS_VALUE_SHOWN";
-  }
-  if (String(out.dash_contract).startsWith("FAIL")) fail("TODAY", out);
-  out.LEDGER_MATCH = today
-    ? {
-        cashInMinor: today.cashInMinor,
-        cashOutMinor: today.cashOutMinor,
-        coinEarned: today.coinEarned,
-      }
-    : "NO_TODAY_IN_PLANE";
-  out.RESULT = "PASS";
-  report.TODAY = out;
-  write();
-}
+// TODAY 단계 삭제 (2026-12-04 재감사 v2 정리): /api/admin/finance-control-plane 이 지워져 대체 API 가 없다.
 
 async function main() {
   // Health
@@ -933,13 +888,12 @@ async function main() {
   try {
     await withContext(browser, ADMIN_EMAIL, DESKTOP, async (page) => {
       const from = String(process.env.FINANCE_UX_FROM || "A").toUpperCase();
-      const order = ["A", "B", "D", "TODAY", "POINT"];
+      const order = ["A", "B", "D", "POINT"];
       const start = Math.max(0, order.indexOf(from === "C" ? "D" : from));
       const run = order.slice(start);
       if (run.includes("A")) await runUxA(page);
       if (run.includes("B")) await runUxB(page);
       if (run.includes("D")) await runUxD(page);
-      if (run.includes("TODAY")) await runToday(page);
       if (run.includes("POINT")) {
         try {
           await runPoint(page);

@@ -7,6 +7,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Item = {
   id: string;
@@ -109,7 +110,8 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
         {part.items.length === 0 ? (
           <p className="px-3 pb-3 text-[13px] text-sam-muted">{t("admin_users_cc_neighbors_empty")}</p>
         ) : (
-          <table className="min-w-full border-collapse text-[13px]">
+          <AdminManagementTableViewport frame="none">
+            <table className="min-w-full border-collapse text-[13px]">
             <tbody>
               {part.items.map((item) => (
                 <tr key={item.id} className="border-t border-sam-border">
@@ -135,6 +137,7 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
               ))}
             </tbody>
           </table>
+          </AdminManagementTableViewport>
         )}
       </section>
     );

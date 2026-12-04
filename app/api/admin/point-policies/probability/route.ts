@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import {
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         actionType: "update",
         adminId: gate.actor.userId,
         adminNickname: gate.actor.profile.nickname ?? "",
-        note: pointPolicyLogNote("확률 규칙 삭제", reason),
+        note: pointPolicyLogNote(await adminAuditNote("admin_audit_note_probability_rule_deleted"), reason),
       });
       return NextResponse.json({ ok: true, ...auditFlag });
     }
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       actionType: body.id ? "update" : "create",
       adminId: gate.actor.userId,
       adminNickname: gate.actor.profile.nickname ?? "",
-      note: pointPolicyLogNote("확률 규칙 저장", reason),
+      note: pointPolicyLogNote(await adminAuditNote("admin_audit_note_probability_rule_saved"), reason),
     });
     return NextResponse.json({ ok: true, rule: saved, ...auditFlag });
   } catch (e) {

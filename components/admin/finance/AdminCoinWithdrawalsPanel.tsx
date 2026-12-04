@@ -27,6 +27,7 @@ import type { AdminRequestPeriodSummary } from "@/lib/admin/finance/admin-reques
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type WithdrawalRow = {
   id: string;
@@ -74,12 +75,12 @@ export function AdminCoinWithdrawalsPanel() {
   /** 재감사 v2 §4-1·1-4: 지급·반려 = 돈 처리 → 재무 키 (서버 `requireAdminMoneyAction` 과 같은 판정) — 없으면 버튼을 끄고 이유를 보인다 */
   const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
   const { t, safeT, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const searchParams = useSearchParams();
   const focusRequestId = (searchParams.get("coinWithdrawalRequestId") ?? "").trim();
   const lq = useAdminListQuery({ statuses: WITHDRAWAL_STATUSES });
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState("");
   const [pending, setPending] = useState<PendingAct | null>(null);
   const apiQs = useMemo(() => {
     const qs = new URLSearchParams(lq.apiQueryString);
@@ -123,13 +124,12 @@ export function AdminCoinWithdrawalsPanel() {
     payout?: { method: string; reference: string }
   ) => {
     if (action === "mark_paid" && (!payout?.reference.trim() || !payout?.method.trim())) {
-      setError(
+      toast.error(
         safeT("admin_api_err_payout_reference_required")
       );
       return;
     }
     setBusyId(requestId);
-    setError("");
     try {
       const res = await fetch("/api/admin/coin-withdrawals", {
         method: "POST",
@@ -149,12 +149,12 @@ export function AdminCoinWithdrawalsPanel() {
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (json.error === "payout_reference_required") {
-          setError(
+          toast.error(
             safeT("admin_api_err_payout_reference_required")
           );
           return;
         }
-        setError(
+        toast.error(
           safeT("admin_store_finance_withdrawals_action_failed")
         );
         return;
@@ -163,7 +163,7 @@ export function AdminCoinWithdrawalsPanel() {
       emitAdminQueueChanged("coin_withdrawals");
       load();
     } catch {
-      setError(
+      toast.error(
         safeT("common_network_error")
       );
     } finally {
@@ -246,14 +246,6 @@ export function AdminCoinWithdrawalsPanel() {
       <p className="sam-text-helper text-sam-muted">
         {t("admin_finance_send_the_payout_first_then_mark")}
       </p>
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[14px] text-sam-fg"
-        >
-          {error}
-        </p>
-      ) : null}
       <MemberOpsListBody
         ko={ko}
         loading={loading}

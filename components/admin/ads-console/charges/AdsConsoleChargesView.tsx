@@ -17,6 +17,8 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminTabs, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -138,7 +140,13 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   // 권한은 옛 화면과 같은 판정 (포인트 = point · Cash = business) — 서버 가드는 각 API 그대로
   const pointAction = useAdminRouteAction("/admin/point-charges");
   const cashAction = useAdminRouteAction("/admin/delivery-ads/cash-charges");
-  const actionOf = (r: ChargeRow) => (r.tab === "cash" ? cashAction : pointAction);
+  /**
+   * 줄마다 쓰기 판정 — 권한이 없으면 버튼을 끄고 이유를 보인다 (재감사 v2 §4-5). 서버 가드와 같은 키:
+   * - 승인·반려: Cash = 돈 처리 가드 하나(business-cash-charges POST), 포인트 = point 범위 가드 + 돈 처리(`requireAlso`) (병합 전 재감사 결함 1)
+   * - 보류(포인트만): point 범위 가드
+   */
+  const chargeDecideGuardPath = (r: ChargeRow) =>
+    r.tab === "cash" ? ADMIN_WRITE_GUARD_PATHS.moneyAction : ADMIN_WRITE_GUARD_PATHS.pointChargeDecide;
   /** 화면 안내용 — 「전체」 탭은 두 권한이 모두 없을 때만 안내 */
   const viewAction = allView
     ? pointAction.allowed || cashAction.allowed
@@ -288,7 +296,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   };
 
   const act = async (r: ChargeRow, op: "approve" | "reject" | "hold") => {
-    if (busyId || !actionOf(r).allowed) return;
+    if (busyId || !(r.tab === "cash" ? cashAction : pointAction).allowed) return;
     if (r.tab === "point") {
       setBusyId(r.id);
       try {
@@ -419,7 +427,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
             <tbody>
               {data.rows.map((r) => {
                 const method = methodLabel(r);
-                const disabled = busyId != null || !actionOf(r).allowed;
+                const disabled = busyId != null;
                 return (
                   <tr
                     key={r.id}
@@ -490,7 +498,8 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                       {r.canAct && pointScope ? (
                         <div className="flex flex-wrap justify-end gap-2" data-ads-console-charge-scope-actions={r.id}>
                           {!r.onHold ? (
-                            <AdminActionButton
+                            <AdminGuardedButton
+                              guardPath={ADMIN_WRITE_GUARD_PATHS.pointChargeDecide}
                               size="sm"
                               variant="secondary"
                               disabled={disabled}
@@ -498,9 +507,11 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                               data-ads-console-charge-hold={r.id}
                             >
                               {t("admin_points_action_hold")}
-                            </AdminActionButton>
+                            </AdminGuardedButton>
                           ) : null}
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath={chargeDecideGuardPath(r)}
+                            requireAlso={ADMIN_WRITE_GUARD_PATHS.moneyAction}
                             size="sm"
                             variant="danger"
                             disabled={disabled}
@@ -508,8 +519,10 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                             data-ads-console-charge-reject={r.id}
                           >
                             {t("ads_v4_f_charge_reject")}
-                          </AdminActionButton>
-                          <AdminActionButton
+                          </AdminGuardedButton>
+                          <AdminGuardedButton
+                            guardPath={chargeDecideGuardPath(r)}
+                            requireAlso={ADMIN_WRITE_GUARD_PATHS.moneyAction}
                             size="sm"
                             variant="primary"
                             disabled={disabled}
@@ -517,11 +530,13 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                             data-ads-console-charge-approve={r.id}
                           >
                             {t("admin_points_approve_after_verifying_payment")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         </div>
                       ) : r.canAct ? (
                         <div className="flex justify-end gap-2">
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath={chargeDecideGuardPath(r)}
+                            requireAlso={ADMIN_WRITE_GUARD_PATHS.moneyAction}
                             size="sm"
                             variant="secondary"
                             disabled={disabled}
@@ -529,8 +544,10 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                             data-ads-console-charge-approve={r.id}
                           >
                             {t("ads_v4_f_charge_approve")}
-                          </AdminActionButton>
-                          <AdminActionButton
+                          </AdminGuardedButton>
+                          <AdminGuardedButton
+                            guardPath={chargeDecideGuardPath(r)}
+                            requireAlso={ADMIN_WRITE_GUARD_PATHS.moneyAction}
                             size="sm"
                             variant="secondary"
                             className="text-sam-danger"
@@ -539,7 +556,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
                             data-ads-console-charge-reject={r.id}
                           >
                             {t("ads_v4_f_charge_reject")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         </div>
                       ) : (
                         <p className="text-right text-[12px] text-sam-muted">—</p>

@@ -16,6 +16,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminPermission, type AdminApiActor } from "@/lib/admin/require-admin-permission";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_MONEY_ACTIONS, type AdminMoneyAction } from "@/lib/admin/access/admin-money-action-list";
 import { runWithoutAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
@@ -79,10 +80,8 @@ export async function requireAdminMoneyAction(
   const rawReason = "reason" in opts ? opts.reason : await readReasonFromRequest(req);
   const reason = parseAdminReason(rawReason);
   if (!reason && opts.preview !== true) {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 }),
-    };
+    // 공통 오류 모양 { ok, error, errorKey } (병합 전 재감사 경미)
+    return { ok: false, response: adminErrorResponse(ADMIN_REASON_REQUIRED_CODE, 400) };
   }
   const { actor, sb } = gate;
   return {

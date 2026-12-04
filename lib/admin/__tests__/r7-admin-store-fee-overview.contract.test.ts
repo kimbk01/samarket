@@ -7,12 +7,15 @@ import { makeFakeSupabase } from "@/lib/admin/__tests__/r7-delivery-b-fake-supab
  * R7 수수료 정책 개요 — 매장 수 집계는 DB 요약 함수(전체 매장), 매장 목록은 `?section=stores` 서버 페이지.
  * 매장 2000·정책 500 고정 상한 경로가 없어야 한다. 유효 정책 = SSOT store_commission_resolve_policy (DB 함수 안).
  */
-const isRouteAdmin = vi.fn(async () => true);
 const tryGetSupabaseForStores = vi.fn();
-const requireAdminApiActor = vi.fn(async () => ({ ok: true, actor: { isSuperAdmin: true } }));
-vi.mock("@/lib/auth/is-route-admin", () => ({ isRouteAdmin: () => isRouteAdmin() }));
+const requireAdminApiUser = vi.fn(async () => ({
+  ok: true,
+  userId: "u",
+  profile: { id: "u" },
+  membership: { role: "super_admin", admin_tier: null },
+}));
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => tryGetSupabaseForStores() }));
-vi.mock("@/lib/admin/require-admin-permission", () => ({ requireAdminApiActor: () => requireAdminApiActor() }));
+vi.mock("@/lib/admin/require-admin-api", () => ({ requireAdminApiUser: () => requireAdminApiUser() }));
 
 const CAT = "c0000000-0000-4000-8000-000000000001";
 const TOPIC = "d0000000-0000-4000-8000-000000000001";

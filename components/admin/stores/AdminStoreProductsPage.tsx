@@ -27,6 +27,7 @@ import { confirmAdminAction, type AdminConfirmLevel } from "@/lib/admin/operator
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
 import { ADMIN_STORE_PRODUCTS_REVIEW_PENDING_STATUS } from "@/lib/admin-business/admin-store-moderation-list";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /**
  * 상품 조치 확인 등급(동작 표)·문구 — 차단/숨김(sanction)·검수 승인(approve)·검수 반려(reject) = L2(사유 → reason·memo), 나머지 L1.
@@ -285,7 +286,7 @@ export function AdminStoreProductsPage() {
           <AdminEmptyState ko={ko} message={lq.isFiltered ? undefined : t("admin_stores_products_empty")} onReset={lq.isFiltered ? lq.reset : undefined} />
         )
       ) : (
-        <div className={`overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${loading ? "opacity-70" : ""}`} aria-busy={loading}>
+        <AdminManagementTableViewport className={`${loading ? "opacity-70" : ""}`} aria-busy={loading}>
           <table className="min-w-[900px] w-full border-collapse text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border bg-sam-app sam-text-helper text-sam-muted">
               <tr>
@@ -372,7 +373,7 @@ export function AdminStoreProductsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {rows.length > 0 ? (

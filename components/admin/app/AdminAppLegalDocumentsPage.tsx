@@ -19,6 +19,7 @@ import {
 } from "@/lib/legal/app-legal-documents";
 import { AdminLegalVersionCompare } from "@/components/admin/app/AdminLegalVersionCompare";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** `APP_LEGAL_KIND_LABEL` 과 같은 카탈로그 키 — 화면은 `t(key)` */
 const KIND_LABEL_KEY = {
@@ -176,7 +177,7 @@ export function AdminAppLegalDocumentsPage() {
         <AdminEmptyState ko={ko} message={t("admin_legal_v3_unavailable")} />
       ) : (
         <>
-          <section className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+          <AdminManagementTableViewport>
             <table className="min-w-full text-left text-[13px]" data-admin-legal-grid="1">
               <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                 <tr>
@@ -221,7 +222,7 @@ export function AdminAppLegalDocumentsPage() {
                 ))}
               </tbody>
             </table>
-          </section>
+          </AdminManagementTableViewport>
 
           <section className="space-y-2">
             <h2 className="text-[16px] font-semibold text-sam-fg">{t("admin_legal_v3_history_title")}</h2>
@@ -266,7 +267,7 @@ export function AdminAppLegalDocumentsPage() {
                 }}
               />
             ) : (
-              <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+              <AdminManagementTableViewport frame="none" className="rounded-ui-rect border border-sam-border">
                 <table className="min-w-full text-left text-[13px]">
                   <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                     <tr>
@@ -308,7 +309,7 @@ export function AdminAppLegalDocumentsPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
           </section>
           {items.length > 0 ? <AdminLegalVersionCompare documents={items} /> : null}

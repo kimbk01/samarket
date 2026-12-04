@@ -31,6 +31,7 @@ import {
   type ReliefTopicOption,
 } from "./fee-relief-ui";
 import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const inputCls = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-sm text-sam-fg";
 const labelCls = "mb-1 block sam-text-helper font-semibold text-sam-fg";
@@ -428,7 +429,7 @@ export function AdminFeeReliefCreateSheet({
               <p className="px-3 py-3 sam-text-helper text-sam-danger">{errText(previewError)}</p>
             ) : preview ? (
               <div className={previewLoading ? "opacity-60" : undefined}>
-                <div className="overflow-x-auto">
+                <AdminManagementTableViewport frame="none">
                   <table className="w-full min-w-[520px] text-left sam-text-body-secondary">
                     <thead className="text-sam-muted">
                       <tr>
@@ -455,7 +456,7 @@ export function AdminFeeReliefCreateSheet({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </AdminManagementTableViewport>
                 <p className="border-t border-sam-border-soft px-3 py-2 sam-text-xxs text-sam-muted">
                   {t("admin_fee_relief_preview_total", {
                     n: preview.storeCount,

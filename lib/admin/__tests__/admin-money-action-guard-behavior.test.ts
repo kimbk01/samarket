@@ -79,7 +79,11 @@ describe("requireAdminMoneyAction — 재무 키 하나", () => {
     expect(bad.ok).toBe(false);
     if (!bad.ok) {
       expect(bad.response.status).toBe(400);
-      expect(await bad.response.json()).toEqual({ ok: false, error: "reason_required" });
+      expect(await bad.response.json()).toEqual({
+        ok: false,
+        error: "reason_required",
+        errorKey: "admin_api_err_reason_required",
+      });
     }
     const preview = await requireAdminMoneyAction("deliveryAdEndRefund", req({}), { preview: true });
     expect(preview.ok).toBe(true);

@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { MemberAdminDialog } from "@/components/admin/users/MemberAdminDialog";
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /**
  * 어드민 회원 아이디 (설계안 v3 §3.4 · 시안 J) — 회원 아이디·기본 아이디·상태·본인 변경권·변경 이력·변경권 다시 주기.
@@ -43,13 +44,13 @@ const HISTORY_KEY = {
 
 export function AdminMemberIdPanel({ userId, canEdit }: { userId: string; canEdit: boolean }) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const [data, setData] = useState<MemberIdPayload | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [grantOpen, setGrantOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,18 +76,16 @@ export function AdminMemberIdPanel({ userId, canEdit }: { userId: string; canEdi
 
   const openGrant = () => {
     setReason("");
-    setErrorText(null);
     setGrantOpen(true);
   };
 
   const submitGrant = useCallback(async () => {
     const trimmed = reason.trim();
     if (!trimmed) {
-      setErrorText(t("admin_users_member_dibay_id_reason_required"));
+      toast.error(t("admin_users_member_dibay_id_reason_required"));
       return;
     }
     setPending(true);
-    setErrorText(null);
     try {
       const r = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/member-id`, {
         method: "POST",
@@ -96,23 +95,23 @@ export function AdminMemberIdPanel({ userId, canEdit }: { userId: string; canEdi
       });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!r.ok || j.ok !== true) {
-        if (j.error === "change_right_available") setErrorText(t("admin_member_id_grant_already"));
-        else if (j.error === "change_right_not_used") setErrorText(t("admin_member_id_grant_not_used"));
-        else if (j.error === "reason_required") setErrorText(t("admin_users_member_dibay_id_reason_required"));
+        if (j.error === "change_right_available") toast.error(t("admin_member_id_grant_already"));
+        else if (j.error === "change_right_not_used") toast.error(t("admin_member_id_grant_not_used"));
+        else if (j.error === "reason_required") toast.error(t("admin_users_member_dibay_id_reason_required"));
         else if (j.error === "reason_too_long")
-          setErrorText(t("admin_users_member_dibay_id_reason_too_long", { max: REASON_MAX }));
-        else if (r.status === 401 || r.status === 403) setErrorText(t("admin_users_member_no_permission"));
-        else setErrorText(t("admin_member_id_load_failed"));
+          toast.error(t("admin_users_member_dibay_id_reason_too_long", { max: REASON_MAX }));
+        else if (r.status === 401 || r.status === 403) toast.error(t("admin_users_member_no_permission"));
+        else toast.error(t("admin_member_id_load_failed"));
         return;
       }
       setGrantOpen(false);
       setReloadKey((k) => k + 1);
     } catch {
-      setErrorText(t("admin_member_id_load_failed"));
+      toast.error(t("admin_member_id_load_failed"));
     } finally {
       setPending(false);
     }
-  }, [reason, t, userId]);
+  }, [reason, t, toast, userId]);
 
   const stateKey = data ? (STATE_KEY[data.state as keyof typeof STATE_KEY] ?? STATE_KEY.none) : null;
 
@@ -192,7 +191,6 @@ export function AdminMemberIdPanel({ userId, canEdit }: { userId: string; canEdi
         size="small"
         dirty={reason.trim().length > 0}
         pending={pending}
-        errorText={errorText}
         primaryLabel={t("admin_member_id_grant_primary")}
         primaryDisabled={!reason.trim()}
         onCancel={() => setGrantOpen(false)}

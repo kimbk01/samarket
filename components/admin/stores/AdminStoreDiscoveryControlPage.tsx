@@ -33,6 +33,7 @@ import {
   STORE_DISCOVERY_CAMPAIGN_TYPE_NAMESPACE,
 } from "@/lib/admin/status-labels/r5-delivery-status-labels";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type CampaignRow = AdminDiscoveryCampaignRow;
 
@@ -185,7 +186,7 @@ function AdminStoreDiscoveryControlPageInner() {
         ) : campaigns.length === 0 ? (
           err ? null : <AdminEmptyState ko={ko} message={t("admin_store_discovery_empty_v3")} />
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="min-w-full text-left text-[13px]">
               <thead className="text-sam-muted">
                 <tr>
@@ -226,7 +227,7 @@ function AdminStoreDiscoveryControlPageInner() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
         {campaigns.length > 0 ? (
           <AdminPagination

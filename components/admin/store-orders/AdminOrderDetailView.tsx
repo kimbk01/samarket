@@ -48,6 +48,7 @@ import { formatMoneyPhp } from "@/lib/utils/format";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 /** 최종 감사 T-6: 주문 때 배달 가능 판정 사유 코드 → 운영자 문구 (모르는 코드는 일반 문구). */
 const CHECKOUT_REASON_KEY: Record<string, MessageKey> = {
   policy_off: "admin_dfa_checkout_policy_off",
@@ -140,6 +141,15 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
   const canOpenFinance = useCanOpenAdminRoute("/admin/finance");
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const toast = useAdminToast();
+  /** 새로 읽기 실패 안내용 — 읽기 함수가 화면 상태·언어에 따라 다시 만들어지지 않게 ref 로 읽는다 */
+  const detailRef = useRef<AdminOrderDetail | null>(null);
+  const refreshFailedTextRef = useRef<(code: string) => string>((code) => code);
+  useEffect(() => {
+    detailRef.current = detail;
+    refreshFailedTextRef.current = (code) =>
+      t("admin_store_orders_refresh_failed_detail", { detail: adminOperatorErrorMessage(code, ko) });
+  });
   const [loading, setLoading] = useState(true);
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState<Set<AdminOrderDetailSection>>(() => {
@@ -185,14 +195,20 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
     } catch (e) {
       if (ac.signal.aborted) return;
       const msg = e instanceof Error ? e.message : "network_error";
-      setError(msg === "Failed to fetch" ? "network_error" : msg);
+      const code = msg === "Failed to fetch" ? "network_error" : msg;
+      /** 이미 상세가 보이는 중 새로 읽기 실패 = 공용 토스트, 처음 읽기 실패만 화면 자리 상태(AdminErrorState) */
+      if (detailRef.current) {
+        toast.error(refreshFailedTextRef.current(code));
+        return;
+      }
+      setError(code);
     } finally {
       if (abortRef.current === ac) {
         abortRef.current = null;
         setLoading(false);
       }
     }
-  }, [orderId]);
+  }, [orderId, toast]);
 
   useEffect(() => {
     void load();
@@ -340,11 +356,6 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
               </AdminActionLink>
             ))}
         </div>
-        {error ? (
-          <p role="alert" className="sam-text-xxs text-sam-danger">
-            {t("admin_store_orders_refresh_failed_detail", { detail: adminOperatorErrorMessage(error, ko) })}
-          </p>
-        ) : null}
       </div>
 
       <dl className="sam-text-helper">
@@ -370,7 +381,7 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
               {t("admin_store_orders_no_item_snapshot_recorded_order")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <AdminManagementTableViewport frame="none">
               <table className="w-full min-w-[520px]">
                 <thead className="text-sam-muted">
                   <tr>
@@ -410,7 +421,7 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
                   ))}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           )}
           <div className="mt-2 border-t border-sam-border-soft pt-2">
             {m.itemsTotal != null ? <Row label={t("admin_store_orders_items_total")}>{formatMoneyPhp(m.itemsTotal)}</Row> : null}

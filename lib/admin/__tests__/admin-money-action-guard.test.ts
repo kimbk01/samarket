@@ -27,6 +27,9 @@ const MONEY_WRITER_FUNCTIONS = [
   "runFeedAdAdminAction",
   "updatePointReclaimPolicyDb",
   "adjustAdminUserPoints",
+  // 병합 전 재감사 3: 정보 공유 글 숨김·삭제가 운영 귀책이면 상위노출 환급 (admin_community_post_moderate → admin_promotion_end)
+  "moderateCommunityPostWithPromotions",
+  "callAdminPromotionEnd",
 ] as const;
 
 /** 돈 함수를 정의하는 층(가드는 부르는 쪽 책임) — 정의 파일만. */
@@ -35,6 +38,8 @@ const WRITER_DEFINITION_FILES = new Set([
   "lib/admin/trade-admin/trade-promotion-admin.ts",
   "lib/admin/community-admin/community-promotion-order-action.ts",
   "lib/admin/points/admin-user-points-adjust.ts",
+  "lib/admin/community-admin/community-post-moderate-rpc.ts",
+  "lib/admin/community-admin/community-promotion-admin.ts",
 ]);
 
 /**

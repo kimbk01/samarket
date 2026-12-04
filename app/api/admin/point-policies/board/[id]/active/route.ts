@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { addPointPolicyLogDb, setBoardPointPolicyActiveDb } from "@/lib/points/point-policy-db";
@@ -42,7 +43,10 @@ export async function PATCH(
       actionType: isActive ? "activate" : "deactivate",
       adminId: gate.actor.userId,
       adminNickname: gate.actor.profile.nickname ?? "",
-      note: pointPolicyLogNote(isActive ? "활성화" : "비활성화", reason),
+      note: pointPolicyLogNote(
+        await adminAuditNote(isActive ? "admin_audit_note_activated" : "admin_audit_note_deactivated"),
+        reason
+      ),
     });
     return NextResponse.json({ ok: true, policy, ...auditFlag });
   } catch (e) {

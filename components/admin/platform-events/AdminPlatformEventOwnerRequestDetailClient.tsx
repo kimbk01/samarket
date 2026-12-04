@@ -7,6 +7,7 @@ import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { formatPromotionAdminSchedule } from "@/lib/admin/promotion-operation-status";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
@@ -69,8 +70,9 @@ function previewFromRequest(req: PlatformEventOwnerRequestRow): PlatformEventRow
 export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props) {
   const { safeT, language, t } = useI18n();
   const [request, setRequest] = useState<PlatformEventOwnerRequestRow | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** 처음 불러오기 실패 — 표준 오류 상태 + [새로고침] (조치 오류 `error` 와 분리) */
+  /** 조치 실패 = 공용 토스트 (재감사 v2 §6-12) */
+  const toast = useAdminToast();
+  /** 처음 불러오기 실패 — 표준 오류 상태 + [새로고침] */
   const [loadErr, setLoadErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,6 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
   const reviewAction = useAdminRouteAction("/admin/platform-event-owner-requests");
 
   const load = useCallback(async () => {
-    setError(null);
     setLoadErr(null);
     try {
       const res = await fetch(
@@ -139,7 +140,6 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
       });
       if (!confirmed.ok) return;
       setBusy(true);
-      setError(null);
       setInfo(null);
       try {
         const res = await fetch(
@@ -163,12 +163,12 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
           request?: PlatformEventOwnerRequestRow;
         };
         if (!res.ok || !json.ok) {
-          setError(json.error || "action_failed");
+          toast.error(adminOperatorErrorMessage(json.error || "action_failed", ko));
           return;
         }
         if (json.request) setRequest(json.request);
         if (typeof json.pushDispatchCount === "number" && json.pushDispatchCount !== 0) {
-          setError("push_dispatch_on_approve_forbidden");
+          toast.error(adminOperatorErrorMessage("push_dispatch_on_approve_forbidden", ko));
           return;
         }
         if (json.distributionHandoffPath) {
@@ -177,12 +177,12 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
           );
         }
       } catch {
-        setError("action_failed");
+        toast.error(adminOperatorErrorMessage("action_failed", ko));
       } finally {
         setBusy(false);
       }
     },
-    [requestId, safeT, language, t]
+    [requestId, safeT, language, t, toast]
   );
 
   const ko = language !== "en";
@@ -241,7 +241,6 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
           {t("admin_pv3_owner_req_col_period")}: {formatPromotionAdminSchedule(request.requestedStartsAt, ko ? "ko" : "en")} –{" "}
           {formatPromotionAdminSchedule(request.requestedEndsAt, ko ? "ko" : "en")}
         </p>
-        {error ? <p className="text-sm text-sam-danger">{adminOperatorErrorMessage(error, ko)}</p> : null}
         {info ? <p className="text-sm text-sam-muted">{info}</p> : null}
         <div className="flex flex-wrap items-center gap-1.5 text-sm" data-admin-owner-request-channels="1">
           <span>{safeT("admin_event_owner_requested_channels")}:</span>

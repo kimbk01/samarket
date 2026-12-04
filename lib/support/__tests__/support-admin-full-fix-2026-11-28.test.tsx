@@ -127,6 +127,7 @@ vi.mock("@/lib/community-messenger/realtime/private-broadcast-client", () => ({
 
 import { MESSAGES, translate } from "@/lib/i18n/messages";
 import { AdminSupportPage } from "@/components/admin/support/AdminSupportPage";
+import { AdminToastHost, resetAdminToastsForTest } from "@/components/admin/ui/AdminToastHost";
 import { AdminStorePointPendingProvider } from "@/components/admin/store-points/AdminStorePointPendingProvider";
 import { AdminSupportArchivePage } from "@/components/admin/support/AdminSupportArchivePage";
 import { ADMIN_INBOX_CHANGED_EVENT } from "@/lib/admin/notifications/admin-notification-kinds";
@@ -187,6 +188,7 @@ const onInbox = () => {
 };
 
 beforeEach(() => {
+  act(() => resetAdminToastsForTest());
   // 재감사 v2 §6-2: 상태·중복 거르기는 모듈 단위로 이어진다 — 시험마다 새 탭처럼 비운다
   __resetSharedOpsStatusTrackerForTests();
   meState.fail = false;
@@ -240,14 +242,18 @@ async function mount(withProvider = false) {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
+    // 재감사 v2 §6-11 S5: 저장 실패·안내는 공용 토스트 — 셸처럼 호스트를 함께 그린다
     root!.render(
-      withProvider ? (
-        <AdminStorePointPendingProvider>
+      <>
+        {withProvider ? (
+          <AdminStorePointPendingProvider>
+            <AdminSupportPage />
+          </AdminStorePointPendingProvider>
+        ) : (
           <AdminSupportPage />
-        </AdminStorePointPendingProvider>
-      ) : (
-        <AdminSupportPage />
-      )
+        )}
+        <AdminToastHost />
+      </>
     );
   });
   await flush();

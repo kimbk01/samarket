@@ -29,6 +29,7 @@ import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminA
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type TabId = "global" | "boards";
 
@@ -290,7 +291,7 @@ export function AdminCommunityPointPoliciesPage() {
           {topicsError ? (
             <AdminErrorState ko={ko} code={topicsError.code} httpStatus={topicsError.status} onRetry={refreshAll} />
           ) : null}
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[720px] text-left sam-text-body-secondary">
               <thead>
                 <tr className="border-b border-sam-border text-sam-meta">
@@ -357,7 +358,7 @@ export function AdminCommunityPointPoliciesPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           {selectedTopic ? (
             <TopicOverrideEditor
               slug={selectedTopic}

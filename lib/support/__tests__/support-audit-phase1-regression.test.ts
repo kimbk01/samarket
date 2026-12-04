@@ -1247,7 +1247,8 @@ describe("support inquiry SSOT 2026-11-27 — second reaudit A~J (behaviour)", (
   it("H (구조 확인): the admin console uses the admin error copy, never raw codes or customer copy", () => {
     const page = src("components/admin/support/AdminSupportPage.tsx");
     expect(page).not.toContain("supportErrorLabel(safeT");
-    expect(page).toContain("adminSupportErrorLabel(safeT, error)");
+    // 재감사 v2 §6-11 S5: 저장 실패 안내는 공용 토스트로 — 문구는 여전히 관리자 문구(adminSupportErrorLabel)만
+    expect(page).toMatch(/toast\.error\(adminSupportErrorLabel\(safeT(?:Ref\.current)?, /);
     expect(page).not.toContain("manualListLoadAtRef");
   });
 });

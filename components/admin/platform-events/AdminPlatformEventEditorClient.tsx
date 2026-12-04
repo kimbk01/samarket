@@ -21,6 +21,9 @@ import {
 import { adminConflictReloadedMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { PlatformEventDetailContent } from "@/components/platform-events/PlatformEventDetailContent";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminToast } from "@/components/admin/ui/admin-toast-store";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -222,7 +225,8 @@ export function AdminPlatformEventEditorClient({
     if (!isNew || !domainDefaults.ctaType) return base;
     return { ...base, ctaType: domainDefaults.ctaType, ctaTarget: domainDefaults.ctaTarget ?? "" };
   });
-  const [error, setError] = useState<string | null>(null);
+  /** 저장·업로드·검사 실패 = 공용 토스트 (재감사 v2 §6-12) — 화면 자리 오류는 원본 불러오기 실패(loadErr)만 */
+  const toast = useAdminToast();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
   /** 수정 화면 원본 불러오기 실패 — 표준 오류 상태 + [새로고침] (저장 오류 `error` 와 분리) */
@@ -341,11 +345,10 @@ export function AdminPlatformEventEditorClient({
   const busy = saving || mediaBusy;
   /** G-18: 이벤트 저장·게시·중지·보관 = ads 키 (접근표 action — API 403 과 같은 판정) */
   const adminAction = useAdminRouteAction("/admin/platform-events");
-  const actionBlocked = busy || !adminAction.allowed;
 
   const validateBeforeSave = useCallback((): boolean => {
     if (!draft.title.trim()) {
-      setError(
+      toast.error(
         safeT("admin_platform_events_error_title_required")
       );
       return false;
@@ -370,7 +373,7 @@ export function AdminPlatformEventEditorClient({
           internal_path_required: "admin_please_set_an_in_app_page",
         };
         const mappedKey = msgByError[cta.error];
-        setError(mappedKey ? safeT(mappedKey) : safeT("admin_platform_events_error_destination"));
+        toast.error(mappedKey ? safeT(mappedKey) : safeT("admin_platform_events_error_destination"));
         return false;
       }
       // Scope B destination contract — what is saved is exactly what openDestination opens.
@@ -380,18 +383,18 @@ export function AdminPlatformEventEditorClient({
         externalUrl: draft.ctaExternalUrl,
       });
       if (!dest.ok) {
-        setError(platformEventAdminErrorMessage(dest.error, t));
+        toast.error(platformEventAdminErrorMessage(dest.error, t));
         return false;
       }
     }
     const sectionCheck = validatePlatformEventSectionCtas(sections);
     if (!sectionCheck.ok) {
-      setError(platformEventAdminErrorMessage(sectionCheck.error, t));
+      toast.error(platformEventAdminErrorMessage(sectionCheck.error, t));
       return false;
     }
     const schedule = validatePlatformEventSchedule(draft.startsAt, draft.endsAt);
     if (!schedule.ok) {
-      setError(platformEventAdminErrorMessage(schedule.error, t));
+      toast.error(platformEventAdminErrorMessage(schedule.error, t));
       return false;
     }
     const board = parsePlatformEventBoardFields({
@@ -401,7 +404,7 @@ export function AdminPlatformEventEditorClient({
       category: draft.category ?? null,
     });
     if (!board.ok) {
-      setError(platformEventAdminErrorMessage(board.error, t));
+      toast.error(platformEventAdminErrorMessage(board.error, t));
       return false;
     }
     return true;
@@ -420,6 +423,7 @@ export function AdminPlatformEventEditorClient({
     safeT,
     t,
     lang,
+    toast,
   ]);
 
   const save = useCallback(
@@ -430,7 +434,6 @@ export function AdminPlatformEventEditorClient({
     async (action?: PlatformEventLifecycleAction, reason?: string | null) => {
       if (!validateBeforeSave()) return;
       setSaving(true);
-      setError(null);
       const sections = buildSections();
       const payload = {
         title: draft.title,
@@ -477,11 +480,11 @@ export function AdminPlatformEventEditorClient({
         if (!isNew && res.status === 409 && isAdminConflictErrorCode(json.error)) {
           // PR2: 다른 관리자가 먼저 저장 — 최신 값을 다시 불러오고 안내 (덮어쓰지 않음)
           setReloadKey((k) => k + 1);
-          setError(adminConflictReloadedMessage(json.error, lang !== "en"));
+          toast.error(adminConflictReloadedMessage(json.error, lang !== "en"));
           return;
         }
         if (!res.ok || !json.ok || !json.event) {
-          setError(
+          toast.error(
             json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
               ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
               : json.error === "scope_distribution_required"
@@ -501,12 +504,12 @@ export function AdminPlatformEventEditorClient({
         setDraft(json.event);
         setSections(json.event.sections);
       } catch {
-        setError(adminErrorMessage({ code: "network_error" }, t));
+        toast.error(adminErrorMessage({ code: "network_error" }, t));
       } finally {
         setSaving(false);
       }
     },
-    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, defaultDomain, safeT, t]
+    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, defaultDomain, safeT, t, toast]
   );
 
   /**
@@ -555,7 +558,6 @@ export function AdminPlatformEventEditorClient({
     });
     if (!confirmed.ok) return;
     setSaving(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/platform-events/${encodeURIComponent(eventId)}`, {
         method: "DELETE",
@@ -565,7 +567,7 @@ export function AdminPlatformEventEditorClient({
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        setError(
+        toast.error(
           json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
             ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
             : json.error === "event_delete_draft_only"
@@ -580,11 +582,11 @@ export function AdminPlatformEventEditorClient({
       }
       router.replace("/admin/platform-events");
     } catch {
-      setError(adminOperatorErrorMessage("delete_failed", ko));
+      toast.error(adminOperatorErrorMessage("delete_failed", ko));
     } finally {
       setSaving(false);
     }
-  }, [eventId, isNew, lang, safeT, draft.title, router, lockedDomain]);
+  }, [eventId, isNew, lang, safeT, draft.title, router, lockedDomain, toast]);
 
   const onHeroUpload = useCallback(
     async (file: File | null) => {
@@ -592,12 +594,11 @@ export function AdminPlatformEventEditorClient({
       const previousUrl = draft.heroImageUrl;
       const previousPath = draft.heroImagePath;
       setMediaBusy(true);
-      setError(null);
       try {
         const out = await uploadEventImage("hero", file, lockedDomain);
         if ("error" in out) {
           setDraft((d) => ({ ...d, heroImageUrl: previousUrl, heroImagePath: previousPath }));
-          setError(uploadErrorText(out));
+          toast.error(uploadErrorText(out));
           return;
         }
         setDraft((d) => ({
@@ -610,7 +611,7 @@ export function AdminPlatformEventEditorClient({
         if (heroFileRef.current) heroFileRef.current.value = "";
       }
     },
-    [draft.heroImageUrl, draft.heroImagePath, lockedDomain, uploadErrorText]
+    [draft.heroImageUrl, draft.heroImagePath, lockedDomain, uploadErrorText, toast]
   );
 
   const onSectionUpload = useCallback(
@@ -618,11 +619,10 @@ export function AdminPlatformEventEditorClient({
       const index = sectionUploadIndexRef.current;
       if (!file || index == null) return;
       setMediaBusy(true);
-      setError(null);
       try {
         const out = await uploadEventImage("section", file, lockedDomain);
         if ("error" in out) {
-          setError(uploadErrorText(out));
+          toast.error(uploadErrorText(out));
           return;
         }
         updateSection(index, { imageUrl: out.url });
@@ -632,17 +632,16 @@ export function AdminPlatformEventEditorClient({
         if (sectionFileRef.current) sectionFileRef.current.value = "";
       }
     },
-    [updateSection, lockedDomain, uploadErrorText]
+    [updateSection, lockedDomain, uploadErrorText, toast]
   );
 
   const onThumbnailUpload = useCallback(async (file: File | null) => {
     if (!file) return;
     setMediaBusy(true);
-    setError(null);
     try {
       const out = await uploadEventImage("section", file, lockedDomain);
       if ("error" in out) {
-        setError(uploadErrorText(out));
+        toast.error(uploadErrorText(out));
         return;
       }
       setDraft((d) => ({ ...d, thumbnailUrl: out.url }));
@@ -650,7 +649,7 @@ export function AdminPlatformEventEditorClient({
       setMediaBusy(false);
       if (thumbnailFileRef.current) thumbnailFileRef.current.value = "";
     }
-  }, [lockedDomain, uploadErrorText]);
+  }, [lockedDomain, uploadErrorText, toast]);
 
   if (scopeBlocked) {
     return (
@@ -709,44 +708,48 @@ export function AdminPlatformEventEditorClient({
           {adminAction.reason}
         </span>
       ) : null}
-      <AdminActionButton variant="primary" disabled={actionBlocked} title={adminAction.reason ?? undefined} onClick={() => void save()}>
+      <AdminGuardedButton guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite} variant="primary" disabled={busy} onClick={() => void save()}>
         {saving
           ? safeT("admin_platform_events_saving")
           : promotionAdminActionLabel("SAVE", lang)}
-      </AdminActionButton>
-      <AdminActionButton
+      </AdminGuardedButton>
+      <AdminGuardedButton
+        guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
         variant="primary"
-        disabled={actionBlocked}
+        disabled={busy}
         onClick={() => void requestLifecycle("publish")}
         data-admin-event-action="publish"
       >
         {promotionAdminActionLabel("PUBLISH", lang)}
-      </AdminActionButton>
-      <AdminActionButton
+      </AdminGuardedButton>
+      <AdminGuardedButton
+        guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
         variant="danger"
-        disabled={actionBlocked || isNew}
+        disabled={busy || isNew}
         onClick={() => void requestLifecycle("unpublish")}
         data-admin-event-action="unpublish"
       >
         {promotionAdminActionLabel("PAUSE_STOP", lang)}
-      </AdminActionButton>
-      <AdminActionButton
+      </AdminGuardedButton>
+      <AdminGuardedButton
+        guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
         variant="quiet"
-        disabled={actionBlocked || isNew || Boolean(draft.archivedAt)}
+        disabled={busy || isNew || Boolean(draft.archivedAt)}
         onClick={() => void requestLifecycle("archive")}
         data-admin-event-action="archive"
       >
         {safeT("admin_event_editor_btn_archive")}
-      </AdminActionButton>
+      </AdminGuardedButton>
       {canDeleteDraft ? (
-        <AdminActionButton
+        <AdminGuardedButton
+          guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
           variant="danger"
-          disabled={actionBlocked}
+          disabled={busy}
           onClick={() => void requestDelete()}
           data-admin-event-action="delete"
         >
           {adminCta("delete", lang !== "en")}
-        </AdminActionButton>
+        </AdminGuardedButton>
       ) : null}
     </>
   );
@@ -767,7 +770,6 @@ export function AdminPlatformEventEditorClient({
       </div>
       {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
 
-      {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
 
       {showOwnerHandoff ? (
         <div
@@ -851,13 +853,14 @@ export function AdminPlatformEventEditorClient({
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <AdminActionButton
+                <AdminGuardedButton
+                  guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
                   variant="secondary"
                   disabled={busy}
                   onClick={() => heroFileRef.current?.click()}
                 >
                   {safeT("admin_platform_events_hero_replace")}
-                </AdminActionButton>
+                </AdminGuardedButton>
                 <AdminActionButton
                   variant="quiet"
                   disabled={busy}
@@ -1026,7 +1029,8 @@ export function AdminPlatformEventEditorClient({
                       onChange={(e) => updateSection(index, { imageUrl: e.target.value.trim() })}
                     />
                     <div className="flex flex-wrap items-center gap-2">
-                      <AdminActionButton
+                      <AdminGuardedButton
+                        guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
                         variant="secondary"
                         disabled={busy}
                         onClick={() => {
@@ -1035,7 +1039,7 @@ export function AdminPlatformEventEditorClient({
                         }}
                       >
                         {safeT("admin_platform_events_field_section_image")}
-                      </AdminActionButton>
+                      </AdminGuardedButton>
                       <input
                         className={`${fieldClass} mt-0 flex-1`}
                         placeholder={safeT("admin_event_editor_section_alt_ph")}

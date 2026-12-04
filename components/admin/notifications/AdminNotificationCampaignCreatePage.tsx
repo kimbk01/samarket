@@ -37,6 +37,9 @@ import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -238,7 +241,6 @@ export function AdminNotificationCampaignCreatePage({
   /** 「새 글 쓰기」 — 고객센터 글을 먼저 만들고 그 글로 보낸다 */
   const [newPostOpen, setNewPostOpen] = useState(false);
   const [newPostBusy, setNewPostBusy] = useState(false);
-  const [newPostError, setNewPostError] = useState<string | null>(null);
   /** 「새 글 쓰기」로 숨김 상태로 만든 글 id — 보낼 때 게시, 보내기 실패 시 다시 숨김 (감사 A-3). */
   const [hiddenNewPostId, setHiddenNewPostId] = useState<string | null>(null);
   /** 이번 보내기에서 알림은 만들어졌는데 발송 요청만 실패했는지 (dispatch 안에서 바로 읽기 위해 ref) */
@@ -278,7 +280,7 @@ export function AdminNotificationCampaignCreatePage({
   const [pickerLoading, setPickerLoading] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [info, setInfo] = useState<string | null>(null);
   /** 생성은 됐지만 발송 요청이 실패한 캠페인 — 중복 생성을 막고 상세로 안내한다. */
   const [createdUnsentId, setCreatedUnsentId] = useState<string | null>(null);
@@ -639,7 +641,7 @@ export function AdminNotificationCampaignCreatePage({
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !j.ok) {
-      setErr(errorFrom(j));
+      toast.error(errorFrom(j));
       return false;
     }
     return true;
@@ -660,7 +662,7 @@ export function AdminNotificationCampaignCreatePage({
     });
     const sj = (await sr.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!sr.ok || !sj?.ok) {
-      setErr(errorFrom(sj));
+      toast.error(errorFrom(sj));
       return false;
     }
     return true;
@@ -690,7 +692,7 @@ export function AdminNotificationCampaignCreatePage({
     // 지금 고른 글이 「새 글 쓰기」로 숨겨 둔 그 글일 때만 게시한다 (재감사: 다른 글로 바꾼 뒤 보내면 상관없는 숨김 글이 공개되던 것)
     if (hiddenNewPostId && destination === "post" && post?.id === hiddenNewPostId) {
       if (!(await setHiddenPostActive(true))) {
-        setErr(tx("admin_notif_s1_publish_failed"));
+        toast.error(tx("admin_notif_s1_publish_failed"));
         return;
       }
       const ok = await dispatchInner(reason);
@@ -704,7 +706,7 @@ export function AdminNotificationCampaignCreatePage({
         } else {
           // 다시 숨기기도 실패 — 글이 공개로 남았음을 알린다(조용히 넘기지 않음).
           setPost((p) => (p ? { ...p, is_active: true } : p));
-          setErr(tx("admin_notif_s1_rehide_failed"));
+          toast.error(tx("admin_notif_s1_rehide_failed"));
         }
       } else {
         setHiddenNewPostId(null);
@@ -730,7 +732,7 @@ export function AdminNotificationCampaignCreatePage({
           });
           const aj = (await ar.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (!ar.ok || !aj?.ok) {
-            setErr(errorFrom(aj));
+            toast.error(errorFrom(aj));
             return false;
           }
         }
@@ -747,7 +749,7 @@ export function AdminNotificationCampaignCreatePage({
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; occurrence_id?: string | null; error?: string };
     if (!res.ok || !j.ok || !j.id) {
-      setErr(errorFrom(j));
+      toast.error(errorFrom(j));
       return false;
     }
     if (sendMode === "immediate" && !(await runCampaignSend(j.id, j.occurrence_id ?? null, reason))) {
@@ -778,7 +780,6 @@ export function AdminNotificationCampaignCreatePage({
    * 받는 사람 수는 발송 결과(상세 화면)에서 확인한다.
    */
   const onSend = async () => {
-    setErr(null);
     setInfo(null);
     if (!sendReady || busy) return;
     const ko = lang === "ko";
@@ -807,7 +808,6 @@ export function AdminNotificationCampaignCreatePage({
   /** 초안 수정 — 발송하지 않고 저장만. */
   const onSaveDraftEdit = async () => {
     if (!editId) return;
-    setErr(null);
     setBusy(true);
     try {
       if (await patchCampaign(editId)) router.push(`${detailBase}/${editId}`);
@@ -821,7 +821,6 @@ export function AdminNotificationCampaignCreatePage({
 
   /** 테스트 = 작성 중인 내용 그대로 내 계정(+추가 ID)에만. 캠페인 목록은 늘지 않는다 (관리자별 sandbox 1건). */
   const onTestSend = async () => {
-    setErr(null);
     setInfo(null);
     setBusy(true);
     try {
@@ -840,7 +839,7 @@ export function AdminNotificationCampaignCreatePage({
         failed?: number;
       };
       if (!res.ok || !j.ok) {
-        setErr(errorFrom(j));
+        toast.error(errorFrom(j));
         return;
       }
       setInfo(
@@ -853,20 +852,19 @@ export function AdminNotificationCampaignCreatePage({
 
   const onUpload = async (file: File | null) => {
     if (!file) return;
-    setErr(null);
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setErr(tx("admin_notifications_only_jpg_png_or_webp_images"));
+      toast.error(tx("admin_notifications_only_jpg_png_or_webp_images"));
       return;
     }
     if (file.size > CAMPAIGN_IMAGE_MAX_BYTES) {
-      setErr(tx("admin_notifications_images_must_2_mb_or_smaller"));
+      toast.error(tx("admin_notifications_images_must_2_mb_or_smaller"));
       return;
     }
     setBusy(true);
     try {
       const url = await uploadCampaignImage(file);
       if (!url) {
-        setErr(campaignCreateErrorMessage("upload_failed", lang));
+        toast.error(campaignCreateErrorMessage("upload_failed", lang));
         return;
       }
       setImageUrl(url);
@@ -1044,8 +1042,7 @@ export function AdminNotificationCampaignCreatePage({
                     variant="secondary"
                     size="sm"
                     onClick={() => {
-                      setNewPostError(null);
-                      setNewPostOpen((v) => !v);
+                        setNewPostOpen((v) => !v);
                     }}
                     data-admin-notif-new-post
                   >
@@ -1065,13 +1062,12 @@ export function AdminNotificationCampaignCreatePage({
                 <p className="text-xs text-sam-fg">
                   {tx("admin_notifications_board")}: <b>{BOARD_LABEL[newPostType][lang]}</b>
                 </p>
-                {newPostError ? <p className="text-xs text-sam-danger">{newPostError}</p> : null}
-                <AdminActionButton
+                <AdminGuardedButton
+                  guardPath={ADMIN_WRITE_GUARD_PATHS.memberNoticeWrite}
                   size="sm"
                   disabled={newPostBusy || !title.trim() || !body.trim()}
                   onClick={async () => {
                     setNewPostBusy(true);
-                    setNewPostError(null);
                     try {
                       const hero = (inAppImageOverride ?? imageUrl).trim();
                       const res = await fetch("/api/admin/app-notices", {
@@ -1094,7 +1090,7 @@ export function AdminNotificationCampaignCreatePage({
                       };
                       if (!res.ok || !j.ok || !j.notice) {
                         // 오류 코드는 화면에 보이지 않는다(서버 로그로 본다).
-                        setNewPostError(tx("admin_notifications_could_not_create_post"));
+                        toast.error(tx("admin_notifications_could_not_create_post"));
                         return;
                       }
                       setPost({
@@ -1112,7 +1108,7 @@ export function AdminNotificationCampaignCreatePage({
                   }}
                 >
                   {newPostBusy ? tx("admin_notifications_creating") : tx("admin_notifications_create_post_and_use_it")}
-                </AdminActionButton>
+                </AdminGuardedButton>
               </div>
             ) : null}
             {destination === "event" ? (
@@ -1449,11 +1445,6 @@ export function AdminNotificationCampaignCreatePage({
                 ))}
               </ul>
             ) : null}
-            {err ? (
-              <p className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-sm text-sam-danger" role="alert">
-                {err}
-              </p>
-            ) : null}
             {info ? (
               <p className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-sm text-sam-fg" role="status">
                 {info}
@@ -1465,17 +1456,19 @@ export function AdminNotificationCampaignCreatePage({
               </AdminActionLink>
             ) : null}
 
-            <AdminActionButton
+            <AdminGuardedButton
+              guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend}
               variant="primary"
               className="w-full"
-              disabled={blocked || !sendAction.allowed || !sendReady}
-              title={sendAction.reason ?? undefined}
+              disabled={blocked || !sendReady}
               onClick={() => void onSend()}
               data-admin-notif-review="1"
             >
               {sendLabel}
-            </AdminActionButton>
-            <AdminActionButton
+            </AdminGuardedButton>
+            {/* 본인에게만 보내는 시험은 전원 · 다른 회원이 섞이면 실제 발송과 같은 manage 키 (서버 test-send 가드와 같음) */}
+            <AdminGuardedButton
+              guardPath={testIds.some((id) => id !== myUserId) ? ADMIN_WRITE_GUARD_PATHS.notificationSend : null}
               variant="secondary"
               className="w-full"
               disabled={blocked || missingTest.length > 0 || testIds.length === 0}
@@ -1483,7 +1476,7 @@ export function AdminNotificationCampaignCreatePage({
               data-admin-notif-test="1"
             >
               {tx("admin_notifications_test_on_my_phone")}
-            </AdminActionButton>
+            </AdminGuardedButton>
             {embedded ? (
               <AdminActionButton variant="ghost" className="w-full" disabled={busy} onClick={embedded.onClose}>
                 {t("admin_notif_btn_cancel")}

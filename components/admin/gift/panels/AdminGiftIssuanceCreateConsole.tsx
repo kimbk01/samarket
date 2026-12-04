@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 export type IssuanceStoreHit = {
   storeId: string;
@@ -57,6 +58,7 @@ function settlementPreview(face: number, feePct: number) {
 
 export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Props) {
   const { safeT, language } = useI18n();
+  const toast = useAdminToast();
   const router = useRouter();
   const go = useCallback(
     (opts: { create?: string | null; type?: string | null }) => {
@@ -92,7 +94,6 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
   const [selected, setSelected] = useState<IssuanceStoreHit | null>(null);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [discountFundingParty, setDiscountFundingParty] = useState<GiftDiscountFundingParty>("NONE");
 
   const faceN = Math.trunc(Number(face) || 0);
@@ -158,7 +159,6 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
 
   const uploadImage = async (file: File) => {
     setUploading(true);
-    setError(null);
     try {
       const fd = new FormData();
       fd.set("file", file);
@@ -169,7 +169,7 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
       });
       const json = (await res.json()) as { ok?: boolean; url?: string; error?: string };
       if (!res.ok || !json.ok || !json.url) {
-        setError(
+        toast.error(
           safeT("gift_ops_image_upload_fail")
         );
         return;
@@ -207,7 +207,6 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
     if (!confirmed.ok) return;
 
     setBusy(true);
-    setError(null);
     try {
       const party = promoGap > 0 ? discountFundingParty : "NONE";
       const body: Record<string, unknown> = {
@@ -249,7 +248,7 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
         };
       };
       if (!res.ok || !json.ok || !json.product) {
-        setError(
+        toast.error(
           safeT("gift_ops_create_fail")
         );
         return;
@@ -438,7 +437,6 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
               : {formatAdminPhp(preview.gross)} → DIBAY {formatAdminPhp(preview.dibay)} →{" "}
               {formatAdminPhp(preview.merchant)}
             </p>
-            {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
             <div className="flex flex-col gap-2 pt-2 sm:flex-row-reverse">
               <AdminActionButton
                 type="button"
@@ -669,7 +667,6 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
             </label>
           </section>
 
-          {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
 
           <div className="sticky bottom-0 z-20 -mx-1 flex flex-col gap-2 border-t border-sam-border bg-sam-app/95 p-3 backdrop-blur-sm sm:flex-row-reverse">
             <AdminActionButton

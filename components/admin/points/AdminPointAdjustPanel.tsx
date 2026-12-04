@@ -6,7 +6,10 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 
@@ -26,7 +29,6 @@ type ConfirmState = {
  */
 export function AdminPointAdjustPanel({
   onChanged,
-  actionAllowed = true,
   strictConfirm = false,
   initialUserId,
   initialMemberLabel,
@@ -43,8 +45,6 @@ export function AdminPointAdjustPanel({
   initialMemberLabel?: string;
   /** 정보 공유 포인트 화면 — L3(회원 재입력). 재무 등 다른 화면은 기존 L2 그대로 (설계 v2 §5-4). */
   strictConfirm?: boolean;
-  /** 접근표 쓰기 권한 — false 면 지급·회수 비활성 (서버 가드는 그대로). */
-  actionAllowed?: boolean;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -61,16 +61,20 @@ export function AdminPointAdjustPanel({
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const toast = useAdminToast();
+  /**
+   * 지급·회수 POST `points/adjust` = 돈 처리 단일 가드(재무 키 · 재감사 v2 §4-1). 판정은 이 패널 한 곳 —
+   * 부르는 화면(포인트 장부·커뮤니티 포인트 시트·회원 상세 시트)이 따로 넘기지 않는다 (§4-5: 커뮤니티 시트는 판정이 없었다).
+   */
+  const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
+  const moneyAllowed = moneyGuard.allowed;
 
   const openConfirm = async (op: "credit" | "debit") => {
-    if (!actionAllowed) return;
-    setError(null);
+    if (!moneyAllowed) return;
     const uid = userId.trim();
     const amt = Math.trunc(Number(amount) || 0);
     if (!uid || amt < 1) {
-      setError(t("admin_points_enter_member_amount"));
+      toast.error(t("admin_points_enter_member_amount"));
       return;
     }
 
@@ -88,12 +92,12 @@ export function AdminPointAdjustPanel({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(t("admin_points_could_not_load_point_balance"));
+        toast.error(t("admin_points_could_not_load_point_balance"));
         return;
       }
       const balanceBefore = Math.trunc(Number(json.balance) || 0);
       if (op === "debit" && balanceBefore < amt) {
-        setError(
+        toast.error(
           t("admin_points_cannot_reclaim_more_point_than_member")
         );
         return;
@@ -146,9 +150,8 @@ export function AdminPointAdjustPanel({
   };
 
   const mutate = async (confirm: ConfirmState, reason: string) => {
-    if (busy || !actionAllowed) return;
+    if (busy || !moneyAllowed) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch("/api/admin/points/adjust", {
         method: "POST",
@@ -167,7 +170,6 @@ export function AdminPointAdjustPanel({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        messageKo?: string;
         amount?: number;
         balanceBefore?: number;
         balanceAfter?: number | null;
@@ -176,11 +178,10 @@ export function AdminPointAdjustPanel({
         notified?: boolean;
       };
       if (!res.ok || !json.ok) {
-        setError(
-          json.messageKo ||
-            (json.error === "insufficient_balance"
-              ? t("admin_points_cannot_reclaim_more_point_than_member")
-              : t("admin_points_point_adjustment_failed"))
+        toast.error(
+          json.error === "insufficient_balance"
+            ? t("admin_points_cannot_reclaim_more_point_than_member")
+            : adminErrorMessage({ json, status: res.status, fallbackKey: "admin_points_point_adjustment_failed" }, t)
         );
         return;
       }
@@ -193,7 +194,7 @@ export function AdminPointAdjustPanel({
         return;
       }
       if (!json.ledgerId || json.balanceAfter == null) {
-        setError(
+        toast.error(
           t("admin_points_could_not_confirm_ledger_record_check")
         );
         onChanged?.();
@@ -223,11 +224,6 @@ export function AdminPointAdjustPanel({
       <h2 className="text-[16px] font-semibold text-sam-fg">
         {t("admin_points_point_credit_reclaim")}
       </h2>
-      {error ? (
-        <p role="alert" className="text-[14px] text-sam-danger">
-          {error}
-        </p>
-      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="text-sam-muted">{t("admin_points_member_id")}</span>
@@ -266,22 +262,24 @@ export function AdminPointAdjustPanel({
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <AdminActionButton
+        <AdminGuardedButton
+          guardPath={ADMIN_MONEY_ACTION_ROUTE}
           variant="primary"
-          disabled={busy || !actionAllowed}
+          disabled={busy}
           onClick={() => void openConfirm("credit")}
           data-finance-cta="point-credit"
         >
           {t("admin_points_credit_point_2")}
-        </AdminActionButton>
-        <AdminActionButton
+        </AdminGuardedButton>
+        <AdminGuardedButton
+          guardPath={ADMIN_MONEY_ACTION_ROUTE}
           variant="secondary"
-          disabled={busy || !actionAllowed}
+          disabled={busy}
           onClick={() => void openConfirm("debit")}
           data-finance-cta="point-reclaim"
         >
           {t("admin_points_reclaim_point")}
-        </AdminActionButton>
+        </AdminGuardedButton>
       </div>
     </div>
   );

@@ -42,8 +42,11 @@ import { REPORT_TABLE_ADMIN_ACTIONABLE, REPORT_TABLE_TARGET_COLUMN, reportTarget
 import { ADMIN_SUPPORT_TAB_STATUSES } from "@/lib/support/support-case-types";
 import {
   ADMIN_ACTION_QUEUE_REGISTRY,
+  ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY,
+  adminQueueCategoryPermitted,
   isAdminActionQueueTotalCategory,
   type AdminActionQueueCategory,
+  type AdminActionQueueCategoryDef,
   type AdminActionQueueCategoryResult,
 } from "@/lib/admin/admin-action-queue-registry";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
@@ -267,11 +270,27 @@ function communityReportGroupsOutcome(res: CountRes & { data?: unknown }): Outco
 const NOT_CONFIGURED: CountRes = { count: null, error: { message: "supabase_client_unavailable" } };
 
 function permitted(
-  required: AdminPermissionKey | null,
+  def: AdminActionQueueCategoryDef,
   scope: AdminActionQueuePermissionScope | undefined
 ): boolean {
-  if (!required || !scope || scope.isSuperAdmin) return true;
-  return adminPermissionKeyAllowed(scope.permissions, required);
+  if (!scope || scope.isSuperAdmin) return true;
+  return adminQueueCategoryPermitted(def, (key) => adminPermissionKeyAllowed(scope.permissions, key));
+}
+
+/**
+ * 전체 범위로 센 결과(공유 캐시)를 보는 사람 범위로 거른다 — 종(`permitted`)과 같은 판정.
+ * 권한 밖 칸은 `forbidden`(숫자 없음). 배달 대시보드처럼 최고관리자 범위 캐시를 재사용하는 화면이 쓴다 (병합 전 재감사 2026-12-04 결함 4).
+ */
+export function restrictAdminQueueResultsToScope<T extends AdminActionQueueCategoryResult>(
+  categories: readonly T[],
+  scope: AdminActionQueuePermissionScope
+): T[] {
+  if (scope.isSuperAdmin) return [...categories];
+  return categories.map((c) => {
+    const def = ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY.get(c.key);
+    if (!def || permitted(def, scope)) return c;
+    return { ...c, count: null, status: "forbidden" as const };
+  });
 }
 
 type QueueRes = CountRes & { data?: unknown };
@@ -629,7 +648,7 @@ export async function loadAdminActionQueueCounts(input: {
 
   const categories: AdminActionQueueCategoryResult[] = ADMIN_ACTION_QUEUE_REGISTRY.map((def) => {
     const inTotal = isAdminActionQueueTotalCategory(def);
-    if (!permitted(def.requiredPermission, permissionScope)) {
+    if (!permitted(def, permissionScope)) {
       return {
         key: def.key,
         count: null,

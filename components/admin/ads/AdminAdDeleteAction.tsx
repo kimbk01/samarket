@@ -24,6 +24,7 @@ import {
   type AdminAdRefundUnit,
 } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
 import { formatAdminNumber, formatAdminPhpMinor } from "@/lib/admin/ui-standard/admin-format";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 export type AdminAdDeleteResult = { kind: AdminAdDeleteKind; id: string; plan: AdminAdDeletePlan };
 
@@ -73,7 +74,7 @@ export function AdminAdDeleteAction({
   const [fault, setFault] = useState<AdminAdDeleteFault | null>(null);
   const [plan, setPlan] = useState<AdminAdDeletePlan | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   useEffect(() => {
     if (!open) {
@@ -82,7 +83,6 @@ export function AdminAdDeleteAction({
       setFault(null);
       setPlan(null);
       setPending(false);
-      setError(null);
     }
   }, [open]);
 
@@ -92,7 +92,6 @@ export function AdminAdDeleteAction({
   const call = useCallback(
     async (opts: { preview: boolean; fault: AdminAdDeleteFault | null }) => {
       setPending(true);
-      setError(null);
       try {
         const res = await fetch("/api/admin/ads/delete", {
           method: "POST",
@@ -112,18 +111,18 @@ export function AdminAdDeleteAction({
           plan?: AdminAdDeletePlan;
         };
         if (!res.ok || json.ok !== true || !json.plan) {
-          setError(t(adminAdDeleteErrorMessageKey(json.error ?? null)));
+          toast.error(t(adminAdDeleteErrorMessageKey(json.error ?? null)));
           return null;
         }
         return json.plan;
       } catch {
-        setError(t(adminAdDeleteErrorMessageKey("network_error")));
+        toast.error(t(adminAdDeleteErrorMessageKey("network_error")));
         return null;
       } finally {
         setPending(false);
       }
     },
-    [id, kind, t, trimmed]
+    [id, kind, t, trimmed, toast]
   );
 
   const goNext = async () => {
@@ -234,11 +233,6 @@ export function AdminAdDeleteAction({
             </p>
           </div>
         )}
-        {error ? (
-          <p className="mt-2 text-sm text-sam-danger" role="alert" data-admin-ad-delete-error="1">
-            {error}
-          </p>
-        ) : null}
         <div className={`${OverlayUi.actionsRow} mt-4`}>
           {step === "reason" ? (
             <>

@@ -414,7 +414,6 @@ export function AdminNotificationSoundSsotTable() {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [pendingCustom, setPendingCustom] = useState<ReadonlySet<string>>(() => new Set());
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const toast = useAdminToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetRef = useRef<{ eventKey: string; domain: NotificationSoundDomain } | null>(null);
@@ -470,7 +469,6 @@ export function AdminNotificationSoundSsotTable() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setErr(null);
     setLoadErr(null);
     try {
       const res = await fetch("/api/admin/notification-sound-ssot", { credentials: "include" });
@@ -500,7 +498,7 @@ export function AdminNotificationSoundSsotTable() {
   const patchDraft = useCallback(
     (eventKey: string, partial: Partial<MappingRow>) => {
       if (!isRepeatRingEvent(eventKey) && partial.repeat_count != null && partial.repeat_count > 1) {
-        setErr(t("admin_notif_sound_repeat_once_warning"));
+        toast.error(t("admin_notif_sound_repeat_once_warning"));
         return;
       }
       setDraft((prev) => {
@@ -513,7 +511,7 @@ export function AdminNotificationSoundSsotTable() {
         return [...prev, { ...defaultMappingFromEvent(ev), ...partial }];
       });
     },
-    [eventsByKey, t]
+    [eventsByKey, t, toast]
   );
 
   const pickSource = useCallback(
@@ -539,17 +537,16 @@ export function AdminNotificationSoundSsotTable() {
     async (eventKey: string, domain: NotificationSoundDomain, file: File) => {
       if (!writeGuard.allowed) return;
       if (file.size > SOUND_MAX_BYTES) {
-        setErr(t("admin_notif_snd_file_too_large"));
+        toast.error(t("admin_notif_snd_file_too_large"));
         return;
       }
       const mime = file.type || "application/octet-stream";
       if (!ALLOWED_SOUND_MIME.has(mime)) {
-        setErr(t("admin_notif_snd_upload_failed"));
+        toast.error(t("admin_notif_snd_upload_failed"));
         return;
       }
 
       setUploadingKey(eventKey);
-      setErr(null);
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -567,7 +564,7 @@ export function AdminNotificationSoundSsotTable() {
           error?: string;
         };
         if (!res.ok || !j.ok || !j.asset_id) {
-          setErr(j.error ? adminOperatorErrorMessage(j.error, ko) : t("admin_notif_snd_upload_failed"));
+          toast.error(j.error ? adminOperatorErrorMessage(j.error, ko) : t("admin_notif_snd_upload_failed"));
           return;
         }
         const newAsset: AssetRow = {
@@ -584,7 +581,7 @@ export function AdminNotificationSoundSsotTable() {
         setPending(eventKey, false);
         toast.success(t("admin_notif_snd_upload_ok"));
       } catch {
-        setErr(t("common_network_error_generic"));
+        toast.error(t("common_network_error_generic"));
       } finally {
         setUploadingKey(null);
       }
@@ -625,7 +622,6 @@ export function AdminNotificationSoundSsotTable() {
       if (!confirmed.ok) return;
 
       setSavingKey(eventKey);
-      setErr(null);
       try {
         const res = await fetch("/api/admin/notification-sound-ssot", {
           method: "PATCH",
@@ -642,13 +638,13 @@ export function AdminNotificationSoundSsotTable() {
           field?: string;
         };
         if (!res.ok || !j.ok) {
-          setErr(formatSaveError(j));
+          toast.error(formatSaveError(j));
           return;
         }
         applyPayload(j);
         toast.success(t("admin_notif_snd_saved"));
       } catch {
-        setErr(t("common_network_error_generic"));
+        toast.error(t("common_network_error_generic"));
       } finally {
         setSavingKey(null);
       }
@@ -690,11 +686,6 @@ export function AdminNotificationSoundSsotTable() {
         onChange={onFileChange}
       />
 
-      {err ? (
-        <div role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-4 py-2 sam-text-body-secondary text-sam-danger">
-          {err}
-        </div>
-      ) : null}
 
       <div id={adminTabPanelId(TAB_ID_BASE, tab)} role="tabpanel" aria-labelledby={adminTabButtonId(TAB_ID_BASE, tab)} className="space-y-3">
         {tab === "admin" ? (

@@ -31,6 +31,7 @@ import {
   ADMIN_STORE_INQUIRY_STATUSES,
   ADMIN_STORE_INQUIRY_TYPES,
 } from "@/lib/admin-business/admin-store-moderation-list";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Row = {
   id: string;
@@ -232,7 +233,7 @@ function AdminStoreInquiriesPageInner() {
           />
         )
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·상태·유형·문의자·일시·문의·매장 답변 */}
           <table className="w-full min-w-[68rem] border-collapse text-left sam-text-body-secondary" data-admin-store-inquiries-table="1">
             <thead>
@@ -370,7 +371,7 @@ function AdminStoreInquiriesPageInner() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {rows.length > 0 ? (
         <AdminPagination

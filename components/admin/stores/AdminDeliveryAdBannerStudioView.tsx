@@ -3,6 +3,8 @@
 import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { AdminActionButton, AdminActionLabel } from "@/components/admin/ui/AdminActionButton";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,7 +33,6 @@ import {
   formatBannerPixelGuideLine,
 } from "@/lib/stores/advertising/delivery-ad-open-event-commercial";
 import type { DeliveryAdPlacementPreviewPayload } from "@/lib/stores/advertising/load-delivery-ad-placement-preview-bundle";
-import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -122,7 +123,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
   async function uploadAndReplaceCreative(file: File) {
     if (!campaign || busy) return;
     setBusy(true);
-    setError(null);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -141,7 +141,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         height?: number;
       };
       if (!upRes.ok || !upJson.ok || !upJson.url) {
-        setError(upJson.error || "upload_failed");
+        toast.error(adminErrorMessage({ code: upJson.error || "upload_failed" }, t));
         return;
       }
       const res = await fetch(`/api/admin/delivery-ads/${encodeURIComponent(campaignId)}`, {
@@ -159,7 +159,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error || "replace_failed");
+        toast.error(adminErrorMessage({ code: json.error || "replace_failed" }, t));
         return;
       }
       setFileInputKey((k) => k + 1);
@@ -168,7 +168,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         translateBy(lang, "admin_banner_creative_saved")
       );
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }
@@ -189,7 +189,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/delivery-ads/${encodeURIComponent(campaignId)}`, {
         method: "PATCH",
@@ -202,13 +201,13 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) setError(json.error || "remove_failed");
+      if (!res.ok || !json.ok) toast.error(adminErrorMessage({ code: json.error || "remove_failed" }, t));
       else {
         await load();
         toast.success(translateBy(lang, "admin_creative_removed"));
       }
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }
@@ -217,7 +216,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
   async function saveDestination() {
     if (!campaign || busy) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/delivery-ads/${encodeURIComponent(campaignId)}`, {
         method: "PATCH",
@@ -231,7 +229,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) setError(json.error || "destination_failed");
+      if (!res.ok || !json.ok) toast.error(adminErrorMessage({ code: json.error || "destination_failed" }, t));
       else {
         await load();
         toast.success(
@@ -239,7 +237,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         );
       }
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }
@@ -270,11 +268,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         {loading ? (
           <p className="text-[13px] text-sam-muted">{safeT("admin_delivery_ads_loading")}</p>
         ) : null}
-        {error ? (
-          <p className="text-[13px] text-sam-danger" role="alert">
-            {adminOperatorErrorMessage(error, lang !== "en")}
-          </p>
-        ) : null}
+        {error ? <AdminErrorState ko={lang !== "en"} code={error} onRetry={() => void load()} /> : null}
 
         {campaign ? (
           <>

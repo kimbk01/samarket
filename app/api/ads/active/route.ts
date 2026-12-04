@@ -127,7 +127,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const res: ActiveAdsResponse = {
       ok: true,
       ads: [],
-      meta: { source: "empty", hint: "서버 설정(Supabase)이 없어 광고를 조회하지 못했습니다." },
+      meta: { source: "empty", hint: "service_unavailable" },
     };
     return NextResponse.json(res, { status: 200, headers: { "Cache-Control": "no-store" } });
   }

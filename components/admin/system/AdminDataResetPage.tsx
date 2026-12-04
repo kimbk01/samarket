@@ -5,9 +5,12 @@
  * No card dashboard. Super Admin only (API-enforced).
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -133,7 +136,7 @@ export function AdminDataResetPage() {
   const [rows, setRows] = useState<DataResetDomainSummaryRow[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** 요약 목록 불러오기 실패 — 동작 오류(error)와 분리. 직전 목록은 지우지 않는다. */
   const [summaryErr, setSummaryErr] = useState<{ code: string; httpStatus?: number } | null>(null);
 
@@ -210,7 +213,6 @@ export function AdminDataResetPage() {
     if (!domain || !selectedScope) return;
     setBusy(true);
     setOutcome(null);
-    setError(null);
     try {
       const res = await fetch("/api/admin/system/data-reset/preview", {
         method: "POST",
@@ -230,7 +232,7 @@ export function AdminDataResetPage() {
         error?: string;
       };
       if (!res.ok || !data.ok || !data.plan) {
-        setError(data.error ?? "preview_failed");
+        toast.error(adminErrorMessage({ json: data, status: res.status }, t));
         return;
       }
       setPlan(data.plan);
@@ -238,7 +240,7 @@ export function AdminDataResetPage() {
       setTyped("");
       setView("preview");
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }
@@ -335,9 +337,6 @@ export function AdminDataResetPage() {
         }
       />
 
-      {error ? (
-        <AdminResultBanner ko={ko} result={{ ok: false, code: error }} onClose={() => setError(null)} />
-      ) : null}
       {outcome?.kind === "error" ? (
         <AdminResultBanner ko={ko} result={{ ok: false, code: outcome.code }} onClose={() => setOutcome(null)} />
       ) : null}
@@ -358,7 +357,7 @@ export function AdminDataResetPage() {
       ) : null}
 
       {view === "list" ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           {summaryErr ? (
             <AdminErrorState
               ko={ko}
@@ -440,7 +439,7 @@ export function AdminDataResetPage() {
               {t("admin_system_preview_available_production_destructive_execute_stays")}
             </p>
           </div>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
 
       {view === "detail" && domain ? (

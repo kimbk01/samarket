@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       memberType: policy.memberType,
       policyId: policy.id,
       actionType: "update",
-      note: "정책 생성",
+      note: await adminAuditNote("admin_audit_note_policy_created"),
       actorType: "admin",
       actorId: admin.userId,
       actorNickname: nick || "admin",

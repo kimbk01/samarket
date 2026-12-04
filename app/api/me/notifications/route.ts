@@ -294,7 +294,7 @@ export async function GET(req: NextRequest) {
         : "[GET notifications count]";
       if (isUnreachableUpstreamError(error)) {
         console.warn(
-          `${logPrefix} Supabase unreachable (DNS/네트워크). .env 의 NEXT_PUBLIC_SUPABASE_URL 과 연결을 확인하세요.`
+          `${logPrefix} Supabase unreachable (DNS/network). Check NEXT_PUBLIC_SUPABASE_URL in .env and the connection.`
         );
         return NextResponse.json(
           { ok: false, error: "upstream_unreachable" },

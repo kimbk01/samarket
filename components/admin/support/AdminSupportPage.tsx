@@ -43,6 +43,7 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
@@ -363,7 +364,13 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
    * 값 = 그 문의 id (탭이 숨어 있으면 보일 때까지 기다린다). 이 경우에만 같은 상세 재전송을 허용한다.
    */
   const seenResendCaseRef = useRef<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * 재감사 v2 §6-12 — 처리 실패·안내 = 공용 토스트. 화면 자리에는 문의 상세를 **처음 읽다 실패**한 것만 남긴다(AdminErrorState).
+   * 이미 상세가 보이는 중 다시 읽기 실패는 화면을 지우지 않고 토스트로 알린다.
+   */
+  const [detailLoadErr, setDetailLoadErr] = useState<string | null>(null);
+  const toast = useAdminToast();
+  const safeTRef = useRef(safeT);
   const selfAdminId = getCurrentUser()?.id?.trim() || "";
   const timelineRef = useRef<HTMLDivElement | null>(null);
 
@@ -429,7 +436,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         activeId: activeIdRef.current,
       });
     setDetailLoading(true);
-    setError(null);
+    setDetailLoadErr(null);
     try {
       const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(caseId)}`, {
         credentials: "include",
@@ -444,7 +451,9 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       };
       if (!stillCurrent()) return;
       if (!res.ok || !json.ok || !json.case || json.case.id !== caseId) {
-        setError(json.error ?? "load_failed");
+        const code = json.error ?? "load_failed";
+        if (detailRef.current?.caseId === caseId) toast.error(adminSupportErrorLabel(safeTRef.current, code));
+        else setDetailLoadErr(code);
         return;
       }
       // 재감사 8: 답을 쓰는 동안 같은 문의에 새 고객 글이 화면에 나타나면 알린다(보낼 때 화면에 보이던 글 = 본 글)
@@ -454,7 +463,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         const arrived = (json.messages ?? []).some(
           (m) => !known.has(m.id) && m.message_type === "PUBLIC" && m.sender_type !== "ADMIN"
         );
-        if (arrived) setError("reply_unseen_customer_messages");
+        if (arrived) toast.error(adminSupportErrorLabel(safeTRef.current, "reply_unseen_customer_messages"));
       }
       setDetail({
         caseId,
@@ -464,11 +473,13 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         appealDecision: json.appealDecision ?? null,
       });
     } catch {
-      if (stillCurrent()) setError("network_error");
+      if (!stillCurrent()) return;
+      if (detailRef.current?.caseId === caseId) toast.error(adminSupportErrorLabel(safeTRef.current, "network_error"));
+      else setDetailLoadErr("network_error");
     } finally {
       if (seq === detailSeqRef.current) setDetailLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void loadList();
@@ -496,7 +507,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
     if (seenResendCaseRef.current !== activeId) seenResendCaseRef.current = null;
     setEditingId(null);
     setDraft("");
-    setError(null);
+    setDetailLoadErr(null);
     setDetail((prev) => (prev && prev.caseId === activeId ? prev : null));
     if (!activeId) {
       detailSeqRef.current += 1;
@@ -525,6 +536,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
   useEffect(() => {
     activeIdRef.current = activeId;
     shownCaseIdRef.current = activeCase?.id ?? null;
+    safeTRef.current = safeT;
     detailRef.current = detail;
     draftRef.current = draft;
     loadListRef.current = loadList;
@@ -684,7 +696,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
     busyRef.current = true;
     lastPatchErrorRef.current = null;
     setBusy(true);
-    setError(null);
     // 진행 중에는 끝없이, 끝난 뒤 잠깐 — 그 사이 같은 문의의 내 변경 실시간 메아리는 다시 읽지 않는다 (D6).
     ownWriteRef.current = { caseId: writeCaseId, until: Number.POSITIVE_INFINITY };
     try {
@@ -708,19 +719,19 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         lastPatchErrorRef.current = code;
         // 점검 M6 · 병합 전 L2: 문의가 그사이 바뀌었다(고객 새 글·다른 어드민의 종료·상태 변경) — 상세를 다시 읽고 안내를 남긴다
         if (stillOpen && ADMIN_SUPPORT_RELOAD_ON_ERROR.has(code)) await loadDetail(writeCaseId);
-        if (stillOpen) setError(code);
+        if (stillOpen) toast.error(adminSupportErrorLabel(safeT, code));
         return false;
       }
       if (stillOpen) await loadDetail(writeCaseId);
       // 재감사(PR #687) 1: 누를 때의 옛 조건이 아니라 지금 탭·조건으로 다시 읽는다
       await loadListRef.current();
       // 재감사 D1-b: 답을 쓰는 사이 고객 글이 더 왔다 — 문의는 「답변 필요」에 남았다는 것을 알린다
-      if (stillOpen && Number(json.unseenCustomerMessages ?? 0) > 0) setError("reply_unseen_customer_messages");
+      if (stillOpen && Number(json.unseenCustomerMessages ?? 0) > 0) toast.error(adminSupportErrorLabel(safeT, "reply_unseen_customer_messages"));
       return true;
     } catch {
       // DEF-07: non-JSON 5xx / network failure must surface, not fail silently.
       lastPatchErrorRef.current = "network_error";
-      if (activeIdRef.current === writeCaseId) setError("network_error");
+      if (activeIdRef.current === writeCaseId) toast.error(adminSupportErrorLabel(safeT, "network_error"));
       return false;
     } finally {
       ownWriteRef.current = { caseId: writeCaseId, until: Date.now() + ADMIN_SUPPORT_OWN_WRITE_GRACE_MS };
@@ -851,7 +862,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
     activeId,
     detailLoading,
     hasActiveCase: Boolean(activeCase),
-    error,
+    error: detailLoadErr,
   });
 
   return (
@@ -1091,11 +1102,8 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
           ) : detailPane === "loading" ? (
             <AdminLoadingState ko={ko} />
           ) : detailPane === "error" || !activeCase ? (
-            <div className="space-y-2 p-4" role="alert">
-              <p className="text-sm text-sam-danger">{adminSupportErrorLabel(safeT, error)}</p>
-              <AdminActionButton variant="secondary" size="sm" onClick={() => activeId && void loadDetail(activeId)}>
-                {adminCta("refresh", ko)}
-              </AdminActionButton>
+            <div className="p-4">
+              <AdminErrorState ko={ko} code={detailLoadErr} message={adminSupportErrorLabel(safeT, detailLoadErr)} onRetry={() => activeId && void loadDetail(activeId)} />
             </div>
           ) : (
             <>
@@ -1189,13 +1197,19 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                           ) : null}
                         </select>
                       ) : null}
+                      {/* 재감사 v2 §4-5: 우선순위 변경 = PATCH support/cases (support 키) — 담당자 선택과 같은 판정 · 꺼지면 이유 */}
                       <select
                         value={activeCase.priority}
-                        disabled={busy}
+                        disabled={busy || writeGuard.buttonProps.disabled}
+                        title={writeGuard.buttonProps.title}
+                        data-admin-permission-denied={writeGuard.buttonProps["data-admin-permission-denied"]}
                         data-admin-support-priority="1"
                         aria-label={safeT("admin_support_priority_label")}
                         className="h-8 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-xs"
-                        onChange={(e) => void patchCase({ action: "priority", priority: e.target.value }, activeCase.id)}
+                        onChange={(e) => {
+                          if (!writeGuard.allowed) return;
+                          void patchCase({ action: "priority", priority: e.target.value }, activeCase.id);
+                        }}
                       >
                         {PRIORITIES.map((p) => (
                           <option key={p} value={p}>
@@ -1321,11 +1335,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                     ) : null}
                   </div>
                 </div>
-                {error ? (
-                  <p className="text-xs text-sam-danger" role="alert">
-                    {adminSupportErrorLabel(safeT, error)}
-                  </p>
-                ) : null}
               </div>
 
               <div ref={timelineRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-sam-app/40 px-4 py-3">

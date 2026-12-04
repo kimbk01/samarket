@@ -18,7 +18,7 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
-import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -80,6 +80,8 @@ import {
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleLockedNewHref, adsConsoleScopedHref, type AdsConsoleLockedDomain, ADS_CONSOLE_LOCKED_DOMAIN_GROUPS } from "@/lib/admin/ads-console/domain-lock";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 const k = (s: string) => s as MessageKey;
 
@@ -169,7 +171,14 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [qDraft, setQDraft] = useState(sp.get("q") ?? "");
-  const [result, setResult] = useState<AdsConsoleDeleteResult | null>(null);
+  const toast = useAdminToast();
+  const setResult = useCallback(
+    (r: AdsConsoleDeleteResult) => {
+      if (r.ok) toast.success(r.message);
+      else toast.error(r.message ?? adminOperatorErrorMessage(r.code, ko));
+    },
+    [toast, ko]
+  );
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -326,7 +335,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setBusy(false);
       }
     },
-    [writeGuard, t, ko, lang, load, failMessage, lockedDomain]
+    [writeGuard, t, ko, lang, load, failMessage, lockedDomain, setResult]
   );
 
   /** 종료 — 회원·매장 광고는 사유(운영 → 환급 / 광고주 → 0)와 환급 미리보기를 먼저 고른다(상세와 같은 고르기 칸) */
@@ -428,7 +437,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setBusy(false);
       }
     },
-    [selectedRows, t, writeGuard, lang, ko, load, failMessage, lockedDomain]
+    [selectedRows, t, writeGuard, lang, ko, load, failMessage, lockedDomain, setResult]
   );
 
   const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(rowKey(r)));
@@ -514,8 +523,6 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
           </form>
         </AdsConsoleFilterField>
       </AdsConsoleFilterPanel>
-
-      <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {deleteFlow.panel}
 
       {endTarget ? (

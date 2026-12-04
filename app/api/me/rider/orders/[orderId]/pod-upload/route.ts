@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ orderI
         {
           ok: false,
           error: "storage_bucket_missing",
-          hint: "delivery-proofs 버킷 및 마이그레이션(20260519120000, 20260520120000) 적용 여부를 확인하세요.",
+          hint: "delivery-proofs bucket missing — check migrations 20260519120000 and 20260520120000.",
         },
         { status: 503 }
       );

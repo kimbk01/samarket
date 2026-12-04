@@ -10,6 +10,7 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import type { ExpireSimulationResult } from "@/lib/points/point-expire-db";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 interface AdminPointExpireRunPanelProps {
   onRunComplete?: () => void;
@@ -35,6 +36,7 @@ export function AdminPointExpireRunPanel({
   actionAllowed = true,
 }: AdminPointExpireRunPanelProps) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
 
   const [asOfDate, setAsOfDate] = useState(manilaTodayYmd);
@@ -44,7 +46,6 @@ export function AdminPointExpireRunPanel({
     executionCount: number;
   } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // 미리보기는 지금 선택한 기준일의 것일 때만 실행 근거가 된다.
   const previewForDate = simResult && simResult.asOfDate === asOfDate ? simResult : null;
@@ -53,7 +54,6 @@ export function AdminPointExpireRunPanel({
 
   const handleSimulate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     const res = await adminFetch("/api/admin/point-expire/simulate", {
       method: "POST",
       credentials: "include",
@@ -66,7 +66,7 @@ export function AdminPointExpireRunPanel({
       result?: ExpireSimulationResult | null;
     };
     if (!res.ok || !json.ok) {
-      setError(adminOperatorErrorMessage(json.error || "db_error", ko));
+      toast.error(adminOperatorErrorMessage(json.error || "db_error", ko));
     }
     setSimResult(json.ok ? (json.result ?? null) : null);
     setRunSummary(null);
@@ -91,7 +91,6 @@ export function AdminPointExpireRunPanel({
   const handleRun = async (reason: string) => {
     if (!previewForDate || !actionAllowed) return;
     setLoading(true);
-    setError(null);
     try {
       const res = await adminFetch("/api/admin/point-expire/run", {
         method: "POST",
@@ -106,7 +105,7 @@ export function AdminPointExpireRunPanel({
         totalExpired?: number;
       };
       if (!res.ok || !json.ok) {
-        setError(adminOperatorErrorMessage(json.error || "db_error", ko));
+        toast.error(adminOperatorErrorMessage(json.error || "db_error", ko));
         return;
       }
       setRunSummary({
@@ -155,11 +154,6 @@ export function AdminPointExpireRunPanel({
       {!previewForDate ? (
         <p className="sam-text-helper text-sam-muted">
           {t("admin_points_preview_simulate_same_as_date_before")}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="sam-text-body text-sam-danger">
-          {error}
         </p>
       ) : null}
       {simResult && (

@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
@@ -80,7 +81,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       actionType: body.id ? "update" : "create",
       adminId: gate.actor.userId,
       adminNickname: gate.actor.profile.nickname ?? "",
-      note: pointPolicyLogNote(body.id ? "게시판 정책 수정" : "게시판 정책 생성", reason),
+      note: pointPolicyLogNote(
+        await adminAuditNote(
+          body.id ? "admin_audit_note_board_policy_updated" : "admin_audit_note_board_policy_created"
+        ),
+        reason
+      ),
     });
     return NextResponse.json({ ok: true, policy: saved, ...auditFlag });
   } catch (e) {

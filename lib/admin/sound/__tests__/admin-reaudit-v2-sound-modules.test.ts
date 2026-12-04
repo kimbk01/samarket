@@ -1,3 +1,4 @@
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 // @vitest-environment jsdom
 /**
  * 재감사 v2 §6-3·§6-4·§6-8·§5-1·§5-3 — 알림음 보조 모듈 (docs/audit/admin-reaudit-fix-design-2026-12-04.md §5·§6).
@@ -70,9 +71,19 @@ describe("§6-4 — 소리·안내 권한 거름 = 종 숫자와 같은 정의(�
       for (const src of def.sources) {
         const others = ADMIN_ACTION_QUEUE_REGISTRY.filter((d) => d.sources.includes(src));
         if (others.some((d) => d.requiredPermission == null)) continue;
-        const allowedKeys = new Set(others.map((d) => d.requiredPermission));
+        // 화면 키 + (있으면) 처리 키 — 병합 전 재감사 5 (`adminQueueCategoryPermitted`)
+        const allowedSets = others.map((d) => [d.requiredPermission!, ...(d.processPermission ? [d.processPermission] : [])]);
         expect(adminOpsSoundPermitted(src, { role: "admin", permissions: ["__none__"] }), src).toBe(false);
-        for (const k of allowedKeys) expect(adminOpsSoundPermitted(src, { role: "admin", permissions: [k!] }), `${src}:${k}`).toBe(true);
+        for (const keys of allowedSets) {
+          expect(adminOpsSoundPermitted(src, { role: "admin", permissions: keys }), `${src}:${keys.join("+")}`).toBe(true);
+          if (keys.length > 1) {
+            for (const k of keys) {
+              // 키 하나만: 나머지 키를 함의할 때만 받음 (예: 예전 point = finance 인정)
+              const expected = keys.every((need) => adminPermissionKeyAllowed([k], need));
+              expect(adminOpsSoundPermitted(src, { role: "admin", permissions: [k] }), `${src}:${k} only`).toBe(expected);
+            }
+          }
+        }
       }
     }
   });

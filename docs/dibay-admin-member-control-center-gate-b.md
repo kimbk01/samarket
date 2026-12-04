@@ -14,7 +14,7 @@ Admin Member Control Center is an **orchestration surface**. It is not a new mem
 | Person | `auth.users.id` ≡ `profiles.id` |
 | Store owner | `stores.owner_user_id` |
 | Admin / Super Admin | active `admin_memberships` only |
-| Point | `point_ledger` via `adjustUserPoints` / existing readers |
+| Point | `point_ledger` via `adjustAdminUserPoints` (`lib/admin/points/admin-user-points-adjust.ts`) / existing readers |
 | Trust | `member_trust_snapshots` + `trust_events` |
 | Delivery order | `store_orders` + financial-fact + apply transition |
 | Community | `community_posts` / `community_comments` / `community_reports` |
@@ -58,7 +58,7 @@ Exclusive `admin > store_owner > member` overwrite is forbidden.
 | Item | Action |
 |---|---|
 | `admin_memberships` writers (staff API) | KEEP |
-| `adjustUserPoints` / `AdminUserPointsSection` ledger | KEEP |
+| `adjustAdminUserPoints` / `AdminUserPointsSection` ledger | KEEP |
 | Trust `recordTrustEvent(manual_adjustment)` | KEEP |
 | `POST /api/admin/member-notes` | KEEP — wire in Slice 9 |
 | `GET /api/admin/store-orders?buyer_user_id=` | KEEP — wire in Slice 7 |

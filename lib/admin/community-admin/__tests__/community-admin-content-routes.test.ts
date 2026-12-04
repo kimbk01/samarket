@@ -21,6 +21,18 @@ const notifyPinned = vi.fn(async (..._a: unknown[]) => undefined);
 const notifyPromotionEnded = vi.fn(async (..._a: unknown[]) => undefined);
 const reclaim = vi.fn(async (..._a: unknown[]) => undefined);
 
+// 병합 전 재감사 3: 운영 귀책 환급은 돈 처리 단일 가드(재무 키) — 기본은 통과, 막힘 시험은 moneyGate 로 바꾼다
+const moneyGate = vi.hoisted(() => ({ ok: true as boolean, calls: [] as unknown[] }));
+vi.mock("@/lib/admin/access/admin-money-actions", () => ({
+  requireAdminMoneyAction: async (...a: unknown[]) => {
+    moneyGate.calls.push(a);
+    if (moneyGate.ok) return { ok: true, reason: "r", audit: async () => {} };
+    return {
+      ok: false,
+      response: new Response(JSON.stringify({ ok: false, error: "forbidden" }), { status: 403 }),
+    };
+  },
+}));
 vi.mock("@/lib/admin/community-admin/community-admin-guards", () => ({
   requireCommunityAdmin: async () => ({ ok: true, userId: "admin-1", actor: { userId: "admin-1" }, sb: fake.sb }),
 }));
@@ -97,6 +109,8 @@ function postHandler(opts: {
 }
 
 beforeEach(() => {
+  moneyGate.ok = true;
+  moneyGate.calls.length = 0;
   vi.clearAllMocks();
   fake.calls.length = 0;
   fake.rpcCalls.length = 0;

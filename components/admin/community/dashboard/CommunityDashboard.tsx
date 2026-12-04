@@ -31,6 +31,7 @@ import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { CommunityLiveSurfaceId, CommunityLiveSurfaceRow } from "@/lib/admin/domain-dashboard/community-live-surfaces-model";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 
 function MetricValue({ value }: { value: number | null }) {
@@ -306,7 +307,7 @@ function LiveSurfacesSection({ rows }: { rows: CommunityLiveSurfaceRow[] | null 
   const ko = language !== "en";
   return (
     <Section title={t("admin_info_share_live_title")} hint={t("admin_info_share_live_hint")}>
-      <div data-community-dashboard-live="1" className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport dataAttrs={{ "data-community-dashboard-live": "1" }}>
         {rows === null ? (
           <p className="px-3 py-4 text-center text-[13px] text-sam-muted">
             <AdminUnavailableChip ko={ko} />
@@ -337,7 +338,7 @@ function LiveSurfacesSection({ rows }: { rows: CommunityLiveSurfaceRow[] | null 
             </tbody>
           </table>
         )}
-      </div>
+      </AdminManagementTableViewport>
       <p className="text-[12px] text-sam-muted">{t("admin_info_share_live_global_note")}</p>
     </Section>
   );

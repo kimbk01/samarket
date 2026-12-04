@@ -28,7 +28,7 @@ vi.mock("server-only", () => ({}));
 const ANY_GUARD = /\b(?:requireAdminApiUser|isRouteAdmin|requireAdminApiActor|requireAdminFirst)\s*\(/;
 /** 키·도메인·최고관리자 판정(인라인 키 판정 포함) — 있으면 관리자 전원 GET 이 아니다 */
 const KEYED_GUARD =
-  /\b(?:requireAdminPermission\w*|requireSuperAdmin|requireTrade\w*|requireCommunityAdmin|requireChatRoomAdmin\w*|requireAnyAdminPermission|requireAdsWriteAdmin|gateAdminActorPermission\w*|requireAdminReadFor|requireAdminMoneyAction|handle[A-Z]\w*|requireChat\w*Admin|permissionKeyAllowed|requireAdmin[A-Z]\w*Store)\s*\(/;
+  /\b(?:requireAdminPermission\w*|requireSuperAdmin|requireTrade\w*|requireCommunityAdmin|requireChatRoomAdmin\w*|requireAnyAdminPermission|requireAdsWriteAdmin|gateAdminActorPermission\w*|requireAdminReadFor|requireAdminMoneyAction|requireChat\w*Admin|permissionKeyAllowed|requireAdmin[A-Z]\w*Store)\s*\(/;
 
 function allAdminGets(): string[] {
   const out: string[] = [];
@@ -138,9 +138,8 @@ describe("③ 화면은 열리는데 API 가 막는 버튼·탭 0개 (1-5 · 1-6
     expect(resolveAdminRouteAccess("/admin/store-fee-policies").actionRequirement).toEqual({ kind: "super_admin" });
     const src = stripComments(readRepo("components/admin/business/AdminBusinessCcManageEditors.tsx"));
     expect(src).toContain('useAdminWriteGuard("/admin/store-fee-policies")');
-    // §6-11: 누를 때 막기(.guard()) 대신 꺼진 버튼(buttonProps) + 조용한 확인(allowed)
-    expect(src).toContain("feeWriteGuard.allowed");
-    expect(src).toContain("feeWriteGuard.buttonProps.disabled");
+    // 재감사 v2 §6-11 S6: 누를 때 막기(guard()) 대신 같은 판정 줄의 꺼진 버튼 (AdminGuardedButton 이 눌림도 한 번 더 막음)
+    expect(src.match(/<AdminGuardedButton\s+guardPath="\/admin\/store-fee-policies"/g) ?? []).toHaveLength(2);
     expect(src).not.toContain("feeWriteGuard.guard()");
   });
 });

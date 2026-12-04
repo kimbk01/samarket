@@ -30,6 +30,7 @@ import {
   CREW_REP_TRADE_RATING,
   CREW_REP_WINDOW_DAYS,
 } from "@/lib/trust/crew-rep-policy";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 옛 이름(trade_review_*)은 같은 규칙이라 표에서 뺀다 */
 const HIDDEN_TYPES = new Set(["trade_review_good", "trade_review_normal", "trade_review_bad"]);
@@ -120,7 +121,7 @@ export function CrewRepPolicyPanel() {
 
       <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4">
         <h3 className="sam-text-body font-semibold text-sam-fg">{t("admin_crew_rep_events_title")}</h3>
-        <div className="mt-2 overflow-x-auto">
+        <AdminManagementTableViewport frame="none" className="mt-2">
           <table className="w-full min-w-[640px] border-collapse sam-text-helper text-sam-fg">
             <thead>
               <tr className="bg-sam-surface-muted text-left">
@@ -149,7 +150,7 @@ export function CrewRepPolicyPanel() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         <p className="mt-2 sam-text-helper text-sam-muted">
           {t("admin_crew_rep_events_note", { cap: CREW_REP_PARTICIPATION_WEEKLY_CAP })}
         </p>

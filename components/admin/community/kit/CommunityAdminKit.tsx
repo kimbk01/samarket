@@ -41,6 +41,7 @@ import {
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { AdminChatActionSheet } from "@/components/admin/chats/AdminChatActionSheet";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export {
   adminChatSheetFetch as communitySheetFetch,
@@ -712,7 +713,7 @@ export function CommunityPagination({
 
 export function CommunityTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div data-admin-mgmt-table-viewport="1" className="overflow-x-auto">
+    <AdminManagementTableViewport frame="none">
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b border-sam-border bg-sam-app text-left text-[12px] text-sam-muted">
@@ -725,7 +726,7 @@ export function CommunityTable({ head, children }: { head: string[]; children: R
         </thead>
         <tbody>{children}</tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }
 

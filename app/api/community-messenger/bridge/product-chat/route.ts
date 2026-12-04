@@ -1,3 +1,5 @@
+import { resolveRequestAppLanguageOr } from "@/lib/i18n/request-app-language";
+import { translateBy } from "@/lib/i18n/translate-by";
 import { NextRequest } from "next/server";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
 import { buildCommunityMessengerRoomUrlWithContext } from "@/lib/community-messenger/cm-ctx-url";
@@ -46,8 +48,12 @@ export async function POST(req: NextRequest) {
   if (!ensured.ok || !ensured.roomId) {
     const err = ensured.error ?? "bridge_failed";
     const status = err === "not_participant" ? 403 : err === "product_chat_not_found" ? 404 : 400;
+    const language = await resolveRequestAppLanguageOr("ko");
     return jsonError(
-      err === "product_chat_not_found" ? "거래 채팅을 찾을 수 없습니다." : "메신저 방을 준비하지 못했습니다.",
+      translateBy(
+        language,
+        err === "product_chat_not_found" ? "nav_messenger_product_chat_not_found" : "nav_messenger_bridge_failed"
+      ),
       { status, code: err }
     );
   }

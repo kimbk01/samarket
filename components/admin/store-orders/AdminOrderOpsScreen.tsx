@@ -11,6 +11,7 @@
  * 초기화 = screen defaults. A failed request keeps the previous result and shows the error (never 0 rows).
  * Return: list state lives in the URL; the scroll position is kept per URL in sessionStorage.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { storeOrderRejectReasonForDisplay } from "@/lib/stores/store-order-reject-reason-text";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -589,6 +590,7 @@ export function AdminOrderOpsScreen({
   const renderTable = () => {
     if (screen === "list") {
       return (
+        <AdminManagementTableViewport className={`${busy ? "opacity-70" : ""}`} aria-busy={busy !== null}>
         <table className="w-full min-w-[1240px] text-left sam-text-helper">
           {header([
             t("admin_store_orders_order_no"),
@@ -679,10 +681,12 @@ export function AdminOrderOpsScreen({
             ))}
           </tbody>
         </table>
+        </AdminManagementTableViewport>
       );
     }
     if (screen === "exceptions") {
       return (
+        <AdminManagementTableViewport className={`${busy ? "opacity-70" : ""}`} aria-busy={busy !== null}>
         <table className="w-full min-w-[1040px] text-left sam-text-helper">
           {header([
             t("admin_store_orders_order_no"),
@@ -723,11 +727,13 @@ export function AdminOrderOpsScreen({
             ))}
           </tbody>
         </table>
+        </AdminManagementTableViewport>
       );
     }
     // cancellations / refunds
     const isCancel = screen === "cancellations";
     return (
+      <AdminManagementTableViewport className={`${busy ? "opacity-70" : ""}`} aria-busy={busy !== null}>
       <table className="w-full min-w-[1240px] text-left sam-text-helper">
         {header([
           t("admin_store_orders_order_no"),
@@ -828,6 +834,7 @@ export function AdminOrderOpsScreen({
           })}
         </tbody>
       </table>
+      </AdminManagementTableViewport>
     );
   };
 
@@ -1018,9 +1025,7 @@ export function AdminOrderOpsScreen({
       ) : result && rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={emptyText} onReset={screen !== "exceptions" ? onReset : undefined} />
       ) : result ? (
-        <div className={`overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface ${busy ? "opacity-70" : ""}`} aria-busy={busy !== null}>
-          {renderTable()}
-        </div>
+        renderTable()
       ) : null}
 
       {result && rows.length > 0 ? (

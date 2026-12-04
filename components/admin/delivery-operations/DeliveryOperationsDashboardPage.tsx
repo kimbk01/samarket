@@ -6,6 +6,7 @@
  * 시간 표시는 Asia/Manila.
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -603,126 +604,132 @@ export function DeliveryOperationsDashboardPage() {
         </div>
       </section>
 
-      <section className="overflow-x-auto">
+      <section>
         <h2 className="mb-3 sam-text-body font-medium text-sam-muted">{t("admin_del_ops_section_top_stores")}</h2>
-        <table className="min-w-[720px] w-full border-collapse sam-text-body-secondary">
-          <thead>
-            <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
-              <th className="py-2 pr-3 font-medium">{t("admin_do_th_store")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_do_common_order")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_completion_rate")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_cancel_refund_rate")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_refund_rate")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_gross")}</th>
-              <th className="py-2 font-medium">{t("admin_del_ops_th_platform_fees")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(payload?.charts.top_stores ?? []).map((row, idx) => {
-              const orders = Number(row.orders ?? 0);
-              const completed = Number(row.completed ?? 0);
-              const bad = Number(row.cancelled_or_refunded ?? 0);
-              const refunds = Number(row.refund_orders ?? 0);
-              const gross = Number(row.gross ?? 0);
-              const fees = Number(row.platform_fees ?? 0);
-              const sla = Number(row.sla_flags ?? 0);
-              const name = String(row.store_name ?? "");
-              const storeId = String(row.store_id ?? "");
-              const rate = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(1)}%` : "—");
-              return (
-                <tr key={`${storeId}-${idx}`} className="border-b border-sam-border/70">
-                  <td className="py-2 pr-3">
-                    <span className="font-medium text-sam-fg">{name || t("admin_r4d_store_unnamed")}</span>
+        <AdminManagementTableViewport frame="none">
+          <table className="min-w-[720px] w-full border-collapse sam-text-body-secondary">
+            <thead>
+              <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
+                <th className="py-2 pr-3 font-medium">{t("admin_do_th_store")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_do_common_order")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_completion_rate")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_cancel_refund_rate")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_refund_rate")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_gross")}</th>
+                <th className="py-2 font-medium">{t("admin_del_ops_th_platform_fees")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(payload?.charts.top_stores ?? []).map((row, idx) => {
+                const orders = Number(row.orders ?? 0);
+                const completed = Number(row.completed ?? 0);
+                const bad = Number(row.cancelled_or_refunded ?? 0);
+                const refunds = Number(row.refund_orders ?? 0);
+                const gross = Number(row.gross ?? 0);
+                const fees = Number(row.platform_fees ?? 0);
+                const sla = Number(row.sla_flags ?? 0);
+                const name = String(row.store_name ?? "");
+                const storeId = String(row.store_id ?? "");
+                const rate = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(1)}%` : "—");
+                return (
+                  <tr key={`${storeId}-${idx}`} className="border-b border-sam-border/70">
+                    <td className="py-2 pr-3">
+                      <span className="font-medium text-sam-fg">{name || t("admin_r4d_store_unnamed")}</span>
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">{fmtInt(orders)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{rate(completed, orders)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{rate(bad, orders)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{rate(refunds, orders)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{fmtInt(sla)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{formatAdminPhp(gross)}</td>
+                    <td className="py-2 tabular-nums">{formatAdminPhp(fees)}</td>
+                  </tr>
+                );
+              })}
+              {!loading && (payload?.charts.top_stores.length ?? 0) === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-6 text-center text-sam-muted">
+                    {t("admin_del_ops_no_data_in_period")}
                   </td>
-                  <td className="py-2 pr-3 tabular-nums">{fmtInt(orders)}</td>
-                  <td className="py-2 pr-3 tabular-nums">{rate(completed, orders)}</td>
-                  <td className="py-2 pr-3 tabular-nums">{rate(bad, orders)}</td>
-                  <td className="py-2 pr-3 tabular-nums">{rate(refunds, orders)}</td>
-                  <td className="py-2 pr-3 tabular-nums">{fmtInt(sla)}</td>
-                  <td className="py-2 pr-3 tabular-nums">{formatAdminPhp(gross)}</td>
-                  <td className="py-2 tabular-nums">{formatAdminPhp(fees)}</td>
                 </tr>
-              );
-            })}
-            {!loading && (payload?.charts.top_stores.length ?? 0) === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-6 text-center text-sam-muted">
-                  {t("admin_del_ops_no_data_in_period")}
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
+              ) : null}
+            </tbody>
+          </table>
+        </AdminManagementTableViewport>
       </section>
 
-      <section className="overflow-x-auto">
+      <section>
         <h2 className="mb-3 sam-text-body font-medium text-sam-muted">{t("admin_del_ops_section_top_regions")}</h2>
-        <table className="min-w-[520px] w-full border-collapse sam-text-body-secondary">
-          <thead>
-            <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_region")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_do_common_order")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
-              <th className="py-2 font-medium">{t("admin_del_ops_th_gross")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(payload?.charts.top_regions ?? []).map((row, idx) => (
-              <tr key={`${String(row.region_key)}-${idx}`} className="border-b border-sam-border/70">
-                <td className="py-2 pr-3 font-medium text-sam-fg">{String(row.region_key ?? "")}</td>
-                <td className="py-2 pr-3 tabular-nums">{fmtInt(Number(row.orders ?? 0))}</td>
-                <td className="py-2 pr-3 tabular-nums">{fmtInt(Number(row.sla_flags ?? 0))}</td>
-                <td className="py-2 tabular-nums">{formatAdminPhp(Number(row.gross ?? 0))}</td>
+        <AdminManagementTableViewport frame="none">
+          <table className="min-w-[520px] w-full border-collapse sam-text-body-secondary">
+            <thead>
+              <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_region")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_do_common_order")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
+                <th className="py-2 font-medium">{t("admin_del_ops_th_gross")}</th>
               </tr>
-            ))}
-            {!loading && (payload?.charts.top_regions.length ?? 0) === 0 ? (
-              <tr>
-                <td colSpan={4} className="py-6 text-center text-sam-muted">
-                  {t("admin_del_ops_no_data_in_period")}
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(payload?.charts.top_regions ?? []).map((row, idx) => (
+                <tr key={`${String(row.region_key)}-${idx}`} className="border-b border-sam-border/70">
+                  <td className="py-2 pr-3 font-medium text-sam-fg">{String(row.region_key ?? "")}</td>
+                  <td className="py-2 pr-3 tabular-nums">{fmtInt(Number(row.orders ?? 0))}</td>
+                  <td className="py-2 pr-3 tabular-nums">{fmtInt(Number(row.sla_flags ?? 0))}</td>
+                  <td className="py-2 tabular-nums">{formatAdminPhp(Number(row.gross ?? 0))}</td>
+                </tr>
+              ))}
+              {!loading && (payload?.charts.top_regions.length ?? 0) === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-6 text-center text-sam-muted">
+                    {t("admin_del_ops_no_data_in_period")}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </AdminManagementTableViewport>
       </section>
 
-      <section className="overflow-x-auto">
+      <section>
         <h2 className="mb-3 sam-text-body font-medium text-sam-muted">{t("admin_del_ops_section_top_riders")}</h2>
-        <table className="min-w-[640px] w-full border-collapse sam-text-body-secondary">
-          <thead>
-            <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_rider_id")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_completed_deliveries")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_avg_delivery_min")}</th>
-              <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_terminal_estimate")}</th>
-              <th className="py-2 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(payload?.riders ?? []).map((r, idx) => (
-              <tr key={`${r.rider_id}-${idx}`} className="border-b border-sam-border/70">
-                <td className="py-2 pr-3 text-xs text-sam-fg">
-                  {t("admin_r4d_rider_unnamed")} #{idx + 1}
-                  <AdminTechDetails ko={ko}>{r.rider_id}</AdminTechDetails>
-                </td>
-                <td className="py-2 pr-3 tabular-nums">{fmtInt(r.completed_deliveries)}</td>
-                <td className="py-2 pr-3 tabular-nums">
-                  {r.avg_delivery_minutes != null ? r.avg_delivery_minutes.toFixed(1) : "—"}
-                </td>
-                <td className="py-2 pr-3 tabular-nums">{fmtInt(r.failed_or_terminal_orders)}</td>
-                <td className="py-2 tabular-nums">{fmtInt(r.sla_flags)}</td>
+        <AdminManagementTableViewport frame="none">
+          <table className="min-w-[640px] w-full border-collapse sam-text-body-secondary">
+            <thead>
+              <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_rider_id")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_completed_deliveries")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_avg_delivery_min")}</th>
+                <th className="py-2 pr-3 font-medium">{t("admin_del_ops_th_terminal_estimate")}</th>
+                <th className="py-2 font-medium">{t("admin_del_ops_th_sla_flags")}</th>
               </tr>
-            ))}
-            {!loading && (payload?.riders.length ?? 0) === 0 ? (
-              <tr>
-                <td colSpan={5} className="py-6 text-center text-sam-muted">
-                  {t("admin_del_ops_no_rider_records")}
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(payload?.riders ?? []).map((r, idx) => (
+                <tr key={`${r.rider_id}-${idx}`} className="border-b border-sam-border/70">
+                  <td className="py-2 pr-3 text-xs text-sam-fg">
+                    {t("admin_r4d_rider_unnamed")} #{idx + 1}
+                    <AdminTechDetails ko={ko}>{r.rider_id}</AdminTechDetails>
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums">{fmtInt(r.completed_deliveries)}</td>
+                  <td className="py-2 pr-3 tabular-nums">
+                    {r.avg_delivery_minutes != null ? r.avg_delivery_minutes.toFixed(1) : "—"}
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums">{fmtInt(r.failed_or_terminal_orders)}</td>
+                  <td className="py-2 tabular-nums">{fmtInt(r.sla_flags)}</td>
+                </tr>
+              ))}
+              {!loading && (payload?.riders.length ?? 0) === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-sam-muted">
+                    {t("admin_del_ops_no_rider_records")}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </AdminManagementTableViewport>
       </section>
     </div>
   );

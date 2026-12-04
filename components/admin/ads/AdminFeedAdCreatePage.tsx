@@ -132,7 +132,6 @@ export function AdminFeedAdCreatePage({
   const [busy, setBusy] = useState(false);
   /** IA-04 (K-2): 피드 배너 등록(POST·업로드) = ads 키 (접근표 action — API 403 과 같은 판정) */
   const feedAdAction = useAdminRouteAction("/admin/feed-ads");
-  const [err, setErr] = useState("");
   const toast = useAdminToast();
   const [uploading, setUploading] = useState<number | null>(null);
   /** 풀별 점유 수 — 키 = 위치 + 대상(업종/주제) · 서버 검사·DB 트리거와 같은 풀 (광고 S-3) */
@@ -262,9 +261,8 @@ export function AdminFeedAdCreatePage({
   const uploadSlide = async (index: number, file: File, kind?: FeedAdCommunityCreativeKind) => {
     setUploading(index);
     setUploadingKind(kind ?? null);
-    setErr("");
     if (file.size > FEED_AD_UPLOAD_MAX_FILE_BYTES) {
-      setErr(humanUploadError("file_size", ko));
+      toast.error(humanUploadError("file_size", ko));
       setUploading(null);
       return;
     }
@@ -277,7 +275,7 @@ export function AdminFeedAdCreatePage({
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string; message?: string };
       if (!res.ok || !j.ok || !j.url) {
         // 종류별 규격 문구는 서버가 표시 언어로 준다 (거래 3:1 문구와 다름)
-        setErr(kind && j.message ? j.message : humanUploadError(j.error ?? "upload_failed", ko));
+        toast.error(kind && j.message ? j.message : humanUploadError(j.error ?? "upload_failed", ko));
         return;
       }
       if (kind === "wide") {
@@ -332,39 +330,38 @@ export function AdminFeedAdCreatePage({
   const filledSlides = slides.filter((s) => s.imageUrl.trim()).length;
 
   const requestSave = async () => {
-    setErr("");
     if (!name.trim()) {
-      setErr(safeT("admin_feed_ads_err_name"));
+      toast.error(safeT("admin_feed_ads_err_name"));
       return;
     }
     if (filledSlides < 1) {
-      setErr(safeT("admin_feed_ads_err_slides"));
+      toast.error(safeT("admin_feed_ads_err_slides"));
       return;
     }
     // 라운지 배너 = 그림 2종 모두 필수 (서버도 같은 함수로 막는다)
     if (feedAdCommunitySlidesPairError(domain, slides)) {
-      setErr(t("admin_feed_err_community_creative_pair_required"));
+      toast.error(t("admin_feed_err_community_creative_pair_required"));
       return;
     }
     // 바로 진행 등록은 종료 필수 (서버 `end_at_required` 와 같은 규칙) — 정보공유(라운지)만, 마켓은 예전 동작 (설계 §6)
     if (domain === "community" && status === "active" && !endAt.trim()) {
-      setErr(t("admin_feed_err_end_at_required"));
+      toast.error(t("admin_feed_err_end_at_required"));
       return;
     }
     if (placement === "TRADE_CATEGORY" && !targetCategoryId.trim()) {
-      setErr(safeT("admin_feed_ads_err_category"));
+      toast.error(safeT("admin_feed_ads_err_category"));
       return;
     }
     if (placement === "COMMUNITY_TOPIC" && !targetTopicSlug.trim()) {
-      setErr(safeT("admin_feed_ads_err_topic"));
+      toast.error(safeT("admin_feed_ads_err_topic"));
       return;
     }
     if (uploading != null) {
-      setErr(safeT("admin_feed_ads_err_upload"));
+      toast.error(safeT("admin_feed_ads_err_upload"));
       return;
     }
     if (remaining <= 0 && status === "active") {
-      setErr(
+      toast.error(
         t("admin_ads_cannot_register_more_placement_full")
       );
       return;
@@ -383,7 +380,6 @@ export function AdminFeedAdCreatePage({
 
   const save = async () => {
     if (busy) return;
-    setErr("");
     setBusy(true);
     try {
       const payloadSlides = slides
@@ -423,7 +419,7 @@ export function AdminFeedAdCreatePage({
       };
       if (!res.ok || !j.ok) {
         // FB-A10 · DS-2 · DS-3 · D9: 서버는 코드만 → 표시 언어 문구 (영어 코드값을 보이지 않음)
-        setErr(t(feedAdAdminErrorKey(j.error)));
+        toast.error(t(feedAdAdminErrorKey(j.error)));
         return;
       }
       toast.success(t("admin_ads_ad_registered"));
@@ -918,11 +914,6 @@ export function AdminFeedAdCreatePage({
         </div>
       </section>
 
-      {err ? (
-        <p className="whitespace-pre-line text-sam-danger" role="alert">
-          {err}
-        </p>
-      ) : null}
 
       {!feedAdAction.allowed && feedAdAction.reason ? (
         <p className="text-[12px] text-sam-muted" data-admin-action-denied="1">

@@ -356,7 +356,7 @@ async function discoverIds(page) {
       /* ignore */
     }
     try {
-      const support = await fetch("/api/admin/support?limit=20", {
+      const support = await fetch("/api/admin/support/cases", {
         credentials: "include",
         cache: "no-store",
       }).then((r) => r.json()).catch(() => null);

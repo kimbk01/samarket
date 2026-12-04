@@ -15,6 +15,7 @@
  * 서버 전용.
  */
 import "server-only";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
@@ -351,6 +352,19 @@ export async function applyCommunityPostAdminPatch(
         promotions: promotions.map((p) => ({ id: p.id, orderStatus: p.orderStatus, endAt: p.endAt })),
       },
     };
+  }
+
+  // ── 운영 귀책 숨김·삭제 = 상위노출 남은 기간 포인트 환급(DB `admin_promotion_end` refund_points) → 돈 처리 단일 가드.
+  //    결정 1 「돈 = 재무 키 하나」: 콘텐츠 키만으로는 환급을 낼 수 없다 (병합 전 재감사 3). 감사는 같은 처리의 커뮤니티 감사 줄.
+  if (removing && promotions.length > 0 && fault === "operator") {
+    if (!req) return { status: 403, body: { ok: false, error: "forbidden" } };
+    const money = await requireAdminMoneyAction("promotionEndRefund", req, {
+      reason: body.reason,
+      auditedBy: "admin_community_post_moderate",
+    });
+    if (!money.ok) {
+      return { status: money.response.status, body: (await money.response.json()) as Record<string, unknown> };
+    }
   }
 
   // ── D-11 ① 진행 중 상위노출이 있는 글 숨김·삭제 = DB 함수 1번(주문 종료 + 글 상태 변경 한 트랜잭션).

@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin-users/member-deep-links";
 import type { MemberTradeSection, MemberTradeTabPayload } from "@/lib/admin-users/member-trade-tab";
 import { ADMIN_USERS_LITE_CARD } from "@/lib/ui/admin-users-lite-styles";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export function AdminMemberTradePanel({ userId }: { userId: string }) {
   const { t, safeT } = useI18n();
@@ -114,7 +115,7 @@ export function AdminMemberTradePanel({ userId }: { userId: string }) {
           {safeT("admin_users_cc_cta_open_trade_admin")}
         </Link>
       </div>
-      <div className={`${ADMIN_USERS_LITE_CARD} overflow-x-auto`}>
+      <AdminManagementTableViewport frame="none" className={`${ADMIN_USERS_LITE_CARD}`}>
         {section === "listings" ? (
           <table className="min-w-full border-collapse text-[13px]">
             <thead>
@@ -165,7 +166,7 @@ export function AdminMemberTradePanel({ userId }: { userId: string }) {
             {safeT("admin_users_cc_empty")}
           </p>
         ) : null}
-      </div>
+      </AdminManagementTableViewport>
       <AdminMemberPager page={page} hasNext={hasNext} onPrev={() => setPage((p) => Math.max(1, p - 1))} onNext={() => setPage((p) => p + 1)} />
     </div>
   );

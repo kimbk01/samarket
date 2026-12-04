@@ -27,7 +27,13 @@ function chain(table: string): Record<string, unknown> {
 }
 const sb = {
   from: (t: string) => (calls.push(`from:${t}`), chain(t)),
-  rpc: (n: string) => (calls.push(`rpc:${n}`), Promise.resolve({ data: { ok: true, executionIds: [], totalExpired: 0, skippedUsers: 0 }, error: null })),
+  rpc: (n: string) => (
+    calls.push(`rpc:${n}`),
+    Promise.resolve({
+      data: n === "point_ledger_missing_expiry_count" ? 0 : { ok: true, executionIds: [], totalExpired: 0, skippedUsers: 0 },
+      error: null,
+    })
+  ),
 };
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => sb }));
 vi.mock("@/lib/security/cron-auth", () => ({ verifyCronRequestAuthorization: () => true }));

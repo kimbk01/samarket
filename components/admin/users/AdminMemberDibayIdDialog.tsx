@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { MemberAdminDialog } from "@/components/admin/users/MemberAdminDialog";
 import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot";
 import { adminMemberPublicIdAt } from "@/lib/admin-users/admin-member-identity";
@@ -31,20 +33,19 @@ export function AdminMemberDibayIdDialog({
   onSuccess?: () => void;
 }) {
   const { t } = useI18n();
+  const toast = useAdminToast();
   const currentDisplay = adminMemberPublicIdAt(currentDibayId) || "—";
   const [nextId, setNextId] = useState(() => normalizeDibayIdInput(currentDibayId));
   /** 변경 사유 — 필수 (서버·DB admin_set_dibay_id 가 같은 트랜잭션에서 감사 기록) */
   const [reason, setReason] = useState("");
   const [syncLoginId, setSyncLoginId] = useState(false);
   const [pending, setPending] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setNextId(normalizeDibayIdInput(currentDibayId));
     setReason("");
     setSyncLoginId(false);
-    setErrorText(null);
     setPending(false);
   }, [open, currentDibayId]);
 
@@ -67,9 +68,8 @@ export function AdminMemberDibayIdDialog({
   }, [dirty, normalized, trimmedReason, t]);
 
   const handleChange = async () => {
-    setErrorText(null);
     if (clientError) {
-      setErrorText(clientError);
+      toast.error(clientError);
       return;
     }
     setPending(true);
@@ -92,23 +92,23 @@ export function AdminMemberDibayIdDialog({
             data.error === "login_id_sync_not_manual") &&
           data.message
         ) {
-          setErrorText(data.message);
+          toast.error(adminErrorMessage({ json: data, status: res.status, fallbackKey: MEMBER_ADMIN_COPY_KEY.mutation_failed }, t));
           return;
         }
         if (data.error === "dibay_id_similar_taken" || data.error === "dibay_id_reserved_prefix") {
-          setErrorText(dibayIdErrorMessageKo(data.error) ?? t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+          toast.error(dibayIdErrorMessageKo(data.error) ?? t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
           return;
         }
         if (res.status === 409 || data.error === "dibay_id_taken") {
-          setErrorText(t("admin_users_member_dibay_id_taken"));
+          toast.error(t("admin_users_member_dibay_id_taken"));
           return;
         }
         if (data.error === "dibay_id_reason_required" || data.error === "reason_required") {
-          setErrorText(t("admin_users_member_dibay_id_reason_required"));
+          toast.error(t("admin_users_member_dibay_id_reason_required"));
           return;
         }
         if (data.error === "dibay_id_reason_too_long" || data.error === "reason_too_long") {
-          setErrorText(t("admin_users_member_dibay_id_reason_too_long", { max: DIBAY_ID_REASON_MAX }));
+          toast.error(t("admin_users_member_dibay_id_reason_too_long", { max: DIBAY_ID_REASON_MAX }));
           return;
         }
         if (
@@ -117,20 +117,20 @@ export function AdminMemberDibayIdDialog({
           data.error === "dibay_id_reserved" ||
           data.error === "dibay_id_reserved_pattern"
         ) {
-          setErrorText(t("admin_users_member_dibay_id_invalid_format"));
+          toast.error(t("admin_users_member_dibay_id_invalid_format"));
           return;
         }
         if (res.status === 401 || res.status === 403) {
-          setErrorText(t("admin_users_member_no_permission"));
+          toast.error(t("admin_users_member_no_permission"));
           return;
         }
-        setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+        toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
         return;
       }
       onSuccess?.();
       onClose();
     } catch {
-      setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+      toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
     } finally {
       setPending(false);
     }
@@ -146,7 +146,6 @@ export function AdminMemberDibayIdDialog({
       size="small"
       dirty={dirty}
       pending={pending}
-      errorText={errorText}
       primaryLabel={t(MEMBER_ADMIN_COPY_KEY.dibay_id_change_primary)}
       primaryDisabled={!dirty || Boolean(clientError)}
       onCancel={onClose}

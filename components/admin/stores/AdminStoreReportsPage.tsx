@@ -34,6 +34,7 @@ import {
   adminStoreReportActionAllowed,
   type AdminStoreReportActionType,
 } from "@/lib/admin-business/admin-store-moderation-list";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Row = {
   id: string;
@@ -337,7 +338,7 @@ export function AdminStoreReportsPage() {
           />
         )
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
+        <AdminManagementTableViewport className="px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·대상·상태·사유·신고자·일시·내용·처리 */}
           <table className="w-full min-w-[64rem] border-collapse text-left sam-text-body-secondary" data-admin-store-reports-table="1">
             <thead>
@@ -475,7 +476,7 @@ export function AdminStoreReportsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {rows.length > 0 ? (
         <AdminPagination

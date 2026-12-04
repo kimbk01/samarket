@@ -23,6 +23,7 @@ import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admi
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
 import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const INPUT = "rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg";
 
@@ -359,7 +360,7 @@ export function AdminCommunitySectionsPage({
         {loadErr && sections.length === 0 ? null : sections.length === 0 ? (
           <p className="text-[13px] text-sam-muted">{t("admin_community_sections_empty")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-sam-border text-[12px] text-sam-muted">
@@ -438,7 +439,7 @@ export function AdminCommunitySectionsPage({
                 )}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
         <p className="mt-4 flex flex-wrap gap-3 text-[13px]">
           <Link href="/admin/community/topics" className="font-medium text-sam-info hover:underline">

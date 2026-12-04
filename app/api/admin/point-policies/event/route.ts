@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import {
@@ -65,7 +66,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         actionType: body.setActive.isActive ? "activate" : "deactivate",
         adminId: gate.actor.userId,
         adminNickname: gate.actor.profile.nickname ?? "",
-        note: pointPolicyLogNote(body.setActive.isActive ? "활성화" : "비활성화", reason),
+        note: pointPolicyLogNote(
+          await adminAuditNote(
+            body.setActive.isActive ? "admin_audit_note_activated" : "admin_audit_note_deactivated"
+          ),
+          reason
+        ),
       });
       return NextResponse.json({ ok: true, policy, ...auditFlag });
     }
@@ -86,7 +92,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       actionType: body.id ? "update" : "create",
       adminId: gate.actor.userId,
       adminNickname: gate.actor.profile.nickname ?? "",
-      note: pointPolicyLogNote(body.id ? "이벤트 정책 수정" : "이벤트 정책 생성", reason),
+      note: pointPolicyLogNote(
+        await adminAuditNote(
+          body.id ? "admin_audit_note_event_policy_updated" : "admin_audit_note_event_policy_created"
+        ),
+        reason
+      ),
     });
     return NextResponse.json({ ok: true, policy: saved, ...auditFlag });
   } catch (e) {

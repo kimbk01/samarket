@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 20:03 PHT",
+ "generatedAtPht": "2026-12-04 20:46 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -39,16 +39,6 @@
    "components/dev/PromotionEventOperationProofClient.tsx": 18
   },
   "admin-hangul-literal": {
-   "app/api/admin/banners/[id]/route.ts": 3,
-   "app/api/admin/banners/route.ts": 2,
-   "app/api/admin/chat/rooms/[id]/action/route.ts": 7,
-   "app/api/admin/member-benefits/[id]/route.ts": 2,
-   "app/api/admin/member-benefits/route.ts": 1,
-   "app/api/admin/point-expire/run/route.ts": 1,
-   "app/api/admin/point-policies/board/[id]/active/route.ts": 2,
-   "app/api/admin/point-policies/board/route.ts": 2,
-   "app/api/admin/point-policies/event/route.ts": 4,
-   "app/api/admin/point-policies/probability/route.ts": 2,
    "components/admin/community/external-import/ImportSourcesPanel.tsx": 1,
    "lib/admin/admin-user-deletion.ts": 1,
    "lib/admin/ads-exposure/human-placement-label.ts": 1,
@@ -62,14 +52,6 @@
   "user-hangul-literal": {
    "app/(main)/mypage/points/page.tsx": 5,
    "app/(main)/mypage/points/promotions/page.tsx": 2,
-   "app/api/ads/active/route.ts": 1,
-   "app/api/community-messenger/bridge/product-chat/route.ts": 2,
-   "app/api/community-messenger/home-sync/route.ts": 3,
-   "app/api/community-messenger/rooms/[roomId]/messages/route.ts": 3,
-   "app/api/me/notification-targets/clear/route.ts": 1,
-   "app/api/me/notifications/route.ts": 1,
-   "app/api/me/rider/orders/[orderId]/pod-upload/route.ts": 1,
-   "app/api/trade/product-chat/[roomId]/buyer-issue/route.ts": 1,
    "components/business/owner/OwnerCoinConvertSection.tsx": 25,
    "components/business/owner/OwnerCoinWithdrawalPanel.tsx": 7,
    "components/business/owner/OwnerStoreOrdersMobileBody.tsx": 7,

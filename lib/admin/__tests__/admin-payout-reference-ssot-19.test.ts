@@ -68,7 +68,7 @@ describe("POST /api/admin/coin-withdrawals mark_paid", () => {
     const { POST } = await import("@/app/api/admin/coin-withdrawals/route");
     const res = await POST(postReq({ action: "mark_paid", requestId: "w1", payoutMethod: "gcash", payoutReference: "R1" }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ ok: false, error: "reason_required" });
+    expect(await res.json()).toEqual({ ok: false, error: "reason_required", errorKey: "admin_api_err_reason_required" });
     expect(markCoinWithdrawalPaid).not.toHaveBeenCalled();
   });
 

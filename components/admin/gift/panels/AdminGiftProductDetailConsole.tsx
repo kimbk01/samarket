@@ -27,6 +27,7 @@ import { adminConflictReloadedMessage } from "@/lib/admin/operator-ux/operator-l
 import { formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type ProductDetail = {
   id: string;
@@ -185,6 +186,7 @@ export function AdminGiftProductDetailConsole({
   pane?: string;
 }) {
   const { safeT, language } = useI18n();
+  const toast = useAdminToast();
   const [payload, setPayload] = useState<DetailPayload | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [refreshing, setRefreshing] = useState(false);
@@ -192,7 +194,6 @@ export function AdminGiftProductDetailConsole({
   const [editOpen, setEditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [editTitle, setEditTitle] = useState("");
   const [editImage, setEditImage] = useState("");
@@ -459,20 +460,17 @@ export function AdminGiftProductDetailConsole({
   const enterEdit = () => {
     if (!product || busy) return;
     hydrateEditFromProduct(product);
-    setError(null);
     setEditOpen(true);
   };
 
   const cancelEdit = () => {
     if (busy) return;
     if (product) hydrateEditFromProduct(product);
-    setError(null);
     setEditOpen(false);
   };
 
   const uploadImage = async (file: File) => {
     setUploading(true);
-    setError(null);
     try {
       const fd = new FormData();
       fd.set("file", file);
@@ -483,7 +481,7 @@ export function AdminGiftProductDetailConsole({
       });
       const json = (await res.json()) as { ok?: boolean; url?: string };
       if (!res.ok || !json.ok || !json.url) {
-        setError(
+        toast.error(
           safeT("gift_ops_image_upload_fail")
         );
         return;
@@ -517,14 +515,13 @@ export function AdminGiftProductDetailConsole({
     if (!isAdminConflictErrorCode(code) && code !== "expected_updated_at_required") return false;
     await load({ background: true, rehydrateEdit: true });
     onChanged();
-    setError(adminConflictReloadedMessage(code, language !== "en"));
+    toast.error(adminConflictReloadedMessage(code, language !== "en"));
     return true;
   };
 
   const patchAction = async (action: string) => {
     if (!product || busy) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/gift-certificates/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
@@ -535,13 +532,13 @@ export function AdminGiftProductDetailConsole({
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (await handleConflict(json.error)) return;
-        setError(safeT("gift_admin_action_fail"));
+        toast.error(safeT("gift_admin_action_fail"));
         return;
       }
       await load({ background: true });
       onChanged();
     } catch {
-      setError(safeT("gift_admin_action_fail"));
+      toast.error(safeT("gift_admin_action_fail"));
     } finally {
       setBusy(false);
     }
@@ -561,7 +558,6 @@ export function AdminGiftProductDetailConsole({
     if (!confirmed.ok) return;
 
     setBusy(true);
-    setError(null);
     try {
       const body: Record<string, unknown> = {
         title: editTitle.trim(),
@@ -589,7 +585,7 @@ export function AdminGiftProductDetailConsole({
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (await handleConflict(json.error)) return;
-        setError(
+        toast.error(
           safeT("gift_admin_action_fail")
         );
         return;
@@ -602,7 +598,7 @@ export function AdminGiftProductDetailConsole({
         confirmLabel: adminCta("close", language !== "en"),
       });
     } catch {
-      setError(safeT("gift_admin_action_fail"));
+      toast.error(safeT("gift_admin_action_fail"));
     } finally {
       setBusy(false);
     }
@@ -621,7 +617,6 @@ export function AdminGiftProductDetailConsole({
     });
     if (!ok.ok) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/gift-certificates/products/${encodeURIComponent(product.id)}`, {
         method: "DELETE",
@@ -632,7 +627,7 @@ export function AdminGiftProductDetailConsole({
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         /** 발급 이력 409 만 전용 문구 — 권한·서버 오류를 「발급 이력」으로 오안내하지 않는다. */
-        setError(
+        toast.error(
           json.error === "delete_forbidden_has_instances"
             ? safeT("gift_ops_delete_forbidden")
             : safeT("gift_admin_action_fail")
@@ -642,7 +637,7 @@ export function AdminGiftProductDetailConsole({
       onBack();
       onChanged();
     } catch {
-      setError(safeT("gift_admin_action_fail"));
+      toast.error(safeT("gift_admin_action_fail"));
     } finally {
       setBusy(false);
     }
@@ -1096,7 +1091,6 @@ export function AdminGiftProductDetailConsole({
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
 
       {section === "instances" ? (
         <div className="space-y-2" data-admin-gift-product-instances="1">

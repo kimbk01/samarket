@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
@@ -33,7 +36,6 @@ import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsCons
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 
 type ListEventRow = PlatformEventRow & { channelSummary?: string; enabledChannels?: string[] };
 
@@ -108,9 +110,8 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
   /** 재감사 보완 (2026-12-02): 일괄 보관·노출 중지 — 선택한 행마다 기존 PATCH(`action`)를 부른다 (행마다 감사 기록) */
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkResult, setBulkResult] = useState<
-    { ok: true; message: string } | { ok: false; code: string; message?: string } | null
-  >(null);
+  /** 일괄 처리 결과 = 공용 토스트 (재감사 v2 §6-12) */
+  const toast = useAdminToast();
   const toggleRow = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -136,7 +137,7 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
           : picked;
       const skipped = picked.length - ids.length;
       if (ids.length === 0) {
-        setBulkResult({ ok: false, code: "nothing_to_stop", message: t("admin_pv3_event_bulk_skipped_not_live", { n: String(skipped) }) });
+        toast.error(t("admin_pv3_event_bulk_skipped_not_live", { n: String(skipped) }));
         return;
       }
       const confirmed = await confirmAdminAction({
@@ -151,7 +152,6 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
       });
       if (!confirmed.ok) return;
       setBulkBusy(true);
-      setBulkResult(null);
       let done = 0;
       let lastError: string | null = null;
       for (const id of ids) {
@@ -174,18 +174,16 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
       setBulkBusy(false);
       setSelected(new Set());
       const skippedNote = skipped > 0 ? ` ${t("admin_pv3_event_bulk_skipped_not_live", { n: String(skipped) })}` : "";
-      setBulkResult(
-        lastError
-          ? {
-              ok: false,
-              code: lastError,
-              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${lastError === ADS_CONSOLE_OUT_OF_SCOPE_ERROR ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) : adminOperatorErrorMessage(lastError, ko)}${skippedNote}`,
-            }
-          : { ok: true, message: `${t("admin_pv3_event_bulk_done", { n: String(done) })}${skippedNote}` }
-      );
+      if (lastError) {
+        toast.error(
+          `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${lastError === ADS_CONSOLE_OUT_OF_SCOPE_ERROR ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) : adminOperatorErrorMessage(lastError, ko)}${skippedNote}`
+        );
+      } else {
+        toast.success(`${t("admin_pv3_event_bulk_done", { n: String(done) })}${skippedNote}`);
+      }
       lq.refresh();
     },
-    [selected, adminAction.allowed, ko, t, lang, lq, lockedDomain]
+    [selected, adminAction.allowed, ko, t, lang, lq, lockedDomain, toast]
   );
 
   useEffect(() => {
@@ -303,27 +301,28 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
         />
       ) : (
         <>
-        <AdminResultBanner ko={ko} result={bulkResult} onClose={() => setBulkResult(null)} />
         <div className="flex flex-wrap items-center gap-2 text-[13px]" data-admin-event-bulk-bar="1">
           <span className="text-sam-muted">{t("admin_pv3_event_bulk_selected", { n: String(selected.size) })}</span>
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
             variant="secondary"
             size="sm"
-            disabled={selected.size === 0 || bulkBusy || !adminAction.allowed}
+            disabled={selected.size === 0 || bulkBusy}
             onClick={() => void runBulk("unpublish")}
             data-admin-event-bulk="unpublish"
           >
             {promotionAdminActionLabel("PAUSE_STOP", lang)}
-          </AdminActionButton>
-          <AdminActionButton
+          </AdminGuardedButton>
+          <AdminGuardedButton
+            guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
             variant="danger"
             size="sm"
-            disabled={selected.size === 0 || bulkBusy || !adminAction.allowed}
+            disabled={selected.size === 0 || bulkBusy}
             onClick={() => void runBulk("archive")}
             data-admin-event-bulk="archive"
           >
             {t("admin_event_editor_btn_archive")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
         <AdminManagementTableViewport>
           <table className="min-w-full border-collapse text-[13px]" data-admin-event-table="1">

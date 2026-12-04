@@ -14,16 +14,17 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-load-failure";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 export function AdminMemberBenefitPage() {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [policies, setPolicies] = useState<MemberBenefitPolicy[]>([]);
   const [summaries, setSummaries] = useState<MemberBenefitSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [err, setErr] = useState("");
-  /** 불러오기 실패 — 표준 오류 상태 (저장 오류 `err` 와 분리) */
+  /** 불러오기 실패 — 표준 오류 상태 (저장 실패는 공용 토스트) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
 
   const load = useCallback(async () => {
@@ -64,7 +65,6 @@ export function AdminMemberBenefitPage() {
       confirmLabel: adminCta("create", ko),
     });
     if (!confirmed.ok) return;
-    setErr("");
     const res = await fetch("/api/admin/member-benefits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -72,7 +72,7 @@ export function AdminMemberBenefitPage() {
       body: JSON.stringify(values),
     });
     if (!res.ok) {
-      setErr(t("admin_member_benefit_policy_save_failed"));
+      toast.error(t("admin_member_benefit_policy_save_failed"));
       return;
     }
     setShowForm(false);
@@ -83,7 +83,6 @@ export function AdminMemberBenefitPage() {
     <div className="space-y-4">
       <AdminPageHeader titleKey="admin_member_benefit_k98edcb0c" />
 
-      {err ? <p className="sam-text-body text-sam-danger">{err}</p> : null}
 
       <AdminCard titleKey="admin_member_benefit_summary_2">
         <div className="flex flex-wrap gap-4 sam-text-body">

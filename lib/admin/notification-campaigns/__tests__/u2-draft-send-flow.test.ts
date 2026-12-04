@@ -255,6 +255,7 @@ describe("wiring", () => {
   });
   it("event panel: Push send disabled while unsaved", () => {
     const src = read("components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx");
-    expect(src).toContain("disabled={saving || pushHasUnsavedChanges || !adminAction.allowed}");
+    // 재감사 v2 §4-5: 권한은 AdminGuardedButton(같은 접근표 판정)이 끄고 이유를 보인다
+    expect(src).toMatch(/<AdminGuardedButton\s+guardPath=\{ADMIN_WRITE_GUARD_PATHS\.platformEventWrite\}\s+variant="danger"\s+disabled=\{saving \|\| pushHasUnsavedChanges\}/);
   });
 });

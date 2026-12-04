@@ -14,6 +14,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-load-failure";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 interface AdminMemberBenefitDetailPageProps {
   policyId: string;
@@ -21,13 +22,13 @@ interface AdminMemberBenefitDetailPageProps {
 
 export function AdminMemberBenefitDetailPage({ policyId }: AdminMemberBenefitDetailPageProps) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [policy, setPolicy] = useState<MemberBenefitPolicy | null>(null);
   const [logs, setLogs] = useState<MemberBenefitLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [err, setErr] = useState("");
-  /** 불러오기 실패 — 표준 오류 상태 (없는 정책 = 빈 상태, 저장 오류 `err` 와 분리) */
+  /** 불러오기 실패 — 표준 오류 상태 (없는 정책 = 빈 상태, 저장 실패는 공용 토스트) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
 
   const load = useCallback(async () => {
@@ -90,7 +91,7 @@ export function AdminMemberBenefitDetailPage({ policyId }: AdminMemberBenefitDet
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      setErr(t("admin_member_benefit_save_failed"));
+      toast.error(t("admin_member_benefit_save_failed"));
       return false;
     }
     await load();
@@ -128,7 +129,6 @@ export function AdminMemberBenefitDetailPage({ policyId }: AdminMemberBenefitDet
   return (
     <div className="space-y-4">
       <AdminPageHeader titleKey="admin_member_benefit_k5c666c65" backHref="/admin/member-benefits" />
-      {err ? <p className="sam-text-body text-sam-danger">{err}</p> : null}
 
       <AdminCard titleKey="admin_member_benefit_k5c666c65">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

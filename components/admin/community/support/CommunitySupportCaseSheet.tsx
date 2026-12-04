@@ -23,7 +23,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
-import { AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { adminSupportStatusTone } from "@/components/admin/support/admin-support-status";
 import {
   adminSupportSeenKey,
@@ -81,7 +81,8 @@ export function CommunitySupportCaseSheet({
   const selfAdminId = getCurrentUser()?.id?.trim() || "";
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** 처음 읽다 실패 — 화면 자리에 표준 오류 부품으로 남김 (버튼 실패는 토스트) */
+  const [loadError, setLoadError] = useState<string | null>(null);
   const toast = useAdminToast();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,13 +113,13 @@ export function CommunitySupportCaseSheet({
       };
       if (seq !== seqRef.current || caseIdRef.current !== id) return;
       if (!res.ok || !json.ok || !json.case || json.case.id !== id) {
-        setError(json.error ?? (res.status === 403 ? "forbidden" : "load_failed"));
+        setLoadError(json.error ?? (res.status === 403 ? "forbidden" : "load_failed"));
         return;
       }
       const inScope = await resolveCommunitySupportCaseInScope(json.case);
       if (seq !== seqRef.current || caseIdRef.current !== id) return;
       if (inScope === null) {
-        setError("load_failed");
+        setLoadError("load_failed");
         return;
       }
       // 범위 밖이면 내용·대화는 담지 않는다 (안내만)
@@ -128,7 +129,7 @@ export function CommunitySupportCaseSheet({
           : { caseId: id, case: json.case, messages: [], inScope: false }
       );
     } catch {
-      if (seq === seqRef.current && caseIdRef.current === id) setError("network_error");
+      if (seq === seqRef.current && caseIdRef.current === id) setLoadError("network_error");
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
@@ -137,7 +138,7 @@ export function CommunitySupportCaseSheet({
   useEffect(() => {
     caseIdRef.current = caseId;
     setDetail(null);
-    setError(null);
+    setLoadError(null);
     setDraft("");
     replyIntentRef.current = null;
     if (caseId) void load(caseId);
@@ -179,7 +180,6 @@ export function CommunitySupportCaseSheet({
     busyRef.current = true;
     lastErrorRef.current = null;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}?scope=${SUPPORT_CASE_SCOPE_COMMUNITY}`, {
         method: "PATCH",
@@ -193,19 +193,19 @@ export function CommunitySupportCaseSheet({
         const code = json.error ?? (res.status === 403 ? "forbidden" : "action_failed");
         lastErrorRef.current = code;
         if (stillOpen && RELOAD_ON_ERROR.has(code)) await load(id);
-        if (stillOpen) setError(code);
+        if (stillOpen) toast.error(adminSupportErrorLabel(safeT, code));
         return false;
       }
       if (stillOpen) await load(id);
       onChanged();
       if (stillOpen) {
-        if (Number(json.unseenCustomerMessages ?? 0) > 0) setError("reply_unseen_customer_messages");
+        if (Number(json.unseenCustomerMessages ?? 0) > 0) toast.error(adminSupportErrorLabel(safeT, "reply_unseen_customer_messages"));
         else toast.success(t(doneKey));
       }
       return true;
     } catch {
       lastErrorRef.current = "network_error";
-      if (caseIdRef.current === id) setError("network_error");
+      if (caseIdRef.current === id) toast.error(adminSupportErrorLabel(safeT, "network_error"));
       return false;
     } finally {
       busyRef.current = false;
@@ -323,15 +323,10 @@ export function CommunitySupportCaseSheet({
           {t("admin_info_share_scope_support_not_in_scope")}
         </p>
       ) : !c ? (
-        loading || !error ? (
+        loading || !loadError ? (
           <AdminLoadingState ko={ko} />
         ) : (
-          <div className="space-y-2" role="alert">
-            <p className="text-sm text-sam-danger">{adminSupportErrorLabel(safeT, error)}</p>
-            <AdminActionButton variant="secondary" size="sm" onClick={() => caseId && void load(caseId)}>
-              {adminCta("refresh", ko)}
-            </AdminActionButton>
-          </div>
+          <AdminErrorState ko={ko} code={loadError} onRetry={() => caseId && void load(caseId)} />
         )
       ) : (
         <div className="space-y-4" data-community-support-sheet={c.id}>
@@ -359,11 +354,6 @@ export function CommunitySupportCaseSheet({
             </dd>
           </dl>
 
-          {error ? (
-            <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
-              {adminSupportErrorLabel(safeT, error)}
-            </p>
-          ) : null}
 
           <section className="space-y-2">
             <h3 className="text-[13px] font-semibold text-sam-muted">{t("admin_info_share_scope_support_conversation")}</h3>

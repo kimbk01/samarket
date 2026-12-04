@@ -57,8 +57,12 @@ export async function requireAnyAdminPermission(keys: AdminPermissionKey[]): Pro
 export async function requireTradeChatAdmin(): Promise<ChatAdminGate> {
   const base = await requireAdminApiActor();
   if (!base.ok) return base;
-  const blocked = tradeChatSuspendedAdminBlock(base.actor);
-  return blocked ?? base;
+  return tradeChatAdminFromBase(base);
+}
+
+/** 이미 통과한 관리자 확인 결과로 거래 채팅 게이트 판정 — 같은 요청에서 다시 인증하지 않는다 (재감사 v2 §4-8 잔여) */
+export function tradeChatAdminFromBase(base: { ok: true; actor: AdminApiActor; sb: SupabaseClient }): ChatAdminGate {
+  return tradeChatSuspendedAdminBlock(base.actor) ?? base;
 }
 
 /** 옛 거래 방 종류 — 이 값만 O-2(활성 관리자 전원) 대상 */
@@ -171,6 +175,15 @@ export async function requireChatRoomAdminForRow(
 ): ReturnType<typeof requireChatRoomAdmin> {
   const base = await requireAdminApiActor();
   if (!base.ok) return base;
+  return chatRoomAdminForRowFromBase(base, table, rowId);
+}
+
+/** `requireChatRoomAdminForRow` 의 판정 부분 — 이미 통과한 관리자 확인 결과를 넘겨 다시 인증하지 않는다 (재감사 v2 §4-8 잔여) */
+export async function chatRoomAdminForRowFromBase(
+  base: { ok: true; actor: AdminApiActor; sb: SupabaseClient },
+  table: "community_messenger_reports" | "community_messenger_call_sessions",
+  rowId: string
+): ReturnType<typeof requireChatRoomAdmin> {
   const id = String(rowId ?? "").trim();
   const { data, error } = id
     ? await base.sb.from(table).select("room_id").eq("id", id).maybeSingle()

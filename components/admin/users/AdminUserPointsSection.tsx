@@ -41,6 +41,9 @@ import {
   buildAdminUserPointsQuery,
   type AdminUserPointsPeriodQuery,
 } from "@/lib/admin/users/admin-user-points-query";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type PeriodQuery = AdminUserPointsPeriodQuery;
 
@@ -85,6 +88,7 @@ export function AdminUserPointsSection({ userId }: AdminUserPointsSectionProps) 
 
 function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
   const { t, language, safeT } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [balance, setBalance] = useState<number | null>(null);
   const [balanceUnavailable, setBalanceUnavailable] = useState(false);
@@ -95,7 +99,8 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
   const [surface, setSurface] = useState<"history" | "charges">("history");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  /** 처음 읽기 실패 — 화면 자리에 남기는 상태(표준 오류 부품). 버튼·쪽 이동 실패는 토스트. */
+  const [loadFailure, setLoadFailure] = useState<{ code: string; status?: number } | null>(null);
   const [adjustDelta, setAdjustDelta] = useState("");
   const [selected, setSelected] = useState<PointFinancialHistoryItem | null>(null);
   /** 기간 (PHT) — 기본 이번 달. 회원 화면과 같은 API 값 (설계 H-8) */
@@ -130,7 +135,7 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
     setLoading(true);
     const seq = ++replaceSeqRef.current;
     const stale = () => seq !== replaceSeqRef.current;
-    setErr("");
+    setLoadFailure(null);
     const resetAll = () => {
       setBalance(null);
       setBalanceUnavailable(true);
@@ -161,7 +166,7 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
       setHistoryPage(1);
       setChargePageNo(1);
       if (!res.ok || j.ok === false) {
-        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        setLoadFailure({ code: j.error ?? "load_failed", status: res.status });
         resetAll();
         return;
       }
@@ -182,12 +187,12 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
       setPeriodSummaryError(Boolean(j.periodSummaryError));
     } catch {
       if (stale()) return;
-      setErr(resolveAdminApiErrorMessage("network_error", t, "admin_users_action_failed"));
+      setLoadFailure({ code: "network_error" });
       resetAll();
     } finally {
       if (seq === replaceSeqRef.current) setLoading(false);
     }
-  }, [filter, periodQ, pointsUrl, t]);
+  }, [filter, periodQ, pointsUrl]);
 
   useEffect(() => {
     void load();
@@ -200,7 +205,6 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
     const seq = ++historySeqRef.current;
     const stale = () => gen !== genRef.current || seq !== historySeqRef.current;
     setHistoryPaging(true);
-    setErr("");
     try {
       const qs = buildAdminUserPointsQuery({ section: "history", filter, periodQ, historyPage: page, size: PAGE_SIZE });
       const res = await fetch(pointsUrl(qs), { credentials: "include" });
@@ -211,14 +215,14 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
       };
       if (stale()) return;
       if (!res.ok || !j.ok) {
-        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        toast.error(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
         return;
       }
       setItems(Array.isArray(j.history?.items) ? j.history!.items! : []);
       if (typeof j.history?.total === "number") setHistoryTotal(j.history.total);
       setHistoryPage(page);
     } catch {
-      if (!stale()) setErr(resolveAdminApiErrorMessage("network_error", t, "admin_users_action_failed"));
+      if (!stale()) toast.error(resolveAdminApiErrorMessage("network_error", t, "admin_users_action_failed"));
     } finally {
       if (seq === historySeqRef.current) setHistoryPaging(false);
     }
@@ -231,7 +235,6 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
     const seq = ++chargeSeqRef.current;
     const stale = () => gen !== genRef.current || seq !== chargeSeqRef.current;
     setChargePaging(true);
-    setErr("");
     try {
       const qs = buildAdminUserPointsQuery({ section: "charges", filter, periodQ, chargePage: page, size: PAGE_SIZE });
       const res = await fetch(pointsUrl(qs), { credentials: "include" });
@@ -243,14 +246,14 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
       };
       if (stale()) return;
       if (!res.ok || !j.ok) {
-        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        toast.error(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
         return;
       }
       setCharges(Array.isArray(j.chargeRequests) ? j.chargeRequests : []);
       if (j.chargeRequestsPage) setChargePage(j.chargeRequestsPage);
       setChargePageNo(page);
     } catch {
-      if (!stale()) setErr(resolveAdminApiErrorMessage("network_error", t, "admin_users_action_failed"));
+      if (!stale()) toast.error(resolveAdminApiErrorMessage("network_error", t, "admin_users_action_failed"));
     } finally {
       if (seq === chargeSeqRef.current) setChargePaging(false);
     }
@@ -265,10 +268,9 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
     if (busy) return;
     const amount = Math.trunc(Math.abs(Number(adjustDelta)));
     if (!Number.isFinite(amount) || amount <= 0) {
-      setErr(safeT("point_fin_admin_amount_required"));
+      toast.error(safeT("point_fin_admin_amount_required"));
       return;
     }
-    setErr("");
     const actionLabel =
       sign === -1
         ? safeT("point_fin_admin_debit")
@@ -293,7 +295,6 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
     if (busy) return;
     const { sign, amount, reason, idempotencyKey } = input;
     setBusy(true);
-    setErr("");
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/points`, {
         method: "PATCH",
@@ -303,7 +304,7 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
       });
       const j = (await res.json()) as { ok?: boolean; error?: string; balance?: number };
       if (!res.ok || !j.ok) {
-        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        toast.error(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
         return;
       }
       setAdjustDelta("");
@@ -360,7 +361,9 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
         </AdminActionButton>
       </div>
 
-      {err ? <p className="mb-2 sam-text-helper text-sam-danger">{err}</p> : null}
+      {loadFailure ? (
+        <AdminErrorState ko={ko} code={loadFailure.code} httpStatus={loadFailure.status} onRetry={() => void load()} />
+      ) : null}
 
       {/* 기간 (PHT) + 기간 합계 — 회원 화면과 같은 서버 함수 (설계 H-8) */}
       <div className="mb-3 space-y-2">
@@ -426,8 +429,9 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
             ))}
           </div>
 
-          <div
-            className={`overflow-x-auto rounded-ui-rect border border-sam-border ${loading || historyPaging ? "opacity-50" : ""}`}
+          <AdminManagementTableViewport
+            frame="none"
+            className={`rounded-ui-rect border border-sam-border ${loading || historyPaging ? "opacity-50" : ""}`}
             aria-busy={loading || historyPaging}
           >
             <table className="w-full min-w-[640px] border-collapse sam-text-body">
@@ -478,7 +482,7 @@ function AdminUserPointsSectionBody({ userId }: AdminUserPointsSectionProps) {
                 {t("admin_users_points_ledger_empty")}
               </p>
             ) : null}
-          </div>
+          </AdminManagementTableViewport>
           {historyTotal != null && historyTotal > 0 ? (
             <AdminPagination
               ko={ko}

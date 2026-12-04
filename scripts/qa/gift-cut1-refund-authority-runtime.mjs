@@ -238,7 +238,7 @@ async function confirmCheckout(page) {
 }
 
 async function creditBuyer(sb, buyerUserId, adminUserId, amount) {
-  const { adjustUserPoints } = await import("../../lib/points/user-point-ledger.ts");
+  const { qaAdminAdjustUserPoints: adjustUserPoints } = await import("../lib/qa-admin-adjust-points.mjs");
   const res = await adjustUserPoints(sb, {
     userId: buyerUserId,
     delta: amount,

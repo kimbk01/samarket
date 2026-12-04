@@ -149,12 +149,12 @@ describe("ARO-OPS-UX-001-W3 community domain migration", () => {
   });
 
   it("C17–C20 tablet geometry: no fixed 1100/1000 min-width; viewport owner present", () => {
-    // 게시글·댓글은 CommunityTable(data-admin-mgmt-table-viewport 가로 스크롤 소유자) 사용
-    expect(read("components/admin/community/kit/CommunityAdminKit.tsx")).toContain("data-admin-mgmt-table-viewport");
+    // 게시글·댓글은 CommunityTable(표준 틀 AdminManagementTableViewport = 가로 스크롤 소유자) 사용
+    expect(read("components/admin/community/kit/CommunityAdminKit.tsx")).toContain("<AdminManagementTableViewport");
     expect(read("app/admin/community/posts/AdminPostsPageContent.tsx")).toContain("CommunityTable");
     expect(read("components/admin/community/AdminCommunityCommentsPage.tsx")).toContain("CommunityTable");
     expect(read("components/admin/community/AdminCommunityReportsPage.tsx")).toContain("CommunityTable");
-    expect(read("components/admin/community/kit/CommunityAdminKit.tsx")).toContain("data-admin-mgmt-table-viewport");
+    expect(read("components/admin/community/kit/CommunityAdminKit.tsx")).toContain("<AdminManagementTableViewport");
     expect(read("components/admin/management/AdminManagementTableViewport.tsx")).toContain(
       "data-admin-mgmt-table-viewport"
     );

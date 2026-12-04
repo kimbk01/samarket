@@ -221,12 +221,13 @@ describe("제재 기록 — 원장 3종 커서 모드", () => {
 });
 
 describe("RS-01 — 채팅 신고 화면의 거래 신고 처리 = 공식 처리 함수", () => {
-  it("기각은 decideTradeReport(admin_decide_trade_report) · 가드 requireTradeAdmin · reports 직접 기각 UPDATE 없음", () => {
+  it("기각은 decideTradeReport(admin_decide_trade_report) · 가드 requireTradeAdmin 판정(tradeAdminFromBase) · reports 직접 기각 UPDATE 없음", () => {
     const route = read("app/api/admin/chat/report-queue/action/route.ts");
     expect(route).toContain('rejected: "reject"');
     expect(route).toContain("decideTradeReport(admin.sb");
     expect(route).toContain("notifyAfterTradeReportDecision");
-    expect(route).toMatch(/source === "trade_report" \? await requireTradeAdmin\(\)/);
+    // 재감사 v2 §4-8 잔여: requireTradeAdmin 과 같은 판정을 같은 요청의 관리자 확인 결과로 (관리자 확인 1번)
+    expect(route).toMatch(/source === "trade_report" \? tradeAdminFromBase\(adminBase\)/);
     const writer = read("lib/admin/trade-admin/trade-report-decision.ts");
     expect(writer).toContain('"admin_decide_trade_report"');
   });

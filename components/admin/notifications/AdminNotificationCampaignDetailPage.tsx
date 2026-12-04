@@ -4,7 +4,7 @@ import { formatAdminCount } from "@/lib/admin/pagination/admin-pagination-window
 import Link from "next/link";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { campaignCreateErrorMessage } from "@/lib/admin/notification-campaigns/campaign-create-form";
@@ -37,6 +37,8 @@ import {
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminRouteAction, useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -216,8 +218,11 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
   /** 어드민 감사 5단계 NS4 — 알림함에서 회수 = 발송과 같은 `manage` 키 (서버 가드가 최종 판정) */
   const recallGuard = useAdminWriteGuard("/admin/notifications");
   const [recallNote, setRecallNote] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  /** 캠페인 불러오기 실패 — 표준 오류·빈 상태 (조치 오류 `err` 와 분리) */
+  /** 조치 실패 = 공용 토스트 (재감사 v2 §6-12) — 화면 자리 오류는 아래 `loadErr`(AdminErrorState)만 */
+  const toast = useAdminToast();
+  /** 상세가 이미 보이는 중 다시 읽기 실패는 화면을 지우지 않고 토스트로 알린다 (처음 읽기 실패는 AdminErrorState) */
+  const shownCampRef = useRef(false);
+  /** 캠페인 불러오기 실패 — 표준 오류·빈 상태 */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [sendConfirm, setSendConfirm] = useState<{
     audience: CampaignAudiencePreview;
@@ -258,10 +263,10 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         setSummary(j.summary ?? null);
         setOccurrences(Array.isArray(j.occurrences) ? j.occurrences : []);
         setDeviceDeliveryLog(Array.isArray(j.deviceDeliveryLog) ? j.deviceDeliveryLog : []);
-        setErr(null);
+        shownCampRef.current = j.campaign != null;
         setLoadErr(null);
       } else {
-        setErr(t("admin_notif_not_found"));
+        if (shownCampRef.current) toast.error(t("admin_notif_not_found"));
         setLoadErr({ code: adminSafeErrorCode(j?.error, "load_failed"), httpStatus: res.status });
       }
     } catch {
@@ -270,7 +275,8 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       setLoading(false);
     }
     // `t` omitted on purpose: i18n boot recreates `t` and was re-triggering refresh → prolonged "불러오는 중…".
-  }, [id]);
+    // `toast` = 모듈 단위 고정 객체(useAdminToast) — 다시 만들어지지 않는다.
+  }, [id, t, toast]);
 
   useEffect(() => {
     void refresh();
@@ -383,7 +389,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !j?.ok) {
-      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
+      toast.error(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       return;
     }
     await refresh();
@@ -407,7 +413,6 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     setRecallNote(null);
     try {
       const res = await fetch(`/api/admin/notification-campaigns/${id}/recall-inbox`, {
@@ -425,7 +430,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         target_cap?: number;
       };
       if (!res.ok || !j.ok) {
-        setErr(
+        toast.error(
           j.error === "notification_recall_unavailable"
             ? t("admin_campaign_recall_unavailable")
             : typeof j.error === "string"
@@ -436,15 +441,15 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       }
       // 일부 회수 (재감사 2026-12-03): 중간 실패 = 다시 누르면 남은 알림 회수 · 대상 상한 = 앞 2만 명까지만
       if (j.partial && j.partial_reason === "recall_failed") {
-        setErr(t("admin_campaign_recall_partial_failed", { n: String(j.recalled ?? 0) }));
+        toast.error(t("admin_campaign_recall_partial_failed", { n: String(j.recalled ?? 0) }));
       } else if (j.partial && j.partial_reason === "target_cap") {
-        setErr(t("admin_campaign_recall_partial_cap", { n: String(j.recalled ?? 0), cap: formatAdminCount(j.target_cap ?? 0) }));
+        toast.error(t("admin_campaign_recall_partial_cap", { n: String(j.recalled ?? 0), cap: formatAdminCount(j.target_cap ?? 0) }));
       } else {
         setRecallNote(t("admin_campaign_recall_done", { n: String(j.recalled ?? 0) }));
       }
       await refresh();
     } catch {
-      setErr(t("admin_notif_err_save"));
+      toast.error(t("admin_notif_err_save"));
     } finally {
       setBusy(false);
     }
@@ -460,7 +465,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string };
     if (!res.ok || !j?.ok) {
-      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
+      toast.error(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       return;
     }
     if (action === "duplicate" && typeof j.id === "string") {
@@ -484,19 +489,18 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string; occurrence_id?: string };
     if (!res.ok || !j?.ok || typeof j.id !== "string") {
-      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
+      toast.error(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       await refresh();
       return;
     }
     const sent = await sendNow(j.id, j.occurrence_id ?? null, `send:${key}`, reason);
-    if (!sent.ok) setErr(sent.error ? campaignCreateErrorMessage(sent.error, lang) : t("admin_notif_err_save"));
+    if (!sent.ok) toast.error(sent.error ? campaignCreateErrorMessage(sent.error, lang) : t("admin_notif_err_save"));
     router.push(`${listHref}/${encodeURIComponent(j.id)}`);
   };
 
   const runConfirmed = async (reason: string | null) => {
     if (!pendingConfirm || busy) return;
     setBusy(true);
-    setErr(null);
     try {
       await pendingConfirm.run(reason);
       setPendingConfirm(null);
@@ -518,7 +522,6 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
   const openSendConfirm = async () => {
     if (busy || !camp) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch("/api/admin/notification-campaigns/audience-preview", {
         method: "POST",
@@ -539,7 +542,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         error?: string;
       };
       if (!res.ok || !j.ok || !j.audience) {
-        setErr(typeof j.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
+        toast.error(typeof j.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
         return;
       }
       setSendConfirm({ audience: j.audience, idempotencyKey: newSendIdempotencyKey() });
@@ -565,7 +568,6 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     facts: CampaignConfirmFacts,
     run: (reason: string | null) => Promise<void>
   ) => {
-    setErr(null);
     setPendingConfirm({ action, facts, run });
   };
   const queuedReal = occurrences.find((o) => o.status === "queued" && o.trigger_type !== "test") ?? null;
@@ -580,7 +582,6 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
   const confirmSend = async (reason: string | null) => {
     if (busy || !sendConfirm) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch(`/api/admin/notification-campaigns/${id}/send`, {
         method: "POST",
@@ -593,7 +594,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j?.ok) {
-        setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
+        toast.error(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
         return;
       }
       setSendConfirm(null);
@@ -802,7 +803,6 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
             ) : null}
           </section>
 
-          {err ? <p className="text-sm text-sam-danger">{err}</p> : null}
           {recallNote ? <p className="text-sm text-sam-success" data-admin-campaign-recall-done="1">{recallNote}</p> : null}
 
           {canSendDraft ? (
@@ -1058,7 +1058,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                 </p>
               ) : null}
               {failures && failures.devices.length > 0 ? (
-                <div className="overflow-x-auto">
+                <AdminManagementTableViewport frame="none">
                   <table className="min-w-full text-left text-xs">
                     <thead className="text-sam-muted">
                       <tr>
@@ -1092,7 +1092,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </AdminManagementTableViewport>
               ) : null}
             </section>
           ) : null}
@@ -1102,7 +1102,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
             {occurrences.length === 0 ? (
               <p className="mt-2 text-xs text-sam-muted">{t("admin_notif_detail_no_delivery_log")}</p>
             ) : (
-              <div className="mt-2 overflow-x-auto">
+              <AdminManagementTableViewport frame="none" className="mt-2">
                 <table className="min-w-full text-left text-xs">
                   <thead className="text-sam-muted">
                     <tr>
@@ -1169,7 +1169,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
           </section>
 
@@ -1218,7 +1218,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
             {deviceDeliveryLog.length === 0 ? (
               <p className="mt-2 text-xs text-sam-muted">{t("admin_notif_detail_no_delivery_log")}</p>
             ) : (
-              <div className="mt-2 max-h-72 overflow-auto">
+              <AdminManagementTableViewport frame="none" scrollY className="mt-2 max-h-72">
                 <table className="min-w-full text-left text-xs">
                   <thead className="text-sam-muted">
                     <tr>
@@ -1241,7 +1241,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
           </details>
         </>

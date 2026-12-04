@@ -26,6 +26,7 @@ import type { DeliveryOperationRecoveryAction } from "@/lib/admin/delivery-opera
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type ResultState = { ok: true; message: string } | { ok: false; code: string } | null;
 
@@ -497,7 +498,7 @@ function AdminDeliveryAutoActionsPageInner() {
         <summary className="cursor-pointer px-3 py-2 sam-text-xxs font-medium text-sam-fg">
           {t("admin_del_alert_rule_stats_summary")}
         </summary>
-        <div className="overflow-x-auto border-t border-sam-border">
+        <AdminManagementTableViewport frame="none" className="border-t border-sam-border">
           <table className="min-w-[960px] w-full border-collapse sam-text-xxs text-sam-muted">
             <thead>
               <tr className="border-b border-sam-border text-left">
@@ -538,7 +539,7 @@ function AdminDeliveryAutoActionsPageInner() {
               ) : null}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </details>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -653,7 +654,7 @@ function AdminDeliveryAutoActionsPageInner() {
         </AdminActionButton>
       </div>
 
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="min-w-[1100px] w-full border-collapse sam-text-xxs text-sam-muted">
           <thead>
             <tr className="border-b border-sam-border text-left">
@@ -750,7 +751,7 @@ function AdminDeliveryAutoActionsPageInner() {
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
       {total > 0 ? (
         <AdminPagination
           ko={ko}

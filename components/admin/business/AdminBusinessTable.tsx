@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { forwardRef } from "react";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -279,10 +280,11 @@ export const AdminBusinessTable = forwardRef<
   }
 
   return (
-    <div
-      ref={ref}
-      onScroll={onHorizontalScroll}
-      className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-visible overscroll-x-contain rounded-ui-rect border border-sam-border bg-white shadow-sm [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] touch-pan-x"
+    <AdminManagementTableViewport
+      viewportRef={ref}
+      onHorizontalScroll={onHorizontalScroll}
+      frame="none"
+      className="min-w-0 overscroll-x-contain rounded-ui-rect border border-sam-border bg-white shadow-sm [scrollbar-width:thin] touch-pan-x"
     >
       {/* w-max: never compress columns on resize — parent scrolls horizontally instead */}
       <table className="w-max min-w-[1320px] border-collapse sam-text-body">
@@ -425,6 +427,6 @@ export const AdminBusinessTable = forwardRef<
           })}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 });

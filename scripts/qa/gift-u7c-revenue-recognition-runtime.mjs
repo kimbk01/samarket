@@ -250,7 +250,7 @@ try {
     .maybeSingle();
   if (!prod?.active || Math.trunc(Number(prod.platform_fee_rate) || 0) !== FEE_RATE) fail("PRODUCT", prod);
 
-  const { adjustUserPoints } = await import("../../lib/points/user-point-ledger.ts");
+  const { qaAdminAdjustUserPoints: adjustUserPoints } = await import("../lib/qa-admin-adjust-points.mjs");
   await adjustUserPoints(sb, {
     userId: buyerOpen.userId,
     delta: PRICE,

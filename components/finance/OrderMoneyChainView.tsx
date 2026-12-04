@@ -8,6 +8,7 @@ import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { financeTransactionDetailHref, type FinanceFilterState } from "@/lib/finance/routes";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { feeReliefName } from "@/lib/stores/fee-relief/fee-relief-contract";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /**
  * R7-a — 타임라인 줄 금액. Cash(수수료 차감·미납) = 센타보 → 소수점 2자리(정수 반올림 금지).
@@ -52,7 +53,8 @@ export function OrderMoneyChainView({
 
       <section>
         <h3 className="mb-2 font-semibold">{t("finance_items_section")}</h3>
-        <table className="w-full text-left sam-text-body-secondary">
+        <AdminManagementTableViewport frame="none">
+          <table className="w-full text-left sam-text-body-secondary">
           <thead className="text-sam-muted">
             <tr>
               <th className="py-1">{t("finance_item_col")}</th>
@@ -70,6 +72,7 @@ export function OrderMoneyChainView({
             ))}
           </tbody>
         </table>
+        </AdminManagementTableViewport>
         <p className="mt-2 sam-text-xxs text-sam-muted">
           {t("finance_items_composition_note")}
         </p>

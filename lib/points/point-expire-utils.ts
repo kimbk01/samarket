@@ -3,13 +3,10 @@
  */
 
 import type {
-  PointExpirePolicy,
-  PointExpireEntryTypeExclude,
   PointExpireRunCycle,
   PointExpireExecutionStatus,
   PointExpireLogActionType,
 } from "@/lib/types/point-expire";
-import type { PointLedgerEntryType } from "@/lib/types/point";
 import { isEnvFlagOn } from "@/lib/env/env-flag";
 
 /** 포인트 자동 만료 예약 작업 켜짐 — 운영 환경변수 `POINT_EXPIRE_CRON_ENABLED` (공통 판정 `isEnvFlagOn`). cron·보관 화면이 같이 쓴다 */
@@ -27,22 +24,13 @@ export function computeExpiresAt(
   return d.toISOString();
 }
 
-/** entryType이 정책의 만료 제외 타입인지 */
-export function isEntryTypeExcluded(
-  entryType: PointLedgerEntryType,
-  excludeEntryTypes: PointExpireEntryTypeExclude[]
-): boolean {
-  const s = excludeEntryTypes as string[];
-  return s.includes(entryType);
-}
-
-/** 만료 대상 여부: 양수 금액, 제외 타입 아님, expiresAt 있음, 아직 미만료 */
-export function isEntryExpirable(
-  entry: { amount: number; entryType: PointLedgerEntryType; expiresAt?: string; isExpired?: boolean },
-  policy: PointExpirePolicy
-): boolean {
+/**
+ * 만료 대상 여부: 양수 금액, expiresAt 있음, 아직 미만료.
+ * 정책 제외 유형은 다시 보지 않는다 — 만료일은 적립 때 DB 규칙(`point_ledger_policy_expires_at`)으로 정해지고 제외 유형은 만료일이 비어 있다
+ * (병합 전 재감사 2026-12-04 결함 3: 규칙 한 곳).
+ */
+export function isEntryExpirable(entry: { amount: number; expiresAt?: string; isExpired?: boolean }): boolean {
   if (entry.amount <= 0) return false;
-  if (isEntryTypeExcluded(entry.entryType, policy.excludeEntryTypes)) return false;
   if (!entry.expiresAt) return false;
   if (entry.isExpired) return false;
   return true;

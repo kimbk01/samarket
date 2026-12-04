@@ -14,6 +14,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { call, type ContentPolicy, fmtDate, type ManagedSource, POLICY_LABEL, type TopicOption, VERDICT_TONE, importErrorText, verdictLabel } from "./api";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export function VerdictBadge({ v }: { v: string | null | undefined }) {
   const { t } = useI18n();
@@ -193,7 +194,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
             </div>
             <p className="text-xs text-sam-muted break-words">{detect.reason}</p>
             {detect.boards.length ? (
-              <div className="overflow-x-auto">
+              <AdminManagementTableViewport frame="none">
                 <table className="w-full text-xs">
                   <thead className="text-sam-muted text-left">
                     <tr>
@@ -277,7 +278,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
                     })}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             ) : (
               <p className="text-xs text-sam-muted">{tr("admin_community_import_sources_no_boards")}</p>
             )}
@@ -388,7 +389,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
                       onAdd={(engineKey, name) => void sourceAction(s.id, "addBoard", { engineKey, displayName: name })}
                     />
                   ) : null}
-                  <div className="overflow-x-auto">
+                  <AdminManagementTableViewport frame="none">
                     <table className="w-full text-xs">
                       <thead className="text-left text-sam-muted">
                         <tr>
@@ -472,7 +473,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </AdminManagementTableViewport>
                   {probeTarget && probeTarget.baseUrl === s.baseUrl ? (
                     <BoardProbePanel key={`${probeTarget.baseUrl}|${probeTarget.engineKey}`} target={probeTarget} onClose={() => setProbeTarget(null)} />
                   ) : null}

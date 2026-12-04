@@ -19,6 +19,7 @@ import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
 import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Obligation = {
   id: string;
@@ -124,7 +125,7 @@ export function AdminGiftRecoveryPanel({ id }: { id: string }) {
 
       {state === "data" ? (
         <>
-          <div className="hidden overflow-x-auto md:block">
+          <AdminManagementTableViewport frame="none" className="hidden md:block">
             <table className="w-full min-w-[960px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -166,7 +167,7 @@ export function AdminGiftRecoveryPanel({ id }: { id: string }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           <ul className="space-y-2 md:hidden">
             {rows.map((r) => (
               <li key={r.id} className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">

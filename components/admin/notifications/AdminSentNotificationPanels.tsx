@@ -10,6 +10,9 @@ import { type ReactNode, useEffect, useState } from "react";
 import { DibayOverlayButton, DibayOverlayRoot } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -398,22 +401,22 @@ export function RecipientsModal({
       }
       footer={
         <>
-          <AdminActionButton variant="secondary" size="sm" disabled={!canSend} onClick={() => onRepeat(row)}>
+          <AdminGuardedButton guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend} variant="secondary" size="sm" disabled={!canSend} onClick={() => onRepeat(row)}>
             {tx("admin_notifications_repeat")}
-          </AdminActionButton>
+          </AdminGuardedButton>
           {stats && stats.push_fail > 0 ? (
-            <AdminActionButton variant="secondary" size="sm" disabled={!canSend} onClick={() => onResend(row, "failed")}>
+            <AdminGuardedButton guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend} variant="secondary" size="sm" disabled={!canSend} onClick={() => onResend(row, "failed")}>
               {tx("admin_notifications_resend_to_failed_n", { push_fail: stats.push_fail })}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
           {stats && unreadReached(stats) > 0 ? (
-            <AdminActionButton variant="secondary" size="sm" disabled={!canSend} onClick={() => onResend(row, "unread")}>
+            <AdminGuardedButton guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend} variant="secondary" size="sm" disabled={!canSend} onClick={() => onResend(row, "unread")}>
               {tx("admin_notifications_resend_to_unread_n", { v: unreadReached(stats) })}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
-          <AdminActionButton variant="primary" size="sm" disabled={!canSend} onClick={() => onResend(row, "same")}>
+          <AdminGuardedButton guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend} variant="primary" size="sm" disabled={!canSend} onClick={() => onResend(row, "same")}>
             {tx("admin_notifications_resend_all")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </>
       }
     >
@@ -613,7 +616,7 @@ export function ResendModal({
   const [when, setWhen] = useState<"now" | "scheduled">("now");
   const [at, setAt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   // 창을 열 때 1번 만드는 멱등 키 — 다시 눌러도 같은 알림을 만들고 같은 회차를 보낸다(재감사 2026-11-02 A7).
   const [baseKey, setBaseKey] = useState("");
   useEffect(() => {
@@ -621,7 +624,6 @@ export function ResendModal({
       setMode(target.mode);
       setWhen("now");
       setAt("");
-      setErr(null);
       setBaseKey(newKey("resend"));
     }
   }, [target]);
@@ -644,7 +646,6 @@ export function ResendModal({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch(`/api/admin/notification-campaigns/${encodeURIComponent(row.id)}/resend`, {
         method: "POST",
@@ -659,13 +660,13 @@ export function ResendModal({
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) {
-        setErr(campaignCreateErrorMessage(j.error ?? null, ko ? "ko" : "en"));
+        toast.error(campaignCreateErrorMessage(j.error ?? null, ko ? "ko" : "en"));
         return;
       }
       if (when === "now") {
         const sent = await sendNow(j.id, j.occurrence_id ?? null, `send:${requestKey}`);
         if (!sent.ok) {
-          setErr(
+          toast.error(
             `${campaignCreateErrorMessage(sent.error ?? null, ko ? "ko" : "en")} ${tx("admin_notifications_copy_in_drafts_press_resend_again")}`
           );
           return;
@@ -677,7 +678,7 @@ export function ResendModal({
         tab: when === "now" ? "completed" : "in_progress",
       });
     } catch {
-      setErr(tx("admin_notifications_network_error"));
+      toast.error(tx("admin_notifications_network_error"));
     } finally {
       setBusy(false);
     }
@@ -692,14 +693,15 @@ export function ResendModal({
           <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             {tx("admin_notifications_cancel")}
           </AdminActionButton>
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend}
             variant="primary"
             size="sm"
             disabled={busy || (when === "scheduled" && !toIso(at)) || (count(mode) === 0)}
             onClick={() => void submit()}
           >
             {busy ? tx("admin_notifications_sending") : tx("admin_notifications_resend")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </>
       }
     >
@@ -743,7 +745,6 @@ export function ResendModal({
       <p className="text-[12px] text-sam-muted">
         {tx("admin_notifications_same_content_destination_and_sound_appears")}
       </p>
-      {err ? <p className="mt-2 text-[13px] text-sam-danger" role="alert">{err}</p> : null}
     </Modal>
   );
 }
@@ -829,10 +830,9 @@ export function RepeatModal({
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [baseKey, setBaseKey] = useState("");
   useEffect(() => {
-    setErr(null);
     if (!row) return;
     setBaseKey(newKey("repeat"));
     const r = row.recurrence;
@@ -858,7 +858,6 @@ export function RepeatModal({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     const schedule = {
       recurrence_kind: kind,
       recurrence_time: time,
@@ -880,7 +879,7 @@ export function RepeatModal({
       );
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) {
-        setErr(campaignCreateErrorMessage(j.error ?? null, ko ? "ko" : "en"));
+        toast.error(campaignCreateErrorMessage(j.error ?? null, ko ? "ko" : "en"));
         return;
       }
       onDone({
@@ -891,7 +890,7 @@ export function RepeatModal({
         tab: "in_progress",
       });
     } catch {
-      setErr(tx("admin_notifications_network_error"));
+      toast.error(tx("admin_notifications_network_error"));
     } finally {
       setBusy(false);
     }
@@ -906,9 +905,15 @@ export function RepeatModal({
           <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             {tx("admin_notifications_cancel")}
           </AdminActionButton>
-          <AdminActionButton variant="primary" size="sm" disabled={busy || !/^\d{2}:\d{2}$/.test(time) || !next} onClick={() => void submit()}>
+          <AdminGuardedButton
+            guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend}
+            variant="primary"
+            size="sm"
+            disabled={busy || !/^\d{2}:\d{2}$/.test(time) || !next}
+            onClick={() => void submit()}
+          >
             {busy ? tx("admin_notifications_saving") : editing ? tx("admin_notifications_save") : tx("admin_notifications_start_repeat")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </>
       }
     >
@@ -955,7 +960,6 @@ export function RepeatModal({
           ? tx("admin_notifications_next_send_pht", { v: formatAdminManilaDateTime(next) })
           : tx("admin_notifications_no_send_date_in_period")}
       </p>
-      {err ? <p className="mt-2 text-[13px] text-sam-danger" role="alert">{err}</p> : null}
     </Modal>
   );
 }

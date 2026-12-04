@@ -377,6 +377,7 @@ export const tradeMessages = {
       "판매자가 거래완료 처리했어요. 물품을 받았다면 {confirmStep}으로 마무리해 주세요.",
     trade_flow_processing: "처리 중…",
     trade_flow_buyer_issue: "문제있어요",
+    trade_flow_buyer_issue_report_default: "구매자 문제있어요",
     trade_flow_later: "나중에",
     trade_flow_buyer_dismissed_hint:
       "거래완료 확인은 새로고침하거나 {menuPath}의 메뉴(⋮)에서 진행할 수 있어요.",
@@ -815,6 +816,7 @@ export const tradeMessages = {
       "The seller marked the trade complete. If you are done, continue with {confirmStep}.",
     trade_flow_processing: "Processing…",
     trade_flow_buyer_issue: "Report an issue",
+    trade_flow_buyer_issue_report_default: "Buyer reported an issue",
     trade_flow_later: "Later",
     trade_flow_buyer_dismissed_hint:
       "You can confirm completion after refreshing or from the menu (⋮) under {menuPath}.",

@@ -8,6 +8,7 @@ import type { AdApplication } from "@/lib/types/ad-application";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel, type AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 interface AdminAdActionPanelProps {
   application: AdApplication;
@@ -31,7 +32,7 @@ export function AdminAdActionPanel({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const toast = useAdminToast();
   /** IA-04 (K-2): 광고 신청 처리(PATCH) = ads 키 (접근표 action — API 403 과 같은 판정) */
   const adminAction = useAdminRouteAction("/admin/ad-applications");
   const writeBlocked = busy || !adminAction.allowed;
@@ -48,7 +49,6 @@ export function AdminAdActionPanel({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr("");
     try {
       const res = await fetch(`/api/admin/ad-applications/${application.id}`, {
         method: "PATCH",
@@ -57,7 +57,7 @@ export function AdminAdActionPanel({
       });
       const j = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setErr(j.error ? adminOperatorErrorMessage(j.error, ko) : t("admin_ads_action_failed"));
+        toast.error(j.error ? adminOperatorErrorMessage(j.error, ko) : t("admin_ads_action_failed"));
         return;
       }
       onActionSuccess();
@@ -68,11 +68,6 @@ export function AdminAdActionPanel({
 
   return (
     <div className="space-y-2">
-      {err ? (
-        <p className="sam-text-body text-sam-danger" role="alert">
-          {err}
-        </p>
-      ) : null}
       {!adminAction.allowed && adminAction.reason ? (
         <p className="sam-text-body-secondary text-sam-muted" data-admin-action-denied="1">
           {adminAction.reason}

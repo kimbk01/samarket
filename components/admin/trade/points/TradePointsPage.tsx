@@ -269,6 +269,7 @@ export function TradePointAdjustSheet({
   lockMember?: boolean;
 }) {
   const { t } = useI18n();
+  const toast = useAdminToast();
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Member[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -280,7 +281,6 @@ export function TradePointAdjustSheet({
   const [step, setStep] = useState<1 | 2>(1);
   const [key, setKey] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const amount = Math.trunc(Number(amountText) || 0);
   const reasonOk = reason.trim().length >= 2;
@@ -293,7 +293,6 @@ export function TradePointAdjustSheet({
     const term = search.trim();
     if (!term) return;
     setSearching(true);
-    setError(null);
     try {
       const res = await fetch(`/api/admin/trade/members?q=${encodeURIComponent(term)}&limit=20`, {
         credentials: "include",
@@ -302,11 +301,11 @@ export function TradePointAdjustSheet({
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; rows?: Member[] };
       if (!res.ok || j.ok === false) {
         setResults([]);
-        setError(tradeErrorText(j.error || `http_${res.status}`));
+        toast.error(tradeErrorText(j.error || `http_${res.status}`));
       } else setResults(j.rows ?? []);
     } catch {
       setResults([]);
-      setError(tradeErrorText("network_error"));
+      toast.error(tradeErrorText("network_error"));
     }
     setSearching(false);
   };
@@ -342,7 +341,6 @@ export function TradePointAdjustSheet({
 
   const goConfirm = () => {
     if (!canNext) return;
-    setError(null);
     // 확인 화면을 열 때 1회 생성 — 같은 확인 화면에서의 재시도는 같은 키를 쓴다
     setKey(newIdempotencyKey());
     setStep(2);
@@ -351,7 +349,6 @@ export function TradePointAdjustSheet({
   const run = async () => {
     if (!member || !key || pending) return;
     setPending(true);
-    setError(null);
     try {
       const res = await fetch("/api/admin/trade/points/adjust", {
         method: "POST",
@@ -372,10 +369,10 @@ export function TradePointAdjustSheet({
         );
         return;
       }
-      setError(adjustErrorText(t, j.error || `http_${res.status}`));
+      toast.error(adjustErrorText(t, j.error || `http_${res.status}`));
     } catch {
       setPending(false);
-      setError(tradeErrorText("network_error"));
+      toast.error(tradeErrorText("network_error"));
     }
   };
 
@@ -542,11 +539,6 @@ export function TradePointAdjustSheet({
             ))}
           </dl>
         )}
-        {error ? (
-          <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-fg">
-            {error}
-          </p>
-        ) : null}
       </div>
     </AdminFormSheet>
   );

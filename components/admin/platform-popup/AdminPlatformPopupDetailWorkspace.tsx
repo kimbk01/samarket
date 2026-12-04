@@ -143,7 +143,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   const searchParams = useSearchParams();
   const [campaign, setCampaign] = useState<PlatformPopupAdminDetail | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
   /** 첫 불러오기 실패 — 캠페인이 없을 때만 표준 오류 상태 + [새로고침] (이후 재조회 실패는 기존 오류 줄) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   /** P-1: 저장으로 다시 검토 상태가 됐으면 안내 토스트(경고 문구)로, 아니면 성공 토스트로 (어드민 감사 7단계 S5) */
@@ -339,7 +338,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   }, [campaignId]);
 
   const load = useCallback(async () => {
-    setError(null);
     setLoadErr(null);
     const [detail, auditRes] = await Promise.all([
       fetchDetail(),
@@ -347,7 +345,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     ]);
     if (!detail.ok) {
       setLoadErr(detail.failure);
-      setError(formatPlatformPopupAdminError(detail.error, language));
       return;
     }
     hydrate(detail.campaign);
@@ -355,7 +352,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
       ? ((await auditRes.json().catch(() => ({}))) as { ok?: boolean; items?: AuditRow[] })
       : {};
     if (auditJson.ok) setAudit(auditJson.items ?? []);
-  }, [campaignId, fetchDetail, hydrate, language]);
+  }, [campaignId, fetchDetail, hydrate]);
 
   useEffect(() => {
     void load();
@@ -489,22 +486,21 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
 
   const save = async () => {
     setBusy(true);
-    setError(null);
     // v3 §4: 형태를 바꾼 뒤 그림 처리가 끝나야 저장 — 카드형은 자르기, 「쓰지 않기」는 새 그림
     if (cropRequired) {
       setBusy(false);
-      setError(t("admin_popup_v3_save_needs_crop"));
+      toast.error(t("admin_popup_v3_save_needs_crop"));
       return;
     }
     if (replaceRequired && !pendingUpload) {
       setBusy(false);
-      setError(t("admin_popup_v3_save_needs_image"));
+      toast.error(t("admin_popup_v3_save_needs_image"));
       return;
     }
     // DS-5: 앱 안 경로 CTA 빈칸 = 저장 거부(cta_target_required) · 기본값으로 바꾸지 않는다
     if (ctaType === "internal_page" && !String(ctaTarget).trim()) {
       setBusy(false);
-      setError(formatPlatformPopupAdminError("cta_target_required", lang));
+      toast.error(formatPlatformPopupAdminError("cta_target_required", lang));
       return;
     }
     const nextTarget = ctaTarget;
@@ -515,7 +511,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     });
     if (!ctaCheck.ok) {
       setBusy(false);
-      setError(formatPlatformPopupAdminError(`cta_invalid:${ctaCheck.error}`, lang));
+      toast.error(formatPlatformPopupAdminError(`cta_invalid:${ctaCheck.error}`, lang));
       return;
     }
     const saved = savedFormRef.current;
@@ -611,7 +607,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     };
     setBusy(false);
     if (!res.ok || !json.ok) {
-      setError(formatPlatformPopupAdminError(json.error || "save_failed", lang));
+      toast.error(formatPlatformPopupAdminError(json.error || "save_failed", lang));
       return;
     }
     await load();
@@ -677,7 +673,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     const confirmed = await confirmTransition(body);
     if (!confirmed.ok) return;
     setBusy(true);
-    setError(null);
     const res = await fetch(`/api/admin/platform-popup-campaigns/${campaignId}/transition`, {
       method: "POST",
       credentials: "same-origin",
@@ -687,7 +682,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     setBusy(false);
     if (!res.ok || !json.ok) {
-      setError(
+      toast.error(
         formatPlatformPopupAdminError(json.error || "transition_failed", language)
       );
       return;
@@ -720,7 +715,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
       if (!ok.ok) return false;
     }
     setBusy(true);
-    setError(null);
     const fd = new FormData();
     fd.set("file", file);
     if (cropRect) {
@@ -744,7 +738,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
     };
     setBusy(false);
     if (!res.ok || !json.ok) {
-      setError(json.message || formatPlatformPopupAdminError(json.error || "upload_failed", lang));
+      toast.error(formatPlatformPopupAdminError(json.error || "upload_failed", lang));
       return false;
     }
     clearCrop();
@@ -843,7 +837,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
         }
         await openCrop(file, meta);
       } catch {
-        setError(t("admin_popup_v3_keep_image_fetch_failed"));
+        toast.error(t("admin_popup_v3_keep_image_fetch_failed"));
         setCropRequired(false);
         setReplaceRequired(true);
       }
@@ -923,11 +917,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
         }
       />
 
-      {error ? (
-        <p className="rounded-ui-rect border border-sam-danger/30 bg-sam-danger-soft px-3 py-2 text-sm text-sam-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       <div
         className="sticky top-0 z-10 rounded-ui-rect border border-sam-border bg-sam-surface/95 px-3 py-2 text-xs shadow-sm backdrop-blur"
@@ -1106,7 +1095,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
                     }
                     disabled={writeBlocked}
                     onAccept={async (file, meta, check) => {
-                      setError(null);
                       if (isCardComposition && check.issues.some((i) => i.code === "needs_crop")) {
                         // 36:25 가 아니면 자르기 틀 — 운영자가 고른 부분을 서버가 같은 검사 후 자른다
                         await openCrop(file, meta);

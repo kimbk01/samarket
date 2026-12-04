@@ -35,6 +35,8 @@ import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
 import { adsConsoleCurrencyOfKind, formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
 import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdminAdRestrictionRegisterDialog } from "@/components/admin/ads-console/sanctions/AdminAdRestrictionRegisterDialog";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const ROUTE = "/admin/advertising/sanctions";
 const API = "/api/admin/ads-console/sanctions";
@@ -108,7 +110,7 @@ function RestrictionsPanel() {
   const [scope, setScope] = useState<"active" | "all">("active");
   const [rows, setRows] = useState<AdRestrictionListRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [busy, setBusy] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -139,7 +141,6 @@ function RestrictionsPanel() {
     });
     if (!c.ok) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch(`${API}/restrictions/${encodeURIComponent(row.id)}/lift`, {
         method: "POST",
@@ -147,12 +148,12 @@ function RestrictionsPanel() {
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setErr(t(errorKey(j.error)));
+        toast.error(t(errorKey(j.error)));
         return;
       }
       await load();
     } catch {
-      setErr(t("ads_sanction_err_generic"));
+      toast.error(t("ads_sanction_err_generic"));
     } finally {
       setBusy(false);
     }
@@ -181,11 +182,6 @@ function RestrictionsPanel() {
           </AdminActionButton>
         </div>
       </div>
-      {err ? (
-        <p className="mb-2 sam-text-helper text-sam-danger" role="alert">
-          {err}
-        </p>
-      ) : null}
       {loadError ? (
         <AdminErrorState ko={ko} code={loadError} onRetry={() => void load()} />
       ) : rows === null ? (
@@ -193,7 +189,7 @@ function RestrictionsPanel() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_sanction_empty_restrictions")} />
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full sam-text-helper" data-admin-ad-restrictions="1">
             <thead>
               <tr>
@@ -239,7 +235,7 @@ function RestrictionsPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       <AdminAdRestrictionRegisterDialog
         open={dialogOpen}
@@ -293,7 +289,7 @@ function ReportedPanel() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_sanction_empty_reported")} />
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full sam-text-helper" data-admin-reported-ads="1">
             <thead>
               <tr>
@@ -338,7 +334,7 @@ function ReportedPanel() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </AdminCard>
   );
@@ -373,7 +369,7 @@ function EventsPanel() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_sanction_empty_events")} />
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full sam-text-helper" data-admin-sanction-events="1">
             <thead>
               <tr>
@@ -407,7 +403,7 @@ function EventsPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </AdminCard>
   );

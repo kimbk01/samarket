@@ -32,6 +32,8 @@ import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
 import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** 판매 신청 상태 거름 (API `status`) — 플랫폼 운영 홈 「상품권 판매 신청 대기」 = `pending` */
 const APPLICATION_FILTERS = ["", "pending", "approved", "rejected"] as const;
@@ -166,6 +168,7 @@ export function AdminGiftIssuancePanel({
   q?: string;
 }) {
   const { safeT, language } = useI18n();
+  const toast = useAdminToast();
   const labelScope = (scope: string | undefined) =>
     scope === "PLATFORM"
       ? safeT("gift_ops_type_platform")
@@ -176,7 +179,6 @@ export function AdminGiftIssuancePanel({
   const [detail, setDetail] = useState<ApplicationRow | null>(null);
   const [listState, setListState] = useState<"loading" | "error" | "empty" | "data">("loading");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   /** 서버 쪽 넘김·검색·상태 (플랫폼 감사 v3 §3-4 — 예전 상품 200건·신청 100건 상한, 화면 안에서만 거름) */
@@ -283,15 +285,14 @@ export function AdminGiftIssuancePanel({
         setProdImage(app.image_url ?? "");
         setProdStart(new Date().toISOString().slice(0, 16));
         setProdEnd("");
-        setError(null);
       } else {
         setDetail(null);
-        setError(
+        toast.error(
           safeT("gift_ops_app_load_fail")
         );
       }
     },
-    [safeT]
+    [safeT, toast]
   );
 
   useEffect(() => {
@@ -312,7 +313,6 @@ export function AdminGiftIssuancePanel({
   const patchStatus = async (action: "under_review" | "rejected", reason?: string) => {
     if (!id || busy) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch(
         `/api/admin/gift-certificates/applications/${encodeURIComponent(id)}`,
@@ -326,11 +326,11 @@ export function AdminGiftIssuancePanel({
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (json.error === "status_changed") {
-          setError(adminOperatorErrorMessage("status_changed", language !== "en"));
+          toast.error(adminOperatorErrorMessage("status_changed", language !== "en"));
           await Promise.all([loadApps(), loadAppDetail(id)]);
           return;
         }
-        setError(
+        toast.error(
           json.error === "rejection_reason_required"
             ? safeT("gift_admin_reject_reason_required")
             : safeT("gift_admin_action_fail")
@@ -341,7 +341,7 @@ export function AdminGiftIssuancePanel({
       setRejectReason("");
       await Promise.all([loadApps(), loadAppDetail(id)]);
     } catch {
-      setError(adminOperatorErrorMessage("network_error", language !== "en"));
+      toast.error(adminOperatorErrorMessage("network_error", language !== "en"));
     } finally {
       setBusy(false);
     }
@@ -363,7 +363,6 @@ export function AdminGiftIssuancePanel({
     if (!confirmed.ok) return;
 
     setBusy(true);
-    setError(null);
     try {
       const salesStartsAt = prodStart ? new Date(prodStart).toISOString() : new Date().toISOString();
       const salesEndsAt = prodEnd ? new Date(prodEnd).toISOString() : null;
@@ -405,7 +404,7 @@ export function AdminGiftIssuancePanel({
       });
       const json = (await res.json()) as { ok?: boolean; product?: ProductRow; error?: string };
       if (!res.ok || !json.ok || !json.product) {
-        setError(
+        toast.error(
           safeT("gift_admin_product_fail")
         );
         return;
@@ -591,7 +590,6 @@ export function AdminGiftIssuancePanel({
               {Math.trunc(Number(prodFee) || 0)}%
             </p>
           </div>
-          {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
           <div className="sticky bottom-0 z-20 -mx-1 flex flex-col gap-2 border-t border-sam-border bg-sam-app/95 p-3 backdrop-blur-sm">
             <AdminActionButton
               type="button"
@@ -631,7 +629,6 @@ export function AdminGiftIssuancePanel({
           {detail.store_name} · {detail.owner_label || shortId(detail.owner_user_id)}
         </p>
         {formFields}
-        {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
         <div className="sticky bottom-0 z-20 -mx-1 flex flex-col gap-2 border-t border-sam-border bg-sam-app/95 p-3 backdrop-blur-sm">
           <AdminActionButton
             type="button"
@@ -675,7 +672,6 @@ export function AdminGiftIssuancePanel({
           <p>{r5DeliveryStatusLabel(GIFT_APPLICATION_STATUS_NAMESPACE, detail.status, language !== "en")}</p>
           <p className="text-xs text-sam-muted">{dt(detail.created_at)}</p>
         </div>
-        {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
         {detail.status === "submitted" ||
         detail.status === "under_review" ||
         detail.status === "approved" ? (
@@ -878,7 +874,7 @@ export function AdminGiftIssuancePanel({
       ) : null}
 
       {listState === "data" && productsSubtab === "applications" ? (
-        <div className="hidden overflow-x-auto md:block">
+        <AdminManagementTableViewport frame="none" className="hidden md:block">
           <table className="w-full min-w-[720px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -915,7 +911,7 @@ export function AdminGiftIssuancePanel({
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
 
       {listState === "data" && productsSubtab === "applications" ? (
@@ -949,7 +945,7 @@ export function AdminGiftIssuancePanel({
       ) : null}
 
       {listState === "data" && productsSubtab === "products" ? (
-        <div className="hidden overflow-x-auto md:block">
+        <AdminManagementTableViewport frame="none" className="hidden md:block">
           <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -1041,7 +1037,7 @@ export function AdminGiftIssuancePanel({
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
 
       {listState === "data" && productsSubtab === "products" ? (

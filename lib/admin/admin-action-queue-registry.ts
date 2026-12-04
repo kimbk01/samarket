@@ -76,6 +76,12 @@ export type AdminActionQueueCategoryDef = {
   rt: AdminActionQueueRtPolicy;
   soundEligible: boolean;
   requiredPermission: AdminPermissionKey | null;
+  /**
+   * 병합 전 재감사 5 — 처리(승인·지급·반려) API 가드 키가 화면 열람 키(`requiredPermission`)와 다를 때만.
+   * 숫자·종·소리 = 화면을 열고 **처리도 할 수 있는** 관리자에게만 (`adminQueueCategoryPermitted`).
+   * 돈 처리 칸은 `ADMIN_MONEY_PERMISSION_KEY`(재무) — 서버 `requireAdminMoneyAction` 과 같은 키.
+   */
+  processPermission?: AdminPermissionKey;
   /** Admin list that shows exactly the rows counted (null = no admin surface). */
   listHref: string | null;
   /** Sidebar menu keys whose badge includes this category's count. */
@@ -162,6 +168,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     soundEligible: true,
     // 목록 조회 API(business-cash-charges GET) = business 그대로. 처리(승인·반려)는 finance — 화면 버튼이 판정(어드민 감사 2단계 PM1)
     requiredPermission: "business",
+    processPermission: "finance" /* 병합 전 재감사 5: 처리 = requireAdminMoneyAction */,
     listHref: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
     // 감사 3단계 DB8: 숫자는 목록 메뉴(충전 승인)에만 — 재무 현황(/admin/finance)은 목록이 아니다
     sidebarMenuKeys: ["ads-authority-charge-inquiry"],
@@ -179,6 +186,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "RT_REQUIRED",
     soundEligible: true,
     requiredPermission: "point",
+    processPermission: "finance" /* 병합 전 재감사 5: 처리 = requireAdminMoneyAction */,
     // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳.
     // 감사 3단계 DB2: 옛 주소(/admin/point-charges)는 `status=open` 을 버리므로 충전 승인 「처리 대기」(pending·waiting_confirm·on_hold)로 바로 연다
     listHref: "/admin/advertising/charges?charge=point&status=open",
@@ -198,6 +206,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: "business",
+    processPermission: "finance" /* 병합 전 재감사 5: 처리 = requireAdminMoneyAction */,
     listHref: "/admin/finance/withdrawals?status=REQUESTED",
     sidebarMenuKeys: ["finance-withdrawals"],
     titleKey: "admin_queue_coin_withdrawals_title",
@@ -520,6 +529,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: "business",
+    processPermission: "finance" /* 병합 전 재감사 5: 처리 = requireAdminMoneyAction */,
     // 재무 「처리 대기」 상품권 지급 줄과 같은 처리 화면 (상품권 › 정산 장부)
     listHref: "/admin/gift-certificates?tab=ledger&ledger=settlement",
     sidebarMenuKeys: [],
@@ -597,6 +607,19 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     group: "support",
   },
 ];
+
+/**
+ * 이 관리자가 이 칸의 숫자·종·소리를 받는지 — 화면 열람 키 + (있으면) 처리 키 둘 다.
+ * `allowed(key)` = 권한 키 판정(단일 정의 `adminPermissionKeyAllowed`, 함의 포함). 최고관리자 판정은 부르는 쪽.
+ */
+export function adminQueueCategoryPermitted(
+  def: Pick<AdminActionQueueCategoryDef, "requiredPermission" | "processPermission">,
+  allowed: (key: AdminPermissionKey) => boolean
+): boolean {
+  if (def.requiredPermission && !allowed(def.requiredPermission)) return false;
+  if (def.processPermission && !allowed(def.processPermission)) return false;
+  return true;
+}
 
 export const ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY: ReadonlyMap<
   AdminActionQueueCategory,

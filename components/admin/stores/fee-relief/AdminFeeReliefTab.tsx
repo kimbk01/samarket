@@ -39,6 +39,7 @@ import {
 import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
 import { AdminFeeReliefCreateSheet } from "./AdminFeeReliefCreateSheet";
 import { AdminFeeReliefDetail } from "./AdminFeeReliefDetail";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type ListRule = ReliefRuleRow & { periodTotals: FeeReliefByRuleRow | null };
 
@@ -245,7 +246,7 @@ export function AdminFeeReliefTab({
       {rules.length === 0 && !loading ? (
         <p className="py-6 text-center text-sm text-sam-muted">{t("admin_fee_relief_empty")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[960px] text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border-soft bg-sam-app text-sam-muted">
               <tr>
@@ -302,7 +303,7 @@ export function AdminFeeReliefTab({
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       <p className="rounded-ui-rect bg-sam-info-soft px-3 py-2 sam-text-xxs text-sam-fg">{t("admin_fee_relief_list_info")}</p>
