@@ -1,4 +1,14 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { moimCls } from "@/components/moim/moim-classes";
+import {
+  moimHomeCategoryShapeKey,
+  moimHomeShapeMemory,
+  useMoimHomeRememberedCategory,
+  type MoimHomeShape,
+} from "@/lib/moim/moim-home-shape-memory";
 
 /**
  * 모임 목록 대기 — 정지 그림(깜빡임 없음). 모임 첫 화면 자리(`MoimHubFirstFold`)·모임 화면 자체 대기가 같은 부품을 쓴다
@@ -66,6 +76,64 @@ export function MoimMyContentRowPlaceholder() {
   return (
     <div className={moimCls.myContentRow} aria-hidden data-moim-my-content-placeholder="">
       <span className={`h-3 w-24 ${BAR}`} />
+    </div>
+  );
+}
+
+/** 모임 빈·안내 상태 틀 — 실제 화면(`MoimEmptyState`)과 자리(`MoimLocalListPlaceholder`)가 같은 틀을 쓴다 */
+export function MoimEmptyStateFrame({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+      <p className="text-[14px] leading-relaxed text-sam-muted">{children}</p>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * 동네 모임 구역 제목 — 실제 화면과 같은 문구 규칙(전체 지역 / 「{도시} 모임」 / 우리 동네 모임).
+ * `shape` 가 없으면(기억 없음) null — 부르는 쪽이 막대를 그린다.
+ */
+export function useMoimLocalTitleFromShape(shape: MoimHomeShape | null): string | null {
+  const { t } = useI18n();
+  if (!shape) return null;
+  if (shape.title === "all_regions") return t("moim_home_all_regions_title");
+  if (shape.title === "city" && shape.city) return t("moim_home_local_city_title", { city: shape.city });
+  return t("moim_home_local_title");
+}
+
+/**
+ * 동네 모임 목록 자리 — 이 계정이 이 카테고리에서 마지막으로 본 모양(카드 수 · 빈 안내 · 주소 안내)과 같은 칸.
+ * 기억이 없으면 예전처럼 카드 3칸. 첫 화면 자리(`MoimHubFirstFold`)와 화면 자체 대기(`MoimLocalList` 받는 중)가 같은 부품을 쓴다.
+ * `category` 를 넘기지 않으면 탭 세션에 기억한 카테고리(첫 화면 자리).
+ */
+export function MoimLocalListPlaceholder({ category }: { category?: string | null }) {
+  const { t } = useI18n();
+  const remembered = useMoimHomeRememberedCategory();
+  const shape = moimHomeShapeMemory.useShape();
+  const list = shape?.lists[moimHomeCategoryShapeKey(category === undefined ? remembered : category)] ?? null;
+  if (!list || list.body === "cards") return <MoimListSkeleton rows={list?.cards || 3} />;
+  if (list.body === "no_address" || list.body === "city_unresolved") {
+    const unresolved = list.body === "city_unresolved";
+    return (
+      <div aria-hidden data-moim-local-placeholder={list.body}>
+        <MoimEmptyStateFrame
+          action={
+            <span className={`${moimCls.btnSecondary} ${moimCls.btnSm} invisible`}>
+              {t(unresolved ? "moim_address_check_cta" : "moim_home_address_cta")}
+            </span>
+          }
+        >
+          {t(unresolved ? "moim_home_city_unresolved" : "moim_home_no_address")}
+        </MoimEmptyStateFrame>
+      </div>
+    );
+  }
+  return (
+    <div aria-hidden data-moim-local-placeholder={list.body}>
+      <MoimEmptyStateFrame>
+        {t(list.body === "empty_preparing" ? "moim_home_local_empty_preparing" : "moim_home_local_empty")}
+      </MoimEmptyStateFrame>
     </div>
   );
 }

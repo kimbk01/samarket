@@ -2,7 +2,15 @@
 
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
-import { MoimMineSectionPlaceholder } from "@/components/moim/MoimListSkeleton";
+import { MoimMineSectionPlaceholder, useMoimLocalTitleFromShape } from "@/components/moim/MoimListSkeleton";
+import {
+  mergeMoimHomeShape,
+  moimHomeListShapeFromResult,
+  moimHomeShapeMemory,
+  useMoimHomeRememberedCategory,
+} from "@/lib/moim/moim-home-shape-memory";
+import { currentAccount } from "@/lib/home/account-shape-memory";
+import { RESTORE_ACCOUNT_GUEST } from "@/lib/lifecycle/restore-envelope";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMoimNotificationRead } from "@/lib/moim/use-moim-notification-read";
 import Link from "next/link";
@@ -73,6 +81,37 @@ export function MoimTabHome() {
     setCategoryRestored(true);
   }, []);
   const list = useMoimLocalList({ category, enabled: categoryRestored });
+  /**
+   * 동네 모임 구역 모양 기억 — 목록을 받으면 제목 종류·도시·이 카테고리의 목록 모양을 남기고, 받기 전에는 그 기억으로 그린다
+   * (첫 화면 자리 `MoimHubFirstFold` 와 같은 값 · 실기 2026-12-05 04:56 PHT 카드 3칸 → 빈 안내·제목 바뀜).
+   */
+  const rememberedShape = moimHomeShapeMemory.useShape();
+  /** 기억한 카테고리를 읽기 전(첫 그림)에도 자리는 그 카테고리 모양 — 첫 화면 자리와 같은 값 */
+  const rememberedCategory = useMoimHomeRememberedCategory();
+  const shapeCategory = categoryRestored ? category : rememberedCategory;
+  const rememberedTitle = useMoimLocalTitleFromShape(rememberedShape);
+  const listReady = list.status === "ready";
+  const emptyKeyForShape = moimLocalEmptyKey(categories);
+  const listCategoryMatches = list.loadedCategory !== undefined && (list.loadedCategory ?? null) === (category ?? null);
+  useEffect(() => {
+    if (!listReady || !listCategoryMatches) return;
+    const title = list.allRegions ? "all_regions" : list.cityLabel ? "city" : "local";
+    /** 손님 칸(로그인 쿠키는 있으나 계정을 못 읽은 경우 포함)에는 도시 이름을 남기지 않는다 — 로그아웃 정리 뒤에도 손님 칸은 남는다 */
+    if (currentAccount() === RESTORE_ACCOUNT_GUEST && title !== "all_regions") return;
+    moimHomeShapeMemory.write(
+      mergeMoimHomeShape(moimHomeShapeMemory.read(), {
+        title,
+        city: list.cityLabel,
+        category,
+        list: moimHomeListShapeFromResult({
+          hasAddress: list.hasAddress,
+          areaStatus: list.areaStatus,
+          itemCount: list.items.length,
+          emptyKey: emptyKeyForShape,
+        }),
+      })
+    );
+  }, [listReady, listCategoryMatches, list.allRegions, list.cityLabel, list.hasAddress, list.areaStatus, list.items.length, category, emptyKeyForShape]);
   const categoryTrackRef = useRef<HTMLDivElement | null>(null);
   /** 2단 탭 여백 — 정보교환 2단과 같은 규칙(최대 10px, 넘치면 밀어서 봄) */
   useFitSectionTabPadding(categoryTrackRef, [categories, language], { maxPadPx: 10, barInsetPx: 6 });
@@ -287,7 +326,11 @@ export function MoimTabHome() {
         <section ref={setListSwipeable} className="will-change-transform touch-pan-y min-w-0">
           <div className={moimCls.sectionHead}>
             <h2 className={moimCls.sectionTitle}>
-              {list.allRegions ? t("moim_home_all_regions_title") : moimLocalTitle(list.cityLabel, t)}
+              {!listReady && rememberedTitle
+                ? rememberedTitle
+                : list.allRegions
+                  ? t("moim_home_all_regions_title")
+                  : moimLocalTitle(list.cityLabel, t)}
             </h2>
             <span className={moimCls.sectionLink}>{t("moim_home_sort_recent")}</span>
           </div>
@@ -295,7 +338,7 @@ export function MoimTabHome() {
             <p className={`${moimCls.noticeInfo} mx-4 mb-2`}>{t("moim_home_categories_preparing_body")}</p>
           ) : null}
           {/* R5 B20: 카테고리가 아직 없으면 「첫 모임을 만들어 보세요」 대신 「아직 우리 동네에 모임이 없어요」 */}
-          <MoimLocalList list={list} emptyKey={moimLocalEmptyKey(categories)} />
+          <MoimLocalList list={list} emptyKey={moimLocalEmptyKey(categories)} category={shapeCategory} />
         </section>
       </div>
 

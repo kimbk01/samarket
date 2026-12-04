@@ -163,3 +163,11 @@ export function isHubScreenRetainedFresh(
   }
   return false;
 }
+
+/** 이 허브 화면이 어느 보관대에든 숨김으로 보관돼 있으면 true — 라운지 메뉴 누름 때 셸 머리글이 본문(보관 화면/뼈대)과 같은 판정을 쓰게 */
+export function isHubScreenRetained(hubId: HubRetentionId): boolean {
+  for (const records of retainedByInstance.values()) {
+    if (records.has(hubId)) return true;
+  }
+  return false;
+}

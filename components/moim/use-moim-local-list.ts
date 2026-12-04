@@ -16,6 +16,11 @@ export type MoimLocalListState = {
   cityLabel: string | null;
   /** 비회원 「전체 지역」 목록 (비회원 둘러보기 계약 2026-12-01) */
   allRegions: boolean;
+  /**
+   * 지금 목록을 받은 카테고리(받기 전 = undefined). 카테고리를 바꾼 직후 한 그림은 아직 이전 카테고리 목록·「준비됨」이므로
+   * 모양 기억은 이 값이 지금 카테고리와 같을 때만 쓴다 (재감사 2026-12-05 — 이전 카테고리 모양이 새 카테고리로 저장되던 것).
+   */
+  loadedCategory: string | null | undefined;
   loadingMore: boolean;
   reload: () => void;
   loadMore: () => void;
@@ -31,6 +36,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [cityLabel, setCityLabel] = useState<string | null>(null);
   const [allRegions, setAllRegions] = useState(false);
+  const [loadedCategory, setLoadedCategory] = useState<string | null | undefined>(undefined);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const seq = useRef(0);
@@ -63,6 +69,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setNextBefore(r.nextBefore);
       setCityLabel((r.cityLabel ?? "").trim() || null);
       setAllRegions(r.allRegions === true);
+      setLoadedCategory(q.category ?? null);
       setStatus("ready");
       gate.markLoaded(gateKey);
     });
@@ -85,5 +92,5 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  return { status, items, hasAddress, areaStatus, nextBefore, cityLabel, allRegions, loadingMore, reload, loadMore };
+  return { status, items, hasAddress, areaStatus, nextBefore, cityLabel, allRegions, loadedCategory, loadingMore, reload, loadMore };
 }

@@ -448,6 +448,13 @@
   color: #4a5560;
   background: transparent;
   box-shadow: none;
+  /*
+   * 선택 칸 바탕·글자는 바로 바뀐다 — 메뉴를 옮기면 두 칸이 140ms 동안 함께 반쯤 채워져 보였다
+   * (실기 2026-12-05 04:56 PHT Samsung 정보 공유→모임). 눌림 축소만 남긴다.
+   */
+  transition:
+    transform 100ms ease-out,
+    opacity 100ms ease-out;
 }
 
 [data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab:is([aria-selected="true"], .dibay-secondary-tab--active) {

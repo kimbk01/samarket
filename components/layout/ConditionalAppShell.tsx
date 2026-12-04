@@ -1,6 +1,7 @@
 "use client";
 
-import { resolveHubRetentionId } from "@/lib/layout/hub-retention-state";
+import { isHubScreenRetained, resolveHubRetentionId } from "@/lib/layout/hub-retention-state";
+import { useLoungeServiceShowingTarget } from "@/lib/lounge/lounge-service-showing";
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { DibayDomainChromeRootSync } from "@/components/layout/DibayDomainChromeRootSync";
@@ -219,7 +220,24 @@ export function ConditionalAppShell({
   const bottomNavShowingHubPath =
     /** 보관 칸 판정(하단 탭 허브 + 모임) — 라운지 마지막 메뉴가 모임이어도 손 뗀 프레임에 셸을 모임 기준으로 (2026-11-28) */
     bottomNavShowing && resolveHubRetentionId(bottomNavShowing.path) != null ? bottomNavShowing.path : null;
-  const pathname = bottomNavShowingHubPath ?? routePathname;
+  /**
+   * 라운지 2차 메뉴(정보 공유·마켓·모임) 누름 — 본문이 누른 프레임부터 목표 메뉴 뼈대를 보일 때(`HubRetentionStack`: 목표가 보관돼 있지 않을 때)
+   * 셸 머리글도 같은 프레임부터 목표 메뉴 기준으로 그린다. 예전에는 경로가 바뀔 때까지 이전 메뉴 머리글(1단 주소·2단 선택·3단 줄)이 남았다
+   * (실기 2026-12-05 04:55 PHT Samsung 마켓→정보 공유: 약 1.2초 동안 마켓 머리글 + 정보 공유 뼈대).
+   */
+  const loungeShowing = useLoungeServiceShowingTarget(routePathname);
+  const loungeShowingHub = loungeShowing ? resolveHubRetentionId(loungeShowing.path) : null;
+  const loungeShellShowing =
+    !bottomNavShowingHubPath &&
+    loungeShowing &&
+    loungeShowingHub != null &&
+    /** 지금 보이는 허브는 숨김 기록에 없다 — 같은 허브 안 경로 이동은 본문(보관됨)과 같게 머리글도 그대로 */
+    loungeShowingHub !== resolveHubRetentionId(routePathname) &&
+    !isHubScreenRetained(loungeShowingHub)
+      ? loungeShowing
+      : null;
+  const shellShowing = bottomNavShowingHubPath ? bottomNavShowing : loungeShellShowing;
+  const pathname = bottomNavShowingHubPath ?? loungeShellShowing?.path ?? routePathname;
   const appShell = useDibayAppShellAuthority();
   const hostShell = useSyncExternalStore(subscribeHostShellNoop, readDibayHostShellAttr, readHostShellServerSnapshot);
   /**
@@ -416,7 +434,7 @@ export function ConditionalAppShell({
       hubChromeHeader={
         hubScrollColumn ? (
           <div className={MAIN_HUB_SCROLL_HEADER_CLASS}>
-            <BottomNavShowingRouteContexts target={bottomNavShowingHubPath ? bottomNavShowing : null}>
+            <BottomNavShowingRouteContexts target={shellShowing}>
               <AppStickyHeader />
             </BottomNavShowingRouteContexts>
           </div>
