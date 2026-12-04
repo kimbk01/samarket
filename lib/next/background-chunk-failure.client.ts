@@ -16,6 +16,7 @@
  * - 요청 0건(새로고침 자체 제외).
  */
 import { scheduleChunkReloadOncePerBuild } from "@/lib/next/import-with-chunk-retry";
+import { markPlannedReloadKeepCurrent } from "@/lib/lifecycle/planned-reload-keep-current";
 import { isSafeMomentForWebUpdateReload, readSafeReloadStateNow, type SafeReloadInput } from "@/lib/startup/web-version-resume.client";
 
 export type BackgroundChunkFailureDeps = {
@@ -30,6 +31,8 @@ const defaultDeps: BackgroundChunkFailureDeps = {
   isOffline: () => typeof navigator !== "undefined" && navigator.onLine === false,
   readState: readSafeReloadStateNow,
   reload: () => {
+    // 앱 홈 `/` 에서 새로고침해도 옛 복원 기록 화면으로 가지 않게 (planned-reload-keep-current · 재감사 2026-12-04)
+    markPlannedReloadKeepCurrent(window.location.pathname);
     scheduleChunkReloadOncePerBuild();
   },
   visibility: () => document.visibilityState,

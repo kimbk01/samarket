@@ -75,7 +75,7 @@ describe("판정 함수", () => {
 });
 
 describe("복귀 처리", () => {
-  it("30분 이상 백그라운드 + 새 배포 + 안전 → 새로고침 1회", async () => {
+  it("1분 이상 백그라운드 + 새 배포 + 안전 → 새로고침 1회", async () => {
     const { d, reload } = deps();
     expect(await runWebVersionResumeCheck(LONG, d)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
@@ -100,7 +100,7 @@ describe("복귀 처리", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("확인 간격 30분 — 바로 다시 복귀하면 확인 요청 없음", async () => {
+  it("확인 간격 1분 — 바로 다시 복귀하면 확인 요청 없음", async () => {
     const first = deps({ remote: "aaaaaaa" });
     await runWebVersionResumeCheck(LONG, first.d);
     const second = deps({ now: 1_000_000_000 + WEB_VERSION_CHECK_MIN_GAP_MS - 1 });
@@ -118,6 +118,72 @@ describe("복귀 처리", () => {
     const { d, fetchRemoteSha } = deps({ local: null });
     expect(await runWebVersionResumeCheck(LONG, d)).toBe(false);
     expect(fetchRemoteSha).not.toHaveBeenCalled();
+  });
+});
+
+describe("기준 1분 (설계 app-entry-reaudit-2026-12-04 9절)", () => {
+  it("기준값은 숨김 1분·확인 간격 1분", () => {
+    expect(WEB_VERSION_CHECK_MIN_HIDDEN_MS).toBe(60_000);
+    expect(WEB_VERSION_CHECK_MIN_GAP_MS).toBe(60_000);
+  });
+
+  it("59초 숨김(앱 잠깐 전환) → 확인 요청 없음", async () => {
+    const { d, fetchRemoteSha, reload } = deps();
+    expect(await runWebVersionResumeCheck(59_000, d)).toBe(false);
+    expect(fetchRemoteSha).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("10분 숨김(시험폰 12:38 장면) + 새 배포 + 허브 → 돌아온 순간 새로고침", async () => {
+    const { d, reload } = deps({ state: { ...SAFE, pathname: "/home" } });
+    expect(await runWebVersionResumeCheck(10 * 60_000, d)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("직전 확인 1분 뒤 복귀는 다시 확인", async () => {
+    const first = deps({ remote: "aaaaaaa" });
+    await runWebVersionResumeCheck(LONG, first.d);
+    const second = deps({ now: 1_000_000_000 + WEB_VERSION_CHECK_MIN_GAP_MS });
+    expect(await runWebVersionResumeCheck(LONG, second.d)).toBe(true);
+    expect(second.fetchRemoteSha).toHaveBeenCalledTimes(1);
+  });
+
+  it("허브가 아닌 화면(채팅방)은 1분 기준에서도 새로고침 안 함", async () => {
+    const { d, reload } = deps({ state: { ...SAFE, pathname: "/community-messenger/rooms/abc" } });
+    expect(await runWebVersionResumeCheck(10 * 60_000, d)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("하위 화면·파일 고르기 (재감사 2026-12-04)", () => {
+  it("허브 주소라도 ? 뒤 값이 있으면(메신저 친구 고르기·설정) 안전하지 않음", () => {
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: "?section=pick" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: "?section=settings" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: "" })).toBe(true);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: "?" })).toBe(true);
+  });
+
+  it("채팅 목록 값(하단 탭 주소 section=chats&inbox=unread·친구·통화·보관함)은 안전", () => {
+    for (const q of ["?section=chats&inbox=unread", "?section=friends", "?section=calls", "?section=archive", "?inbox=unread"]) {
+      expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: q })).toBe(true);
+    }
+  });
+
+  it("하위 화면·다른 값·다른 허브의 값은 안전하지 않음", () => {
+    for (const q of ["?section=search", "?section=pick&mode=group", "?section=settings&settings=call", "?section=chats&room=1"]) {
+      expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: q })).toBe(false);
+    }
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/market", search: "?section=chats" })).toBe(false);
+  });
+
+  it("파일 고르기 창이 열려 있으면 안전하지 않음", () => {
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, fileChooserOpen: true })).toBe(false);
+  });
+
+  it("친구 고르기 화면에서 10분 뒤 복귀 + 새 배포 → 새로고침 안 함", async () => {
+    const { d, reload } = deps({ state: { ...SAFE, pathname: "/community-messenger", search: "?section=pick" } });
+    expect(await runWebVersionResumeCheck(10 * 60_000, d)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
