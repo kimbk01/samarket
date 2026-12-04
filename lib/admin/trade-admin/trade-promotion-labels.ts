@@ -17,15 +17,6 @@ export const LISTING_END_LABEL_KEYS: Record<string, MessageKey> = {
   listing_admin_deleted: "admin_trade_promotion_end_admin_deleted",
 };
 
-function koLabels(keys: Record<string, MessageKey>): Record<string, string> {
-  return Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, translate("ko", v)]));
-}
-
-/** 한국어 이름 표 — 기존 호출부 호환 */
-export const LISTING_PAUSE_LABELS: Record<string, string> = koLabels(LISTING_PAUSE_LABEL_KEYS);
-
-export const LISTING_END_LABELS: Record<string, string> = koLabels(LISTING_END_LABEL_KEYS);
-
 /** 관리자 화면 한 줄 — 일시정지면 멈춘 이유, 종료면 끝난 이유, 없으면 null */
 export function tradePromotionListingReasonLabel(
   row: {

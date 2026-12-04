@@ -34,8 +34,3 @@ export function adminUserDetailHref(
   const base = opts?.domain === "trade" ? "/admin/trade/members" : "/admin/users";
   return withAdminReturnTo(`${base}/${encodeURIComponent(userId)}`, returnTo);
 }
-
-/** 회원의 참여 채팅방 목록 (서버 `user_id` 참여자 필터). */
-export function adminChatRoomsForUserHref(userId: string): string {
-  return `/admin/chats?user_id=${encodeURIComponent(userId)}`;
-}

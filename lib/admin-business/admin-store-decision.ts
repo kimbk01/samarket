@@ -45,10 +45,6 @@ const DECISION_BY_ACTION: Partial<Record<string, DecisionKey>> = {
   suspend_sales: "sales_suspended",
 };
 
-export function ownerNotifiableStoreDecision(action: string): boolean {
-  return Boolean(DECISION_BY_ACTION[action]);
-}
-
 /** 결정 직후 사장님 알림 — 실패해도 결정 자체는 유지(로그만). */
 export async function safeNotifyOwnerStoreDecision(
   sb: SupabaseClient,

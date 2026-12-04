@@ -89,7 +89,7 @@ import {
   type OpsReopenCandidate,
 } from "@/lib/admin/sound/admin-ops-realtime-relay";
 import {
-  adminOpsQueueCategoryKeysForTable,
+  adminOpsQueueCategoryKeysForRow,
   adminOpsSoundPermitted,
 } from "@/lib/admin/sound/admin-ops-sound-permission";
 import { createAdminServerClock, isBeforeShellMount } from "@/lib/admin/sound/admin-ops-server-clock";
@@ -379,7 +379,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (!allowAdminOpsSoundAfterPreference(semanticEligible, adminOpsPreferences)) {
         return;
       }
-      if (!adminOpsSoundPermitted(input.sourceTable, opsMeRef.current)) return;
+      /** 신고 표는 행의 대상 종류로 칸·권한을 고른다(신고 대상 등록부 = 종 숫자와 같은 정의) */
+      if (!adminOpsSoundPermitted(input.sourceTable, opsMeRef.current, input.newRow ?? input.oldRow ?? null)) return;
       if (isBeforeShellMount(input.createdAt, serverClockRef.current!.toServer(shellMountedAtRef.current))) return;
       ingestAdminOpsSound({
         sourceTable: input.sourceTable,
@@ -670,7 +671,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   /** 다시 대기 판정(§6-1) — 처음 보는 행이 대기로 오면 종 숫자로 판정 */
   const reopenDetectorRef = useRef<ReturnType<typeof createOpsReopenDetector<ReopenRow>> | null>(null);
   if (reopenDetectorRef.current == null) {
-    reopenDetectorRef.current = createOpsReopenDetector<ReopenRow>({ tableCategories: adminOpsQueueCategoryKeysForTable });
+    reopenDetectorRef.current = createOpsReopenDetector<ReopenRow>({ tableCategories: adminOpsQueueCategoryKeysForRow });
   }
   /** 실시간 효과가 바꿔 끼우는 「다시 대기 확정」 처리(소리·안내) */
   const reopenConfirmRef = useRef<(items: OpsReopenCandidate<ReopenRow>[]) => void>(() => {});
@@ -1042,6 +1043,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       rowId: string,
       newRow: Record<string, unknown> | null
     ) => {
+      /** 안내도 소리와 같은 행 단위 권한 거름 — 피드 광고 신고는 광고 권한, 거래글 신고는 거래 권한에게만 */
+      if (!adminOpsSoundPermitted(sourceTable, opsMeRef.current, newRow)) return;
       if (sourceTable === "reports") {
         markTradeReportAlert(rowId);
       } else if (sourceTable === "community_reports") {
@@ -1077,7 +1080,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
             oldRow,
           })
         ) {
-          reopenDetector.noteInsert(sourceTable);
+          reopenDetector.noteInsert(sourceTable, newRow);
           maybeIngestAdminOpsSound({
             eventType: "INSERT",
             sourceTable,

@@ -8,8 +8,6 @@ import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { registerAdminStatusLabels } from "@/lib/admin/status-labels/admin-status-label-registry";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
-export type AdminStaffMembershipStatus = "active" | "suspended" | "revoked";
-
 export type AdminStaffMembershipRow = {
   membershipId: string;
   userId: string;

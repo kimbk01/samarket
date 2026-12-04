@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type Ref,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   selectionHeaderState,
   shouldClearSelectionOnQueryChange,
@@ -69,11 +62,3 @@ export function bindIndeterminate(
   if (!el) return;
   el.indeterminate = state === "some";
 }
-
-export type HeaderCheckboxProps = {
-  state: SelectionHeaderState;
-  onToggle: () => void;
-  disabled?: boolean;
-  "aria-label"?: string;
-  inputRef?: Ref<HTMLInputElement>;
-};

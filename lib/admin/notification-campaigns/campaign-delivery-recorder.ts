@@ -250,28 +250,6 @@ function mapOccurrenceStatusToLegacyCampaignStatus(status: string): string {
   return "draft";
 }
 
-/** @deprecated use refreshOccurrenceMetrics */
-export async function refreshCampaignDeliveryCounts(
-  svc: SupabaseClient,
-  campaignId: string,
-  occurrenceId?: string
-): Promise<void> {
-  if (occurrenceId) {
-    await refreshOccurrenceMetrics(svc, occurrenceId);
-    return;
-  }
-  const { data } = await svc
-    .from("admin_notification_campaign_occurrences")
-    .select("id")
-    .eq("campaign_id", campaignId)
-    .order("sequence_number", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (data?.id) {
-    await refreshOccurrenceMetrics(svc, String(data.id));
-  }
-}
-
 /** 푸시 탭으로 연 경우 — 그 알림의 알림함·푸시 기록을 「열람」으로 (확정 설계 B-1). */
 export async function markCampaignDeliveryOpened(
   svc: SupabaseClient,

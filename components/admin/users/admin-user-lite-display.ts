@@ -79,14 +79,6 @@ export function roleBadgesForAdminUser(user: AdminUser): AdminMemberRoleBadge[] 
   });
 }
 
-/** Row tint only — not Person identity SSOT. */
-export function roleCategoryForAdminUser(user: AdminUser): AdminAccountCategory {
-  const badges = roleBadgesForAdminUser(user);
-  if (badges.includes("admin") || badges.includes("super_admin")) return "admin";
-  if (badges.includes("store_owner")) return "store_manager";
-  return "member";
-}
-
 export function statusCategoryForAdminUser(user: AdminUser): AdminUserStatusCategory {
   if (user.statusCategory) return user.statusCategory;
   // BLOCKED ≠ SUSPENDED — never collapse blocked into suspended for list display.
@@ -133,12 +125,6 @@ export function resolveDetailAuthProvider(email: string | null | undefined): Adm
 /** No exclusive-type row tint. Status/relation badges carry meaning. */
 export function roleRowClass(_role?: AdminAccountCategory): string {
   return "bg-sam-surface hover:bg-sam-surface-muted";
-}
-
-export function roleBadgeClass(role: AdminAccountCategory): string {
-  if (role === "admin") return "border-sam-primary-border bg-sam-primary-soft text-sam-primary";
-  if (role === "store_manager") return "border-sam-warning bg-sam-warning-soft text-sam-warning";
-  return "border-sam-success bg-sam-success-soft text-sam-success";
 }
 
 export function memberRoleBadgeClass(badge: AdminMemberRoleBadge): string {

@@ -69,21 +69,3 @@ export function ReviewAddressValue({ store }: { store: AdminStoreReviewRow }) {
     />
   );
 }
-
-export function sbStatusBadgeClass(status: string): string {
-  switch (status) {
-    case "approved":
-      return "border-sam-success bg-sam-success-soft text-sam-success";
-    case "rejected":
-      return "border-sam-danger bg-sam-danger-soft text-sam-danger";
-    case "suspended":
-      return "border-sam-warning bg-sam-warning-soft text-sam-warning";
-    case "revision_requested":
-      return "border-sam-warning bg-sam-warning-soft text-sam-warning";
-    case "under_review":
-      return "border-sam-info bg-sam-info-soft text-sam-info";
-    case "pending":
-    default:
-      return "border-sam-border bg-sam-surface-muted text-sam-muted";
-  }
-}

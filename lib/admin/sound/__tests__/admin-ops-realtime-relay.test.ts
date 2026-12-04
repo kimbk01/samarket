@@ -14,7 +14,8 @@ import {
   sharedOpsStatusTracker,
   __resetSharedOpsStatusTrackerForTests,
 } from "@/lib/admin/sound/admin-ops-realtime-relay";
-import { adminOpsQueueCategoryKeysForTable } from "@/lib/admin/sound/admin-ops-sound-permission";
+import { adminOpsQueueCategoryKeysForRow, adminOpsQueueCategoryKeysForTable } from "@/lib/admin/sound/admin-ops-sound-permission";
+import { REPORT_TARGET_REGISTRY } from "@/lib/admin/reports/report-target-registry";
 import { shouldPlayAdminOpsSound, shouldRefreshAdminOpsQueue } from "@/lib/admin/admin-ops-sound-decision";
 
 function bus() {
@@ -133,7 +134,8 @@ describe("재감사 v2 §6-2 — 다시 대기 식별값·기억 유지", () => 
 });
 
 describe("재감사 v2 §6-1 — 처음 보는 행의 다시 대기는 종 숫자로 판정", () => {
-  const cats = (n: number) => adminOpsQueueCategoryKeysForTable("stores").map((key) => ({ key, count: n }));
+  /** 매장 표는 칸이 여럿일 수 있다 — 변화는 첫 칸에만 두고 나머지는 0 (합이 n) */
+  const cats = (n: number) => adminOpsQueueCategoryKeysForTable("stores").map((key, i) => ({ key, count: i === 0 ? n : 0 }));
 
   it("후보 뒤에 시작한 종 조회에서 그 표 대기 수가 늘었으면 다시 대기", () => {
     const d = createOpsReopenDetector<{ id: string }>({ tableCategories: adminOpsQueueCategoryKeysForTable });
@@ -165,8 +167,31 @@ describe("재감사 v2 §6-1 — 처음 보는 행의 다시 대기는 종 숫�
     expect(d.register({ table: "stores", rowId: "s1", reopenKey: "u1", row: null }, 0)).toBe(false);
   });
 
-  it("신고(reports)는 레지스트리상 칸 2개(거래글·회원)의 합으로 본다", () => {
-    expect(adminOpsQueueCategoryKeysForTable("reports").sort()).toEqual(["reports", "trade_user_reports"]);
+  it("신고(reports) 표 전체 칸 = 신고 대상 등록부가 이 표에 둔 칸 전부", () => {
+    const fromRegistry = [...new Set(REPORT_TARGET_REGISTRY.filter((r) => r.table === "reports" && r.category).map((r) => r.category as string))];
+    expect(adminOpsQueueCategoryKeysForTable("reports").sort()).toEqual(fromRegistry.sort());
+  });
+
+  it("신고 행은 대상 종류의 칸만 — 피드 광고 신고 = feed_ad_reports, 거래글 = reports, 회원 = trade_user_reports", () => {
+    expect(adminOpsQueueCategoryKeysForRow("reports", { target_type: "feed_ad" })).toEqual(["feed_ad_reports"]);
+    expect(adminOpsQueueCategoryKeysForRow("reports", { target_type: "product" })).toEqual(["reports"]);
+    expect(adminOpsQueueCategoryKeysForRow("reports", { target_type: "user" })).toEqual(["trade_user_reports"]);
+    expect(adminOpsQueueCategoryKeysForRow("reports", { target_type: "unknown_kind" })).toEqual([]);
+  });
+
+  it("다른 칸 신고의 INSERT 는 이 후보의 늘어난 몫에서 빼지 않는다(칸 단위 판정)", () => {
+    const d = createOpsReopenDetector<Record<string, unknown> | null>({ tableCategories: adminOpsQueueCategoryKeysForRow });
+    const counts = (product: number, feedAd: number) => [
+      { key: "reports", count: product },
+      { key: "trade_user_reports", count: 0 },
+      { key: "trade_chat_reports", count: 0 },
+      { key: "feed_ad_reports", count: feedAd },
+    ];
+    d.observe(counts(1, 0), 0, 0);
+    d.register({ table: "reports", rowId: "r1", reopenKey: "s1", row: { target_type: "product" } }, 100);
+    d.noteInsert("reports", { target_type: "feed_ad" });
+    // 거래글 칸 +1 (다시 대기) · 피드 광고 칸 +1 (새 INSERT) — 거래글 후보는 다시 대기로 판정
+    expect(d.observe(counts(2, 1), 150, 300).map((c) => c.rowId)).toEqual(["r1"]);
   });
 });
 

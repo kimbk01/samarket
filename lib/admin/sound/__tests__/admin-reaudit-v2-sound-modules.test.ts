@@ -44,11 +44,16 @@ afterEach(() => {
 describe("§6-4 — 소리·안내 권한 거름 = 종 숫자와 같은 정의(처리 대기 레지스트리)", () => {
   it("광고 권한만 있는 관리자: 거래 신고·매장 포인트 충전 소리 없음, 배달 경고(권한 없음 칸)는 울림", () => {
     const adsOnly = { role: "admin", permissions: ["ads"] };
-    expect(adminOpsSoundPermitted("reports", adsOnly)).toBe(false);
+    // 신고 표는 행의 대상 종류로 칸을 고른다 — 거래글 신고는 거래 권한, 피드 광고 신고는 광고 권한(신고 대상 등록부)
+    expect(adminOpsSoundPermitted("reports", adsOnly, { target_type: "product" })).toBe(false);
+    expect(adminOpsSoundPermitted("reports", adsOnly, { target_type: "user" })).toBe(false);
+    expect(adminOpsSoundPermitted("reports", adsOnly, { target_type: "feed_ad" })).toBe(true);
+    // 등록부가 세지 않는 대상은 종 숫자에도 없으므로 누구에게도 소리 없음
+    expect(adminOpsSoundPermitted("reports", { role: "super_admin", permissions: [] }, { target_type: "unknown_kind" })).toBe(false);
     expect(adminOpsSoundPermitted("store_point_charge_requests", adsOnly)).toBe(false);
     expect(adminOpsSoundPermitted("support_messages", adsOnly)).toBe(false);
     expect(adminOpsSoundPermitted("delivery_operation_alert_events", adsOnly)).toBe(true);
-    expect(adminOpsSoundPermitted("reports", { role: "admin", permissions: ["reports"] })).toBe(true);
+    expect(adminOpsSoundPermitted("reports", { role: "admin", permissions: ["reports"] }, { target_type: "product" })).toBe(true);
     expect(adminOpsSoundPermitted("reports", { role: "super_admin", permissions: [] })).toBe(true);
     /** 권한을 모르면 막지 않는다 */
     expect(adminOpsSoundPermitted("reports", null)).toBe(true);

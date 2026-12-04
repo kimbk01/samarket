@@ -102,7 +102,7 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
 
   it("T12 — returnTo helper preserves Community context", () => {
     const href = withAdminReturnTo(ARO_IA_001_ADS_HUB_PATH, ARO_IA_001_COMMUNITY_PROMOTIONS_PATH);
-    expect(href).toContain("returnTo=%2Fadmin%2Fcommunity%2Fpromotions");
+    expect(href).toContain("returnTo=%2Fadmin%2Fcommunity%2Fads");
     expect(href.startsWith(ARO_IA_001_ADS_HUB_PATH)).toBe(true);
   });
 

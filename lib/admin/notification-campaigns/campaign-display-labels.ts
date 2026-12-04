@@ -42,11 +42,3 @@ export const CAMPAIGN_CATEGORY_LABEL_KEYS: Readonly<Record<CampaignNoticeCategor
   update: "admin_notif_s1_cat_update",
   benefit: "admin_notif_s1_cat_benefit",
 };
-
-export function campaignTargetLabelKey(target: string | null | undefined): MessageKey | null {
-  return (target && CAMPAIGN_ALL_TARGET_LABEL_KEYS[target]) || null;
-}
-
-export function campaignChannelLabelKey(channel: string | null | undefined): MessageKey | null {
-  return (channel && CAMPAIGN_CHANNEL_LABEL_KEYS[channel]) || null;
-}

@@ -49,9 +49,6 @@ export const ADS_SCOPE_POPUP_SURFACES: Readonly<Record<AdsConsoleLockedDomain, r
   delivery: ["DELIVERY"],
 };
 
-/** 정보 공유 범위의 팝업·당겨서 새로고침 노출 위치 (옛 이름 — 표의 community 칸) */
-export const ADS_COMMUNITY_POPUP_SURFACES: readonly string[] = ADS_SCOPE_POPUP_SURFACES.community;
-
 /**
  * 범위판 수정 저장 뒤 노출 위치가 아직 그 범위인지 (정보 공유 5단계 D7 재감사 1번) —
  * 비어 있지 않고 전부 그 범위 표의 위치여야 범위 안. 범위 없음 = 항상 안.

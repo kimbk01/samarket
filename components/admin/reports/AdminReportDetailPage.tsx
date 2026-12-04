@@ -163,7 +163,7 @@ export function AdminReportDetailPage({ reportId }: AdminReportDetailPageProps) 
               <dt className="text-sam-muted">{t("admin_report_target_feed_ad")}</dt>
               <dd>
                 <Link
-                  href={`/admin/feed-ads/${encodeURIComponent(report.targetId)}`}
+                  href={`/admin/feed-ads/${encodeURIComponent(report.targetId)}/edit`}
                   className="text-signature hover:underline"
                   prefetch={false}
                   data-admin-report-feed-ad-link=""

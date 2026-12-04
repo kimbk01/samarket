@@ -76,11 +76,6 @@ export function memberAdminBackdropDismissible(input: {
   return true;
 }
 
-/** ESC is listened when not pending (dirty handled via confirm path). */
-export function memberAdminEscDismissible(input: { pending: boolean }): boolean {
-  return !input.pending;
-}
-
 export type MemberAdminMutationUiState = {
   primaryDisabled: boolean;
   cancelDisabled: boolean;
@@ -116,7 +111,6 @@ export function resolveMemberAdminAfterMutation(outcome: MemberAdminMutationOutc
 export function memberAdminCloseHitTargetOk(widthPx: number, heightPx: number): boolean {
   return widthPx >= MEMBER_ADMIN_DIALOG_CLOSE_HIT_MIN_PX && heightPx >= MEMBER_ADMIN_DIALOG_CLOSE_HIT_MIN_PX;
 }
-
 
 /** Structural close-button discoverability checks (source/runtime attributes). */
 export type MemberAdminCloseDiscoverabilityInput = {

@@ -80,8 +80,6 @@ export function settlementWorkStatusFromAdjustment(adjustmentStatus: string | nu
   }
 }
 
-export type AdminRecipientNotificationType = (typeof ADMIN_RECIPIENT_NOTIFICATION_TYPES)[number];
-
 const ADMIN_RECIPIENT_SET: ReadonlySet<string> = new Set(ADMIN_RECIPIENT_NOTIFICATION_TYPES);
 
 export function isAdminRecipientNotificationType(type: unknown): boolean {

@@ -112,10 +112,6 @@ function parseRiders(raw: unknown): DeliveryOperationsRiderRow[] {
   }));
 }
 
-export function isDeliveryOperationsPayload(v: unknown): v is DeliveryOperationsPayload {
-  return parseDeliveryOperationsPayload(v) != null;
-}
-
 export function parseDeliveryOperationsPayload(v: unknown): DeliveryOperationsPayload | null {
   if (v == null || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;

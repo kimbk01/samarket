@@ -33,8 +33,6 @@ export const CHAT_REPORT_STATUS_FILTERS = ["open", "received", "reviewing", "res
 export type ChatReportStatusFilter = (typeof CHAT_REPORT_STATUS_FILTERS)[number];
 export type ChatReportBucket = "received" | "reviewing" | "resolved" | "dismissed";
 
-export const CHAT_REPORT_QUEUE_DEFAULT_LIMIT = 30;
-
 /** R7 서버 페이지 — 페이지 크기 (AdminPagination 20/50/100). 기본 20. */
 export const CHAT_REPORT_QUEUE_PAGE_SIZES = [20, 50, 100] as const;
 export type ChatReportQueuePageSize = (typeof CHAT_REPORT_QUEUE_PAGE_SIZES)[number];

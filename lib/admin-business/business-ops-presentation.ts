@@ -133,17 +133,6 @@ export function resolveBusinessOpsOwnerIdentity(input: {
   };
 }
 
-export function formatRegionLine(input: {
-  region?: string | null;
-  city?: string | null;
-  district?: string | null;
-}): string {
-  const parts = [input.region, input.city, input.district]
-    .map((p) => (typeof p === "string" ? p.trim() : ""))
-    .filter(Boolean);
-  return parts.join(" · ") || "";
-}
-
 /** List row only — city (fallback region). Never dump street/district/full address. */
 export function formatOpsListCityLine(input: {
   city?: string | null;

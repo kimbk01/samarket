@@ -73,7 +73,7 @@ export function AdminReportTable({ reports }: AdminReportTableProps) {
                 {r.targetType === "feed_ad" && r.targetId ? (
                   /* D-17: 광고 신고 대상 → 피드 광고 상세 */
                   <Link
-                    href={`/admin/feed-ads/${encodeURIComponent(r.targetId)}`}
+                    href={`/admin/feed-ads/${encodeURIComponent(r.targetId)}/edit`}
                     className="text-signature hover:underline"
                     prefetch={false}
                     data-admin-report-feed-ad-link=""

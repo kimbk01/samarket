@@ -2,16 +2,14 @@
  * ARO-IA-001 — Domain ↔ Common connection routes (Community starting evidence).
  * Navigation / labels only — no SSOT migration.
  */
-export const ARO_IA_001_COMMUNITY_PROMOTIONS_PATH = "/admin/community/promotions" as const;
+export const ARO_IA_001_COMMUNITY_PROMOTIONS_PATH = "/admin/community/ads" as const;
 export const ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH = "/admin/community/point-policies" as const;
 export const ARO_IA_001_COMMUNITY_REPORTS_PATH = "/admin/community/reports" as const;
 
 /** Common Ads Control Plane hub (not Community promotion writer). */
-export const ARO_IA_001_ADS_HUB_PATH = "/admin/delivery-ads" as const;
+export const ARO_IA_001_ADS_HUB_PATH = "/admin/advertising" as const;
 /** Canonical Finance Point policy console. */
 export const ARO_IA_001_FINANCE_POINT_POLICIES_PATH = "/admin/point-policies" as const;
-/** Support Case inbox (≠ community_reports). */
-export const ARO_IA_001_SUPPORT_PATH = "/admin/support" as const;
 /** 정보 공유 범위 문의 목록 (단독 운영 1단계 · 2026-12-01) — 정보 공유 안에서 열리는 문의 화면 */
 export const ARO_IA_001_COMMUNITY_SUPPORT_PATH = "/admin/community/support" as const;
 

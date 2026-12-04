@@ -53,7 +53,6 @@ describe("「내 거래 찜 개수」 정의 1곳", () => {
       .sort();
     expect(out).toEqual(
       [
-        "app/api/admin/stats/summary/route.ts", // 관리자 통계(전체 찜 수)
         "app/api/favorites/status/route.ts", // 글 1개 하트 상태
         "app/api/favorites/toggle/route.ts", // 찜 넣기·빼기
         "app/api/posts/listing-visibility/route.ts", // 목록 하트 상태

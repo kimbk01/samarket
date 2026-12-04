@@ -75,16 +75,6 @@ export type CommunityAppealRow = {
   decision: CommunityAppealDecisionView | null;
 };
 
-export type CommunityAppealsListResponse = {
-  ok: true;
-  tab: CommunityAppealTab;
-  total: number;
-  counts: CommunityAppealCounts;
-  limit: number;
-  offset: number;
-  rows: CommunityAppealRow[];
-};
-
 /**
  * 옛 이의신청 주소(`/admin/community/support?type=appeal&…`) → `/admin/community/appeals` 조건 유지 (재감사 낮음 9).
  * status → 탭: waiting·없음 = 판정 대기(기본) · all·waiting_user·resolved = 전체 (문의 상태와 판정 탭은 1:1 이 아니라 빠지는 건이 없게).

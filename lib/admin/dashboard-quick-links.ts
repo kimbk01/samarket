@@ -158,11 +158,3 @@ export function listDashboardQuickLinks(
   const sections = projectDashboardQuickLinks(role, actor);
   return [...sections.ops, ...sections.manage, ...sections.dev];
 }
-
-/** Map UI AdminRole (operator|manager|master) → menu filter role. */
-export function adminUiRoleToMenuRole(
-  uiRole: "operator" | "manager" | "master"
-): AdminMenuRole {
-  if (uiRole === "manager") return "admin";
-  return uiRole;
-}

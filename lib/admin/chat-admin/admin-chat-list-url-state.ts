@@ -115,28 +115,6 @@ function appendAdminChatRoomExtras(sp: URLSearchParams, query: Partial<AdminChat
  * 다음: trail += 현재 cursor(없으면 "-"), cursor = next · 이전: cursor = trail 마지막, trail 에서 제거.
  */
 export const ADMIN_LIST_TRAIL_PARAM = "trail";
-const TRAIL_MAX = 50;
-
-export function readAdminListTrail(sp: SearchLike): string[] {
-  const raw = (sp.get(ADMIN_LIST_TRAIL_PARAM) ?? "").trim();
-  return raw ? raw.split(",").slice(-TRAIL_MAX) : [];
-}
-
-export function adminListNextPage(trail: string[], cursor: string, next: string): { trail: string[]; cursor: string } {
-  return { trail: [...trail, cursor || "-"].slice(-TRAIL_MAX), cursor: next };
-}
-
-export function adminListPrevPage(trail: string[]): { trail: string[]; cursor: string } {
-  const prev = trail[trail.length - 1] ?? "-";
-  return { trail: trail.slice(0, -1), cursor: prev === "-" ? "" : prev };
-}
-
-export function withAdminListTrail(search: string, trail: string[]): string {
-  if (!trail.length) return search;
-  const sp = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  sp.set(ADMIN_LIST_TRAIL_PARAM, trail.join(","));
-  return `?${sp.toString()}`;
-}
 
 /**
  * URL 쿼리 (선두 `?` 포함, 비어 있으면 ""). 기본값은 생략한다.

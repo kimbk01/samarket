@@ -15,7 +15,6 @@ export const MEMBER_PRIVILEGE_ONE_ACTIVE_PER_USER_INDEX =
 
 /** Storage roles proven by schema/migrations — do not invent others. */
 export const MEMBER_PRIVILEGE_STORAGE_ROLES = ["admin", "super_admin"] as const;
-export type MemberPrivilegeStorageRole = (typeof MEMBER_PRIVILEGE_STORAGE_ROLES)[number];
 
 /** Operator-facing privilege presentation (R0 labels). */
 export type MemberPrivilegePresentation = "member" | "admin" | "super_admin";
@@ -36,8 +35,6 @@ export const MEMBER_PRIVILEGE_OPERATION_MATRIX = {
   LAST_SUPER_ADMIN_DEMOTE: "FORBIDDEN",
   ORDINARY_ADMIN_MUTATE_SUPER: "FORBIDDEN",
 } as const;
-
-export type MemberPrivilegeOperationKey = keyof typeof MEMBER_PRIVILEGE_OPERATION_MATRIX;
 
 /** 한국어 값 — 카탈로그 ko 값을 읽을 때 꺼낸다(getter: 어드민 문구 묶음 등록 뒤에 읽힘). */
 export const MEMBER_ADMIN_PRIVILEGE_COPY = {

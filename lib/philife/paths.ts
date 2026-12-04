@@ -11,9 +11,9 @@ export const philifeAppPaths = {
 } as const;
 
 export const philifeAdminPaths = {
-  root: "/admin/philife",
-  reports: "/admin/philife/reports",
-  sections: "/admin/philife/sections",
-  topics: "/admin/philife/topics",
-  settings: "/admin/philife/settings",
+  root: "/admin/community",
+  reports: "/admin/community/reports",
+  sections: "/admin/community/sections",
+  topics: "/admin/community/topics",
+  settings: "/admin/community/settings",
 } as const;

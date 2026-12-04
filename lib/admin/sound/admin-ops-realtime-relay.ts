@@ -141,14 +141,17 @@ export type OpsReopenCandidate<Row> = { table: string; rowId: string; reopenKey:
  */
 export const OPS_REOPEN_CANDIDATE_TTL_MS = 60_000;
 
-export function createOpsReopenDetector<Row>(opts: { tableCategories: (table: string) => readonly string[] }) {
+/**
+ * `tableCategories(table, row)` — 이 행이 세어지는 처리 대기 칸. 신고 표처럼 한 표가 대상 종류별로 여러 칸에 나뉘면
+ * 행의 대상 칸으로 고른다(신고 대상 등록부) — 표 전체 칸 합으로 보면 다른 칸의 변화가 섞인다.
+ */
+export function createOpsReopenDetector<Row>(opts: { tableCategories: (table: string, row?: Row) => readonly string[] }) {
   const counts = new Map<string, number | null>();
   let observedAny = false;
-  type Pending = OpsReopenCandidate<Row> & { baseline: number; registeredAt: number; inserts: number };
+  type Pending = OpsReopenCandidate<Row> & { keys: readonly string[]; baseline: number; registeredAt: number; inserts: number };
   const pending: Pending[] = [];
 
-  const tableCount = (table: string): number | null => {
-    const keys = opts.tableCategories(table);
+  const keysCount = (keys: readonly string[]): number | null => {
     let sum = 0;
     let known = false;
     for (const k of keys) {
@@ -165,17 +168,19 @@ export function createOpsReopenDetector<Row>(opts: { tableCategories: (table: st
     /** 처음 보는 행이 대기 상태로 왔다 — 다음 종 조회로 판정 */
     register(candidate: OpsReopenCandidate<Row>, now: number = Date.now()): boolean {
       if (!observedAny) return false;
-      const baseline = tableCount(candidate.table);
+      const keys = [...opts.tableCategories(candidate.table, candidate.row)].sort();
+      const baseline = keysCount(keys);
       if (baseline == null) return false;
       if (pending.some((p) => p.table === candidate.table && p.rowId === candidate.rowId && p.reopenKey === candidate.reopenKey)) {
         return false;
       }
-      pending.push({ ...candidate, baseline, registeredAt: now, inserts: 0 });
+      pending.push({ ...candidate, keys, baseline, registeredAt: now, inserts: 0 });
       return true;
     },
-    /** 새 대기 행 INSERT — 그 사이 늘어난 수에서 뺀다 */
-    noteInsert(table: string): void {
-      for (const p of pending) if (p.table === table) p.inserts += 1;
+    /** 새 대기 행 INSERT — 같은 칸을 세는 후보의 늘어난 수에서 뺀다 */
+    noteInsert(table: string, row?: Row): void {
+      const insertKeys = new Set(opts.tableCategories(table, row));
+      for (const p of pending) if (p.table === table && p.keys.some((k) => insertKeys.has(k))) p.inserts += 1;
     },
     /**
      * 종 조회 결과 1건. startedAt = 그 조회를 시작한 시각(같은 브라우저 시계).
@@ -195,12 +200,13 @@ export function createOpsReopenDetector<Row>(opts: { tableCategories: (table: st
         /** 후보보다 먼저 시작한 조회는 그 변경을 담지 못했을 수 있다 — 다음 조회를 기다린다 */
         if (startedAt < p.registeredAt) continue;
         pending.splice(i, 1);
-        const list = byTable.get(p.table) ?? [];
+        const bucket = `${p.table}|${p.keys.join(",")}`;
+        const list = byTable.get(bucket) ?? [];
         list.unshift(p);
-        byTable.set(p.table, list);
+        byTable.set(bucket, list);
       }
-      for (const [table, list] of byTable) {
-        const nowCount = tableCount(table);
+      for (const list of byTable.values()) {
+        const nowCount = keysCount(list[0].keys);
         if (nowCount == null) continue;
         const first = list[0];
         const rise = nowCount - first.baseline - first.inserts;

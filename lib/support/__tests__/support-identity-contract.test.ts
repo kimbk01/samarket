@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { adminQueueBadgeLandingHref } from "@/lib/admin/admin-action-queue-registry";
 
 function readRepo(rel: string): string {
   return readFileSync(join(process.cwd(), rel), "utf8");
@@ -49,8 +50,10 @@ describe("support identity / case SSOT contract", () => {
 
   it("admin canonical inbox route exists", () => {
     expect(readRepo("app/admin/support/page.tsx")).toContain("AdminSupportPage");
+    // 메뉴 주소 = 처리 대기 배지 도착 등록부(재감사 v2 §3) — 도착이 고객센터 받은편지함이어야 한다
     const menu = readRepo("components/admin/admin-menu.ts");
-    expect(menu).toContain('path: "/admin/support"');
+    expect(menu).toContain('path: adminQueueBadgeLandingHref("cp-support-center")');
+    expect(adminQueueBadgeLandingHref("cp-support-center").split(/[?#]/)[0]).toBe("/admin/support");
   });
 
   it("support messages sender_type set server-side", () => {

@@ -418,8 +418,10 @@ describe("admin-bell-equals-action-queue", () => {
 
 describe("feed-ad-admin-count-uses-projector", () => {
   it("admin action queue counts feed ads via projectFeedAdOpsProductStatus", () => {
+    // 재감사 v2 §3·5-2: 피드 광고 승인 대기 숫자 = 승인 화면이 보는 승인 종류(feed_member)를 DB 함수가 직접 센다.
+    // 숫자 = 목록 동치는 admin-action-queue-count-list-parity.test.ts 가 강제 · 화면 상태 표시는 아래 projector 그대로.
     const src = read("lib/admin/admin-action-queue.ts");
-    expect(src).toContain("projectFeedAdOpsProductStatus");
+    expect(src).toMatch(/feed_ad_requests:\s*\["feed_member"\]/);
     expect(projectFeedAdOpsProductStatus({ requestStatus: "pending_review" })).toBe("pending_review");
     expect(
       projectFeedAdOpsProductStatus({

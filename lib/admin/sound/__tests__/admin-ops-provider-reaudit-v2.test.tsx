@@ -350,7 +350,7 @@ describe("§6-4 — 권한 없는 분류는 소리·안내 없음", () => {
   it("광고 권한만 있는 관리자: 거래 신고·매장 포인트 충전 소리·안내 0, 배달 경고는 울림", async () => {
     meState.permissions = ["ads"];
     await mount();
-    emit("reports", "INSERT", { id: "R-perm", status: "pending", created_at: new Date().toISOString() });
+    emit("reports", "INSERT", { id: "R-perm", status: "pending", target_type: "product", created_at: new Date().toISOString() });
     emit("store_point_charge_requests", "INSERT", { id: "S-perm", requested_at: new Date().toISOString() });
     await flush();
     expect(played).toHaveLength(0);
