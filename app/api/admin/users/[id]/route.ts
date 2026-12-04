@@ -729,6 +729,8 @@ export async function PATCH(
               : 400;
       return NextResponse.json({ ok: false, error: code }, { status });
     }
+    /** 아이디만 바꿔도(patch 비어 있음) 회원 공개 신원·판매자 공개 정보 공유 칸을 지운다 (2026-12-05 재감사) */
+    invalidateTradeSellerPublicSharedCache([userId]);
     if (syncManualLoginId && nextManualLoginEmail && nextManualLoginEmail !== currentAuthEmail) {
       const { error: loginErr } = await sb.auth.admin.updateUserById(userId, {
         email: nextManualLoginEmail,

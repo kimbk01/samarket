@@ -54,7 +54,12 @@ if (!/export function isCrossMainShellRouteGroup[\s\S]*return false/.test(cross)
 }
 
 
-/** 하단 탭 허브 첫 화면은 loading 이 아무것도 그리지 않는다 — 하위 화면만 DIBAY 대기 스피너(loading-spinner 설계 W1) */
+/**
+ * 하단 탭 허브 첫 화면 loading = 하단 탭 뼈대와 같은 정지 그림(`BottomNavHubSkeleton`) — 하위 화면만 DIBAY 대기 스피너.
+ * 계약 개정 2026-12-04 (설계 `app-resume-hub-flicker-design-2026-12-04` 2-6 · Owner 「승인, 구현」):
+ * 예전 「허브 첫 화면 = 아무것도 그리지 않음」은 「뼈대 → 빈 화면 → 화면」 깜박임을 만들었다.
+ * 깜빡이는 막대(animate-pulse)·옛 카드 뼈대(MainFeedRouteLoading 등)는 계속 금지.
+ */
 function mainTabLoadingKeepsHubNull(src) {
   // 내정보 허브는 하단 탭 계약 v2 의 허브 뼈대(`BottomNavHubSkeleton`)가 첫 화면 — 하위 화면만 대기 스피너
   return (
@@ -64,8 +69,13 @@ function mainTabLoadingKeepsHubNull(src) {
   );
 }
 const segmentPending = read("components/layout/MainSegmentPendingLoading.tsx");
-if (!segmentPending.includes("if (isMainTabKeepAliveHubPath(pathname)) return null;")) {
-  fail("MainSegmentPendingLoading must render nothing on bottom-nav hub roots");
+if (
+  !/if \(isMainTabKeepAliveHubPath\(pathname\)\) \{[\s\S]{0,200}<BottomNavHubSkeleton\b/.test(segmentPending)
+) {
+  fail("MainSegmentPendingLoading must render the static BottomNavHubSkeleton on bottom-nav hub roots");
+}
+if (/animate-pulse/.test(read("components/layout/BottomNavHubSkeleton.tsx"))) {
+  fail("BottomNavHubSkeleton must be a static picture (no animate-pulse)");
 }
 const loadings = [
   "app/(main)/philife/loading.tsx",

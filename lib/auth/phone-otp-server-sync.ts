@@ -8,6 +8,7 @@ import { hasVerifiedPhone } from "@/lib/auth/post-login-profile-policy";
 import { clearMeProfileGetRouteCache } from "@/lib/profile/me-profile-get-route-cache";
 import { clearMeProfileResponseCachesForUser } from "@/lib/profile/me-profile-get-response-cache";
 import { clearProfileResponseCacheForUser } from "@/lib/profile/profile-response-cache";
+import { invalidateTradeSellerPublicSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import {
   checkMemberNicknameWritable,
   MEMBER_NICKNAME_TAKEN_MESSAGE,
@@ -71,6 +72,8 @@ export async function patchProfileDisplayName(
       ? { ok: false, message: MEMBER_NICKNAME_TAKEN_MESSAGE, status: 409 }
       : { ok: false, message: "display_name_save_failed", status: 500 };
   }
+  /** 이름이 바뀌었다 — 다른 회원 화면의 공개 신원 공유 칸을 지운다 (2026-12-05 재감사: 인증 전 단계라 sync 를 안 거침) */
+  invalidateTradeSellerPublicSharedCache([userId]);
   return { ok: true };
 }
 

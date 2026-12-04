@@ -52,6 +52,7 @@ import {
   peekPhoneVerifiedPositiveProfile,
   rememberPhoneVerifiedPositiveProfile,
 } from "@/lib/auth/phone-verified-positive-cache";
+import { withSharedSupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
 
 export async function requireAuth(): Promise<
   { ok: true; userId: string } | { ok: false; response: NextResponse }
@@ -82,7 +83,7 @@ async function readRequestJwtIssuedAtSec(userId: string): Promise<number | null>
   try {
     const routeSb = await createSupabaseRouteHandlerClient();
     if (!routeSb) return null;
-    const { data, error } = await routeSb.auth.getClaims();
+    const { data, error } = await routeSb.auth.getClaims(undefined, await withSharedSupabaseJwks());
     if (error || !data?.claims || typeof data.claims !== "object") return null;
     const claims = data.claims as { sub?: unknown; iat?: unknown };
     if (String(claims.sub ?? "").trim() !== userId) return null;

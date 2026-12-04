@@ -259,8 +259,10 @@ describe("CUT B Delivery Ad SSOT", () => {
       "utf8"
     );
     expect(heroSrc).toMatch(/\/api\/stores\/home-hero-banners/);
-    expect(heroSrc).toMatch(/min-h-\[140px\]/);
-    expect(heroSrc).toMatch(/max-h-\[180px\]/);
+    // 2026-12-04 하단 탭 깜박임 설계 2-1: 불러오는 동안 140~180px 빈 상자 대신 실제 배너 비율(39:16) 정지 자리
+    expect(heroSrc).toMatch(/return <StoresHomeHeroPlaceholder \/>;/);
+    const partsSrc = readFileSync(join(process.cwd(), "components/layout/hub-skeleton-parts.tsx"), "utf8");
+    expect(partsSrc).toMatch(/deliveryAdBannerAspectStyle\(inventoryViewFromKey\("STORES_HOME_HERO"\)\)/);
     const heroInv = DELIVERY_AD_INVENTORY_SEEDS.find((s) => s.key === "STORES_HOME_HERO");
     expect(heroInv?.ratioSource).toBe("CURRENT_RUNTIME_MEASURED");
     expect(heroInv?.aspectRatioWidth).toBe(39);

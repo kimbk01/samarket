@@ -171,10 +171,10 @@ export async function PATCH(
 
   const normalized = normalizeAppLegalDocumentRow(data as Record<string, unknown>);
   const [updated] = normalized ? await withLegalConsentRequirement(sb, [normalized]) : [normalized];
-  const { clearRequiredConsentVersionsCache } = await import(
+  const { clearRequiredConsentVersionsCacheAfterCommit } = await import(
     "@/lib/legal/resolve-required-consent-versions"
   );
-  clearRequiredConsentVersionsCache();
+  await clearRequiredConsentVersionsCacheAfterCommit();
 
   await appendAuditLog(sb, {
     actor_type: "admin",

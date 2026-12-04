@@ -22,6 +22,10 @@ import {
 } from "@/lib/community-messenger/cm-client-merge-breakdown";
 import { memo, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { ChatFriendSearchRowPlaceholder, ChatHubTabRowsPlaceholder, ChatListPendingRows } from "@/components/layout/hub-skeleton-parts";
+import { MESSENGER_SPLIT_LIST_PANE_BORDER_CLASS } from "@/lib/ui/messenger-split-pane-layout";
+import { inboxKindToChatListChip } from "@/lib/community-messenger/messenger-ia";
+import { useIsMessengerSplitViewport } from "@/hooks/use-is-messenger-split-viewport";
 import { shouldFreezeRoomListSubtree } from "@/lib/community-messenger/room/cm-room-list-render-pause";
 import type { MessengerChatListVisual, MessengerMenuAnchorRect } from "@/components/community-messenger/MessengerChatListItem";
 import { CommunityMessengerHomeMasterDetail } from "@/components/community-messenger/home/CommunityMessengerHomeMasterDetail";
@@ -128,6 +132,8 @@ type Props = {
   callsHydrating?: boolean;
   onBootstrapCallsChange?: (calls: CommunityMessengerCallLog[]) => void;
   showSectionTabs?: boolean;
+  /** 첫 불러오기 중이지만 목록이 오면 탭 줄을 그릴 화면 — 대기 그림에도 같은 높이의 탭 줄 자리를 둔다 */
+  pendingSectionTabs?: boolean;
   splitLayoutMode?: "hub" | "list-only";
 };
 
@@ -156,6 +162,7 @@ function communityMessengerHomeListPanePropsEqual(prev: Props, next: Props): boo
   if (prev.chatListVisual !== next.chatListVisual) reasons.push("chatListVisual");
   if (prev.callsHydrating !== next.callsHydrating) reasons.push("callsHydrating");
   if (prev.showSectionTabs !== next.showSectionTabs) reasons.push("showSectionTabs");
+  if (prev.pendingSectionTabs !== next.pendingSectionTabs) reasons.push("pendingSectionTabs");
   if (prev.splitLayoutMode !== next.splitLayoutMode) reasons.push("splitLayoutMode");
   if (!roomListItemsDisplayEqual(prev.primaryListItems, next.primaryListItems)) {
     reasons.push("primaryListItems");
@@ -277,6 +284,19 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
   const listHold = Boolean(props.listPlaceholder);
   const showRefreshingOverlay = props.loading && canRenderList;
   const showCompactSkeleton = (props.loading || listHold) && !canRenderList && !props.authRequired;
+  /**
+   * 대기 그림의 탭 줄 수 = 목록이 온 뒤 실제 화면과 같은 조건 (재감사 2026-12-04):
+   * - 대화·친구·통화 줄: `MessengerHomeMainSections` showTabsRow (휴대폰 보관함은 없음)
+   * - 전체·거래·주문 줄: `MessengerChatsScreen` showPillarSummaryRows (대화 + 칩 「전체」 + 요약 있음)
+   */
+  const isSplitViewportForPending = useIsMessengerSplitViewport();
+  const pendingTabRows: 0 | 1 | 2 =
+    !props.pendingSectionTabs || (props.mainSection === "archive" && !isSplitViewportForPending) ? 0
+    : props.mainSection === "chats" &&
+        props.pillarSummaries != null &&
+        inboxKindToChatListChip(props.chatInboxFilter, props.chatKindFilter) === "all"
+      ? 2
+      : 1;
 
   if (getCmClientFirstPaintActiveSessionId()) {
     recordCmLiteListPaneRenderForFirstPaint();
@@ -576,7 +596,16 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
           </div>
         ) : null}
 
-        {props.loading && !canRenderList ? <CommunityMessengerHomePendingBlank /> : null}
+        {showCompactSkeleton ? (
+          <CommunityMessengerHomePendingList
+            variant={
+              props.chatListVisual === "trade" ? "trade" : props.chatListVisual === "delivery" ? "delivery" : "avatar"
+            }
+            tabRows={pendingTabRows}
+            friendSearchRow={props.pendingSectionTabs === true && props.mainSection === "friends"}
+            splitPane={props.splitLayoutMode !== "list-only"}
+          />
+        ) : null}
 
       </div>
 
@@ -629,12 +658,35 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
 
 CommunityMessengerHomeListPane.displayName = "CommunityMessengerHomeListPane";
 
-function CommunityMessengerHomePendingBlank() {
+/**
+ * 목록 대기 — 하단 탭 뼈대(`BottomNavHubSkeleton` 채팅)와 **같은 목록 줄 부품**(정지 그림).
+ * 예전에는 첫 불러오기(`listPlaceholder`)일 때 아무것도 그리지 않아 「뼈대 → 머리줄만 있는 빈 목록 → 목록」으로 깜박였다
+ * (실기 12-04 22:39 PHT · 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-2 · Owner 「승인, 구현」).
+ * `data-cm-home-skeleton` — 첫 그림 측정의 「뼈대 사라짐」(`skeleton_removed`)이 이 그림을 기준으로 잰다.
+ * 거래·배달 목록(`square`)은 네모 사진 줄.
+ */
+function CommunityMessengerHomePendingList({
+  variant,
+  tabRows,
+  friendSearchRow,
+  splitPane,
+}: {
+  variant: "avatar" | "trade" | "delivery";
+  tabRows: 0 | 1 | 2;
+  friendSearchRow: boolean;
+  splitPane: boolean;
+}) {
+  /** 태블릿(768px 이상) 칸 나눔 화면은 실제 목록처럼 왼쪽 목록 칸 폭에만 — 하단 탭 뼈대와 같은 폭 (재감사 2026-12-04) */
   return (
     <div
-      className="min-h-[min(42vh,360px)]"
+      className={`min-h-[min(42vh,360px)] ${splitPane ? MESSENGER_SPLIT_LIST_PANE_BORDER_CLASS : ""}`}
       aria-busy="true"
       data-community-messenger-home-pending-blank="true"
-    />
+      data-cm-home-skeleton="true"
+    >
+      <ChatHubTabRowsPlaceholder rows={tabRows} />
+      {friendSearchRow ? <ChatFriendSearchRowPlaceholder /> : null}
+      <ChatListPendingRows count={7} variant={variant} />
+    </div>
   );
 }

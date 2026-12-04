@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   memberCompactLabelFromRow,
   memberDisplayLabelFromRow,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 /**
  * 매장 오너 화면용 — Order CUSTOMER = MEMBER Identity (never store_name / slug).
@@ -24,10 +24,7 @@ export async function mapBuyerUserIdsToPublicLabels(
   const out: Record<string, string> = {};
   if (!unique.length) return out;
 
-  const { data: profiles } = await sb
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", unique);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sb, unique);
   for (const p of profiles ?? []) {
     const id = String((p as { id?: string }).id ?? "").trim();
     if (!id) continue;
@@ -66,10 +63,7 @@ export async function mapBuyerUserIdsToDisplayLabels(
   const unique = [...new Set(buyerIds.map((id) => String(id ?? "").trim()).filter(Boolean))];
   const out: Record<string, string> = {};
   if (!unique.length) return out;
-  const { data: profiles } = await sb
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", unique);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sb, unique);
   for (const p of profiles ?? []) {
     const id = String((p as { id?: string }).id ?? "").trim();
     if (!id) continue;
