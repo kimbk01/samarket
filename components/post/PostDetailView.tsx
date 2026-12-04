@@ -1532,6 +1532,13 @@ export function PostDetailView({
             </p>
           ) : null}
           {isJobsSpec ? (
+            <>
+            {/* 「번역 보기」 시안 v3 (2026-12-04): 구인 글은 가격 줄이 없어 같은 자리(맨 위 오른쪽)에 버튼만 */}
+            {postTranslation.offered ? (
+              <div className="mb-1 flex justify-end">
+                <PostTranslationToggle translation={postTranslation} />
+              </div>
+            ) : null}
             <JobDetailHeader
               post={post}
               meta={(post.meta as Record<string, unknown>) ?? {}}
@@ -1539,8 +1546,12 @@ export function PostDetailView({
               direction={jobDetailDirection}
               isSoldOpacity={isSold}
             />
+            </>
           ) : (
             <>
+              {/* 「번역 보기」 시안 v3 (2026-12-04): 가격 줄 오른쪽 끝 — 가격이 없는 글도 같은 줄 오른쪽 */}
+              <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
               {isRealEstateSpec && rePriceSummary ? (
                 <p data-ui5-slot="price" className={TRADE_FB_DETAIL_PRICE}>
                   {rePriceSummary}
@@ -1557,6 +1568,9 @@ export function PostDetailView({
                       : /** 거래 J D-2: 가격 없는 글은 빈 줄 대신 「가격 문의」 */ t("trade_detail_price_inquiry")}
                 </p>
               ) : null}
+              </div>
+              <PostTranslationToggle translation={postTranslation} />
+              </div>
               {/* Page title = h1 for search (SEO audit S3); look unchanged — class-based styles, Tailwind preflight resets h1/h2 alike */}
               <h1 data-ui5-slot="title" data-user-content="" className={`${TRADE_FB_DETAIL_HERO_TITLE} ${isSold ? "opacity-80" : ""}`}>
                 {detailHeroTitle}
@@ -1678,7 +1692,6 @@ export function PostDetailView({
         <section data-ui5-slot="description" className={TRADE_WRITE_FB_SECTION}>
           <h3 className={TRADE_WRITE_FB_FIELD_HEAD}>{descriptionHeading}</h3>
           <p data-user-content="" className={`mt-0.5 ${TRADE_FB_DETAIL_BODY}`}>{descriptionBody || (isJobsSpec ? "—" : "")}</p>
-          <PostTranslationToggle translation={postTranslation} className="mt-2" />
           {detailFooterMetaParts.length > 0 ? (
             <p className={`mt-3 ${TRADE_FB_DETAIL_FOOTNOTE}`}>{detailFooterMetaParts.join(" · ")}</p>
           ) : null}
