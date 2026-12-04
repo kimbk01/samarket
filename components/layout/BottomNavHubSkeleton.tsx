@@ -1,5 +1,6 @@
 "use client";
 
+import { parseTradeMarketCategoryFromSearch } from "@/lib/trade/tabs/trade-market-feed-href";
 import type { HubRetentionId } from "@/lib/layout/hub-retention-state";
 import { CommunityFeedSkeleton } from "@/components/community/CommunityFeedSkeleton";
 import { CommunityUiScope } from "@/components/community/CommunityUiScope";
@@ -132,10 +133,10 @@ function MypageSkeleton() {
  * 예전에는 라운지 허브라 피드 줄 뼈대를 그려 「줄 뼈대 → 격자 빈 카드 → 사진」으로 한 번 더 바뀌었다
  * (실기 12-03 19:27 · 설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §10 E2 · Owner 「네, 구현해」).
  */
-function MarketSkeleton() {
+function MarketSkeleton({ withTopicRow }: { withTopicRow: boolean }) {
   return (
     <>
-      <ChipRow />
+      {withTopicRow ? <ChipRow /> : null}
       <ul className={TRADE_FEED_LIST_WRAP_CLASS} data-bottom-nav-hub-skeleton-market="1">
         {Array.from({ length: 6 }, (_, i) => (
           <li key={i}>
@@ -152,6 +153,16 @@ function MarketSkeleton() {
   );
 }
 
+/**
+ * 마켓 뼈대의 주제 칩 줄 — 실제 화면에 칩 줄이 있는 목적지(1차 카테고리 피드)일 때만.
+ * 전체 마켓(`/market`)은 2단 탭 바로 아래 카드라, 칩 줄을 그리면 내용으로 바뀔 때 카드가 약 56px 뜬다
+ * (전체 결함 감사 2026-12-04 F2 · 프레임 t1 f042→f045).
+ */
+function marketTargetHasTopicRow(targetPath: string | null | undefined): boolean {
+  const q = (targetPath ?? "").split("?")[1] ?? "";
+  return parseTradeMarketCategoryFromSearch(new URLSearchParams(q)) !== "";
+}
+
 /** 목적지 주소의 경로가 마켓 첫 화면인가(쿼리 무관) */
 function isMarketHubTarget(targetPath: string | null | undefined): boolean {
   const p = ((targetPath ?? "").split("?")[0] ?? "").replace(/\/+$/, "");
@@ -160,7 +171,7 @@ function isMarketHubTarget(targetPath: string | null | undefined): boolean {
 
 export function BottomNavHubSkeleton({ hub, targetPath = null }: { hub: HubRetentionId; targetPath?: string | null }) {
   const body = isMarketHubTarget(targetPath) ? (
-    <MarketSkeleton />
+    <MarketSkeleton withTopicRow={marketTargetHasTopicRow(targetPath)} />
   ) : hub === "home" ? (
       <HomeSkeleton />
     ) : hub === "delivery" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { resolveOwnerPostApiErrorText } from "@/lib/posts/owner-post-api-error-text";
 import { useTradeListingRemoved } from "@/lib/trade/listing-visibility/listing-visibility-client";
@@ -171,6 +172,9 @@ function prefetchTradePostDetailFull(router: ReturnType<typeof useRouter>, href:
   void router.prefetch(href, POST_DETAIL_PREFETCH_FULL);
 }
 
+/** 사진 다시 받기는 연결 복귀 때만(앱 복귀마다 실패 사진을 다시 받지 않음) */
+const RETRY_ON_RECONNECT_ONLY = ["reconnect"] as const;
+
 export const PostCard = memo(function PostCard({
   post,
   skinKey,
@@ -323,6 +327,8 @@ export const PostCard = memo(function PostCard({
   useEffect(() => {
     setThumbnailFailed(false);
   }, [post.id, thumbnailUrl]);
+  /** 인터넷이 끊긴 동안 받지 못한 사진 — 연결이 돌아오면 1번 다시 받는다 (실기 2026-12-04 「사진 없음」 고착) */
+  useRetryOnReconnect("trade-card-thumb", thumbnailFailed, () => setThumbnailFailed(false), RETRY_ON_RECONNECT_ONLY);
 
   useEffect(() => {
     if (!isFirstCard) return;
