@@ -66,9 +66,7 @@ describe("CUT B Finance SSOT + operation UX", () => {
     expect(platformPopupOwnerPaymentStatusLabel("funded", "ko")).toBe("Cash 결제됨");
     expect(platformPopupOwnerPaymentStatusLabel("funded", "en")).toBe("Cash paid");
     expect(read("lib/i18n/catalog/platform-popup-owner.ts")).not.toMatch(/Business Cash/);
-    expect(read("components/admin/platform-popup/AdminPlatformPopupRequestDetailWorkspace.tsx")).not.toMatch(
-      />Business Cash</
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 AdminPlatformPopupRequestDetailWorkspace 삭제
   });
 
   it("does not claim Production sale-recognition LIVE from code default", () => {

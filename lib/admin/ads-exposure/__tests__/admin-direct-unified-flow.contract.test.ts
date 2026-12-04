@@ -5,19 +5,7 @@ const ROOT = process.cwd();
 const read = (path: string) => readFileSync(`${ROOT}/${path}`, "utf8");
 
 describe("admin direct unified flow contract", () => {
-  it("CUT R2 — product selection hub separates Community/Trade/Delivery/Popup", () => {
-    const source = read("components/admin/ads/AdminAdsDirectRegisterHub.tsx");
-    expect(source).toContain('data-admin-ads-direct-flow="PRODUCT_SELECT_R2"');
-    expect(source).toContain("data-admin-ads-direct-product={p.id}");
-    expect(source).toContain('id: "community"');
-    expect(source).toContain('id: "trade"');
-    expect(source).toContain('id: "delivery"');
-    expect(source).toContain('id: "popup"');
-    expect(source).not.toContain("피드 배너");
-    expect(source).toContain("data-admin-direct-store-promote-blocked");
-    expect(source).toContain("/admin/advertising/direct/community");
-    expect(source).toContain("/admin/advertising/direct/trade");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 상품 선택 허브 부품(AdminAdsDirectRegisterHub) 삭제 — 그 시험 삭제
 
   it("CUT R2 — Community/Trade restore AdminFeedAdCreatePage with upload+preview+confirm", () => {
     const feed = read("components/admin/ads/AdminFeedAdCreatePage.tsx");
@@ -36,11 +24,7 @@ describe("admin direct unified flow contract", () => {
     // 직접 등록(배달)은 `/admin/delivery-ads/first-party/new` 로 리다이렉트 — 미사용 AdminAdsDirectDeliveryCreateView 삭제(광고 정리 4)
     expect(existsSync(`${ROOT}/components/admin/ads/AdminAdsDirectDeliveryCreateView.tsx`)).toBe(false);
 
-    const popup = read("components/admin/ads/AdminAdsDirectPopupCreateView.tsx");
-    expect(popup).toContain("/api/admin/advertising/direct-popup");
-    expect(popup).toContain("AdminPlatformPopupPreview");
-    expect(popup).toContain("data-admin-popup-creative-spec");
-    expect(popup).toContain("36:25");
-    expect(popup).toContain("1440");
+    // 어드민 감사 9단계 L4: 아무 화면도 쓰지 않던 팝업 직접 만들기 부품(AdminAdsDirectPopupCreateView) 삭제
+    expect(existsSync(`${ROOT}/components/admin/ads/AdminAdsDirectPopupCreateView.tsx`)).toBe(false);
   });
 });

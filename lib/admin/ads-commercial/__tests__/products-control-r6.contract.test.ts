@@ -53,15 +53,9 @@ describe("CUT R6 products / pricing commercial control", () => {
     expect(formatAdsBusinessCashPackagePrice(null, 7, true)).toMatch(/미설정|not configured/i);
   });
 
-  it("UI: 7 cards, no fake writers, R5/R2 routes, legacy duplicates hidden", () => {
-    const view = read("components/admin/ads/AdminAdsProductsCommercialView.tsx");
+  // 어드민 감사 9단계 L4: 옛 상품·가격 화면 부품(AdminAdsProductsCommercialView)은 쓰는 화면이 없어 삭제 — 모델 계약만 본다
+  it("model: 7 cards, R5/R2 routes, legacy duplicates hidden", () => {
     const model = read("lib/admin/ads-commercial/products-control-model.ts");
-    expect(view).toContain('data-admin-ads-r6="1"');
-    expect(view).toContain("ADS_PRODUCTS_PLACEMENTS_HREF");
-    expect(view).toContain("data-ads-price-readonly");
-    expect(view).not.toContain("더 알리기");
-    expect(view).not.toContain("trade_post_ads");
-    expect(view).not.toContain("Owner Popup");
     expect(model).toContain("/admin/advertising/placements");
     expect(model).toContain('productKey: "community_boost"');
     expect(model).toContain('productKey: "popup"');
@@ -75,9 +69,6 @@ describe("CUT R6 products / pricing commercial control", () => {
     expect(model).toContain("OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED");
     expect(model).toContain("STORES_SEARCH_TOP");
     expect(model).toContain("STORES_HOME_INLINE_1");
-    // No invented mutation endpoints in R6 surface
-    expect(view).not.toContain("/api/admin/advertising/products-price");
-    expect(view).not.toContain("가격을 변경하시겠습니까");
   });
 
   it("Delivery commercial admin writer exists; Boost price writer does not", () => {

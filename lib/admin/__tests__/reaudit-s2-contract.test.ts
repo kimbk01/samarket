@@ -58,12 +58,8 @@ describe("H-4 어드민 버튼 권한 = 서버 가드 키", () => {
     expect(canActOnAdminRoute(path, denied)).toBe(false);
   });
   it("쓰기 함수 맨 앞에서 확인한다 (사유 입력 전에 멈춤)", () => {
+    // 어드민 감사 9단계 L4: 안 쓰여 삭제된 부품은 목록에서 뺌
     for (const [f, path] of [
-      ["components/admin/ptr-reveal/AdminPtrRevealListPage.tsx", "/admin/ptr-reveal-ads"],
-      ["components/admin/ptr-reveal/AdminPtrRevealDetailWorkspace.tsx", "/admin/ptr-reveal-ads"],
-      ["components/admin/ads/AdminFeedAdProductsClient.tsx", "/admin/feed-ad-products"],
-      ["components/admin/ads/AdminFeedAdRequestDetail.tsx", "/admin/feed-ad-requests"],
-      ["components/admin/platform-promotion/AdminPromotionBannerListClient.tsx", "/admin/platform-promotion/banners"],
       ["components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx", "/admin/delivery-ads"],
       ["components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx", "/admin/delivery-ads"],
     ] as const) {
@@ -72,37 +68,18 @@ describe("H-4 어드민 버튼 권한 = 서버 가드 키", () => {
       expect(src, f).toMatch(/if \(!(?:writeGuard|slotWriteGuard)\.guard\(\)\) return/);
     }
   });
-  it("공통 광고 화면 목록 행 버튼도 계열별 권한", () => {
-    const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ws.match(/rowActionDenied\(item\) != null/g)?.length).toBe(3);
-  });
+  // 어드민 감사 9단계 L4: 이 시험이 보던 부품이 모두 안 쓰여 삭제됨
 });
 
 describe("H-7 어드민 문구", () => {
-  it("옛 메뉴 이름·영어 문구가 한국어 화면에 없다", () => {
-    const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ws).not.toContain("프로모션 / 이벤트");
-    expect(ws).not.toContain('ko: "상위 노출"');
-    expect(ws).not.toContain("writer가");
-    expect(ws).not.toContain('"잘못된 Boost');
-    for (const f of [
-      "components/admin/ads/AdminAdsDirectRegisterHub.tsx",
-      "components/admin/ads/AdminAdsPlacementManagementView.tsx",
-      "components/admin/ads/AdminAdsProductsCommercialView.tsx",
-    ]) {
-      expect(read(f), f).not.toContain('"광고 / 노출"');
-    }
-    const hub = read("components/admin/ads/AdminAdsDirectRegisterHub.tsx");
-    expect(hub).not.toContain('titleKo: "Popup"');
-    expect(hub).not.toContain("Delivery Sponsored)는");
-  });
+  // 어드민 감사 9단계 L4: 이 시험이 보던 부품이 모두 안 쓰여 삭제됨
   it("커뮤니티 어드민 메뉴·화면 = 커뮤니티 상위노출 (P-6 거래와 같게)", () => {
     expect(ko.admin_menu_community_promotions).toBe("커뮤니티 상위노출");
     // 이름 SSOT (정보 공유 단독 운영 설계 v2 §5-5 · Owner 2026-12-01 「라운지가 아니라 정보 공유」): 정보 공유 상위노출 · 옛 화면 부품 삭제(A10)
     expect(ko.admin_community_promo_title).toBe("정보 공유 상위노출");
   });
   it("광고 이력 상태는 화면에서만 사람 이름으로 (필터는 원래 값)", () => {
-    expect(read("components/admin/ads/AdminAdsHistoryLedgerView.tsx")).toContain("historyStatusDisplay(");
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 이력 부품(AdminAdsHistoryLedgerView) 삭제 — 그 확인 삭제
     expect(read("lib/admin/ads-commercial/products-control-model.ts")).toContain("labelKo: humanPlacementLabel(key, true)");
   });
 });
@@ -126,9 +103,5 @@ describe("I-5 · G-8 · G-10 남은 곳", () => {
     expect(read("components/community/post-detail/CommunityCommentSection.tsx")).toContain("<DibayActionSheet");
     expect(read("components/ui/dibay-overlay/DibayOverlayRoot.tsx")).toContain("registerOpenOverlay({ ad: adLayer })");
   });
-  it("G-10: 직접 팝업 만들기·공통 화면 기간 변경 = PHT 도우미", () => {
-    expect(read("components/admin/ads/AdminAdsDirectPopupCreateView.tsx")).not.toMatch(/new Date\((startAt|endAt)\)\.toISOString\(\)/);
-    expect(read("components/admin/ads/AdminAdsDirectPopupCreateView.tsx")).toContain('timezone: "Asia/Manila"');
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toContain("adminManilaInputToIso(periodStart)");
-  });
+  // 어드민 감사 9단계 L4: 이 시험이 보던 부품이 모두 안 쓰여 삭제됨
 });

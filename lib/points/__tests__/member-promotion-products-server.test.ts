@@ -125,11 +125,8 @@ describe("이미 신청한 광고에는 적용 안 됨 · 변경 내역 · 덮�
     expect(read("components/post/MemberPostPromoteSheet.tsx")).toContain("expectedPointCost");
   });
 
-  it("어드민 화면은 revision·사유를 보내고 충돌이면 새 값으로 다시 그린다", () => {
-    const page = read("components/admin/trade-ad-policies/AdminMemberPromotionProductsPage.tsx");
-    expect(page).toContain("expectedRevision: p.revision");
-    expect(page).toContain("reason: confirmed.reason");
-    expect(page).toContain("revision_conflict");
+  it("옛 상위노출 가격 주소는 상품·가격 화면으로 넘긴다", () => {
+    // 어드민 감사 9단계 L4: 옛 상위노출 가격 화면 부품(AdminMemberPromotionProductsPage)은 주소가 넘겨져 안 쓰여 삭제
     // 광고 설계 v4 7-19 (2026-12-01): 옛 상위노출 가격 주소는 광고·배너 › 상품·가격으로 넘긴다 (같은 값을 두 곳에서 고치지 않게)
     expect(read("app/admin/trade-ad-policies/page.tsx")).toContain('adsConsoleLegacyRedirectHref("/admin/trade-ad-policies"');
   });

@@ -50,7 +50,7 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
     expect(hub).not.toContain("AdminAdsExposureControlPlane");
 
-    // Owner Policy LOCK: PUBLIC /admin/delivery-ads hub → 전체 광고; CP component KEEP
+    // Owner Policy LOCK: PUBLIC /admin/delivery-ads hub → 전체 광고
     const controlPage = read("app/admin/delivery-ads/page.tsx");
     expect(controlPage).toContain("redirect");
     expect(controlPage).toContain("/admin/advertising");

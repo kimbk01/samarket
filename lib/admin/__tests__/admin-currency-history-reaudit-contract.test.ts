@@ -33,7 +33,7 @@ describe("R5-a — 늦게 온 응답 무시", () => {
 describe("R6-g — 반려 사유를 목록 줄에", () => {
   it.each([
     ["components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx", "data-admin-cash-charge-reject-reason"],
-    ["components/admin/points/AdminPointChargeInlineActions.tsx", "data-point-charge-reject-reason"],
+    // 어드민 감사 9단계 L4: 안 쓰던 포인트 충전 줄 버튼(AdminPointChargeInlineActions) 삭제
     ["components/admin/points/AdminPointChargeDetailPage.tsx", "data-point-charge-reject-reason"],
     ["components/admin/users/AdminUserPointsSection.tsx", "data-admin-user-point-charge-reject-reason"],
   ])("%s", (rel, marker) => {

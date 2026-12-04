@@ -103,17 +103,7 @@ describe("ads boost order deep-link", () => {
     );
   });
 
-  it("F — workspace wires URL focus without new Admin page", () => {
-    const src = readFileSync(
-      join(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"),
-      "utf8"
-    );
-    expect(src).toContain("ADS_BOOST_ORDER_URL_PARAM");
-    expect(src).toContain("findBoostActionItemByOrderId");
-    expect(src).toContain("data-admin-boost-order-focus");
-    expect(src).toContain("data-admin-boost-order-detail");
-    expect(src).not.toContain("/admin/advertising/boosts/[");
-  });
+  // 어드민 감사 9단계 L4: 연결된 화면이 없던 AdminAdvertisingWorkspace 삭제 — 화면 문자열 시험 F 함께 뺌
 
   it("control plane ensure path is optional orderId only", () => {
     const route = readFileSync(

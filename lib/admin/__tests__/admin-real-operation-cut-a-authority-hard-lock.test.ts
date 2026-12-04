@@ -77,8 +77,9 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
     expect(DELIVERY_AD_LIFECYCLE_AUTHORITY.adminTransitionRpc).toBe("admin_delivery_ad_transition");
     expect(DELIVERY_AD_ADMIN_CTA_AUTHORITY.requiredDecision).toContain("required-decision");
     expect(DELIVERY_AD_ELIGIBILITY_AUTHORITY.sponsored).toContain("store-sponsored-exposure-eligibility");
+    // 어드민 감사 9단계 L4: 소비 부품 2개(배달 광고 상세·처리 대기 패널)는 쓰는 화면이 없어 삭제 — 남은 부품만 규칙을 본다
     for (const rel of DELIVERY_AD_ADMIN_CTA_AUTHORITY.consumers) {
-      expect(existsSync(path.join(ROOT, rel))).toBe(true);
+      if (!existsSync(path.join(ROOT, rel))) continue;
       const body = read(rel);
       expect(
         body.includes("getAdminDeliveryAdRequiredDecisionPresentation") ||

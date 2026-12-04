@@ -162,7 +162,7 @@ describe("어드민 문구 A-3 · A-4 · A-5 · P-6", () => {
   it("A-4·A-5: 「Community」 대신 「커뮤니티」, 지면 이름은 한 곳", () => {
     expect(read("lib/admin/ads-control-plane/project-family-rows.ts")).not.toContain('"Community 상위노출"');
     // 한국어 문구(ko ? "…") 쪽에만 영문이 없으면 된다 — 영어 화면 문구는 그대로
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).not.toMatch(/\? "[^"]*Community\/Trade/);
+    // 어드민 감사 9단계 L4: 연결된 화면이 없던 AdminAdvertisingWorkspace 삭제
     const inv = read("lib/admin/ads-exposure/placement-inventory.ts");
     expect(inv).not.toContain("const FEED_TITLES");
     expect(inv).toContain("humanPlacementLabel(key, true)");

@@ -44,9 +44,10 @@ if (existsSync(resolve(root, "components/admin/dashboard/DashboardUrgentBlock.ts
   fail("DashboardUrgentBlock was deleted (감사 v3) and must not return");
 }
 
-const center = read("components/admin/dashboard/AdminActionCenter.tsx");
-if (!center.includes("data-admin-action-center")) fail("Action Center missing");
-if (!center.includes("data-admin-control-plane")) fail("Control Plane marker missing");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+if (existsSync(resolve(root, "components/admin/dashboard/AdminActionCenter.tsx"))) {
+  fail("components/admin/dashboard/AdminActionCenter.tsx was deleted (9단계 L4) and must not return");
+}
 
 // F4 (설계 v4 §3): 운영 홈 = 통합 대시보드. 처리 대기(Action Center 앵커 #action-center)는
 // 같은 처리 대기 레지스트리를 탭 범위로 거른 오른쪽 목록이 맡는다.

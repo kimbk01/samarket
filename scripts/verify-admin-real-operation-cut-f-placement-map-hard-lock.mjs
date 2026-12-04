@@ -101,9 +101,9 @@ if (!cat.includes("data-admin-category-placement-map-link")) {
   fail("CATEGORY config → map link missing");
 }
 
-const center = read("components/admin/dashboard/AdminActionCenter.tsx");
-if (!center.includes("data-admin-action-center-placement-map")) {
-  fail("Action Center placement map link missing");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+if (existsSync(resolve(root, "components/admin/dashboard/AdminActionCenter.tsx"))) {
+  fail("components/admin/dashboard/AdminActionCenter.tsx was deleted (9단계 L4) and must not return");
 }
 
 for (const shell of [

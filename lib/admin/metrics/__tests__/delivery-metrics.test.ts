@@ -167,10 +167,8 @@ describe("Action Center delivery card = dashboard metric ids (X-4)", () => {
     expect(card.count).toBe(5);
   });
 
-  it("Action Center and delivery dashboard read lib/admin/metrics", () => {
-    const ac = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ac).toContain("resolveDeliveryActionCenterCard");
-    expect(ac).not.toMatch(/id:\s*"domain-delivery",\s*\n\s*href:\s*withAdminReturnTo\("\/admin\/stores\/orders"/);
+  it("delivery dashboard reads lib/admin/metrics", () => {
+    // 어드민 감사 9단계 L4: 붙은 화면이 없던 AdminActionCenter 삭제 — 배달 대시보드 쪽만 본다
     const dash = read("lib/admin/domain-dashboard/load-delivery-domain-dashboard.ts");
     expect(dash).toContain("DELIVERY_METRIC_DEFINITIONS");
     expect(dash).toContain("loadDeliveryMetrics");

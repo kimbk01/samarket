@@ -43,12 +43,9 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
     expect(business).not.toContain("AdminChatListPage");
   });
 
-  it("order-chats list is LIVE lookup-only (no ensure)", () => {
-    const list = read("components/admin/delivery-orders/AdminOrderChatList.tsx");
-    expect(list).toContain("/api/admin/order-chats");
-    expect(list).toContain('data-admin-surface="live"');
-    expect(list).not.toContain('data-admin-surface="stub"');
-    expect(list).not.toContain("ensureStoreOrderMessengerRoom");
+  it("order chat page is LIVE lookup-only (no ensure)", () => {
+    // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 부품(AdminOrderChatList) 삭제 — 목록은 채팅방 목록 배달 주문 거름 한 곳
+    expect(existsSync(path.join(ROOT, "components/admin/delivery-orders/AdminOrderChatList.tsx"))).toBe(false);
     const page = read("app/admin/stores/orders/[orderId]/chat/page.tsx");
     expect(page).toContain("lookupAdminStoreOrderMessengerRoomId");
     expect(page).not.toContain("ensureStoreOrderMessengerRoom");

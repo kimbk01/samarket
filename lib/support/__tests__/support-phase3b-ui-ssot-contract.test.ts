@@ -154,8 +154,7 @@ describe("B4/B5/B6 lists and badges", () => {
     expect(archive).toContain("data-admin-archive-thread");
     expect(archive).toContain("legacyStatusLabel(n.status, t)");
     expect(archive).not.toMatch(/method:\s*"(POST|PATCH)"/);
-    const tiles = read("components/admin/order-notifications/AdminOrderNotificationsPageClient.tsx");
-    expect(tiles).toContain("AdminActionQueueCardGrid");
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 주문 알림 타일 화면(AdminOrderNotificationsPageClient) 삭제 — 처리 대기 레지스트리만 본다
     const registry = read("lib/admin/admin-action-queue-registry.ts");
     expect(registry).toContain('listHref: "/admin/support?filter=ACTIONABLE#action-required"');
     expect(registry).not.toContain('"/admin/platform-inquiries"');

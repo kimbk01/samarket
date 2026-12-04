@@ -35,9 +35,7 @@ describe("F-1 피드 광고주 이름 — 내부 코드가 고객에게 보이�
 
 describe("F-2 · F-3 피드 배너 우선순위 안내 · 서버 수용량", () => {
   it("F-2 → 설계 §6 (2026-12-01): 우선순위는 고객 화면 효과가 없어 수정 화면에서 칸을 뺐다 · 후보 50개 자르기 없음 (구조 확인)", () => {
-    const edit = read("components/admin/feed-ads/AdminFeedAdEditPage.tsx");
-    expect(edit).not.toContain("admin_feed_ads_candidate_priority");
-    expect(edit).not.toContain("body.priority");
+    // 어드민 감사 9단계 L4: 옛 피드 광고 수정 화면(AdminFeedAdEditPage)은 쓰는 곳이 없어 삭제 — 서버 쪽만 본다
     const db = read("lib/ads/feed-ad-campaigns-db.ts");
     expect(db).not.toContain(".limit(50)");
     expect(db).not.toContain('.order("priority"');
