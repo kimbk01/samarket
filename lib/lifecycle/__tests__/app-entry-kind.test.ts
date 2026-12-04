@@ -221,6 +221,36 @@ describe("DOC_RESET keeps an intended document (SSOT §8 · 재감사 2026-11-01
     expect(getAppEntryDecision().navigateTo).toBe("/stores");
   });
 
+  it("planned reload on / (new deploy / background chunk) keeps home, not the stale restore envelope", async () => {
+    const { markPlannedReloadKeepCurrent } = await import("@/lib/lifecycle/planned-reload-keep-current");
+    writeRestoreEnvelope("/community-messenger/rooms/r1", "guest");
+    window.history.replaceState(null, "", "/");
+    markPlannedReloadKeepCurrent("/");
+    docReset();
+    const d = getAppEntryDecision();
+    expect(d.reason).toBe("same_epoch_reload_keep_current");
+    expect(d.navigateTo).toBeNull();
+    expect(sessionStorage.getItem("dibay:planned-reload-keep-current:v1")).toBeNull();
+  });
+
+  it("stale planned-reload mark (older than 30s) does not change root renderer recovery", async () => {
+    const { markPlannedReloadKeepCurrent } = await import("@/lib/lifecycle/planned-reload-keep-current");
+    writeRestoreEnvelope("/stores", "guest");
+    window.history.replaceState(null, "", "/");
+    markPlannedReloadKeepCurrent("/", Date.now() - 31_000);
+    docReset();
+    expect(getAppEntryDecision().navigateTo).toBe("/stores");
+  });
+
+  it("planned-reload mark for another path does not keep /", async () => {
+    const { markPlannedReloadKeepCurrent } = await import("@/lib/lifecycle/planned-reload-keep-current");
+    writeRestoreEnvelope("/stores", "guest");
+    window.history.replaceState(null, "", "/");
+    markPlannedReloadKeepCurrent("/market");
+    docReset();
+    expect(getAppEntryDecision().navigateTo).toBe("/stores");
+  });
+
   it("call routes keep the existing restore behavior (call change rules)", () => {
     writeRestoreEnvelope("/philife", "guest");
     window.history.replaceState(null, "", "/community-messenger/calls/s1");

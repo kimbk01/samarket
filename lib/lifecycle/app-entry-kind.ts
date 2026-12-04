@@ -4,6 +4,7 @@
  */
 
 import { readLaunchEpoch } from "@/lib/launch-intro/launch-epoch";
+import { consumePlannedReloadKeepCurrent } from "@/lib/lifecycle/planned-reload-keep-current";
 import {
   hasNativeRestoreHintProperty,
   readNativeRestoreHint,
@@ -119,8 +120,12 @@ function cameFromInAppDocument(path: string): boolean {
  */
 function docResetKeepsCurrentDocument(path: string): boolean {
   if (path.startsWith("/community-messenger/calls")) return false;
+  // 계획된 새로고침(새 배포 복귀·화면 밖 조각 실패) 표시는 주소와 상관없이 여기서 1번 읽고 지운다 (planned-reload-keep-current)
+  const planned = consumePlannedReloadKeepCurrent(path);
   // 빌드 전 감사 W3: 기준 = 앱 홈(어드민 첫 화면 값으로 바뀌지 않게 — v3 이전 의미)
   if (path !== "/" && path !== HOME_ENTRY_PATH) return true;
+  // 앱 홈에서 계획된 새로고침 → 옛 복원 기록(글·채팅방)으로 보내지 않고 홈 유지 (설계 app-entry-reaudit-2026-12-04 9절 재감사)
+  if (planned) return true;
   return cameFromInAppDocument(path);
 }
 
