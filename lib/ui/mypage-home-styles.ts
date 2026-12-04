@@ -27,6 +27,11 @@ export const MYPAGE_HOME_WIDE_FLOW_CLASS =
 export const MYPAGE_HOME_CARD_CLASS =
   "overflow-hidden rounded-ui-rect border border-sam-border-soft bg-sam-surface";
 
+/** 손님 로그인 카드 틀 — 실제 카드(`MyPageGuestHomeDashboard`)와 첫 화면 자리(`MypageHubFirstFold`)가 같은 클래스 */
+export const MYPAGE_GUEST_LOGIN_CARD_CLASS = `${MYPAGE_HOME_CARD_CLASS} w-full px-5 pb-5 pt-6`;
+/** 손님 로그인 카드 아래 안내 한 줄 */
+export const MYPAGE_GUEST_LOGIN_LEAD_CLASS = "mt-4 text-center text-[12px] leading-relaxed text-sam-muted";
+
 /** 프로필 카드 — 대표 주소 행과 동일 좌측 그린 액센트 */
 export const MYPAGE_HOME_PROFILE_CARD_CLASS =
   "overflow-hidden rounded-ui-rect border border-sam-primary/22 bg-sam-surface shadow-[inset_3px_0_0_0_var(--sam-primary)]";

@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { CommunityMessengerHeaderActionsPlaceholder } from "@/components/community-messenger/CommunityMessengerHeaderActions";
+import { CommunityMessengerHeaderActions } from "@/components/community-messenger/CommunityMessengerHeaderActions";
 import { NAV_DOT_LABEL_KEYS } from "@/lib/main-menu/bottom-nav-config";
 import { useMessengerSplitChrome } from "@/components/community-messenger/MessengerSplitChromeContext";
 import { SectorHeaderBackButton } from "@/components/layout/sector-header";
@@ -36,7 +36,7 @@ export function MessengerSplitTopBar({ className = "" }: { className?: string })
   const roomPaneActive = Boolean(roomId);
   const { t } = useI18n();
   if (!ctx) return null;
-  const { titleText, hubTitle, showBack, backHref, headerActionsNode } = ctx.chrome;
+  const { titleText, hubTitle, showBack, backHref, headerActionsNode, chatActions } = ctx.chrome;
   const titleRaw = titleText.trim();
   /**
    * 메신저 홈인데 목록이 아직 막대를 등록하지 않은 틀(빈 제목) — 빈 막대 대신 첫 화면 자리와 같은 워드마크·아이콘 자리
@@ -93,7 +93,13 @@ export function MessengerSplitTopBar({ className = "" }: { className?: string })
         )
       }
       title={hubFallback ? <MessengerSplitHubTitle label={t(NAV_DOT_LABEL_KEYS.chat)} /> : title}
-      actions={hubFallback ? <CommunityMessengerHeaderActionsPlaceholder /> : headerActionsNode}
+      actions={
+        /**
+         * 허브(등록 전 빈 틀·등록 뒤) = 같은 부품·같은 자리 — 등록 전은 그림, 등록 뒤는 버튼, 종은 다시 붙지 않는다(남은 위험 설계 판 2 §2-A).
+         * 하위 화면·거래/주문 채팅·연락처는 등록한 노드 그대로.
+         */
+        hubFallback || chatActions ? <CommunityMessengerHeaderActions actions={chatActions ?? null} /> : headerActionsNode
+      }
     />
   );
 }
@@ -173,7 +179,28 @@ export function MessengerSplitTopBarHubPlaceholder() {
       domainStyle={domain.style}
       leading={<span className={SPLIT_BACK_SPACER_CLASS} aria-hidden />}
       title={<MessengerSplitHubTitle label={t(NAV_DOT_LABEL_KEYS.chat)} />}
-      actions={<CommunityMessengerHeaderActionsPlaceholder bell="static" />}
+      actions={<CommunityMessengerHeaderActions actions={null} bell="static" />}
     />
+  );
+}
+
+/**
+ * 태블릿 손님 telRING 위 막대 — 워드마크만(검색·설정·종 칸 없음). 손님 자리와 최종 손님 화면이 같은 막대를 쓴다
+ * (남은 위험 설계 §2-I-1 · 예전 태블릿 손님 화면은 제목 줄이 없었다). 휴대폰에서는 CSS 로 숨긴다(앱 머리글이 있다).
+ */
+export function MessengerSplitTopBarGuest() {
+  const { t } = useI18n();
+  const domain = dibayDomainChromeElementPropsForId("chat");
+  return (
+    <div className="hidden min-[768px]:block" data-messenger-split-top-bar-guest="">
+      <MessengerSplitTopBarFullFrame
+        placeholder
+        domainAttr={domain["data-dibay-domain"]}
+        domainStyle={domain.style}
+        leading={<span className={SPLIT_BACK_SPACER_CLASS} aria-hidden />}
+        title={<MessengerSplitHubTitle label={t(NAV_DOT_LABEL_KEYS.chat)} />}
+        actions={null}
+      />
+    </div>
   );
 }

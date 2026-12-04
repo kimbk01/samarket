@@ -1,7 +1,7 @@
 "use client";
 
 import { AtSign, Check, ChevronRight, Phone } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useMypageProfileSheetsOptional } from "@/components/mypage/profile-settings/mypage-profile-sheets-context";
@@ -20,11 +20,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { MYPAGE_HOME_CARD_CLASS } from "@/lib/ui/mypage-home-styles";
 import { AddressKindHeadPin } from "@/components/addresses/AddressKindHeadPin";
 import { HUB_SKELETON_BLOCK } from "@/components/layout/hub-skeleton-parts";
-import {
-  mypageFirstFoldMemory,
-  patchMypageFirstFoldShape,
-  requiredRowsToShape,
-} from "@/lib/mypage/mypage-first-fold-memory";
+import { PendingLine } from "@/components/mypage/home/MypageHomePendingParts";
 
 /**
  * 상태 → 색 (real-screen-redesign §11 표). 빨강 글자는 연한 배경 위 대비 4.5:1 이상이 되도록
@@ -71,8 +67,11 @@ const ROW_TITLE_KEY: Record<MypageRequiredRowKey, MessageKey> = {
   address: "mypage_req_row_address",
 };
 
-/** 행 높이 고정 — 스켈레톤과 실제 행이 같은 높이(전환 시 흔들림 0) */
-const ROW_HEIGHT_CLASS = "min-h-[68px]";
+/**
+ * 행 높이 고정 — 상태(완료·미완료·진행 중·오류)·언어와 무관하게 모든 행이 같은 높이다 (남은 위험 설계 판 2 §2-E-5 · Owner 승인 2026-12-05).
+ * 버튼은 행 오른쪽, 값 줄은 한 줄(넘치면 자름) → 대기 그림과 실제 행이 기억값 없이 같은 높이.
+ */
+export const MYPAGE_REQUIRED_ROW_HEIGHT_CLASS = "h-[68px]";
 
 function RowIcon({ rowKey }: { rowKey: MypageRequiredRowKey }) {
   if (rowKey === "address") {
@@ -101,7 +100,7 @@ function RequiredRow({
   const retry = row.action === "retry";
   const disabled = retry && !onRetry;
   const activate = () => (retry ? onRetry?.() : onActivate(row.key));
-  /** 완료 행 = 오른쪽 글자 버튼(변경 ›) · 미완료·오류 행 = 아래 전체 폭 문장형 버튼 (글자 자르지 않음) */
+  /** 완료 행 = 오른쪽 글자(변경 ›) · 미완료·오류 행 = 오른쪽 작은 버튼 모양. 행 전체가 한 버튼(같은 곳으로 이동) */
   const inlineCta = row.tone === "complete";
   return (
     <li
@@ -114,14 +113,12 @@ function RequiredRow({
         type="button"
         disabled={disabled}
         onClick={activate}
-        className={`flex ${ROW_HEIGHT_CLASS} w-full items-start gap-3 px-4 py-3 text-left active:bg-sam-pressed-surface md:px-5 ${tone.row}`}
+        className={`flex ${MYPAGE_REQUIRED_ROW_HEIGHT_CLASS} w-full items-center gap-3 overflow-hidden px-4 text-left active:bg-sam-pressed-surface md:px-5 ${tone.row}`}
       >
-        <span className="mt-0.5">
-          <RowIcon rowKey={row.key} />
-        </span>
+        <RowIcon rowKey={row.key} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="break-words text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[row.key])}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 truncate text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[row.key])}</span>
             <span
               className={`inline-flex shrink-0 items-center gap-0.5 rounded-ui-rect border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${tone.badge}`}
               data-testid={`mypage-account-badge-${row.key}`}
@@ -130,45 +127,41 @@ function RequiredRow({
               {t(row.badgeKey)}
             </span>
           </span>
-          {valueText || row.subKey ? (
-            <span className="line-clamp-2 break-words text-[13px] leading-snug">
-              {valueText ? (
-                <span className={`${mono ? "tabular-nums" : ""} ${tone.value}`}>{valueText}</span>
-              ) : null}
-              {row.subKey ? (
-                <span className="text-[12px] text-sam-muted">
-                  {valueText ? " · " : ""}
-                  {t(row.subKey)}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-        </span>
-        {inlineCta && row.ctaKey ? (
-          <span
-            className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-sam-muted"
-            data-testid={`mypage-account-cta-${row.key}`}
-          >
-            {t(row.ctaKey)}
-            <ChevronRight className="h-4 w-4" aria-hidden />
+          {/* 값 줄은 값이 없어도 한 줄 자리를 둔다(행 높이 고정) */}
+          <span className="block truncate text-[13px] leading-snug">
+            {valueText ? (
+              <span className={`${mono ? "tabular-nums" : ""} ${tone.value}`}>{valueText}</span>
+            ) : null}
+            {row.subKey ? (
+              <span className="text-[12px] text-sam-muted">
+                {valueText ? " · " : ""}
+                {t(row.subKey)}
+              </span>
+            ) : null}
+            {!valueText && !row.subKey ? <span aria-hidden>{"\u00a0"}</span> : null}
           </span>
+        </span>
+        {row.ctaKey ? (
+          inlineCta ? (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-sam-muted"
+              data-testid={`mypage-account-cta-${row.key}`}
+            >
+              {t(row.ctaKey)}
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </span>
+          ) : (
+            <span
+              data-testid={`mypage-account-cta-${row.key}`}
+              className={`sam-btn sam-btn--sm max-w-[46%] shrink-0 whitespace-normal text-center text-[12px] leading-tight ${
+                row.ctaVariant === "primary" ? "sam-btn--primary" : "sam-btn--secondary"
+              }`}
+            >
+              <span className="line-clamp-2">{t(row.ctaKey)}</span>
+            </span>
+          )
         ) : null}
       </button>
-      {!inlineCta && row.ctaKey ? (
-        <div className={`px-4 pb-3 md:px-5 ${tone.row}`}>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={activate}
-            data-testid={`mypage-account-cta-${row.key}`}
-            className={`sam-btn w-full whitespace-normal ${
-              row.ctaVariant === "primary" ? "sam-btn--primary" : "sam-btn--secondary"
-            }`}
-          >
-            {t(row.ctaKey)}
-          </button>
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -176,40 +169,26 @@ function RequiredRow({
 const REQUIRED_ROW_KEYS: readonly MypageRequiredRowKey[] = ["handle", "phone", "address"];
 
 /**
- * 상태 확정 전 — 3행 정지 그림 (제목은 실제 글자, 값·배지 자리는 회색 막대 · 깜빡임 없음 — 감사 C5·M1).
- * 이 계정이 지난번 홈에서 본 행 모양(색·아래 버튼·높이)을 기억하면 그대로 그린다(감사 M3 · `mypageFirstFoldMemory`) —
- * 없으면 68px 행. 하단 탭 뼈대·`loading.tsx`·내정보 화면 대기가 모두 이 그림이다.
+ * 상태 확정 전 — 3행 정지 그림 (제목은 실제 글자, 값·버튼 자리는 회색 막대 · 깜빡임 없음 — 감사 C5·M1).
+ * 실제 행이 상태와 무관하게 같은 높이(`MYPAGE_REQUIRED_ROW_HEIGHT_CLASS`)라 기억값 없이 높이가 같다(판 2 §2-E-5).
+ * 하단 탭 뼈대·`loading.tsx`·내정보 화면 대기가 모두 이 그림이다.
  */
 function RequiredRowsSkeleton() {
   const { t } = useI18n();
-  const remembered = mypageFirstFoldMemory.useShape()?.required ?? null;
   return (
     <ul aria-busy="true" data-testid="mypage-account-rows-skeleton">
-      {REQUIRED_ROW_KEYS.map((key, i) => {
-        const shape = remembered?.[i] ?? null;
-        const toneRow = shape ? MYPAGE_REQUIRED_TONE_CLASS[shape.tone].row : "";
-        return (
-          <li
-            key={key}
-            className={`overflow-hidden ${i === 0 ? "" : "border-t border-sam-border-soft"}`}
-            style={shape ? { height: shape.px } : undefined}
-          >
-            <div className={`flex ${ROW_HEIGHT_CLASS} items-center gap-3 px-4 py-2.5 md:px-5 ${toneRow}`}>
-              <RowIcon rowKey={key} />
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <span className="text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[key])}</span>
-                <span className={`block h-3 w-24 ${HUB_SKELETON_BLOCK}`} />
-              </span>
-              <span className={`block h-7 w-14 ${HUB_SKELETON_BLOCK}`} />
-            </div>
-            {shape?.cta ? (
-              <div className={`px-4 pb-3 md:px-5 ${toneRow}`}>
-                <span className={`block min-h-[length:var(--sam-button-min-height)] w-full ${HUB_SKELETON_BLOCK}`} />
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
+      {REQUIRED_ROW_KEYS.map((key, i) => (
+        <li key={key} className={i === 0 ? "" : "border-t border-sam-border-soft"}>
+          <div className={`flex ${MYPAGE_REQUIRED_ROW_HEIGHT_CLASS} items-center gap-3 overflow-hidden px-4 md:px-5`}>
+            <RowIcon rowKey={key} />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[key])}</span>
+              <PendingLine textClass="text-[13px] leading-snug" width={96} />
+            </span>
+            <span aria-hidden className={`block h-8 w-16 shrink-0 ${HUB_SKELETON_BLOCK}`} />
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -223,30 +202,16 @@ export function MypageRequiredInfoRowsCard({
   onActivate,
   onRetry,
   showTitle = true,
-  recordFirstFold = false,
 }: {
   result: MypageRequiredInfoResult;
   onActivate: (key: MypageRequiredRowKey) => void;
   onRetry?: () => void;
   showTitle?: boolean;
-  /** 내정보 홈만 — 확정된 행 모양·높이를 다음 첫 그림용으로 남긴다(계정 화면은 폭이 달라 남기지 않음) */
-  recordFirstFold?: boolean;
 }) {
   const { t } = useI18n();
   const anyError = result.settled && result.rows.some((r) => r.tone === "error");
   const total = 3;
   const doneCount = result.settled ? result.rows.filter((r) => r.tone === "complete").length : 0;
-  const listRef = useRef<HTMLUListElement | null>(null);
-  const settledRows = result.settled && !anyError ? result.rows : null;
-  useLayoutEffect(() => {
-    if (!recordFirstFold || !settledRows) return;
-    const lis = listRef.current ? Array.from(listRef.current.children) : [];
-    const shape = requiredRowsToShape(
-      settledRows,
-      lis.map((li) => li.getBoundingClientRect().height),
-    );
-    if (shape) patchMypageFirstFoldShape({ required: shape });
-  }, [recordFirstFold, settledRows]);
   return (
     <section
       className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start`}
@@ -282,7 +247,7 @@ export function MypageRequiredInfoRowsCard({
         </div>
       ) : null}
       {result.settled ? (
-        <ul ref={listRef}>
+        <ul>
           {result.rows.map((row, i) => (
             <RequiredRow key={row.key} row={row} first={i === 0} onActivate={onActivate} onRetry={onRetry} />
           ))}
@@ -377,7 +342,6 @@ export function MypageRequiredInfoSummary({
       result={result}
       onActivate={onActivate}
       onRetry={onProfileRefresh}
-      recordFirstFold={returnTo === "/mypage"}
     />
   );
 }

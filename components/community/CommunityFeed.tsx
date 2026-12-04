@@ -150,6 +150,7 @@ import { CommunityAreaSheet } from "@/components/community/CommunityAreaSheet";
 import { PhilifeComposeFab } from "@/components/philife/PhilifeHeaderComposeButton";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
+import { patchHubPublicConfig, readHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 
 declare global {
   interface Window {
@@ -445,6 +446,8 @@ export function CommunityFeed({
     return true;
   });
   const hubStateRestoredRef = useRef(false);
+  /** 서버가 준 주제 설정이 있었나(첫 그림 값) — 있으면 「관심이웃 띠」는 그 값이 우선 */
+  const hasServerTopicOptionsRef = useRef(initialTopicOptions != null);
 
   /** Home/All/Local/Popular: region-aware when requiresRegion; global when globalFeed */
   const feedSessionKey = plan.globalFeed
@@ -474,6 +477,12 @@ export function CommunityFeed({
       setShowNeighborOnlyStrip(built.showNeighborOnlyStrip);
       setChipsLoadDone(true);
     }
+    /**
+     * 「관심이웃 띠」는 공개 설정 묶음 값이 있으면 그것으로 — 머리글 대기 자리(`usePhilifeNeighborStripVisible`)와 같은 값
+     * (남은 위험 설계 판 2 §2-E-1). 서버가 준 주제 설정(`initialTopicOptions`)이 있으면 그것이 우선.
+     */
+    const hubStrip = hasServerTopicOptionsRef.current ? null : readHubPublicConfig()?.philifeNeighborStrip;
+    if (typeof hubStrip === "boolean") setShowNeighborOnlyStrip(hubStrip);
 
     const selection = resolveCommunityFeedBootSelection(planCategoryRef.current, options);
     if (!selection.authorityReady) return;
@@ -613,6 +622,8 @@ export function CommunityFeed({
         topicOptionsRevisitGate.markLoaded("topic-options");
         const { chips: next, showNeighborOnlyStrip: strip } = buildFeedChipsFromPhilifeTopicOptionsJson(j);
         setShowNeighborOnlyStrip(strip);
+        /** 받은 값으로 공개 설정 묶음도 고친다 → 다음 진입 자리가 같은 값 */
+        patchHubPublicConfig({ philifeNeighborStrip: strip });
         setChips(next);
         if (!isSameCommunityTopicOptionsAuthority(topicOptionsAuthorityRef.current, j)) {
           setTopicOptionsAuthority(j);
@@ -1176,6 +1187,7 @@ export function CommunityFeed({
         const { chips: next, showNeighborOnlyStrip: strip } =
           buildFeedChipsFromPhilifeTopicOptionsJson(j);
         setShowNeighborOnlyStrip(strip);
+        patchHubPublicConfig({ philifeNeighborStrip: strip });
         setChips(next);
       })
       .catch(() => {

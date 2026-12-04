@@ -47,10 +47,10 @@ function ProfileRowPending({ titleWidth, hintWidth, trailing = false }: { titleW
 
 /**
  * 프로필 카드 대기 — 실제 카드(`MypageProfileSummary`)와 같은 칸·같은 줄:
- * 제목 줄 → 사진 56 + 이름 16px · (아이디 13px) · 소개 13px(줄 간격 좁게) → QR 줄 → CREW REP 줄.
- * `handle` = 이 계정이 지난번 본 카드에 아이디 줄이 있었나(없으면 카드가 11.5px 낮다).
+ * 제목 줄 → 사진 56 + 이름 16px · 아이디 13px · 소개 13px(줄 간격 좁게) → QR 줄 → CREW REP 줄.
+ * 아이디 줄은 실제 카드가 아이디 유무와 무관하게 늘 한 줄 자리를 두므로 여기서도 늘 그린다(판 2 §2-E-5 · 기억 없음).
  */
-export function MypageProfileSummaryPending({ handle = true }: { handle?: boolean }) {
+export function MypageProfileSummaryPending() {
   return (
     <section className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start`} data-testid="mypage-profile-summary-skeleton" aria-busy="true">
       <div className={MYPAGE_HOME_SECTION_HEADER_CLASS}>
@@ -60,7 +60,7 @@ export function MypageProfileSummaryPending({ handle = true }: { handle?: boolea
         <span className="h-14 w-14 shrink-0 rounded-full bg-sam-surface-muted" aria-hidden />
         <span className="min-w-0 flex-1">
           <PendingLine textClass="text-[16px]" width={120} />
-          {handle ? <PendingLine textClass="mt-0.5 text-[13px]" width={80} /> : null}
+          <PendingLine textClass="mt-0.5 text-[13px]" width={80} />
           <PendingLine textClass="mt-1 text-[13px] leading-snug" width={160} />
         </span>
         <span aria-hidden className={`block h-4 w-16 shrink-0 ${HUB_SKELETON_BLOCK}`} />
@@ -72,7 +72,7 @@ export function MypageProfileSummaryPending({ handle = true }: { handle?: boolea
 }
 
 /**
- * CMS 배너 자리 — 이 계정이 지난번 홈에서 배너를 봤으면 그 높이만큼 같은 카드 틀(`sam-card`)을 미리 둔다(감사 M3).
+ * CMS 배너 자리 — 이 계정이 같은 조건(폭 구간·언어·글자 배율)에서 지난번 홈에서 배너를 봤으면 그 높이만큼 같은 카드 틀(`sam-card`)을 미리 둔다(감사 M3).
  * 배너가 없었으면 아무것도 그리지 않는다(흐름 간격 8px 도 생기지 않게).
  */
 export function MypageCmsBannerSlot({ heightPx }: { heightPx: number }) {

@@ -87,17 +87,42 @@ function usable(entry: StoredVerdict | null, uid: string | null): DeliveryRoutab
   return entry.verdict;
 }
 
+/** 첫 판정 + 출처가 확인된 값인지(`fresh`) — 이번 실행의 신선한 주소 스냅샷만 fresh, 나머지(만료 스냅샷·문서 기억·sessionStorage)는 낡은 값 */
+export type DeliveryRoutableGatePeek = { verdict: DeliveryRoutableGateVerdict; fresh: boolean };
+
 /**
- * 그리기 전에 동기로 읽는 첫 판정 — 없으면 null(= 확인 중).
- * 순서: 이번 실행 주소 스냅샷 → 이번 문서 기억 → `sessionStorage`(복귀 새로고침 뒤).
+ * 그리기 전에 동기로 읽는 첫 판정(출처 포함) — 없으면 null(= 확인 중).
+ * 순서: 이번 실행 주소 스냅샷(`snapshotFresh` 로 신선 여부) → 이번 문서 기억 → `sessionStorage`(복귀 새로고침 뒤).
+ */
+export function peekDeliveryRoutableGateVerdictDetailed(input: {
+  snapshot: AddressDefaultsSnapshot | null;
+  /** 스냅샷이 TTL 안의 값인가 — 생략하면 신선한 값으로 본다 */
+  snapshotFresh?: boolean;
+  uid: string | null;
+}): DeliveryRoutableGatePeek | null {
+  if (input.snapshot) {
+    return { verdict: deliveryRoutableGateVerdictFromSnapshot(input.snapshot), fresh: input.snapshotFresh !== false };
+  }
+  const uid = input.uid?.trim() || null;
+  const verdict = usable(memoryVerdict, uid) ?? usable(readStored(), uid);
+  return verdict ? { verdict, fresh: false } : null;
+}
+
+/**
+ * 첫 그림에 바로 그려도 되는 판정 — 없으면 null(= 확인 중).
+ * 남은 위험 설계 판 2 §2-F (Owner 승인 2026-12-05): 낡은 출처의 「보정」은 다른 기기·웹·관리자가 주소를 고쳤을 수 있어
+ * 「보정 → 통과」로 바뀔 수 있다 → 확인된(fresh) 값일 때만 그리고, 낡은 「보정」은 「확인 중」(효과가 다시 판정)으로 본다.
+ * 「통과」는 낡은 값이어도 바로 그린다(예전과 같음).
  */
 export function peekDeliveryRoutableGateVerdict(input: {
   snapshot: AddressDefaultsSnapshot | null;
+  snapshotFresh?: boolean;
   uid: string | null;
 }): DeliveryRoutableGateVerdict | null {
-  if (input.snapshot) return deliveryRoutableGateVerdictFromSnapshot(input.snapshot);
-  const uid = input.uid?.trim() || null;
-  return usable(memoryVerdict, uid) ?? usable(readStored(), uid);
+  const peek = peekDeliveryRoutableGateVerdictDetailed(input);
+  if (!peek) return null;
+  if (peek.verdict === "repair" && !peek.fresh) return null;
+  return peek.verdict;
 }
 
 /** @internal vitest */

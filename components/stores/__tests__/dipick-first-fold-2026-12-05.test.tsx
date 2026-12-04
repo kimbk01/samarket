@@ -12,6 +12,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeStoredStoresHomeBoardHeight } from "@/lib/stores/stores-home-first-fold-memory";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -214,7 +215,8 @@ describe("D2 — 모집 중 자리 = 실제 화면 구조(배너 레이아웃 + 
       "dibay:delivery-launch-state:v1",
       JSON.stringify({ mode: "recruiting", freeUntil: null, freePromoActive: false, fabEnabled: true, content: {} })
     );
-    window.localStorage.setItem("dibay:stores-home-board-height:v1", "319");
+    /** 지금 조건(폭 구간·언어·글자 배율) 키로 남긴 높이만 쓴다 — 남은 위험 설계 판 2 §2-E-4 */
+    writeStoredStoresHomeBoardHeight(319);
     await render(<StoresHubFirstFold />);
     const html = host.innerHTML;
     expect(html).toContain('data-stores-hub-first-fold="recruiting"');

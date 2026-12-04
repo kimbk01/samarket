@@ -6,6 +6,7 @@ import { DeliveryViewerGatePanel } from "@/components/delivery/viewer-gate/Deliv
 import { DeliveryViewerGuestLoginScreen } from "@/components/delivery/viewer-gate/DeliveryViewerGuestGate";
 import { StoresHomeRecruitingFirstFold } from "@/components/stores/home/hub/StoresHomeRecruitingFirstFold";
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 import {
   getAddressDefaultsSnapshotVersion,
   peekAddressDefaultsSnapshotAnyAge,
@@ -13,6 +14,7 @@ import {
   subscribeAddressDefaultsSnapshot,
 } from "@/lib/addresses/fetch-address-defaults-client";
 import { isDeliveryRecruiting, peekDeliveryLaunchState } from "@/lib/delivery/launch/use-delivery-launch-state";
+import { useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 import { MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS } from "@/lib/layout/main-bottom-nav-hub-clearance";
 import { predictDeliveryViewerGateFromClientState } from "@/lib/stores/delivery-viewer-gate-first-paint";
 import { useStoredHeroBannerCount, useStoredStoresHomeBoardHeight } from "@/lib/stores/stores-home-first-fold-memory";
@@ -29,15 +31,18 @@ const noopSubscribe = () => () => {};
  * 매장 카드 자리)는 같은 조각 부품을 쓴다 (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` C6·D1~D5 · Owner 「승인, 구현」 2026-12-05).
  *
  * 실제 화면이 처음 그릴 모양을 이미 기기에 있는 값으로 고른다:
- * - 비회원 확정 → 로그인 안내 카드(`DeliveryViewerGuestGate` 와 같은 부품) — D4
+ * - 비회원 확정(또는 확인 중 + 로그인 쿠키 없음) → 로그인 안내 카드(`DeliveryViewerGuestGate` 와 같은 부품) — D4
  * - 회원 + 주소 스냅샷 예측 「배달 지역 아님」(`not_service_area`) → 업종판 없이 안내 판 — D3 (주소 필요는 업종판 + 안내 판)
- * - 매장 모집 중(이 기기가 마지막으로 받은 배달 오픈 상태) → 모집 배너 + 안내 띠 + 흐린 판 — D2
+ * - 매장 모집 중(이 기기가 마지막으로 받은 배달 오픈 상태 — 같은 계정이면 확인용 계정 판정 포함, 저장값이 없으면
+ *   공개 설정 묶음의 모집/정식 · 남은 위험 설계 판 2 §2-C) → 모집 배너 + 안내 띠 + 흐린 판 — D2
  * - 그 밖(정식 운영) → 업종판(기억한 높이) → 히어로 배너(기억한 수) → 매장 카드
  * 서버 그림·하이드레이션 첫 그림은 정식 운영 모양(기기 값 없음) — 그 뒤 바로 기기 값으로 다시 그린다.
  * 측정 표시(`data-stores-perf`)는 달지 않는다 — 첫 그림 측정이 뼈대 시점으로 앞당겨지지 않게.
  */
 export function StoresHubFirstFold() {
   const membership = useClientMembershipState("stores-hub-first-fold");
+  /** 확인 중이면 로그인 쿠키(서버 첫 그림과 같은 값)로 손님 모양을 고른다 — 문서 열기 첫 그림부터 손님 안내 카드(측정 375·640 DIPICK) */
+  const cookieGuest = useLoginCookieGuestHint();
   /** 주소 스냅샷이 채워지거나 비워지면 다시 예측 */
   const addressVersion = useSyncExternalStore(
     subscribeAddressDefaultsSnapshot,
@@ -52,17 +57,24 @@ export function StoresHubFirstFold() {
       addressSnapshot: peekFreshAddressDefaultsSnapshot() ?? peekAddressDefaultsSnapshotAnyAge(),
     });
   }, [membership.status, addressVersion]);
+  /** 저장값이 없을 때 쓰는 공개 설정 — 받아지면 다시 그린다 */
+  const hubLaunchMode = useHubPublicConfig()?.deliveryLaunchMode ?? null;
   const recruiting = useSyncExternalStore(
     noopSubscribe,
     () => isDeliveryRecruiting(peekDeliveryLaunchState()),
     () => false
   );
   /** 저장값은 매번 새 객체라 모집일 때만 한 번 읽는다(`useSyncExternalStore` 안정 계약) */
-  const launchState = useMemo(() => (recruiting ? peekDeliveryLaunchState() : null), [recruiting]);
+  const launchState = useMemo(() => {
+    void hubLaunchMode;
+    return recruiting ? peekDeliveryLaunchState() : null;
+  }, [recruiting, hubLaunchMode]);
   const boardHeightPx = useStoredStoresHomeBoardHeight();
   const heroCount = useStoredHeroBannerCount();
 
-  if (membership.status === "guest") return <DeliveryViewerGuestLoginScreen pathOverride={STORES_HOME_PATH} />;
+  if (membership.status === "guest" || (membership.status === "checking" && cookieGuest)) {
+    return <DeliveryViewerGuestLoginScreen pathOverride={STORES_HOME_PATH} />;
+  }
 
   const shell = `delivery-ui flex flex-col ${MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS}`;
 

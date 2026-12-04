@@ -2,7 +2,7 @@
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
@@ -19,7 +19,6 @@ import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import {
   HOME_MENU_CATALOG,
   resolveAudienceBanners,
-  resolveHomeServiceTiles,
   resolveVisibleHomeSections,
   type HomeLayoutConfig,
   type HomeMenuKey,
@@ -38,6 +37,9 @@ import { homePressDelegate, homePressFeedback, homePressPointerDown, prewarmHome
 import { resolveHomeTopAreas } from "@/lib/home/home-top-areas";
 import { homeFirstFoldMemory, type HomeMyActivityKind } from "@/lib/home/home-first-fold-memory";
 import { HomeAddressPendingBar, HomeHeaderBrand } from "@/components/home-hub/HomeFirstFoldParts";
+import { resolveHomeFirstFoldPresence } from "@/lib/home/home-first-fold-shape";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
+import { patchHubPublicConfig, readHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 
 /** ④ telRING 최근 통화 — 통화 모듈을 쓰므로 홈 첫 그림과 나눠 불러온다(불러오는 동안 같은 제목 + 회색 줄) */
 const HomeTelringRecent = dynamic(
@@ -47,7 +49,6 @@ const HomeTelringRecent = dynamic(
 import { HomeNoticeLine } from "@/components/home-hub/HomeNoticeLine";
 import { HomeDiscoverFeed } from "@/components/home-hub/HomeDiscoverFeed";
 import { useHomeRotation } from "@/components/home-hub/use-home-rotation";
-import { hasSupabaseAuthTokenCookie } from "@/lib/home/home-banner-audience-hint";
 
 /**
  * 앱 홈 `/`·`/home` — 슈퍼앱 개편 (Owner 「제안대로 승인」 2026-11-26 · `docs/design/home-superapp-redesign-design-2026-11-26.md`,
@@ -64,15 +65,14 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
   moim: "moim",
 };
 
-const noopSubscribe = () => () => {};
-const serverNull = () => null;
-const readAuthCookieHint = () => hasSupabaseAuthTokenCookie(document.cookie);
-
 export function HomeScreen({
   initialLayout,
+  initialLayoutMeta = null,
   initialCatalog,
 }: {
   initialLayout: HomeLayoutConfig;
+  /** 서버 구성의 출처·판 — 첫 화면 자리용 공개 설정(`hub-public-config`)을 고치는 데만 쓴다 */
+  initialLayoutMeta?: { source: "db" | "default"; revision: string | null } | null;
   initialCatalog: HomeCatalog;
 }) {
   const { t } = useI18n();
@@ -98,17 +98,18 @@ export function HomeScreen({
   const [myKinds, setMyKinds] = useState<HomeMyActivityKind[] | null>(null);
 
   /**
-   * R1: 회원 확인 중 배너 대상 — 기기 로그인 쿠키 유무. 서버·하이드레이션 첫 그림 = null(그림 일치),
-   * 하단 탭으로 들어온 클라이언트 그림은 첫 프레임부터 값이 있다(감사 H3·H7 — 예전엔 효과 1번을 기다렸다).
+   * 회원 확인 중 모양 = 로그인 쿠키 유무 하나 (남은 위험 설계 판 2 §7-2-5) — 서버·hydration 은 서버가 본 쿠키,
+   * 그 뒤 브라우저 쿠키. 첫 화면 자리(`HomeHubFirstFold`)와 같은 판정이라 문서 첫 그림·뼈대·실제가 같은 칸 구성이다.
    */
-  const authCookieHint = useSyncExternalStore(noopSubscribe, readAuthCookieHint, serverNull);
+  const guestHint = useLoginCookieGuestHint();
+  const authCookieHint = !guestHint;
   const bannerAudienceMember: boolean | null = membership.status === "checking" ? authCookieHint : isMember;
   /**
    * 회원 확인 중이고 기기에 로그인 쿠키가 있으면(또는 아직 못 읽었으면) 회원 칸 자리를 지킨다 —
    * 비로그인 안내·비회원 기본 날씨를 먼저 그리지 않는다 (2026-11-26 Xiaomi 실측: 로그인 사용자에게 0.8초 로그인 안내).
    */
   const membershipRecoveryFailed = useClientMembershipRecoveryFailed();
-  const memberPending = membership.status === "checking" && !membershipRecoveryFailed && authCookieHint !== false;
+  const memberPending = membership.status === "checking" && !membershipRecoveryFailed && authCookieHint;
 
   const reloadLayout = useCallback(async (): Promise<boolean> => {
     try {
@@ -152,37 +153,48 @@ export function HomeScreen({
     [isMember, router]
   );
   /**
-   * 감사 H6: 회원 확인 중(캐시 없음)에 칸 목록을 손님용으로 먼저 정하면 손님에게 꺼 둔 칸이 뒤에 끼어든다 →
-   * 확인 중에는 이 계정의 지난 실행 기록(회원 여부 · 지난번 첫 화면 모양)으로 정한다. 로그인 쿠키가 없으면 손님.
+   * 감사 H6 · 남은 위험 설계 판 2 §2-E-1: 회원 확인 중에는 로그인 쿠키 유무로 칸 구성을 정한다(쿠키 있음 = 회원 칸).
+   * 칸 구성은 첫 화면 자리와 **같은 함수**(`resolveHomeFirstFoldPresence`)로 정한다.
    */
   const lastRun = useLastRunSnapshot();
   const firstFold = homeFirstFoldMemory.useShape();
   const membershipChecking = membership.status === "checking";
-  const seededMember =
-    membershipChecking && authCookieHint !== false && (lastRun?.member === true || firstFold?.member === true);
-  const sectionsMember = isMember || seededMember;
+  const sectionsMember = membershipChecking ? authCookieHint : isMember;
   const sections = useMemo(() => resolveVisibleHomeSections(layout, !sectionsMember), [layout, sectionsMember]);
   const banners = useMemo(
     () => resolveAudienceBanners(layout, !(bannerAudienceMember ?? isMember)),
     [layout, bannerAudienceMember, isMember]
   );
+  const presence = useMemo(() => resolveHomeFirstFoldPresence(layout, sectionsMember), [layout, sectionsMember]);
 
-  const showBanner = sections.includes("banner") && banners.length > 0;
-  const showServices = sections.includes("services") && layout.services.some((s) => s.visible);
-  const showInfo = sections.includes("infoStrip");
-  const showTelring = sections.includes("telring");
-  /** 내 진행 중 = 회원만 · 진행 중이 있을 때만 칸을 차지 (데이터는 칸이 받아 알림). 받기 전 = 지난번 줄 종류로 자리(H5) */
-  const showMy = sections.includes("myActivity") && sectionsMember;
-  const reserveMyKinds = myKinds == null && firstFold?.my ? firstFold.myKinds : null;
-  const myShown = (myKinds ?? reserveMyKinds ?? []).length > 0;
+  const showBanner = presence.banner && banners.length > 0;
+  const showServices = presence.services;
+  const showInfo = presence.info;
+  const showTelring = presence.telring;
+  /** 내 진행 중 = 회원이면 늘 자리(E-5) — 0건이면 「없음」 한 줄. 받기 전 = 지난번 줄 종류로 대기 줄(H5) */
+  const showMy = presence.my;
+  const reserveMyKinds = myKinds == null ? (firstFold?.myKinds ?? null) : null;
   const topAreas = resolveHomeTopAreas({
     banner: showBanner,
     services: showServices,
     telring: showTelring,
     info: showInfo,
-    my: showMy && myShown,
+    my: showMy,
   });
-  const serviceTiles = showServices ? resolveHomeServiceTiles(layout.services).length + 2 : 0;
+  const serviceTiles = presence.tiles;
+
+  /**
+   * 첫 화면 자리용 공개 설정 고치기(남은 위험 설계 판 2 §7-1-2) — 서버가 준 홈 구성 판이 기기 저장값과 다르면 저장값을 고친다.
+   * 새로 받지 않는다(이미 받은 서버 값만). 오류로 생긴 기본값(`source: "default"`)은 「모름」이라 쓰지 않는다.
+   */
+  const initialSource = initialLayoutMeta?.source ?? null;
+  const initialRevision = initialLayoutMeta?.revision ?? null;
+  useEffect(() => {
+    if (initialSource !== "db") return;
+    const stored = readHubPublicConfig()?.home ?? null;
+    if (stored && stored.source === "db" && stored.revision === initialRevision) return;
+    patchHubPublicConfig({ home: { source: "db", revision: initialRevision, config: initialLayout } });
+  }, [initialSource, initialRevision, initialLayout]);
 
   /**
    * 앱 진입 v3 ① (실측 2026-11-17 삼성: 첫 그림 뒤 「전체 지역」→빈칸→실제 주소 3단계 · 알림 종이 늦게 끼어들어 자리 이동).
@@ -202,7 +214,7 @@ export function HomeScreen({
    */
   const liveAddressLine = !membershipChecking && address.status === "ready" ? address.line?.trim() || null : null;
   const headerPending = membershipChecking
-    ? !seededAddressLine && (seededMember || authCookieHint !== false)
+    ? !seededAddressLine && authCookieHint
     : isMember && address.status === "loading" && !seededAddressLine;
   const addressLabel = headerPending
     ? null
@@ -235,7 +247,7 @@ export function HomeScreen({
       services: showServices,
       telring: showTelring,
       info: showInfo,
-      my: recordMyKinds.length > 0,
+      my: showMy,
       myKinds: recordMyKinds,
       tiles: serviceTiles,
       address: layout.header.showAddress,
@@ -244,6 +256,7 @@ export function HomeScreen({
   }, [
     membershipSettled,
     recordMyKindsKey,
+    showMy,
     showBanner,
     showServices,
     showTelring,
@@ -314,14 +327,14 @@ export function HomeScreen({
                 <span data-popup-anchor="notifications" className="inline-flex">
                   <Tier1NotificationAnchor />
                 </span>
-              ) : membership.status === "checking" && authCookieHint !== false ? (
+              ) : membership.status === "checking" && authCookieHint ? (
                 /* 회원 확인 중 — 알림 자리를 미리 비워 둔다(머리줄 밀림 방지) */
                 <span aria-hidden className="inline-block h-10 w-10" data-home-bell-pending />
               ) : null}
             </div>
             {/* 로그인 = 글자 버튼 — 아이콘 칸 묶음(36px 정사각) 밖에 둔다 (2026-11-18 실측: 묶음 안에서 「로그인」 세로 쪼개짐) */}
             {/* 손님: 로그인 쿠키가 없으면 확인 중에도 바로 그린다 — 뼈대와 같은 단계(감사 H7) */}
-            {!headerMember && (isGuest || (membershipChecking && authCookieHint === false)) ? (
+            {!headerMember && (isGuest || (membershipChecking && !authCookieHint)) ? (
               <button
                 type="button"
                 className="home-press home-r3-login inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-sam-primary px-4 text-[13.5px] font-bold text-white"
@@ -385,7 +398,7 @@ export function HomeScreen({
               </div>
             ) : null}
             {showMy ? (
-              <div className={`home-r3-cell home-r3-cell--my${myShown ? "" : " hidden"}`}>
+              <div className="home-r3-cell home-r3-cell--my">
                 <HomeMyActivity refreshSeq={refreshSeq} onKindsChange={setMyKinds} reserveKinds={reserveMyKinds} />
               </div>
             ) : null}

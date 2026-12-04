@@ -24,6 +24,8 @@ import {
   PillarChatListPendingFold,
   resolveChatHubFirstFoldShape,
 } from "@/components/community-messenger/MessengerHubPendingParts";
+import { MessengerSplitTopBarHubPlaceholder } from "@/components/community-messenger/MessengerSplitTopBar";
+import { ShellDocumentHintsProvider } from "@/components/layout/ShellDocumentHintsProvider";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -120,10 +122,17 @@ describe("손님 자리 (T10)", () => {
       expect(panel).toContain(cls);
     }
   });
-  it("구조 확인 — 회원 확인 중 + 쿠키 없음 = 손님 자리(스피너 아님)", () => {
-    const gate = read("components/community-messenger/CommunityMessengerGuestGate.tsx");
-    expect(gate).toMatch(/if \(!likelyMember\) \{\s*return \(\s*<>\s*\{guestGateDebugProbe\}\s*<MessengerGuestIntroPlaceholder \/>/);
-    expect(gate).toContain("targetPath={hubTargetPathWithSearch(pathname)}");
+  it("손님 문서 첫 그림(서버가 로그인 쿠키 없음을 앎) = 손님 안내 자리 + 태블릿 워드마크 막대, 목록 뼈대·스피너 아님 (§7-2-5·§2-I-1)", () => {
+    const html = renderToStaticMarkup(
+      <ShellDocumentHintsProvider value={{ hasLoginCookie: false, viewport: null }}>
+        <ChatHubFirstFold targetPath="/community-messenger" />
+      </ShellDocumentHintsProvider>
+    );
+    expect(html).toContain("data-cm-guest-intro-placeholder");
+    expect(html).toContain("data-messenger-split-top-bar-guest");
+    expect(html).not.toContain("data-chat-hub-first-fold");
+    expect(html).not.toContain("data-cm-header-actions");
+    expect(html).not.toContain("animate-spin");
   });
 });
 
@@ -166,10 +175,13 @@ describe("대체 그림·화면 대기가 같은 부품 (T9·T12·C6)", () => {
 });
 
 describe("태블릿 위 막대 — 실제 막대와 자리 그림이 같은 틀 (T2)", () => {
-  it("구조 확인 — 실제 막대(전체 폭 모드)는 표시 전용 틀을 쓰고, 등록 전 빈 틀은 워드마크·아이콘 자리", () => {
-    const bar = read("components/community-messenger/MessengerSplitTopBar.tsx");
-    expect(bar).toContain("<MessengerSplitTopBarFullFrame");
-    expect(bar).toContain("export function MessengerSplitTopBarHubPlaceholder()");
-    expect(bar).toContain("actions={hubFallback ? <CommunityMessengerHeaderActionsPlaceholder /> : headerActionsNode}");
+  it("자리 막대 = 같은 틀 표식 · 워드마크 · 검색·설정 그림 칸 + 종 그림(실제 알림 버튼 아님)", () => {
+    const html = renderToStaticMarkup(<MessengerSplitTopBarHubPlaceholder />);
+    expect(html).toContain("data-messenger-split-top-bar-placeholder");
+    expect(html).toContain('data-dibay-hub-title="chat"');
+    expect(html).toContain("data-cm-header-actions-placeholder");
+    expect(html).toContain("data-cm-header-static-bell");
+    expect(html).not.toContain('data-testid="bell"');
+    expect(html).not.toContain("<button");
   });
 });

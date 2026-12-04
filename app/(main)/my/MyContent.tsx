@@ -31,8 +31,6 @@ import {
   useClientMembershipState,
 } from "@/hooks/use-client-membership-state";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import type { MypageOwnerStoreGateSeed } from "@/lib/my/load-mypage-owner-store-gate-seed";
-import type { MypageAdminMenuSeed } from "@/lib/my/load-mypage-admin-menu-seed";
 import { DibayPtrSlot } from "@/components/ptr/DibayPtrSlot";
 import { MypagePullRefreshHost } from "@/components/mypage/MypagePullRefreshHost";
 import { addMypagePullRefreshHandler, mypagePtrStore } from "@/lib/mypage/mypage-pull-refresh-store";
@@ -61,15 +59,7 @@ function resolveLegacyMyPageRedirectTarget(args: {
  * guest after membership confirms guest, or while checking with no session cookie and no cached user
  * (never during checking with a cached user/cookie — `useMypageGuestShape`).
  */
-export function MyContent({
-  ownerStoreGateSeed = null,
-  adminMenuSeed = null,
-}: {
-  /** RSC cold authority for store menu CTA — OwnerLite/TTL may be empty on first paint. */
-  ownerStoreGateSeed?: MypageOwnerStoreGateSeed | null;
-  /** RSC `isRouteAdmin()` fact for this request — admin row in the first render (client re-verifies). */
-  adminMenuSeed?: MypageAdminMenuSeed | null;
-}) {
+export function MyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname() ?? "";
@@ -211,8 +201,6 @@ export function MyContent({
             }
             needsRelogin={needsRelogin}
             loadFailed={loadFailed || membershipCheckFailed}
-            ownerStoreGateSeed={ownerStoreGateSeed}
-            adminMenuSeed={adminMenuSeed}
           />
         </div>
       </div>

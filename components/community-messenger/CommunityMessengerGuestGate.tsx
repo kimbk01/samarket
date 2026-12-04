@@ -1,7 +1,7 @@
 "use client";
 
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Phone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { GuestLoginRequiredPanel } from "@/components/auth/GuestLoginRequiredPanel";
@@ -13,13 +13,15 @@ import {
 import { samarketRuntimeDebugEnabled } from "@/lib/runtime/samarket-runtime-debug";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
 import {
-  MessengerGuestIntroPlaceholder,
+  MessengerGuestScreenPlaceholder,
   hasSupabaseLoginCookie,
 } from "@/components/community-messenger/MessengerHubPendingParts";
+import { MessengerSplitTopBarGuest } from "@/components/community-messenger/MessengerSplitTopBar";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 
 /**
- * 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 정의는 첫 화면 자리 부품 파일(하단 탭 뼈대도 같은 판정을 쓴다).
- * 새 저장값 없이 기존 쿠키만 읽는다(설계 `app-resume-nav-flicker-design-2026-12-04` 2-4).
+ * 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 예전 호출부 호환용 재내보내기.
+ * 화면 모양 판정은 `useLoginCookieGuestHint()` 하나만 쓴다(남은 위험 설계 판 2 §2-D·§7-2-5).
  */
 export { hasSupabaseLoginCookie };
 
@@ -38,6 +40,28 @@ function isCommunityMessengerHubPath(pathname: string | null): boolean {
   return (String(pathname ?? "").split("?")[0] ?? "").replace(/\/+$/, "") === "/community-messenger";
 }
 
+/**
+ * 거래·주문 채팅 목록 — 통화 경로가 아니라서 손님 자리를 손님 안내와 같은 모양으로 그린다(남은 위험 설계 판 2 §7-2-9).
+ * 경로는 이 둘만 명시한다. 통화(`calls`·`calls-v3`·`calls-v4`)·그 밖 하위 경로는 PR 이전 동작 그대로(§2-D).
+ */
+function isCommunityMessengerPillarChatsPath(pathname: string | null): boolean {
+  const p = (String(pathname ?? "").split("?")[0] ?? "").replace(/\/+$/, "");
+  return p === "/community-messenger/trade-chats" || p === "/community-messenger/delivery-chats";
+}
+
+/**
+ * 손님 화면 틀 — 태블릿(768 이상)은 워드마크만 있는 위 막대(§2-I-1, 검색·설정·종 칸 없음) + 안내 칸.
+ * 손님 자리와 최종 손님 화면이 같은 틀을 쓴다(허브·거래/주문 채팅만 — 그 밖 경로는 PR 이전 그대로 막대 없음).
+ */
+function GuestScreenFrame({ withSplitBar, children }: { withSplitBar: boolean; children: ReactNode }) {
+  return (
+    <>
+      {withSplitBar ? <MessengerSplitTopBarGuest /> : null}
+      {children}
+    </>
+  );
+}
+
 function isCommunityMessengerRoomEntryPath(pathname: string | null): boolean {
   return /\/community-messenger\/rooms\/[^/]+/.test(String(pathname ?? ""));
 }
@@ -51,10 +75,11 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
   const membership = useClientMembershipState("community-messenger-guest-gate");
   const recoveryFailed = useClientMembershipRecoveryFailed();
   const roomEntryPath = isCommunityMessengerRoomEntryPath(pathname);
-  /** 본문은 hydration 뒤에만 그려지므로(셸 계약 C2) 첫 렌더에서 쿠키를 바로 읽어도 서버 그림과 어긋나지 않는다 */
-  const [likelyMember] = useState(() =>
-    typeof document !== "undefined" ? hasSupabaseLoginCookie(document.cookie) : false
-  );
+  const hubPath = isCommunityMessengerHubPath(pathname);
+  /** 손님 자리·태블릿 손님 막대를 쓰는 경로 — 허브와 거래·주문 채팅 목록만(통화·그 밖 하위 경로 제외, §2-D·§7-2-9) */
+  const guestShapePath = hubPath || isCommunityMessengerPillarChatsPath(pathname);
+  /** 손님 모양 판정 단일 정의(쿠키 기준 · 서버 첫 그림과 같은 값) */
+  const guestHint = useLoginCookieGuestHint();
 
   const guestGateDebugProbe =
     samarketRuntimeDebugEnabled() ? (
@@ -77,14 +102,15 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
       );
     }
     /**
-     * 로그인 쿠키가 없으면 확인하는 동안 손님 안내 카드와 같은 크기의 정지 자리 — 문서 열기 때 스피너 → 카드로 바뀌던 것을
-     * 한 모양으로(전체 감사 2026-12-05 T10). 확인 결과가 회원이면 아래 본문으로.
+     * 허브·거래/주문 채팅 + 로그인 쿠키 없음 → 확인하는 동안 손님 안내 카드와 같은 크기의 정지 자리 — 문서 열기 때 스피너 → 카드로
+     * 바뀌던 것을 한 모양으로(전체 감사 2026-12-05 T10 · §7-2-9). 확인 결과가 회원이면 아래 본문으로.
+     * 통화·그 밖 하위 경로는 이 자리를 쓰지 않는다(아래 스피너 — PR 이전 그대로, §2-D).
      */
-    if (!likelyMember) {
+    if (guestShapePath && guestHint) {
       return (
         <>
           {guestGateDebugProbe}
-          <MessengerGuestIntroPlaceholder />
+          <MessengerGuestScreenPlaceholder />
         </>
       );
     }
@@ -92,7 +118,7 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
      * 로그인 쿠키가 있으면(직전 회원) 확인하는 동안 스피너 대신 채팅 목록 뼈대 — 하단 탭 뼈대 → 스피너 → 목록 뼈대 → 목록으로
      * 모양이 바뀌던 것을 한 모양으로(감사 B3). 확인 결과가 비회원이면 아래 비회원 화면 그대로.
      */
-    if (isCommunityMessengerHubPath(pathname)) {
+    if (hubPath && !guestHint) {
       return (
         <>
           {guestGateDebugProbe}
@@ -114,14 +140,16 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
     return (
       <>
         {guestGateDebugProbe}
-        <div className="flex min-h-0 flex-1 flex-col px-4 py-8">
-          <GuestLoginRequiredPanel
-            actionType="messenger_open"
-            titleKey="auth_guest_intro_messenger_title"
-            messageKey="auth_guest_intro_messenger_body"
-            icon={<Phone className="h-7 w-7" strokeWidth={2.2} />}
-          />
-        </div>
+        <GuestScreenFrame withSplitBar={guestShapePath}>
+          <div className="flex min-h-0 flex-1 flex-col px-4 py-8">
+            <GuestLoginRequiredPanel
+              actionType="messenger_open"
+              titleKey="auth_guest_intro_messenger_title"
+              messageKey="auth_guest_intro_messenger_body"
+              icon={<Phone className="h-7 w-7" strokeWidth={2.2} />}
+            />
+          </div>
+        </GuestScreenFrame>
       </>
     );
   }

@@ -89,17 +89,29 @@ export function HomeServiceCardsPending({ tiles }: { tiles: number }) {
   );
 }
 
-/** ⑤ 내 진행 중 대기 — 마지막으로 그린 줄 종류(거래·주문) 그대로, 글자 자리만 회색 */
+/**
+ * ⑤ 내 진행 중 대기 — 지난번 이 계정이 본 줄 종류(거래·주문) 그대로, 글자 자리만 회색. 모르면(새 기기·0건) 회색 한 줄.
+ * 칸 높이는 줄 수와 무관하게 고정이다(`.home-my-list` 고정 높이 · 남은 위험 설계 판 2 §2-E-5) — 데이터가 와도 칸이 자라지 않는다.
+ */
 export function HomeMyActivityPending({ kinds }: { kinds: readonly HomeMyActivityKind[] }) {
   const { t } = useI18n();
   return (
-    <section className="home-my" aria-busy="true">
+    <section className="home-my" aria-busy="true" data-home-my-pending>
       <h2 className="home-my-head">
         <Layers className="home-my-head-ic home-my-head-ic--m" strokeWidth={2.2} aria-hidden />
         <ClipboardList className="home-my-head-ic home-my-head-ic--t" strokeWidth={2.2} aria-hidden />
         {t("home_my_activity_title")}
       </h2>
       <ul className="home-my-list">
+        {kinds.length === 0 ? (
+          <li>
+            <span className="home-my-row home-my-row--empty">
+              <span className="home-my-text">
+                <span className="home-ph home-ph-text" style={{ width: "60%" }} />
+              </span>
+            </span>
+          </li>
+        ) : null}
         {kinds.map((kind) => (
           <li key={kind}>
             <span className={`home-my-row home-my-row--${kind}`}>

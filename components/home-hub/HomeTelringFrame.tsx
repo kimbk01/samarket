@@ -3,7 +3,7 @@
 import { ChevronRight, Phone } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DIBAY_SERVICE_BRAND } from "@/lib/brand/dibay-service-brand";
-import { useAccountIsGuestHint } from "@/lib/home/account-shape-memory";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 
 /** 홈 telRING 칸 줄 수 (최근 통화 3개) */
 export const HOME_TELRING_RECENT_ROWS = 3;
@@ -74,10 +74,10 @@ export function HomeTelringGuestBody({ onSignIn }: { onSignIn?: () => void }) {
 /**
  * 칸 코드를 불러오는 동안·하단 탭 뼈대의 자리 — 빈 흰 칸 대신 같은 제목 + 회색 줄
  * (2026-11-26 Xiaomi 실측: 홈이 그려진 뒤 약 0.5초 제목 없는 빈 칸). 손님(로그인 쿠키 없음)이면 손님 안내 그대로.
- * 쿠키를 모르는 서버·하이드레이션 첫 그림은 회색 줄.
+ * 서버·하이드레이션 첫 그림도 서버가 본 로그인 쿠키로 같은 판정(남은 위험 설계 판 2 §7-2-5).
  */
 export function HomeTelringPlaceholder() {
-  const guest = useAccountIsGuestHint() === true;
+  const guest = useLoginCookieGuestHint();
   return (
     <section className="home-tel" aria-busy="true">
       <div className="home-tel-head" aria-hidden>

@@ -7,7 +7,12 @@ import { CommunityUiScope } from "@/components/community/CommunityUiScope";
 import { HUB_SKELETON_BLOCK as BLOCK } from "@/components/layout/hub-skeleton-parts";
 import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
 import { moimCls } from "@/components/moim/moim-classes";
-import { MoimListSkeleton } from "@/components/moim/MoimListSkeleton";
+import {
+  MoimListSkeleton,
+  MoimMineSectionPlaceholder,
+  MoimMyContentRowPlaceholder,
+} from "@/components/moim/MoimListSkeleton";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 import {
   MarketTopicRowHeaderPlaceholder,
   MarketTopicRowPlaceholderNode,
@@ -153,11 +158,22 @@ export function MarketHubFirstFold({
  * 모임 첫 화면 자리(L8) — 실제 모임 홈(`MoimTabHome`) 틀: cream 바탕(`moimCls.page`) · 태블릿 640px 열(`moimCls.column`) ·
  * 구역 머리(`moimCls.sectionHead` — 제목 15px·줄 22.5px → 위 16 + 22.5 + 아래 8 = 46.5px) · 정지 목록(`MoimListSkeleton`).
  * 예전에는 피드 뼈대(전체 폭·72px 사진 줄 5개)를 그려 모임 화면으로 바뀔 때 폭·줄·색이 모두 바뀌었다.
+ *
+ * 회원·손님 모양(남은 위험 설계 판 2 §2-G·§7-2-8): 로그인 쿠키(`useLoginCookieGuestHint`, 서버도 같은 쿠키로 판정)로 고른다.
+ * 회원 = 「내 모임」 구역(머리 줄 + 114px 줄, 초대 배지는 그 머리 줄 안) + 「내 글·댓글」 줄(44px) + 동네 모임 · 손님 = 동네 모임만.
+ * 실제 화면(`MoimTabHome`)은 회원이면 모임 유무와 무관하게 같은 칸을 늘 그린다 → 데이터가 와도 목록 위치가 그대로다.
  */
 export function MoimHubFirstFold() {
+  const guest = useLoginCookieGuestHint();
   return (
-    <div className={moimCls.page} data-moim-hub-first-fold="">
+    <div className={moimCls.page} data-moim-hub-first-fold={guest ? "guest" : "member"}>
       <div className={moimCls.column}>
+        {guest ? null : (
+          <>
+            <MoimMineSectionPlaceholder />
+            <MoimMyContentRowPlaceholder />
+          </>
+        )}
         <section>
           <div className={moimCls.sectionHead} aria-hidden>
             <span className={`${moimCls.sectionTitle} relative`}>

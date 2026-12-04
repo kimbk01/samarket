@@ -11,12 +11,16 @@ import { MyInfoHomeCategoryGrid, MyInfoHomeNowStrip } from "@/components/mypage/
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
 import { getOwnerHubBadgeServerSnapshot, getOwnerHubBadgeSnapshot } from "@/lib/chats/owner-hub-badge-store";
 import { getMypageHomeSummaryState, type MypageHomeSummaryState } from "@/lib/mypage/mypage-home-summary-client";
-import { EMPTY_MYPAGE_FIRST_FOLD_SHAPE, mypageFirstFoldMemory } from "@/lib/mypage/mypage-first-fold-memory";
+import { useMypageRememberedCmsBannerPx } from "@/lib/mypage/mypage-first-fold-memory";
+import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { AuthLoginHeader, AuthLoginMethodsPending, useLoginProviderReserveCount } from "@/components/auth/AuthLoginView";
+import { useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 import { useMypageGuestShape } from "@/lib/mypage/use-mypage-guest-shape";
 import { APP_MAIN_COLUMN_CLASS } from "@/lib/ui/app-content-layout";
 import {
+  MYPAGE_GUEST_LOGIN_CARD_CLASS,
+  MYPAGE_GUEST_LOGIN_LEAD_CLASS,
   MYPAGE_HOME_BODY_CLASS,
-  MYPAGE_HOME_CARD_CLASS,
   MYPAGE_HOME_WIDE_FLOW_CLASS,
 } from "@/lib/ui/mypage-home-styles";
 import { MYPAGE_HOME_MENU_FLOW_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
@@ -33,8 +37,7 @@ function summaryBanners(summary: MypageHomeSummaryState) {
   return list ?? (first ? [first] : []);
 }
 
-/** 손님 로그인 카드 높이를 모를 때(이 기기에서 아직 손님 화면을 본 적 없음) — 실측 전 기본값 */
-const GUEST_LOGIN_FALLBACK_PX = 320;
+const noop = () => {};
 
 /**
  * MY 첫 화면 자리 — 하단 탭 뼈대(`BottomNavHubSkeleton`)·`/mypage`·`/my` `loading.tsx` 가 부르는 **하나뿐인** 내정보 대기 그림
@@ -44,11 +47,17 @@ const GUEST_LOGIN_FALLBACK_PX = 320;
  * `APP_MAIN_COLUMN_CLASS` → `MYPAGE_HOME_BODY_CLASS`(위 8) → `MYPAGE_HOME_WIDE_FLOW_CLASS`(휴대폰 1열 간격 8 · 768 이상 2열 —
  * 예전 뼈대는 늘 1열이라 태블릿에서 1열 → 2열로 바뀌었다) → 프로필 → 필수 정보(진행 막대 자리 포함) → 진행 중 4칸 →
  * CMS 배너 자리(지난번 있었을 때만) → 분류 카드 6개. 각 칸은 화면 자체 대기와 같은 부품이다.
- * 손님 모양 = 로그인 카드(지난번 높이) + 공개 행 묶음(실제와 같은 부품) — `useMypageGuestShape` 판정.
+ * 손님 모양 = 실제 로그인 카드의 정지 부분(같은 틀·로고·제목·안내 — 같은 UI 언어 키) + 로그인 방법 칸(공개 설정 묶음의
+ * 방법 수 · 실제 카드의 「불러오는 중」과 같은 그림) + 공개 행 묶음(실제와 같은 부품) — `useMypageGuestShape` 판정.
+ * 실제 카드도 같은 방법 수로 자리를 잡으므로 기기 기억 없이 높이가 같다(남은 위험 설계 판 2 §2-E-2 · 예전 320px 고정값 제거).
+ * 프로필 아이디 줄·필수 정보 행은 실제 칸이 고정 높이라 기억하지 않는다(§2-E-5). CMS 배너 높이만 조건 키별 기억이다.
  */
 export function MypageHubFirstFold() {
+  const { t } = useI18n();
   const guest = useMypageGuestShape("mypage-first-fold");
-  const shape = mypageFirstFoldMemory.useShape() ?? EMPTY_MYPAGE_FIRST_FOLD_SHAPE;
+  const rememberedCmsPx = useMypageRememberedCmsBannerPx();
+  const cfgLogin = useHubPublicConfig()?.login ?? null;
+  const reservedProviderRows = useLoginProviderReserveCount(cfgLogin?.providers);
   const memberId = useClientMemberId("mypage-first-fold");
   const summaryState = useSyncExternalStore(noopSubscribe, readSummaryState, serverNull);
   const summary = memberId && summaryState?.viewerId === memberId ? summaryState : null;
@@ -59,11 +68,17 @@ export function MypageHubFirstFold() {
       <div className={APP_MAIN_COLUMN_CLASS} data-mypage-first-fold="guest">
         <div className={MYPAGE_HOME_BODY_CLASS}>
           <div className={MYPAGE_HOME_MENU_FLOW_CLASS}>
-            <section
-              className={`${MYPAGE_HOME_CARD_CLASS} w-full`}
-              style={{ height: shape.guestLoginPx > 0 ? shape.guestLoginPx : GUEST_LOGIN_FALLBACK_PX }}
-              aria-busy="true"
-            />
+            <section className={MYPAGE_GUEST_LOGIN_CARD_CLASS} aria-busy="true" data-testid="mypage-guest-login-pending">
+              <div data-auth-login-surface="inline">
+                <AuthLoginHeader passwordEnabled={false} onUnlock={noop} headingAs="h2" />
+                <AuthLoginMethodsPending
+                  surface="overlay"
+                  reservedProviderRows={reservedProviderRows}
+                  passwordEnabled={cfgLogin ? cfgLogin.passwordEnabled : true}
+                />
+              </div>
+              <p className={MYPAGE_GUEST_LOGIN_LEAD_CLASS}>{t("mypage_ia_guest_login_lead")}</p>
+            </section>
             <MyPageGuestPublicSection />
           </div>
         </div>
@@ -77,10 +92,10 @@ export function MypageHubFirstFold() {
     <div className={APP_MAIN_COLUMN_CLASS} data-mypage-first-fold="member">
       <div className={MYPAGE_HOME_BODY_CLASS}>
         <div className={MYPAGE_HOME_WIDE_FLOW_CLASS}>
-          <MypageProfileSummaryPending handle={shape.handle} />
+          <MypageProfileSummaryPending />
           <MypageRequiredInfoPendingCard />
           <MyInfoHomeNowStrip values={values} />
-          {summary ? <MypageHomeCmsBanner banners={summaryBanners(summary)} /> : <MypageCmsBannerSlot heightPx={shape.cmsBannerPx} />}
+          {summary ? <MypageHomeCmsBanner banners={summaryBanners(summary)} /> : <MypageCmsBannerSlot heightPx={rememberedCmsPx} />}
           <MyInfoHomeCategoryGrid values={values} requiredLeft={null} ccUnread={0} />
         </div>
       </div>

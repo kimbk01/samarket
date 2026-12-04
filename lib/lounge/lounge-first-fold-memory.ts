@@ -5,12 +5,17 @@ import { readCategoryCache } from "@/lib/categories/category-memory-cache";
 import { normalizeMarketSlugParam } from "@/lib/categories/tradeMarketPath";
 import type { CategoryWithSettings } from "@/lib/categories/types";
 import { peekPhilifeNeighborhoodTopicOptionsFromCache } from "@/lib/philife/fetch-neighborhood-topic-options-client";
+import { patchHubPublicConfig, readHubPublicConfig, useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 
 /**
  * LOUNGE 첫 화면 자리 기억 — 이 기기가 마지막으로 그린 실제 화면의 모양(칸 유무)을 기억해 자리 그림을 같게 그린다
  * (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` §4-6 L2·L4·L6 · Owner 「승인, 구현」 2026-12-05).
  * 기억은 모양(있음/없음)만 — 글자·금액·개인 정보는 저장하지 않는다.
  * 읽기는 `useSyncExternalStore`(서버 값 = 없음)로만 한다 → 서버 첫 그림과 hydration 이 같다.
+ *
+ * 남은 위험 설계 판 2 §2-E-1 (Owner 승인 2026-12-05): 이벤트 배너 칸·관심이웃 띠는 어드민 공개 설정이다 →
+ * 공개 설정 묶음(`useHubPublicConfig`)의 값을 먼저 쓰고, 그 값을 모를 때만 기기 기억을 쓴다(첫 방문·어드민 변경 뒤에도 자리 = 실제).
+ * 실제 화면이 새 값을 받으면 묶음 저장값도 고친다(`patchHubPublicConfig`) → 다음 진입 자리가 새 값.
  */
 
 /* ── 이벤트 배너 칸(L4) ── */
@@ -43,6 +48,15 @@ function writeJsonMap(key: string, map: Record<string, number>): void {
  * (배너 부품 `EventPromotionHeroBanner` 쪽 연결은 그 파일 담당 — 연결 전에는 늘 「없음」이라 자리를 잡지 않는다)
  */
 export function rememberLoungeEventHeroSlot(placement: LoungeEventHeroPlacement, present: boolean): void {
+  /** 공개 설정 묶음도 받은 값으로 고친다(다른 칸은 묶음 값 → 기기 기억 순으로 유지) */
+  const hub = readHubPublicConfig()?.eventHero ?? null;
+  patchHubPublicConfig({
+    eventHero: {
+      COMMUNITY_HOME: hub?.COMMUNITY_HOME ?? peekLoungeEventHeroSlotMemory("COMMUNITY_HOME"),
+      TRADE_HOME: hub?.TRADE_HOME ?? peekLoungeEventHeroSlotMemory("TRADE_HOME"),
+      [placement]: present,
+    },
+  });
   const map = readJsonMap(EVENT_HERO_SLOT_KEY);
   const next = present ? 1 : 0;
   if (map[placement] === next) return;
@@ -50,19 +64,27 @@ export function rememberLoungeEventHeroSlot(placement: LoungeEventHeroPlacement,
   writeJsonMap(EVENT_HERO_SLOT_KEY, map);
 }
 
-export function peekLoungeEventHeroSlot(placement: LoungeEventHeroPlacement): boolean {
+function peekLoungeEventHeroSlotMemory(placement: LoungeEventHeroPlacement): boolean {
   return readJsonMap(EVENT_HERO_SLOT_KEY)[placement] === 1;
+}
+
+/** 배너 칸이 있는가 — 공개 설정 묶음 값 우선, 모르면 기기 기억 */
+export function peekLoungeEventHeroSlot(placement: LoungeEventHeroPlacement): boolean {
+  const hub = readHubPublicConfig()?.eventHero ?? null;
+  return hub ? hub[placement] : peekLoungeEventHeroSlotMemory(placement);
 }
 
 const subscribeNone = () => () => {};
 
-/** 서버·hydration = false, 그 뒤 기기 기억 */
+/** 서버·hydration = false, 그 뒤 공개 설정 묶음 → 기기 기억 */
 export function useLoungeEventHeroSlot(placement: LoungeEventHeroPlacement): boolean {
-  return useSyncExternalStore(
+  const hub = useHubPublicConfig()?.eventHero ?? null;
+  const remembered = useSyncExternalStore(
     subscribeNone,
-    () => peekLoungeEventHeroSlot(placement),
+    () => peekLoungeEventHeroSlotMemory(placement),
     () => false
   );
+  return hub ? hub[placement] : remembered;
 }
 
 /* ── 마켓 카테고리 주제 칩 줄(L6) ── */
@@ -125,6 +147,13 @@ export function peekMarketCategoryHasTopicRow(categoryKey: string | null | undef
  * 피드(`CommunityFeed`)는 같은 저장값을 첫 그림 전(layout effect)에 적용한다 — 머리글 대기 자리도 같은 값을 쓴다.
  */
 export function peekPhilifeNeighborStripVisible(): boolean {
+  const hub = readHubPublicConfig()?.philifeNeighborStrip;
+  if (typeof hub === "boolean") return hub;
+  return peekPhilifeNeighborStripVisibleFromCache();
+}
+
+/** 마지막으로 받은 주제 설정(기기 저장)만 본 값 — 저장값이 없으면 켜짐 */
+function peekPhilifeNeighborStripVisibleFromCache(): boolean {
   try {
     const cached = peekPhilifeNeighborhoodTopicOptionsFromCache();
     return cached ? cached.showNeighborOnlyFilter !== false : true;
@@ -133,7 +162,12 @@ export function peekPhilifeNeighborStripVisible(): boolean {
   }
 }
 
-/** 서버·hydration = false(띠 자리 없음), 그 뒤 기기 기억 */
+/**
+ * 서버·hydration = true(띠 자리 있음 — 운영 기본값·실제 피드 기본값과 같음), 그 뒤 공개 설정 묶음 → 기기 기억.
+ * 예전 false 는 문서 열기 첫 그림에 띠가 빠져 피드가 80px 위에서 시작했다(측정 375·640·820 PHILIFE).
+ */
 export function usePhilifeNeighborStripVisible(): boolean {
-  return useSyncExternalStore(subscribeNone, peekPhilifeNeighborStripVisible, () => false);
+  const hub = useHubPublicConfig()?.philifeNeighborStrip;
+  const cached = useSyncExternalStore(subscribeNone, peekPhilifeNeighborStripVisibleFromCache, () => true);
+  return typeof hub === "boolean" ? hub : cached;
 }

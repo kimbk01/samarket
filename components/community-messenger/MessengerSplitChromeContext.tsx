@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { MainTier1ChatActions } from "@/contexts/MainTier1ExtrasContext";
 
 export type MessengerSplitChromeState = {
   titleText: string;
@@ -18,6 +19,11 @@ export type MessengerSplitChromeState = {
   showBack: boolean;
   backHref?: string;
   headerActionsNode: ReactNode;
+  /**
+   * telRING 허브 검색·설정 동작 — 막대가 종을 포함한 같은 부품을 늘 같은 자리에 그리고 동작만 받는다
+   * (남은 위험 설계 판 2 §2-A · 노드를 바꿔 끼우면 종이 다시 붙었다). 있으면 `headerActionsNode` 대신 쓴다.
+   */
+  chatActions?: MainTier1ChatActions | null;
 };
 
 const DEFAULT_STATE: MessengerSplitChromeState = {
@@ -32,7 +38,8 @@ function chromeStateEqual(a: MessengerSplitChromeState, b: MessengerSplitChromeS
     (a.hubTitle ?? false) === (b.hubTitle ?? false) &&
     a.showBack === b.showBack &&
     a.backHref === b.backHref &&
-    a.headerActionsNode === b.headerActionsNode
+    a.headerActionsNode === b.headerActionsNode &&
+    (a.chatActions ?? null) === (b.chatActions ?? null)
   );
 }
 
@@ -72,7 +79,8 @@ export function useRegisterMessengerSplitChrome(
   showBack: boolean,
   backHref: string | undefined,
   headerActionsNode: ReactNode,
-  hubTitle = false
+  hubTitle = false,
+  chatActions: MainTier1ChatActions | null = null
 ) {
   const ctx = useMessengerSplitChrome();
   const setChrome = ctx?.setChrome;
@@ -92,8 +100,9 @@ export function useRegisterMessengerSplitChrome(
       showBack,
       backHref,
       headerActionsNode: headerActionsRef.current,
+      chatActions,
     });
-  }, [enabled, titleText, hubTitle, showBack, backHref, headerActionsNode, setChrome, clearChrome]);
+  }, [enabled, titleText, hubTitle, showBack, backHref, headerActionsNode, chatActions, setChrome, clearChrome]);
 
   useLayoutEffect(() => {
     return () => {

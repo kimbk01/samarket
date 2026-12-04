@@ -1,6 +1,8 @@
 "use client";
 
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
+import { MoimMineSectionPlaceholder } from "@/components/moim/MoimListSkeleton";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMoimNotificationRead } from "@/lib/moim/use-moim-notification-read";
 import Link from "next/link";
@@ -47,6 +49,15 @@ export function MoimTabHome() {
   /** 비회원 — 목록은 「전체 지역」으로 보고, 만들기·내 콘텐츠·받은 초대는 회원만 (비회원 둘러보기 계약 2026-12-01) */
   const membershipStatus = useClientMembershipState("moim-tab-home").status;
   const isMember = membershipStatus === "member";
+  /**
+   * 화면 모양(칸 자리)용 회원 판정 — 회원 확인 전(`checking`)에는 로그인 쿠키로 정한다. 첫 화면 자리(`MoimHubFirstFold`)와 같은 판정이라
+   * 회원은 첫 그림부터 「내 모임」 구역·「내 글·댓글」 줄 자리를 갖는다 (남은 위험 설계 판 2 §2-G·§7-2-5). API·권한은 `isMember` 만.
+   * - 「내 모임」 구역: 회원이면 모임 유무와 무관하게 늘 같은 자리(머리 줄 + 114px 줄), 없으면 빈 안내 한 줄(같은 114px).
+   * - 받은 초대: 목록 위 배너 대신 「내 모임」 머리 줄 오른쪽 고정 칸의 배지 → 데이터가 와도 아래가 밀리지 않는다(§7-2-8).
+   * - 「내 글·댓글」 줄: 회원이면 「내 모임」 응답을 기다리지 않고 늘 같은 자리(첫 화면 자리와 같음).
+   */
+  const guestCookieHint = useLoginCookieGuestHint();
+  const memberShape = isMember || (membershipStatus === "checking" && !guestCookieHint);
   const [mine, setMine] = useState<MoimCardDto[] | null>(null);
   /** R2 N-06: 이 화면으로 가는 모임 알림 읽음 (정책 §2) */
   useMoimNotificationRead("/moim", mine !== null);
@@ -225,35 +236,46 @@ export function MoimTabHome() {
       />
       <div className={moimCls.column}>
 
-        {inviteCount > 0 ? (
-          <Link
-            href={moimRoutes.invites}
-            className={`${moimCls.noticeInfo} mx-4 mt-3 flex min-h-[length:var(--sam-tap-min)] items-center justify-between gap-2`}
-          >
-            <span>{t(inviteCount === 1 ? "moim_home_invites_banner_one" : "moim_home_invites_banner", { count: inviteCount })}</span>
-            <ChevronRight aria-hidden className="h-4 w-4 shrink-0" />
-          </Link>
-        ) : null}
-
-        {mine && mine.length > 0 ? (
-          <section>
+        {memberShape && mine === null ? <MoimMineSectionPlaceholder /> : null}
+        {mine !== null && (memberShape || mine.length > 0) ? (
+          <section data-moim-mine-section="">
             <div className={moimCls.sectionHead}>
               <h2 className={moimCls.sectionTitle}>{t("moim_home_mine_title")}</h2>
-              <span className={moimCls.sectionLink}>{t("moim_home_mine_count", { count: mineView.count })}</span>
+              <span className={moimCls.sectionHeadAside}>
+                {mine.length > 0 ? (
+                  <span className={moimCls.sectionLink}>{t("moim_home_mine_count", { count: mineView.count })}</span>
+                ) : null}
+                {inviteCount > 0 ? (
+                  <Link
+                    href={moimRoutes.invites}
+                    aria-label={t(inviteCount === 1 ? "moim_home_invites_banner_one" : "moim_home_invites_banner", { count: inviteCount })}
+                    className={`${moimCls.badge} ${moimCls.cardMetaBadge} ${moimCls.badgeGreen} relative before:absolute before:-inset-x-1 before:-inset-y-[13px] before:content-['']`}
+                    data-moim-home-invites-badge=""
+                  >
+                    {t("moim_home_invites_badge", { count: inviteCount })}
+                  </Link>
+                ) : null}
+              </span>
             </div>
-            <div className="flex min-w-0 gap-3 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {mineView.items.map((m) => (
-                <MoimMineItem key={m.id} moim={m} />
-              ))}
-            </div>
+            {mine.length > 0 ? (
+              <div className={moimCls.mineRow}>
+                {mineView.items.map((m) => (
+                  <MoimMineItem key={m.id} moim={m} />
+                ))}
+              </div>
+            ) : (
+              <div className={`${moimCls.mineRow} items-center`}>
+                <p className="text-[13px] text-sam-muted">{t("moim_home_mine_empty")}</p>
+              </div>
+            )}
           </section>
         ) : null}
 
         {/* R5 B1: 나간 모임·종료 모임에 남긴 내 글·댓글·사진을 지우는 길 (모임 페이지를 열 수 없을 때의 유일한 길) */}
-        {mine !== null && isMember ? (
+        {memberShape ? (
           <Link
             href={moimRoutes.myContent()}
-            className="mx-4 mt-3 flex min-h-[length:var(--sam-tap-min)] items-center justify-between gap-2 text-[13px] text-sam-muted"
+            className={moimCls.myContentRow}
             data-testid="moim-home-my-content-link"
           >
             <span>{t("moim_my_content_title")}</span>

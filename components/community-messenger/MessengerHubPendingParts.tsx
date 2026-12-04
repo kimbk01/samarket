@@ -1,13 +1,16 @@
 "use client";
 
 import "@/app/messenger-wallpaper.css";
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Phone } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { HUB_SKELETON_BLOCK } from "@/components/layout/hub-skeleton-parts";
-import { MessengerSplitTopBarHubPlaceholder } from "@/components/community-messenger/MessengerSplitTopBar";
+import {
+  MessengerSplitTopBarGuest,
+  MessengerSplitTopBarHubPlaceholder,
+} from "@/components/community-messenger/MessengerSplitTopBar";
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
-import { parseSupabaseCookiePairs } from "@/lib/home/home-stores-shelf-client";
+import { hasLoginCookieInDocument, useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 import {
   MESSENGER_MAIN_SECTION_TAB_ORDER,
   inboxKindToChatListChip,
@@ -239,27 +242,24 @@ export function ChatHubListPaneForPath({ targetPath }: { targetPath: string | nu
   );
 }
 
-/** 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 값의 유효성은 보지 않는다(자리 모양 고르기 전용, 판정은 회원 확인이 한다) */
+/**
+ * 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 예전 호출부 호환용.
+ * 정의는 손님 모양 판정 단일 파일(`lib/auth/login-cookie-hint.ts`, 서버와 같은 쿠키 이름 규칙)에 둔다.
+ */
 export function hasSupabaseLoginCookie(cookieRaw: string): boolean {
-  try {
-    return parseSupabaseCookiePairs(cookieRaw).some((p) => p.name.includes("-auth-token") && p.value.length > 0);
-  } catch {
-    return false;
-  }
+  return hasLoginCookieInDocument(cookieRaw);
 }
 
-const noopSubscribe = () => () => {};
-const readLoginCookie = () => hasSupabaseLoginCookie(document.cookie);
-/** 서버(문서 첫 그림)는 쿠키를 못 읽는다 → 회원 모양으로 그린다(남는 위험: 손님 문서 첫 그림 한 번은 목록 자리) */
-const readLoginCookieServer = () => true;
-
-/** 손님 화면 자리 — 회원 확인 전 + 로그인 쿠키 없음 / 손님 확정 */
+/**
+ * 손님 화면 자리 — 회원 확인 결과가 있으면 그 결과, 확인 중이면 손님 모양 판정 단일 정의(쿠키 기준).
+ * 서버(문서 첫 그림)도 레이아웃이 본 쿠키로 같은 판정을 한다 → 손님 문서 첫 그림도 손님 자리(남은 위험 설계 판 2 §7-2-5).
+ */
 function useChatHubLikelyGuest(): boolean {
   const membership = useClientMembershipState("chat-hub-first-fold");
-  const cookie = useSyncExternalStore(noopSubscribe, readLoginCookie, readLoginCookieServer);
+  const guestHint = useLoginCookieGuestHint();
   if (membership.status === "guest") return true;
   if (membership.status === "member") return false;
-  return !cookie;
+  return guestHint;
 }
 
 /**
@@ -291,14 +291,27 @@ export function MessengerGuestIntroPlaceholder() {
 }
 
 /**
+ * 손님 화면 자리 전체 — 태블릿(768 이상)은 워드마크만 있는 위 막대(§2-I-1) + 안내 카드 자리.
+ * 회원 확인 대기(`CommunityMessengerGuestGate`)의 손님 자리·최종 손님 화면과 같은 틀.
+ */
+export function MessengerGuestScreenPlaceholder() {
+  return (
+    <>
+      <MessengerSplitTopBarGuest />
+      <MessengerGuestIntroPlaceholder />
+    </>
+  );
+}
+
+/**
  * telRING 허브 첫 화면 자리 (하단 탭 뼈대·문서 첫 그림·회원 확인 대기·태블릿 Suspense 대체 그림).
  * - 휴대폰: 제목은 그리지 않는다 — 앱 머리글(`AppStickyHeader`)이 누른 프레임부터 그린다(가짜 제목 줄 48px 제거, 감사 T1).
  * - 태블릿(768 이상, CSS 만): 실제와 같은 틀의 위 막대(s+53, 감사 T2) + 가로 배치 = 왼쪽 목록 칸(clamp 폭·오른쪽 선) + 오른쪽 무늬 바탕(감사 T6).
- * - 손님(쿠키 없음·손님 확정): 손님 안내 카드 자리(감사 T10). 태블릿 손님 화면은 위 막대가 없다(실제와 같음).
+ * - 손님(쿠키 없음·손님 확정): 손님 안내 카드 자리(감사 T10) + 태블릿 워드마크 막대(§2-I-1 — 최종 손님 화면도 같은 막대).
  */
 export function ChatHubFirstFold({ targetPath }: { targetPath: string | null | undefined }) {
   const guest = useChatHubLikelyGuest();
-  if (guest) return <MessengerGuestIntroPlaceholder />;
+  if (guest) return <MessengerGuestScreenPlaceholder />;
   return (
     <div className="flex w-full min-w-0 flex-col min-[768px]:min-h-[100dvh]" data-chat-hub-first-fold="">
       <div className="hidden min-[768px]:block">

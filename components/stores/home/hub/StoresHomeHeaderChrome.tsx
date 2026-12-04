@@ -3,6 +3,7 @@
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMemo } from "react";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
@@ -58,9 +59,16 @@ export function StoresHomeHeaderChrome() {
   };
   const isStoresHubRoot = useMainHubPtrDomain() === "stores";
   const collapsed = useStoresHomeHeaderCollapsed(isStoresHubRoot);
+  /** 로그인 쿠키 없음(서버 첫 그림과 같은 값) — 손님은 주소가 없으므로 「확인 중」 대신 처음부터 최종 문구(측정 DIPICK 문서 열기) */
+  const cookieGuest = useLoginCookieGuestHint();
+  const guestNoAddress = cookieGuest && deliveryAddressMembership.status !== "member" && address.status === "loading";
   const headerLine = useMemo(
-    () => resolveDeliveryHomeHeaderButtonLabel(address, language),
-    [address, language],
+    () =>
+      resolveDeliveryHomeHeaderButtonLabel(
+        guestNoAddress ? { status: "ready", line: null, hasLinkedAddress: false, displayLine: null } : address,
+        language,
+      ),
+    [address, language, guestNoAddress],
   );
   return (
     <header data-stores-home-header data-delivery-chrome="1" className={`${MIRROR_HEADER_SHELL_CLASS} z-[3]`}>

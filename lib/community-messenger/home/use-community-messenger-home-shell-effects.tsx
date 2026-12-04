@@ -4,6 +4,7 @@ import { messengerInPlaceUrlRouter } from "@/lib/community-messenger/messenger-u
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "react";
 import {
   sameMainTier1ExtrasState,
+  type MainTier1ChatActions,
   type MainTier1ExtrasState,
 } from "@/contexts/MainTier1ExtrasContext";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -69,6 +70,8 @@ type Args = {
   searchParams: ReadonlyURLSearchParams;
   setMainTier1Extras: ((next: MainTier1ExtrasState | null) => void) | null | undefined;
   headerActionsNode: ReactNode;
+  /** 허브 머리글(휴대폰 1단·태블릿 위 막대)에 등록하는 검색·설정 동작 — 종은 머리글이 갖는다(남은 위험 설계 판 2 §2-A) */
+  headerChatActions?: MainTier1ChatActions | null;
   roomActionSheetOpen: boolean;
   setRoomActionSheet: Dispatch<SetStateAction<unknown>>;
   setOpenedMenuItemId: Dispatch<SetStateAction<string | null>>;
@@ -106,6 +109,7 @@ export function useCommunityMessengerHomeShellEffects({
   searchParams,
   setMainTier1Extras,
   headerActionsNode,
+  headerChatActions = null,
   roomActionSheetOpen,
   setRoomActionSheet,
   setOpenedMenuItemId,
@@ -378,7 +382,10 @@ export function useCommunityMessengerHomeShellEffects({
         }
       : {
           tier1: {
-            rightSlot: headerActionsNode,
+            /** 인박스 = 동작만(머리글이 같은 자리에 그림·종) · 거래/주문 모드 = 노드 그대로 */
+            ...(pillar == null && headerChatActions
+              ? { chatActions: headerChatActions }
+              : { rightSlot: headerActionsNode }),
             titleText,
             subtitle: "",
             hideTier1BottomBorder: true,
@@ -400,6 +407,7 @@ export function useCommunityMessengerHomeShellEffects({
     };
   }, [
     headerActionsNode,
+    headerChatActions,
     mainSection,
     setMainTier1Extras,
     fromPhilifeHeaderStack,
@@ -449,13 +457,17 @@ export function useCommunityMessengerHomeShellEffects({
           : messengerSubScreenBackHref(splitSubScreen, fromParam || null)
         : undefined;
 
+  /** 인박스 허브 = 동작만 등록(막대가 같은 자리에 그림·종, §2-A) · 하위 화면 = 그 노드 · 거래/주문 모드 = 노드 그대로 */
+  const splitChatActions =
+    roomIdFromPath || splitSubScreen || pillar != null ? null : headerChatActions;
   useRegisterMessengerSplitChrome(
     !fromPhilifeHeaderStack && isMessengerSplit,
     splitTitleText,
     pillar != null || splitSubScreen != null,
     splitBackHref,
-    roomIdFromPath ? null : splitSubScreen ? subScreenRightSlot : headerActionsNode,
-    splitHubTitle
+    roomIdFromPath ? null : splitSubScreen ? subScreenRightSlot : splitChatActions ? null : headerActionsNode,
+    splitHubTitle,
+    splitChatActions
   );
 
   useEffect(() => {

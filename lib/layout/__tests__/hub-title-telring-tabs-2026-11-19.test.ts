@@ -146,7 +146,7 @@ describe("시안 §4-1 — 태블릿 분할 화면 메신저 홈 제목 = telRIN
       "pillar == null && splitSubScreen == null && MESSENGER_MAIN_SECTION_TAB_ORDER.includes(mainSection);"
     );
     expect(shell).toContain("? t(NAV_DOT_LABEL_KEYS.chat)");
-    expect(shell).toMatch(/headerActionsNode,\s*splitHubTitle\s*\);/);
+    expect(shell).toMatch(/splitChatActions \? null : headerActionsNode,\s*splitHubTitle,\s*splitChatActions\s*\);/);
   });
 
   it("분할 머리글은 휴대폰 1단과 같은 부품·같은 클래스로 그린다", () => {

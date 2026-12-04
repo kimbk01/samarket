@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, QrCode } from "lucide-react";
 import { MyFriendQrSheet } from "@/components/community-messenger/friend-qr/MyFriendQrSheet";
@@ -12,7 +12,6 @@ import type { MypageHomeProjection } from "@/lib/mypage/mypage-home-store";
 import { buildMemberTrustSurface } from "@/lib/trust/member-trust-surface";
 import type { MypageSummaryTrust } from "@/lib/mypage/mypage-summary-types";
 import { MypageProfileSummaryPending } from "@/components/mypage/home/MypageHomePendingParts";
-import { mypageFirstFoldMemory, patchMypageFirstFoldShape } from "@/lib/mypage/mypage-first-fold-memory";
 import {
   MYPAGE_HOME_CARD_CLASS,
   MYPAGE_HOME_SECTION_HEADER_CLASS,
@@ -36,17 +35,9 @@ export function MypageProfileSummary({
   const { openSheet } = useMypageProfileSheets();
   /** 내 QR 코드 시트 (QR 친구 — Owner 「내정보 카드에 추가」 2026-11-12). 친구 탭 검색 줄 QR 아이콘과 같은 시트 */
   const [qrOpen, setQrOpen] = useState(false);
-  const rememberedHandle = mypageFirstFoldMemory.useShape()?.handle ?? true;
-  const hasHandle = projection ? Boolean(projection.username) : null;
-  /** 다음 첫 그림용 — 아이디 줄 유무(카드 높이 11.5px 차이) */
-  useEffect(() => {
-    if (hasHandle == null) return;
-    patchMypageFirstFoldShape({ handle: hasHandle });
-  }, [hasHandle]);
-
   if (!projection) {
-    // 하단 탭 뼈대·loading 과 같은 대기 카드(줄 높이 = 실제 카드) — 아이디 줄 유무는 이 계정이 지난번 본 카드 기준
-    return <MypageProfileSummaryPending handle={rememberedHandle} />;
+    // 하단 탭 뼈대·loading 과 같은 대기 카드(줄 높이 = 실제 카드 · 아이디 줄 자리 항상 있음)
+    return <MypageProfileSummaryPending />;
   }
 
   const name =
@@ -87,9 +78,16 @@ export function MypageProfileSummary({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold text-sam-fg">{name}</span>
+          {/* 아이디 줄은 아이디가 없어도 한 줄 자리를 둔다 — 대기 카드와 같은 높이(남은 위험 설계 판 2 §2-E-5) */}
           {projection.username ? (
-            <span className="mt-0.5 block truncate text-[13px] text-sam-primary">{projection.username}</span>
-          ) : null}
+            <span className="mt-0.5 block truncate text-[13px] text-sam-primary" data-testid="mypage-profile-handle">
+              {projection.username}
+            </span>
+          ) : (
+            <span className="mt-0.5 block text-[13px]" aria-hidden data-testid="mypage-profile-handle-empty">
+              {"\u00a0"}
+            </span>
+          )}
           <span className="mt-1 block truncate text-[13px] leading-snug text-sam-muted">{bio}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-sam-primary">

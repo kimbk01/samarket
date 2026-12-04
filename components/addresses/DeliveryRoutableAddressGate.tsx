@@ -60,10 +60,14 @@ function peekViewerUid(): string | null {
  * 이번 실행의 주소 스냅샷(헤더와 같은 캐시) → 이번 문서 기억 → 복귀 새로고침 뒤 `sessionStorage` 순.
  * 예전(재감사 F3 2026-10-30)에는 모듈 변수만 있어 새로고침 뒤 첫 진입이 늘 「확인 중」 빈 상자였다.
  * 서버 그림·하이드레이션 첫 그림은 「확인 중」(같은 HTML) — `/stores` 첫 화면은 그때도 DIPICK 첫 화면 자리를 그린다.
+ * 「보정」 안내는 확인된 값(신선한 스냅샷·이번 화면 효과 판정)일 때만 — 낡은 「보정」은 확인 중으로 두고 효과가 다시 판정한다.
  */
 function peekInitialPhase(): DeliveryRoutableGateVerdict | null {
+  /** 낡은 출처(만료 스냅샷·문서 기억·sessionStorage)의 「보정」은 null(확인 중) — 남은 위험 설계 판 2 §2-F */
+  const fresh = peekFreshAddressDefaultsSnapshot();
   return peekDeliveryRoutableGateVerdict({
-    snapshot: peekFreshAddressDefaultsSnapshot() ?? peekAddressDefaultsSnapshotAnyAge(),
+    snapshot: fresh ?? peekAddressDefaultsSnapshotAnyAge(),
+    snapshotFresh: fresh != null,
     uid: peekViewerUid(),
   });
 }

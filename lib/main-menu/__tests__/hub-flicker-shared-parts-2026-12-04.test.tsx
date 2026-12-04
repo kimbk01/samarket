@@ -12,6 +12,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeStoredStoresHomeBoardHeight } from "@/lib/stores/stores-home-first-fold-memory";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -95,7 +96,8 @@ describe("DIPICK — 하단 탭 뼈대와 화면 대기가 같은 칸, 빈 화�
   });
 
   it("이 기기가 마지막으로 그린 판 높이·배너 0개를 뼈대가 따른다", async () => {
-    window.localStorage.setItem("dibay:stores-home-board-height:v1", "319");
+    /** 지금 조건(폭 구간·언어·글자 배율) 키로 남긴 높이만 쓴다 — 남은 위험 설계 판 2 §2-E-4 */
+    writeStoredStoresHomeBoardHeight(319);
     window.localStorage.setItem("samarket:stores-home-hero-count:v1", "0");
     const host = document.createElement("div");
     const root = createRoot(host);

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { RESTORE_ACCOUNT_GUEST, readLifecycleAccountKey } from "@/lib/lifecycle/restore-envelope";
+import { hasLoginCookieInDocument } from "@/lib/auth/login-cookie-hint";
 
 /**
  * 허브 첫 화면 모양 기억 — 계정별 (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` §4-4 H5 · §4-5 M1 · §9-3-12).
@@ -35,8 +36,10 @@ function storage(): Storage | null {
   }
 }
 
+/** 로그인 쿠키가 없으면 늘 손님 — 손님 판정은 `useLoginCookieGuestHint` 와 같은 쿠키 기준 하나(재감사 1회차 LOW-2) */
 function currentAccount(): string {
   try {
+    if (typeof document === "undefined" || !hasLoginCookieInDocument(document.cookie)) return RESTORE_ACCOUNT_GUEST;
     return readLifecycleAccountKey() || RESTORE_ACCOUNT_GUEST;
   } catch {
     return RESTORE_ACCOUNT_GUEST;
@@ -51,12 +54,6 @@ function parseMap(raw: string | null): StoredMap {
   } catch {
     return {};
   }
-}
-
-/** 지금 계정이 손님(로그인 쿠키 없음)인가 — 브라우저 전용, 서버는 null */
-export function readAccountIsGuest(): boolean | null {
-  if (typeof window === "undefined") return null;
-  return currentAccount() === RESTORE_ACCOUNT_GUEST;
 }
 
 export function createAccountShapeMemory<T>(storageKey: string, parse: (v: unknown) => T | null): AccountShapeMemory<T> {
@@ -124,12 +121,4 @@ export function createAccountShapeMemory<T>(storageKey: string, parse: (v: unkno
 /** 정수 px · 개수 검사 — 범위 밖이면 undefined */
 export function intInRange(v: unknown, min: number, max: number): number | undefined {
   return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
-}
-
-const noopSubscribe = () => () => {};
-const serverNull = () => null;
-
-/** 로그인 쿠키 유무 — 서버·하이드레이션 = null, 그 뒤 브라우저 값(첫 클라이언트 그림부터) */
-export function useAccountIsGuestHint(): boolean | null {
-  return useSyncExternalStore(noopSubscribe, readAccountIsGuest, serverNull);
 }

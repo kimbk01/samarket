@@ -1,87 +1,65 @@
 import { createAccountShapeMemory, intInRange } from "@/lib/home/account-shape-memory";
-import type { MypageRequiredRow, MypageRequiredRowTone } from "@/lib/mypage/mypage-home-required-items";
+import { readShapeMemoryCondition } from "@/lib/ui/shape-memory-condition";
 
 /**
- * MY(`/mypage`) 첫 화면 모양 기억 — 계정별 (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` M1·M3·M4 · §9-3-7·12).
- * 하단 탭 뼈대·`loading.tsx`(`MypageHubFirstFold`)와 내정보 화면 자체 대기가 같은 값으로 같은 높이를 그린다.
- * 값 = 칸 모양만(아이디 줄 유무 · 필수 정보 행 색·아래 버튼 유무 · CMS 배너 높이 · 손님 로그인 카드 높이). 글자·개인 정보 없음.
+ * MY(`/mypage`) 첫 화면 모양 기억 — 계정별 (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` M3 ·
+ * 남은 위험 설계 판 2 §2-E-2·E-4·E-5·§7-2-7).
  *
- * 참고(감사 M6 정정): 분류 카드 수는 지금 코드에서 계정과 무관하게 6개 고정이다
- * (`MYPAGE_IA_CATEGORIES` 중 머리글 진입 `settings` 제외 · `MyInfoHomeCategoryGrid`). 그래서 카드 수는 기억하지 않는다.
+ * 판 2 부터 칸 크기를 내용과 무관하게 고정해 px 기억을 없앴다:
+ * - 손님 로그인 카드 = 로그인 방법 수(공개 설정 묶음)로 같은 높이 → 기억 없음.
+ * - 필수 정보 행 = 상태와 무관하게 한 높이(버튼은 행 오른쪽) → 기억 없음.
+ * - 프로필 아이디 줄 = 항상 한 줄 자리 → 기억 없음.
+ *
+ * 남은 기억은 CMS 배너 카드 높이 하나다(요약을 받기 전에는 배너 유무·높이를 모른다).
+ * 폭·언어·글자 배율이 다르면 높이가 달라지므로 `readShapeMemoryCondition()` 키별로 둔다 — 다른 조건에서 잰 값은 쓰지 않는다.
+ * 값 = px 만(글자·개인 정보 없음).
  */
-/** 필수 정보 한 행 — 색(상태) · 아래 전체 폭 버튼 유무 · 그려진 높이(px, 버튼 포함) */
-export type MypageRequiredRowShape = { tone: MypageRequiredRowTone; cta: boolean; px: number };
-
 export type MypageFirstFoldShape = {
-  /** 프로필 카드에 아이디(@) 줄이 있었나 */
-  handle: boolean;
-  /** 필수 정보 3행(아이디·전화·주소 순) 색·버튼·높이 — 없으면 모름(회색 행 68px) */
-  required: MypageRequiredRowShape[] | null;
-  /** CMS 배너 카드 높이(px) — 0 = 배너 없음 */
-  cmsBannerPx: number;
-  /** 손님 로그인 카드 높이(px) — 0 = 모름 */
-  guestLoginPx: number;
+  /** 조건 키(`readShapeMemoryCondition`) → CMS 배너 카드 높이(px, 0 = 배너 없음) */
+  cmsBannerPxByCondition: Record<string, number>;
 };
 
-const STORAGE_KEY = "dibay:mypage-first-fold:v1";
-const TONES: readonly MypageRequiredRowTone[] = ["missing", "progress", "complete", "action", "error"];
+const STORAGE_KEY = "dibay:mypage-first-fold:v2";
 const PX_MAX = 1200;
-
-export const EMPTY_MYPAGE_FIRST_FOLD_SHAPE: MypageFirstFoldShape = {
-  handle: true,
-  required: null,
-  cmsBannerPx: 0,
-  guestLoginPx: 0,
-};
-
-function parseRequired(v: unknown): MypageRequiredRowShape[] | null | undefined {
-  if (v === null) return null;
-  if (!Array.isArray(v) || v.length !== 3) return undefined;
-  const out: MypageRequiredRowShape[] = [];
-  for (const r of v) {
-    if (!r || typeof r !== "object") return undefined;
-    const o = r as Record<string, unknown>;
-    const px = intInRange(o.px, 40, 400);
-    if (!TONES.includes(o.tone as MypageRequiredRowTone) || typeof o.cta !== "boolean" || px === undefined) return undefined;
-    out.push({ tone: o.tone as MypageRequiredRowTone, cta: o.cta, px });
-  }
-  return out;
-}
+/** 조건 키 최대 수(회전·언어 전환 정도) — 넘으면 오래된 것부터 버린다 */
+const CONDITIONS_MAX = 6;
+const CONDITION_KEY_MAX_LEN = 40;
 
 export function parseMypageFirstFoldShape(v: unknown): MypageFirstFoldShape | null {
   if (!v || typeof v !== "object") return null;
-  const o = v as Record<string, unknown>;
-  const handle = typeof o.handle === "boolean" ? o.handle : undefined;
-  const required = parseRequired(o.required);
-  const cmsBannerPx = intInRange(o.cmsBannerPx, 0, PX_MAX);
-  const guestLoginPx = intInRange(o.guestLoginPx, 0, PX_MAX);
-  if (handle === undefined || required === undefined || cmsBannerPx === undefined || guestLoginPx === undefined) {
-    return null;
+  const map = (v as Record<string, unknown>).cmsBannerPxByCondition;
+  if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+  const out: Record<string, number> = {};
+  for (const [k, px] of Object.entries(map as Record<string, unknown>).slice(-CONDITIONS_MAX)) {
+    const n = intInRange(px, 0, PX_MAX);
+    if (n === undefined || !k || k.length > CONDITION_KEY_MAX_LEN) return null;
+    out[k] = n;
   }
-  return { handle, required, cmsBannerPx, guestLoginPx };
-}
-
-/**
- * 확정된 필수 정보 행 + 그려진 행 높이 → 기억 모양
- * (완료 행은 오른쪽 글자 버튼, 나머지는 아래 전체 폭 버튼 — `RequiredRow` 와 같은 규칙)
- */
-export function requiredRowsToShape(
-  rows: readonly MypageRequiredRow[],
-  heightsPx: readonly number[],
-): MypageRequiredRowShape[] | null {
-  if (rows.length !== 3 || heightsPx.length !== 3) return null;
-  const out = rows.map((r, i) => ({
-    tone: r.tone,
-    cta: r.tone !== "complete" && r.ctaKey != null,
-    px: Math.round(heightsPx[i] ?? 0),
-  }));
-  return out.every((r) => r.px >= 40 && r.px <= 400) ? out : null;
+  return { cmsBannerPxByCondition: out };
 }
 
 export const mypageFirstFoldMemory = createAccountShapeMemory(STORAGE_KEY, parseMypageFirstFoldShape);
 
-/** 지금 계정 기억에 일부만 덧쓴다 */
-export function patchMypageFirstFoldShape(patch: Partial<MypageFirstFoldShape>): void {
-  const base = mypageFirstFoldMemory.read() ?? EMPTY_MYPAGE_FIRST_FOLD_SHAPE;
-  mypageFirstFoldMemory.write({ ...base, ...patch });
+/** 기억 모양에서 지금 조건의 CMS 배너 높이 — 같은 조건 값이 없으면 0(자리 없음) */
+export function cmsBannerPxForCondition(shape: MypageFirstFoldShape | null, condition: string | null): number {
+  if (!shape || !condition) return 0;
+  return shape.cmsBannerPxByCondition[condition] ?? 0;
+}
+
+/** 지금 계정·지금 조건의 CMS 배너 높이(서버·hydration = 0) */
+export function useMypageRememberedCmsBannerPx(): number {
+  const shape = mypageFirstFoldMemory.useShape();
+  return cmsBannerPxForCondition(shape, shape ? readShapeMemoryCondition() : null);
+}
+
+/** 받은 요약으로 그린 CMS 배너 높이를 지금 조건 키로 남긴다 */
+export function rememberMypageCmsBannerPx(px: number): void {
+  const condition = readShapeMemoryCondition();
+  if (!condition) return;
+  const value = Math.max(0, Math.min(PX_MAX, Math.round(px)));
+  const prev = mypageFirstFoldMemory.read()?.cmsBannerPxByCondition ?? {};
+  if (prev[condition] === value) return;
+  const rest = Object.entries(prev).filter(([k]) => k !== condition);
+  const next = Object.fromEntries([...rest, [condition, value]].slice(-CONDITIONS_MAX));
+  mypageFirstFoldMemory.write({ cmsBannerPxByCondition: next });
 }

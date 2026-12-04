@@ -3,12 +3,14 @@ import type { HomeTopPresence } from "@/lib/home/home-top-areas";
 
 /**
  * HOME 첫 화면 모양 기억 — 계정별 (전체 감사 §4-4 H1·H5·H6). 하단 탭 뼈대(`HomeHubFirstFold`)와 홈 화면 첫 그림이 같은 값을 쓴다.
+ * 공개 설정 묶음(`useHubPublicConfig().home`)이 있으면 칸 구성은 그 값으로 정하고(남은 위험 설계 판 2 §2-E-1),
+ * 이 기억은 묶음을 모를 때의 보조 + 「내 진행 중」 대기 줄 종류에만 쓴다.
  * 칸 켜짐(정보 띠·배너·서비스·telRING·내 진행 중) · 서비스 칸 수 · 주소 알약 · 회원 머리줄(종) 여부만 남긴다.
  */
 export type HomeMyActivityKind = "trade" | "order";
 
 export type HomeFirstFoldShape = HomeTopPresence & {
-  /** 「내 진행 중」 줄 종류(순서대로) — `my` 는 이 줄이 하나라도 있을 때 true */
+  /** 「내 진행 중」 줄 종류(순서대로) — 자리 안 대기 줄 모양에만 쓴다. `my` = 칸 자리(켜짐·회원)이며 줄 수와 무관(E-5) */
   myKinds: HomeMyActivityKind[];
   /** 서비스 칸 수 (환율 계산·전체 포함) */
   tiles: number;
@@ -54,7 +56,7 @@ export function parseHomeFirstFoldShape(v: unknown): HomeFirstFoldShape | null {
   ) {
     return null;
   }
-  return { banner, services, telring, info, my: my && myKinds.length > 0, myKinds, address, member, tiles };
+  return { banner, services, telring, info, my, myKinds, address, member, tiles };
 }
 
 /** 기억이 없을 때 = 코드 기본 홈 구성(`DEFAULT_HOME_LAYOUT`: 칸 모두 켬 · 서비스 6 + 2) */
@@ -64,7 +66,8 @@ export function defaultHomeFirstFoldShape(member: boolean): HomeFirstFoldShape {
     services: true,
     telring: true,
     info: true,
-    my: false,
+    /** 코드 기본 구성은 「내 진행 중」 칸 켬 — 회원만 자리 */
+    my: member,
     myKinds: [],
     address: true,
     member,
