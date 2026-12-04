@@ -46,6 +46,7 @@ import { PLATFORM_POPUP_DEFAULT_TIMEZONE } from "@/lib/platform-popup/types";
 import { transitionPlatformPopupCampaign } from "@/lib/platform-popup/admin-transitions";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type SaveEventDistributionInput = {
   eventId: string;
@@ -94,7 +95,7 @@ async function pausePopupCampaign(
     .select("status")
     .eq("id", campaignId)
     .maybeSingle();
-  if (readErr) return { error: readErr.message };
+  if (readErr) return { error: dbErrorCode("load_failed", "[save-event-distribution]", readErr) };
   const status = String((row as { status?: string } | null)?.status ?? "");
   if (!row || (status !== "active" && status !== "scheduled")) return { error: null };
   const r = await transitionPlatformPopupCampaign(sb, {
@@ -115,7 +116,7 @@ async function readFeedCampaignLockState(sb: SupabaseClient, campaignId: string)
     .select("id, status, paused_by")
     .eq("id", campaignId)
     .maybeSingle();
-  if (error) return { error: error.message };
+  if (error) return { error: dbErrorCode("load_failed", "[save-event-distribution]", error) };
   const row = data as { status?: string | null; paused_by?: string | null } | null;
   return {
     exists: Boolean(row),
@@ -175,7 +176,7 @@ async function syncEventFeedCreative(
     .from("feed_ad_creatives")
     .select("id, sort_order, image_url, image_url_wide, headline, is_active")
     .eq("campaign_id", campaignId);
-  if (error) return { error: error.message };
+  if (error) return { error: dbErrorCode("load_failed", "[save-event-distribution]", error) };
   const rows = (data ?? []) as {
     id: string;
     sort_order: number;
@@ -215,14 +216,14 @@ async function syncEventFeedCreative(
     headline: plan.headline,
     is_active: true,
   });
-  if (iErr) return { error: iErr.message };
+  if (iErr) return { error: dbErrorCode("save_failed", "[save-event-distribution]", iErr) };
   const oldIds = rows.filter((r) => r.is_active).map((r) => r.id);
   if (oldIds.length) {
     const { error: dErr } = await sb
       .from("feed_ad_creatives")
       .update({ is_active: false, updated_at: now })
       .in("id", oldIds);
-    if (dErr) return { error: dErr.message };
+    if (dErr) return { error: dbErrorCode("save_failed", "[save-event-distribution]", dErr) };
   }
   return { error: null };
 }
@@ -355,10 +356,10 @@ async function readPopupSavedState(sb: SupabaseClient, campaignId: string): Prom
       .eq("campaign_id", campaignId)
       .eq("status", "ready"),
   ]);
-  if (campRes.error) return { error: campRes.error.message };
+  if (campRes.error) return { error: dbErrorCode("load_failed", "[save-event-distribution]", campRes.error) };
   if (!campRes.data) return { error: "not_found" };
-  if (surfRes.error) return { error: surfRes.error.message };
-  if (creativeRes.error) return { error: creativeRes.error.message };
+  if (surfRes.error) return { error: dbErrorCode("load_failed", "[save-event-distribution]", surfRes.error) };
+  if (creativeRes.error) return { error: dbErrorCode("load_failed", "[save-event-distribution]", creativeRes.error) };
   const c = campRes.data as Record<string, unknown>;
   const str = (v: unknown) => (v == null ? "" : String(v));
   const opt = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v));
@@ -460,7 +461,7 @@ async function materializeBanner(
     })
     .eq("id", existingRef);
   if (isFeedAdPoolCapacityDbError(error)) return { ok: false, error: "capacity_full", channelRefId: existingRef };
-  if (error) return { ok: false, error: error.message, channelRefId: existingRef };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[save-event-distribution]", error), channelRefId: existingRef };
   // FB-A15: 소재(이미지·제목)도 이벤트를 따른다
   const creative = await syncEventFeedCreative(sb, existingRef, {
     imageUrl: plan.imageUrl,

@@ -2,8 +2,8 @@
  * 커뮤니티 Admin 조회 API 공용 서버 도우미 (작성자·운영 기록·포인트·통계). 서버 전용.
  */
 import "server-only";
-import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export type CommunityProfileBrief = {
   id: string;
@@ -33,8 +33,9 @@ export function isMissingRpcError(err: { message?: string; code?: string } | nul
   return err.code === "PGRST202" || err.code === "42883" || /could not find the function|does not exist/i.test(m);
 }
 
+/** 오류 응답 — `adminErrorResponse` 로 (코드가 아닌 원문이 넘어오면 `internal_error` 로 바꾸고 로그로만 · 재감사 v2 §4-9) */
 export function communityReadError(error: string, status: number, extra: Record<string, unknown> = {}) {
-  return NextResponse.json({ ok: false, error, ...extra }, { status });
+  return adminErrorResponse(error, status, undefined, { extra, logTag: "[community-admin-read]" });
 }
 
 /** 기간 파서 오류 → 400 */

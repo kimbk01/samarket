@@ -45,6 +45,7 @@ import {
   advertisingWorkspaceMemoTargetType,
   requireAdvertisingWorkspaceFamilyGate,
 } from "@/lib/admin/advertising-workspace/workspace-memo-gate";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest) {
       userAgent: meta.userAgent,
     });
     if (!res.ok) {
-      return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      return adminErrorResponse(res.error, 400);
     }
     return NextResponse.json({ ok: true, memo: "internal" });
   }
@@ -432,26 +433,14 @@ export async function POST(req: NextRequest) {
     if (!result.ok) {
       // AL-19: 배달 writer 원문(`detail` · DB error.message)을 그대로 내보내지 않는다.
       const safeCode = adsClientSafeErrorCode(result.error, "save_failed", "[ads-workspace delivery]");
-      return NextResponse.json(
-        {
-          ok: false,
-          error: safeCode,
-          // 원래 코드가 고정 코드일 때만 업무 안내(detail)를 싣는다 — 원문 오류면 detail 도 버린다
-          detail:
-            safeCode === result.error
-              ? clientSafeErrorDetail(result.error, result.detail, 400, "[ads-workspace delivery]") ?? null
-              : null,
-        },
-        // D-03: 진행 중 강제 종료 거부(귀책·환급 종료를 쓰라는 업무 거부) = 422 — 배달 도메인 API 와 같은 코드
-        {
-          status:
-            result.error === DELIVERY_AD_USE_END_WITH_FAULT_CODE
+      return adminErrorResponse(safeCode, result.error === DELIVERY_AD_USE_END_WITH_FAULT_CODE
               ? 422
               : /** R-51: 자리 확인 실패 = 일시 오류 */ result.error === "capacity_check_failed"
                 ? 503
-                : 400,
-        }
-      );
+                : 400, undefined, { extra: { detail:
+            safeCode === result.error
+              ? clientSafeErrorDetail(result.error, result.detail, 400, "[ads-workspace delivery]") ?? null
+              : null } });
     }
     await persistInternalReason();
     if (publicMsg && (action === "reject" || action === "request_changes")) {
@@ -481,7 +470,7 @@ export async function POST(req: NextRequest) {
       reason: publicMsg || null,
     });
     if (!res.ok) {
-      return NextResponse.json({ ok: false, error: res.error }, { status: res.httpStatus ?? 400 });
+      return adminErrorResponse(res.error, res.httpStatus ?? 400);
     }
     return NextResponse.json(res);
   }
@@ -557,10 +546,7 @@ export async function POST(req: NextRequest) {
       reason: adminReason ?? (publicMsg || null),
     });
     if (!res.ok) {
-      return NextResponse.json(
-        { ok: false, error: adsClientSafeErrorCode(res.error, "save_failed", "[ads-workspace popup]") },
-        { status: res.httpStatus ?? 400 }
-      );
+      return adminErrorResponse(adsClientSafeErrorCode(res.error, "save_failed", "[ads-workspace popup]"), res.httpStatus ?? 400);
     }
     await persistInternalReason();
     return NextResponse.json(res);

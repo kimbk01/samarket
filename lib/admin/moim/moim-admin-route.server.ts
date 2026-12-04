@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuidString } from "@/lib/shared/uuid-string";
 import { MOIM_ADMIN_REASON_MIN_LENGTH, moimAdminHttpStatus } from "@/lib/admin/moim/moim-admin-contract";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 /**
  * 모임 어드민 API 공용 (설계 moim §8). 권한 판정은 각 라우트가 `requireAdminPermission("moim")` /
@@ -28,7 +29,7 @@ export function moimAdminReason(value: unknown): string | null {
 }
 
 export function moimAdminBad(error = "invalid_request", status = 400) {
-  return NextResponse.json({ ok: false, error }, { status });
+  return adminErrorResponse(error, status);
 }
 
 /**
@@ -37,10 +38,9 @@ export function moimAdminBad(error = "invalid_request", status = 400) {
  */
 export function moimAdminRpcResponse(result: { ok: true } | { ok: false; error: string }, extra?: Record<string, unknown>) {
   if (result.ok) return NextResponse.json({ ...result, ...(extra ?? {}) });
-  const error = result.error;
-  return NextResponse.json({ ok: false, error }, { status: moimAdminHttpStatus(error) });
+  return adminErrorResponse(result.error, moimAdminHttpStatus(result.error));
 }
 
 export function moimAdminReadError(error: string) {
-  return NextResponse.json({ ok: false, error }, { status: error.endsWith("_not_found") ? 404 : 500 });
+  return adminErrorResponse(error, error.endsWith("_not_found") ? 404 : 500);
 }

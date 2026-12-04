@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { listTradeDeals, parseTradeDealListParams } from "@/lib/admin/trade-flow/trade-deal-list";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ async function respond(sp: URLSearchParams) {
   const admin = await requireTradeAdmin();
   if (!admin.ok) return admin.response;
   const result = await listTradeDeals(admin.sb, parseTradeDealListParams(sp));
-  if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+  if (!result.ok) return adminErrorResponse(result.error, 500);
   return NextResponse.json(result);
 }
 

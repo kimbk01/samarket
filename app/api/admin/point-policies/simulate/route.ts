@@ -6,6 +6,7 @@ import {
   getBoardPointPolicyByKey,
   listProbabilityRulesByPolicyId,
 } from "@/lib/points/point-policy-db";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ ok: true, result });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

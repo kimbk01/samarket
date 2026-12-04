@@ -14,6 +14,7 @@ import {
   type AdminOrderItem,
   type AdminOrderMoney,
 } from "@/lib/admin/store-orders/admin-store-order-detail-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const ORDER_COLUMNS = [
   "id",
@@ -189,7 +190,7 @@ export async function loadAdminUserLabels(sb: SupabaseClient, ids: string[]): Pr
 
 export async function loadAdminStoreOrderDetail(sb: SupabaseClient, orderId: string): Promise<LoadAdminOrderDetailOutcome> {
   const { data: o, error } = await sb.from("store_orders").select(ORDER_COLUMNS).eq("id", orderId).maybeSingle();
-  if (error) return { ok: false, error: "query_failed", message: error.message };
+  if (error) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[load-admin-store-order-detail]", error) };
   if (!o) return { ok: false, error: "order_not_found" };
   const order = o as unknown as Record<string, unknown>;
 
@@ -215,7 +216,7 @@ export async function loadAdminStoreOrderDetail(sb: SupabaseClient, orderId: str
       .limit(100),
   ]);
   const failed = [itemsRes, giftRes, cancelRes, auditRes].find((r) => r.error);
-  if (failed?.error) return { ok: false, error: "query_failed", message: failed.error.message };
+  if (failed?.error) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[load-admin-store-order-detail]", failed.error) };
 
   const items = (itemsRes.data ?? [])
     .map((r) => mapAdminOrderItem(r as Record<string, unknown>))

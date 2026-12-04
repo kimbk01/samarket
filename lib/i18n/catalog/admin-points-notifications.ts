@@ -142,10 +142,6 @@ export const adminPointsNotificationsMessages = {
     admin_points_processing: "처리 중…",
     admin_points_select: "선택",
     admin_points_err_action_failed: "처리 실패",
-    admin_points_charge_err_table_missing:
-      "point_charge_requests 테이블이 없습니다. Supabase 마이그레이션을 적용해 주세요.",
-    admin_points_charge_err_rpc_missing:
-      "포인트 충전 승인 기능이 아직 배포되지 않았습니다. 마이그레이션을 적용해 주세요.",
     admin_points_action_approve: "승인",
     admin_points_action_reject: "반려",
     admin_points_action_hold: "보류",
@@ -496,10 +492,6 @@ export const adminPointsNotificationsMessages = {
     admin_points_processing: "Processing…",
     admin_points_select: "Select",
     admin_points_err_action_failed: "Action failed",
-    admin_points_charge_err_table_missing:
-      "The point_charge_requests table is missing. Please apply Supabase migrations.",
-    admin_points_charge_err_rpc_missing:
-      "Point charge approval is not deployed yet. Please apply migrations.",
     admin_points_action_approve: "Approve",
     admin_points_action_reject: "Reject",
     admin_points_action_hold: "Hold",

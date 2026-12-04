@@ -12,6 +12,7 @@ import {
 import { mapAdLogRow, mapPostAdRowToApplication } from "@/lib/ads/post-ad-application-adapter";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,10 +94,7 @@ export async function PATCH(
     const memo = body.adminMemo ?? body.adminNote ?? "";
     const res = await updatePostAdAdminNoteInDb(svc, id, memo);
     if (!res.ok) {
-      return NextResponse.json(
-        { ok: false, error: res.notFound ? "not_found" : res.error ?? "update_failed" },
-        { status: res.notFound ? 404 : 400 }
-      );
+      return adminErrorResponse(res.notFound ? "not_found" : res.error ?? "update_failed", res.notFound ? 404 : 400);
     }
     await appendAdminRouteAudit(svc, req, {
       actorId: admin.userId,

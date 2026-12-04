@@ -8,6 +8,7 @@ import {
 } from "@/lib/notifications/member-admin-notes";
 import { createAndDispatchNotificationEvent } from "@/lib/notifications/pipeline/notification-event-dispatcher";
 import { invalidateNotificationBadgeCache } from "@/lib/notifications/pipeline/notify-badge-service";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type NoteThreadRow = {
   id: string;
@@ -117,7 +118,7 @@ export async function listMemberNoteThreads(
   const { data, error } = await q;
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: true, threads: [] };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", error) };
   }
   return { ok: true, threads: (data ?? []) as NoteThreadRow[] };
 }
@@ -137,7 +138,7 @@ export async function listAdminNoteThreads(
   const { data, error } = await q;
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: true, threads: [] };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", error) };
   }
   return { ok: true, threads: (data ?? []) as NoteThreadRow[] };
 }
@@ -159,7 +160,7 @@ export async function listAdminNoteThreadsPage(
   const { data, error, count } = await q;
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: true, threads: [], total: 0 };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", error) };
   }
   const threads = (data ?? []) as NoteThreadRow[];
   return { ok: true, threads, total: count ?? threads.length };
@@ -179,7 +180,7 @@ export async function getNoteThreadWithMessages(
     .maybeSingle();
   if (tErr) {
     if (isMissingNotesTable(tErr.message ?? "")) return { ok: false, error: "missing_table", notFound: true };
-    return { ok: false, error: tErr.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", tErr) };
   }
   if (!thread) return { ok: false, error: "not_found", notFound: true };
   const { data: messages, error: mErr } = await sb
@@ -188,7 +189,7 @@ export async function getNoteThreadWithMessages(
     .eq("thread_id", threadId)
     .order("created_at", { ascending: true })
     .limit(500);
-  if (mErr) return { ok: false, error: mErr.message };
+  if (mErr) return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", mErr) };
   return {
     ok: true,
     thread: thread as NoteThreadRow,
@@ -220,7 +221,7 @@ export async function createMemberNoteThread(
     .single();
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: false, error: "missing_table" };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", error) };
   }
   const { error: mErr } = await sb.from("member_admin_note_messages").insert({
     thread_id: thread.id,
@@ -228,7 +229,7 @@ export async function createMemberNoteThread(
     sender_user_id: input.memberUserId,
     body,
   });
-  if (mErr) return { ok: false, error: mErr.message };
+  if (mErr) return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", mErr) };
   return { ok: true, thread: thread as NoteThreadRow };
 }
 
@@ -263,7 +264,7 @@ export async function createAdminNoteThread(
     .single();
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: false, error: "missing_table" };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-admin-notes-service]", error) };
   }
   const { error: mErr } = await sb.from("member_admin_note_messages").insert({
     thread_id: thread.id,
@@ -271,7 +272,7 @@ export async function createAdminNoteThread(
     sender_user_id: input.adminUserId,
     body,
   });
-  if (mErr) return { ok: false, error: mErr.message };
+  if (mErr) return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", mErr) };
 
   await notifyMemberOfAdminNote(sb, {
     memberUserId,
@@ -300,7 +301,7 @@ export async function archiveMemberNoteThread(
     .maybeSingle();
   if (error) {
     if (isMissingNotesTable(error.message ?? "")) return { ok: false, error: "missing_table", notFound: true };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", error) };
   }
   if (!data) return { ok: false, error: "not_found", notFound: true };
   return { ok: true };
@@ -334,7 +335,7 @@ export async function postNoteMessage(
     })
     .select("*")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", error) };
 
   const patch =
     input.senderRole === "member"
@@ -404,7 +405,7 @@ export async function markMemberNoteThreadRead(
     .update({ member_unread_count: 0, updated_at: new Date().toISOString() })
     .eq("id", input.threadId)
     .eq("member_user_id", input.memberUserId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", error) };
   await markMemberAdminNoteNotificationsRead(sb, input);
   return { ok: true };
 }
@@ -417,7 +418,7 @@ export async function markAdminNoteThreadRead(
     .from("member_admin_note_threads")
     .update({ admin_unread_count: 0, updated_at: new Date().toISOString() })
     .eq("id", threadId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[member-admin-notes-service]", error) };
   return { ok: true };
 }
 

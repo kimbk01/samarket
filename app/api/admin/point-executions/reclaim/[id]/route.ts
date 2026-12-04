@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { updatePointReclaimPolicyDb, type PointReclaimPolicyPatch } from "@/lib/points/point-execution-db";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,8 +36,7 @@ export async function PATCH(
     });
     return NextResponse.json({ ok: true, policy });
   } catch (e) {
-    const msg = String(e instanceof Error ? e.message : e);
-    const status = msg === "not_found" ? 404 : 500;
-    return NextResponse.json({ ok: false, error: msg }, { status });
+    if (e instanceof Error && e.message === "not_found") return adminErrorResponse("not_found", 404);
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

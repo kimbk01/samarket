@@ -17,6 +17,7 @@ import {
 } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { assertDeliveryAdMoneyMinor } from "@/lib/stores/advertising/delivery-ad-billing-contract";
 import type { DeliveryAdProductKey } from "@/lib/stores/advertising/delivery-ad-product-registry";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type DeliveryAdCommercialOverrideInput = {
   entityType:
@@ -48,7 +49,7 @@ export async function recordDeliveryAdCommercialOverride(
     before_json: input.before,
     after_json: input.after,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-admin-writer]", error) };
   return { ok: true };
 }
 
@@ -82,7 +83,7 @@ export async function adminUpdateDeliveryAdPackagePrice(
     .select("*")
     .eq("id", input.packageId)
     .maybeSingle();
-  if (loadErr || !beforeRaw) return { ok: false, error: loadErr?.message ?? "not_found" };
+  if (loadErr || !beforeRaw) return { ok: false, error: dbErrorCode("not_found", "[delivery-ad-commercial-admin-writer]", loadErr) };
   const before = mapDeliveryAdPackageRow(beforeRaw as Record<string, unknown>);
   if (!before) return { ok: false, error: "invalid_row" };
 
@@ -180,7 +181,7 @@ export async function adminUpdateDeliveryAdPackagePrice(
   let updateQ = sb.from(DELIVERY_AD_PACKAGE_TABLE).update(patch).eq("id", input.packageId);
   if (input.expectedUpdatedAt) updateQ = updateQ.eq("updated_at", input.expectedUpdatedAt);
   const { data: afterRaw, error } = await updateQ.select("*").maybeSingle();
-  if (error) return { ok: false, error: error.message ?? "update_failed" };
+  if (error) return { ok: false, error: dbErrorCode("update_failed", "[delivery-ad-commercial-admin-writer]", error) };
   if (!afterRaw) return { ok: false, error: input.expectedUpdatedAt ? "stale_updated_at" : "update_failed" };
   const after = mapDeliveryAdPackageRow(afterRaw as Record<string, unknown>);
   if (!after) return { ok: false, error: "invalid_row" };
@@ -235,7 +236,7 @@ export async function adminUpdateDeliveryAdPartnerConfig(
     .select("*")
     .eq("id", "default")
     .maybeSingle();
-  if (loadErr) return { ok: false, error: loadErr.message };
+  if (loadErr) return { ok: false, error: dbErrorCode("load_failed", "[delivery-ad-commercial-admin-writer]", loadErr) };
   const beforeVersion = before ? Number((before as { version?: unknown }).version) : NaN;
   if (input.expectedVersion != null && beforeVersion !== input.expectedVersion) {
     return { ok: false, error: "stale_updated_at" };
@@ -256,7 +257,7 @@ export async function adminUpdateDeliveryAdPartnerConfig(
   // 읽고 쓰는 사이 경쟁도 막는다 — 같은 version 행만 바꾼다 (0행 = 다른 관리자가 먼저 저장)
   if (input.expectedVersion != null) partnerUpdate = partnerUpdate.eq("version", input.expectedVersion);
   const { data: after, error } = await partnerUpdate.select("*").maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-admin-writer]", error) };
   if (input.expectedVersion != null && !after) return { ok: false, error: "stale_updated_at" };
 
   return recordDeliveryAdCommercialOverride(sb, {
@@ -316,7 +317,7 @@ export async function adminUpdateDeliveryAdExtensionPolicy(
     extUpdate = extUpdate.eq("updated_at", String((before as { updated_at?: unknown } | null)?.updated_at ?? expectedUpdatedAt));
   }
   const { data: after, error } = await extUpdate.select("*").maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-admin-writer]", error) };
   if (expectedUpdatedAt != null && !after) return { ok: false, error: "stale_updated_at" };
 
   return recordDeliveryAdCommercialOverride(sb, {
@@ -346,7 +347,7 @@ export async function adminUpdateDeliveryAdProductCommercial(
     .select("*")
     .eq("key", input.productKey)
     .maybeSingle();
-  if (loadErr || !before) return { ok: false, error: loadErr?.message ?? "not_found" };
+  if (loadErr || !before) return { ok: false, error: dbErrorCode("not_found", "[delivery-ad-commercial-admin-writer]", loadErr) };
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.displayName != null) {
@@ -366,7 +367,7 @@ export async function adminUpdateDeliveryAdProductCommercial(
     .eq("key", input.productKey)
     .select("*")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-admin-writer]", error) };
 
   return recordDeliveryAdCommercialOverride(sb, {
     entityType: "product",
@@ -428,7 +429,7 @@ export async function adminCreateDeliveryAdPackage(
     })
     .select("*")
     .maybeSingle();
-  if (error || !data) return { ok: false, error: error?.message ?? "insert_failed" };
+  if (error || !data) return { ok: false, error: dbErrorCode("insert_failed", "[delivery-ad-commercial-admin-writer]", error) };
   const row = mapDeliveryAdPackageRow(data as Record<string, unknown>);
   if (!row) return { ok: false, error: "invalid_row" };
 
@@ -474,7 +475,7 @@ export async function adminSetPlacementSellable(
     )
     .select("*")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-admin-writer]", error) };
 
   return recordDeliveryAdCommercialOverride(sb, {
     entityType: "placement_commercial",

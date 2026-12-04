@@ -52,6 +52,7 @@ import {
   supportCustomerMessageNeedsAdmin,
   supportMessageIdFromDedupeKey,
 } from "@/lib/support/support-admin-work-check";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_NOTIFICATIONS_TABLE = "admin_notifications";
 export const ADMIN_NOTIFICATION_PUSH_DELIVERIES_TABLE = "admin_notification_push_deliveries";
@@ -825,7 +826,7 @@ export async function purgeDeliveredSupportOutbox(
     .lt("delivered_at", cutoff)
     .order("delivered_at", { ascending: true })
     .limit(limit);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", error) };
   const ids = ((data ?? []) as { id?: unknown }[]).map((r) => String(r.id ?? "")).filter(Boolean);
   let deleted = 0;
   for (let i = 0; i < ids.length; i += SUPPORT_OUTBOX_PURGE_DELETE_CHUNK) {
@@ -837,7 +838,7 @@ export async function purgeDeliveredSupportOutbox(
       // 고른 뒤 상태가 바뀐 행은 지우지 않는다
       .eq("status", "delivered")
       .like("kind", "support%");
-    if (delErr) return { ok: false, error: delErr.message };
+    if (delErr) return { ok: false, error: dbErrorCode("delete_failed", "[admin-notification-service]", delErr) };
     deleted += chunk.length;
   }
   return { ok: true, deleted };
@@ -855,7 +856,7 @@ export async function loadAdminNotificationDeliveryHealth(
   sb: SupabaseClient
 ): Promise<{ ok: true; health: AdminNotificationDeliveryHealth } | { ok: false; error: string }> {
   const { data, error } = await sb.rpc("admin_notification_delivery_health");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", error) };
   const h = (data ?? {}) as Record<string, unknown>;
   return {
     ok: true,
@@ -915,7 +916,7 @@ export async function listAdminNotifications(
   if (input.before) q = q.lt("created_at", input.before);
   if (input.unreadOnly) q = q.is("read_at", null);
   const { data, error } = await q;
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", error) };
   const rows = ((data ?? []) as AdminNotificationRow[]).filter((r) => visibleTo(r, input.authority));
   const hasMore = (data ?? []).length > limit;
   const unread = await countUnreadAdminNotifications(sb, input);
@@ -980,8 +981,8 @@ export async function listAdminNotificationsPage(
       .range(input.offset, input.offset + input.limit - 1),
     u,
   ]);
-  if (list.error) return { ok: false, error: list.error.message };
-  if (unread.error) return { ok: false, error: unread.error.message };
+  if (list.error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", list.error) };
+  if (unread.error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", unread.error) };
   const rows = (list.data ?? []) as AdminNotificationRow[];
   const items = await withSettlementWorkStatus(sb, rows.map(toAdminNotificationDto));
   return { ok: true, items, total: list.count ?? items.length, unread: unread.count ?? 0 };
@@ -1034,7 +1035,7 @@ export async function countUnreadAdminNotifications(
     .is("archived_at", null)
     .gte("created_at", retentionCutoffIso())
     .limit(1000);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", error) };
   const unread = (data ?? []).filter((r) =>
     authorityAllows(input.authority, ((r as { required_permission?: string | null }).required_permission ?? null) as AdminPermissionKey | null)
   ).length;
@@ -1092,7 +1093,7 @@ export async function markAdminNotificationsRead(
     q = q.in("kind", [...input.kinds]);
   }
   const { data, error } = await q.select("id");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-notification-service]", error) };
   return { ok: true, updated: (data ?? []).length };
 }
 

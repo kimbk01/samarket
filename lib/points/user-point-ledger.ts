@@ -8,6 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PointLedgerActorType, PointLedgerEntryType, PointLedgerRelatedType } from "@/lib/types/point";
 import { isMissingPointsTable } from "@/lib/points/admin-user-points-shared";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type SpendUserPointsInput = {
   userId: string;
@@ -74,7 +75,7 @@ export async function readUserPointBalanceResult(
   const uid = userId.trim();
   if (!uid) return { ok: true, balance: 0 };
   const { data, error } = await sb.from("profiles").select("points").eq("id", uid).maybeSingle();
-  if (error) return { ok: false, error: error.message ?? "points_read_failed" };
+  if (error) return { ok: false, error: dbErrorCode("points_read_failed", "[user-point-ledger]", error) };
   return { ok: true, balance: Math.trunc(Number((data as { points?: number } | null)?.points ?? 0)) };
 }
 
@@ -111,9 +112,9 @@ export async function sumUserPointLedger(
     }
     // Prefer RPC error if both fail
     if (rpc.error && !isMissingRpc(rpc.error.message ?? "")) {
-      return { ok: false, error: rpc.error.message };
+      return { ok: false, error: dbErrorCode("load_failed", "[user-point-ledger]", rpc.error) };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[user-point-ledger]", error) };
   }
   const sum = (data ?? []).reduce((acc, row) => acc + Math.trunc(Number((row as { amount?: number }).amount ?? 0)), 0);
   return { ok: true, sum };
@@ -142,7 +143,7 @@ export async function projectUserPointBalanceFromLedger(
   if (!rpc.error && rpc.data !== null && rpc.data !== undefined) {
     return { ok: true, balance: Math.trunc(Number(rpc.data) || 0) };
   }
-  return { ok: false, error: rpc.error?.message ?? "projection_failed" };
+  return { ok: false, error: dbErrorCode("projection_failed", "[user-point-ledger]", rpc.error) };
 }
 
 /** Detect cache vs ledger mismatch; repair cache from ledger when needed. */
@@ -181,7 +182,7 @@ type PointMutationRpcPayload = {
 };
 
 function toMutationResult(data: unknown, error: { message?: string } | null): PointLedgerMutationResult {
-  if (error) return { ok: false, error: error.message ?? "rpc_failed" };
+  if (error) return { ok: false, error: dbErrorCode("rpc_failed", "[user-point-ledger]", error) };
   const p = (data ?? null) as PointMutationRpcPayload | null;
   if (!p || p.ok !== true) {
     const code = p?.error === "insufficient_balance" ? "insufficient_balance" : undefined;
@@ -311,7 +312,7 @@ export async function appendUserPointLedgerAudit(
     if (isMissingPointsTable(ledgerErr.message ?? "", "point_ledger")) {
       return { ok: false, error: "table_missing", code: "table_missing" };
     }
-    return { ok: false, error: ledgerErr.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[user-point-ledger]", ledgerErr) };
   }
 
   const projected = await projectUserPointBalanceFromLedger(sb, uid);

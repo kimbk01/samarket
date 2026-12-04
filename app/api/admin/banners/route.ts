@@ -11,6 +11,7 @@ import {
 import type { AdminBanner } from "@/lib/types/admin-banner";
 import { validateMyPageBannerLinkForSave } from "@/lib/my/my-page-banner-destination";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(): Promise<NextResponse> {
     const banners = await listAdminBanners(sb);
     return NextResponse.json({ ok: true, banners });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }
 
@@ -88,6 +89,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ ok: true, banner });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

@@ -14,6 +14,7 @@ import {
   normalizeSelectedUserIds,
   readSelectedUserIdsFromPayload,
 } from "@/lib/admin/notification-campaigns/selected-user-ids";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CreateCampaignInput = {
   title: string;
@@ -169,7 +170,7 @@ export async function createAdminNotificationCampaign(
         return { ok: true, campaignId: existing.id, occurrenceId: null, replay: true };
       }
     }
-    return { ok: false, error: error.message, status: 500 };
+    return { ok: false, error: dbErrorCode("save_failed", "[campaign-create-service]", error), status: 500 };
   }
 
   const campaignId = String((row as { id?: string })?.id ?? "");

@@ -92,14 +92,16 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       ok: true,
       bundle: createDefaultAppSettingsBundle(),
       source: "default",
-      hint: loaded.message,
+      // 재감사 v2 §4-9 — DB 원문은 로그로만, 응답은 고정 사유 코드
+      hint: loaded.reason,
     });
   } catch (e) {
+    console.error("[admin app-settings GET]", "load_failed", e);
     return NextResponse.json({
       ok: true,
       bundle: createDefaultAppSettingsBundle(),
       source: "default",
-      hint: String(e),
+      hint: "load_failed",
     });
   }
 }

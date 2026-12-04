@@ -18,6 +18,7 @@ import { sameUpdatedAtInstant } from "@/lib/admin/community-admin/community-post
 import { notifyCommunityPostPinned } from "@/lib/notifications/notify-community-moderation";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,10 +70,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   const res = await setCommunityPostPin(sb, { postId: id, actorId: admin.userId, scope, until, rank, reason });
   if (!res.ok) {
-    return NextResponse.json(
-      { ok: false, error: res.error, ...(res.limit != null ? { limit: res.limit } : {}) },
-      { status: res.httpStatus }
-    );
+    return adminErrorResponse(res.error, res.httpStatus, undefined, {
+      extra: res.limit != null ? { limit: res.limit } : undefined,
+    });
   }
 
   const { data: after } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();

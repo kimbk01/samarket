@@ -51,6 +51,7 @@ import {
   type PtrRevealAudienceMode,
 } from "@/lib/platform-popup/ptr-reveal-audience";
 import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type PlatformPopupAdminUpsertInput = {
   name?: string;
@@ -209,14 +210,14 @@ async function createPlatformPopupAdminCampaignImpl(
     .select("id")
     .maybeSingle();
 
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", error), httpStatus: 500 };
   if (!data?.id) return { ok: false, error: "create_failed", httpStatus: 500 };
 
   if (surfaces.length) {
     const { error: sErr } = await sb.from("platform_popup_campaign_surfaces").insert(
       surfaces.map((surface) => ({ campaign_id: data.id, surface }))
     );
-    if (sErr) return { ok: false, error: sErr.message, httpStatus: 500 };
+    if (sErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", sErr), httpStatus: 500 };
   }
 
   await appendAuditLog(sb, {
@@ -255,7 +256,7 @@ async function updatePlatformPopupAdminCampaignImpl(
     .eq("id", campaignId)
     .maybeSingle();
 
-  if (fetchErr) return { ok: false, error: fetchErr.message, httpStatus: 500 };
+  if (fetchErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", fetchErr), httpStatus: 500 };
   if (!current) return { ok: false, error: "not_found", httpStatus: 404 };
 
   if (current.status === "ended") {
@@ -424,7 +425,7 @@ async function updatePlatformPopupAdminCampaignImpl(
       .from("platform_popup_campaign_surfaces")
       .select("surface")
       .eq("campaign_id", campaignId);
-    if (curSurfErr) return { ok: false, error: curSurfErr.message, httpStatus: 500 };
+    if (curSurfErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", curSurfErr), httpStatus: 500 };
     const curSurfaces = normalizeSurfaces(
       ((curSurfRows ?? []) as { surface: string }[]).map((r) => String(r.surface))
     );
@@ -455,7 +456,7 @@ async function updatePlatformPopupAdminCampaignImpl(
       .select("creative_mode, alt_text, aspect_w, aspect_h")
       .eq("campaign_id", campaignId)
       .eq("status", "ready");
-    if (readyErr) return { ok: false, error: readyErr.message, httpStatus: 500 };
+    if (readyErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", readyErr), httpStatus: 500 };
     const rows = (readyRows ?? []) as {
       creative_mode: string | null;
       alt_text: string | null;
@@ -515,7 +516,7 @@ async function updatePlatformPopupAdminCampaignImpl(
     p_patch: patch,
     p_surfaces: surfacesToWrite,
   });
-  if (updErr) return { ok: false, error: updErr.message, httpStatus: 500 };
+  if (updErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", updErr), httpStatus: 500 };
 
   if (altTextChanged) {
     const { error: altErr } = await sb
@@ -523,7 +524,7 @@ async function updatePlatformPopupAdminCampaignImpl(
       .update({ alt_text: nextAltText, updated_at: new Date().toISOString() })
       .eq("campaign_id", campaignId)
       .eq("status", "ready");
-    if (altErr) return { ok: false, error: altErr.message, httpStatus: 500 };
+    if (altErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", altErr), httpStatus: 500 };
   }
 
   if (creativeModeChanged && (input.patch.creativeMode === "artwork" || input.patch.creativeMode === "card")) {
@@ -533,7 +534,7 @@ async function updatePlatformPopupAdminCampaignImpl(
       .update({ creative_mode: mode, updated_at: new Date().toISOString() })
       .eq("campaign_id", campaignId)
       .eq("status", "ready");
-    if (modeErr) return { ok: false, error: modeErr.message, httpStatus: 500 };
+    if (modeErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", modeErr), httpStatus: 500 };
   }
 
   await appendAuditLog(sb, {
@@ -579,7 +580,7 @@ async function replacePlatformPopupReadyCreativeImpl(
     .select("id, status, presentation_type")
     .eq("id", campaignId)
     .maybeSingle();
-  if (cErr) return { ok: false, error: cErr.message, httpStatus: 500 };
+  if (cErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", cErr), httpStatus: 500 };
   if (!campaign) return { ok: false, error: "not_found", httpStatus: 404 };
   if (campaign.status === "ended") return { ok: false, error: "ended_immutable", httpStatus: 409 };
 
@@ -615,7 +616,7 @@ async function replacePlatformPopupReadyCreativeImpl(
       .eq("campaign_id", campaignId)
       .eq("status", "ready")
       .eq("variant", ptrVariant);
-    if (rejErr) return { ok: false, error: rejErr.message, httpStatus: 500 };
+    if (rejErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", rejErr), httpStatus: 500 };
   } else {
     await sb
       .from("platform_popup_creatives")
@@ -643,7 +644,7 @@ async function replacePlatformPopupReadyCreativeImpl(
     .select("id")
     .maybeSingle();
 
-  if (insErr) return { ok: false, error: insErr.message, httpStatus: 500 };
+  if (insErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", insErr), httpStatus: 500 };
   if (!created?.id) return { ok: false, error: "creative_create_failed", httpStatus: 500 };
 
   let revertedToReview = false;
@@ -775,7 +776,7 @@ async function copyPlatformPopupAdminCampaignImpl(
     )
     .eq("id", sourceId)
     .maybeSingle();
-  if (srcErr) return { ok: false, error: srcErr.message, httpStatus: 500 };
+  if (srcErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", srcErr), httpStatus: 500 };
   if (!src) return { ok: false, error: "not_found", httpStatus: 404 };
   if ((src as { owner_store_id?: string | null }).owner_store_id) {
     // 오너 요청 캠페인은 오너 요청 흐름 소유 — 관리자 복사 대상 아님
@@ -790,7 +791,7 @@ async function copyPlatformPopupAdminCampaignImpl(
       .select("audience_mode, audience_user_ids")
       .eq("id", sourceId)
       .maybeSingle();
-    if (audErr) return { ok: false, error: audErr.message, httpStatus: 500 };
+    if (audErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", audErr), httpStatus: 500 };
     const a = (aud ?? {}) as { audience_mode?: string | null; audience_user_ids?: string[] | null };
     audienceCopy = {
       audience_mode: normalizePtrRevealAudienceMode(a.audience_mode),
@@ -827,7 +828,7 @@ async function copyPlatformPopupAdminCampaignImpl(
     })
     .select("id")
     .maybeSingle();
-  if (insErr) return { ok: false, error: insErr.message, httpStatus: 500 };
+  if (insErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", insErr), httpStatus: 500 };
   if (!created?.id) return { ok: false, error: "create_failed", httpStatus: 500 };
   const newId = created.id as string;
 
@@ -839,7 +840,7 @@ async function copyPlatformPopupAdminCampaignImpl(
     const { error } = await sb.from("platform_popup_campaign_surfaces").insert(
       surfaces.map((r) => ({ campaign_id: newId, surface: (r as { surface: string }).surface }))
     );
-    if (error) return { ok: false, error: error.message, httpStatus: 500 };
+    if (error) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", error), httpStatus: 500 };
   }
   if (creatives?.length) {
     const rows = (creatives as Array<Record<string, unknown>>).map((c) => {
@@ -857,7 +858,7 @@ async function copyPlatformPopupAdminCampaignImpl(
       return row;
     });
     const { error } = await sb.from("platform_popup_creatives").insert(rows);
-    if (error) return { ok: false, error: error.message, httpStatus: 500 };
+    if (error) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", error), httpStatus: 500 };
   }
 
   await appendAuditLog(sb, {
@@ -894,7 +895,7 @@ async function removePlatformPopupPtrBandVariantImpl(
     .select("id, status, presentation_type")
     .eq("id", campaignId)
     .maybeSingle();
-  if (cErr) return { ok: false, error: cErr.message, httpStatus: 500 };
+  if (cErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-writer]", cErr), httpStatus: 500 };
   if (!campaign) return { ok: false, error: "not_found", httpStatus: 404 };
   if (!isPlatformPopupPtrRevealPresentation((campaign as { presentation_type?: string | null }).presentation_type)) {
     return { ok: false, error: "creative_mode_presentation_mismatch", httpStatus: 400 };
@@ -913,7 +914,7 @@ async function removePlatformPopupPtrBandVariantImpl(
     .eq("status", "ready")
     .eq("variant", variant)
     .select("id");
-  if (rmErr) return { ok: false, error: rmErr.message, httpStatus: 500 };
+  if (rmErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-campaign-writer]", rmErr), httpStatus: 500 };
   const removed = (removedRows ?? []).length;
   if (removed === 0) return { ok: false, error: "creative_not_found", httpStatus: 404 };
 

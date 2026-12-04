@@ -14,6 +14,7 @@ import { loadGiftRailPayoutSummary } from "@/lib/gift-certificate/gift-rail-payo
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -328,7 +329,7 @@ export async function GET(req: NextRequest) {
   const productStores = await adminGiftFetchAllRows<{ id?: string; store_id?: string }>((from, to) =>
     sb.from(GIFT_TABLES.products).select("id, store_id").order("id").range(from, to)
   );
-  if (!productStores.ok) return NextResponse.json({ ok: false, error: productStores.error }, { status: 500 });
+  if (!productStores.ok) return adminErrorResponse(productStores.error, 500);
   const allStoreIds = [...new Set(productStores.rows.map((r) => s(r.store_id)).filter(Boolean))];
 
   if (!allStoreIds.length) {

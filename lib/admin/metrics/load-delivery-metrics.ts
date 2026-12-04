@@ -22,6 +22,7 @@ import {
   type DeliveryMetricId,
   type DeliveryMetricValue,
 } from "@/lib/admin/metrics/delivery-metrics";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 export type DeliveryMetricsSnapshot = {
   values: ReadonlyMap<DeliveryMetricId, DeliveryMetricValue>;
@@ -91,7 +92,7 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       return DIRECT_COUNT_KEYS.map((k) => rpcCount(d[k]));
     }
     if (rpc.error && !isMissingRpcError(rpc.error)) {
-      sectionErrors.push(`order_counts:${rpc.error.message ?? "error"}`);
+      sectionErrors.push(`order_counts:${internalErrorCode("load_failed", "[delivery-metrics] order_counts", rpc.error)}`);
       return DIRECT_COUNT_KEYS.map(() => null);
     }
     return Promise.all([
@@ -133,7 +134,7 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       () => loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny, permissionScope: FULL_QUEUE_SCOPE }),
       { shareable: (c) => c.total_complete && c.unavailable.length === 0 }
     ).catch((e: unknown) => {
-      sectionErrors.push(`action_queue:${e instanceof Error ? e.message : "error"}`);
+      sectionErrors.push(`action_queue:${internalErrorCode("load_failed", "[delivery-metrics] action_queue", e)}`);
       return null;
     }),
     loadDirectCounts(),
@@ -152,7 +153,11 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
   ]);
 
   const kpi = "ok" in listRes && listRes.ok ? listRes.kpi : null;
-  if (!kpi) sectionErrors.push(`business_ops_kpi:${"error" in listRes ? listRes.error : "unavailable"}`);
+  if (!kpi) {
+    sectionErrors.push(
+      `business_ops_kpi:${"error" in listRes ? internalErrorCode("load_failed", "[delivery-metrics] business_ops_kpi", listRes.error) : "unavailable"}`
+    );
+  }
 
   const [
     ordersToday,
@@ -168,7 +173,7 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
     staleCancel,
     staleRefund,
   ] = direct;
-  if (reliefRes.error) sectionErrors.push(`fee_reliefs:${reliefRes.error.message ?? "error"}`);
+  if (reliefRes.error) sectionErrors.push(`fee_reliefs:${internalErrorCode("load_failed", "[load-delivery-metrics]", reliefRes.error)}`);
   // 개수 = 정확한 건수(잘림 없음), 가장 먼저 끝나는 1행만 받는다
   const reliefCount = reliefRes.error ? null : (reliefRes.count ?? (reliefRes.data ?? []).length);
   const reliefNearestEnd = reliefRes.error ? null : (reliefRes.data?.[0]?.ends_at ?? null);

@@ -6,6 +6,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CommunityPromotionFault = "operator" | "member";
 
@@ -92,7 +93,7 @@ export async function callAdminPromotionEnd(
     p_preview: input.preview === true,
   });
   invalidatePromotionLiveSharedCache();
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[community-promotion-admin]", error), httpStatus: 500 };
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok !== true) {
     const code = String(row.error ?? "rpc_failed");

@@ -6,6 +6,7 @@ import { AdminDestinationResolvedHint } from "@/components/admin/destination/Adm
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { AdminPlatformEventDistributionPanel } from "@/components/admin/platform-events/AdminPlatformEventDistributionPanel";
@@ -121,16 +122,21 @@ async function uploadEventImage(
   kind: "hero" | "section",
   file: File,
   scope?: AdsConsoleLockedDomain
-): Promise<{ url: string; path: string } | { error: string }> {
+): Promise<{ url: string; path: string } | { error: string; status: number | null }> {
   const fd = new FormData();
   fd.set("kind", kind);
   fd.set("file", file);
   // 정보 공유 5단계 D7: 범위판은 범위를 붙인다 (`community` 키 관리자가 사진을 올릴 수 있게)
-  const res = await fetch(`/api/admin/platform-events/upload-image${scope ? `?scope=${scope}` : ""}`, {
-    method: "POST",
-    credentials: "same-origin",
-    body: fd,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api/admin/platform-events/upload-image${scope ? `?scope=${scope}` : ""}`, {
+      method: "POST",
+      credentials: "same-origin",
+      body: fd,
+    });
+  } catch {
+    return { error: "network_error", status: null };
+  }
   const json = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     url?: string;
@@ -138,7 +144,7 @@ async function uploadEventImage(
     error?: string;
   };
   if (!res.ok || !json.ok || !json.url) {
-    return { error: json.error || "upload_failed" };
+    return { error: json.error || "upload_failed", status: res.status };
   }
   return { url: json.url, path: json.path || "" };
 }
@@ -199,7 +205,13 @@ export function AdminPlatformEventEditorClient({
   /** 어드민 감사 5단계 PR8 — 목록 `?domain=` 에서 넘어온 서비스. 새 이벤트 이동 유형·배너 자리 첫 값 */
   defaultDomain?: AdminDomainScope;
 }) {
-  const { safeT, language } = useI18n();
+  const { t, safeT, language } = useI18n();
+  /** 재감사 v2 §6-13 — 업로드 실패 코드(`upload_failed`·`forbidden`·`network_error`)를 그대로 보이지 않고 문구 키로 */
+  const uploadErrorText = useCallback(
+    (out: { error: string; status: number | null }) =>
+      adminErrorMessage({ code: out.error, status: out.status, fallbackKey: "admin_err_upload_failed" }, t),
+    [t]
+  );
   const lang = language;
   const router = useRouter();
   const isNew = !eventId || eventId === "new";
@@ -368,18 +380,18 @@ export function AdminPlatformEventEditorClient({
         externalUrl: draft.ctaExternalUrl,
       });
       if (!dest.ok) {
-        setError(platformEventAdminErrorMessage(dest.error, lang));
+        setError(platformEventAdminErrorMessage(dest.error, t));
         return false;
       }
     }
     const sectionCheck = validatePlatformEventSectionCtas(sections);
     if (!sectionCheck.ok) {
-      setError(platformEventAdminErrorMessage(sectionCheck.error, lang));
+      setError(platformEventAdminErrorMessage(sectionCheck.error, t));
       return false;
     }
     const schedule = validatePlatformEventSchedule(draft.startsAt, draft.endsAt);
     if (!schedule.ok) {
-      setError(platformEventAdminErrorMessage(schedule.error, lang));
+      setError(platformEventAdminErrorMessage(schedule.error, t));
       return false;
     }
     const board = parsePlatformEventBoardFields({
@@ -389,7 +401,7 @@ export function AdminPlatformEventEditorClient({
       category: draft.category ?? null,
     });
     if (!board.ok) {
-      setError(platformEventAdminErrorMessage(board.error, lang));
+      setError(platformEventAdminErrorMessage(board.error, t));
       return false;
     }
     return true;
@@ -406,6 +418,7 @@ export function AdminPlatformEventEditorClient({
     draft.category,
     sections,
     safeT,
+    t,
     lang,
   ]);
 
@@ -474,8 +487,8 @@ export function AdminPlatformEventEditorClient({
               : json.error === "scope_distribution_required"
                 ? safeT("admin_info_share_scope_event_distribution_required")
                 : json.error
-                  ? platformEventAdminErrorMessage(json.error, lang)
-                  : "save_failed"
+                  ? platformEventAdminErrorMessage(json.error, t)
+                  : adminErrorMessage({ json, status: res.status, fallbackKey: "admin_err_save_failed" }, t)
           );
           return;
         }
@@ -488,12 +501,12 @@ export function AdminPlatformEventEditorClient({
         setDraft(json.event);
         setSections(json.event.sections);
       } catch {
-        setError("save_failed");
+        setError(adminErrorMessage({ code: "network_error" }, t));
       } finally {
         setSaving(false);
       }
     },
-    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, defaultDomain, safeT]
+    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, defaultDomain, safeT, t]
   );
 
   /**
@@ -584,7 +597,7 @@ export function AdminPlatformEventEditorClient({
         const out = await uploadEventImage("hero", file, lockedDomain);
         if ("error" in out) {
           setDraft((d) => ({ ...d, heroImageUrl: previousUrl, heroImagePath: previousPath }));
-          setError(out.error);
+          setError(uploadErrorText(out));
           return;
         }
         setDraft((d) => ({
@@ -597,7 +610,7 @@ export function AdminPlatformEventEditorClient({
         if (heroFileRef.current) heroFileRef.current.value = "";
       }
     },
-    [draft.heroImageUrl, draft.heroImagePath, lockedDomain]
+    [draft.heroImageUrl, draft.heroImagePath, lockedDomain, uploadErrorText]
   );
 
   const onSectionUpload = useCallback(
@@ -609,7 +622,7 @@ export function AdminPlatformEventEditorClient({
       try {
         const out = await uploadEventImage("section", file, lockedDomain);
         if ("error" in out) {
-          setError(out.error);
+          setError(uploadErrorText(out));
           return;
         }
         updateSection(index, { imageUrl: out.url });
@@ -619,7 +632,7 @@ export function AdminPlatformEventEditorClient({
         if (sectionFileRef.current) sectionFileRef.current.value = "";
       }
     },
-    [updateSection, lockedDomain]
+    [updateSection, lockedDomain, uploadErrorText]
   );
 
   const onThumbnailUpload = useCallback(async (file: File | null) => {
@@ -629,7 +642,7 @@ export function AdminPlatformEventEditorClient({
     try {
       const out = await uploadEventImage("section", file, lockedDomain);
       if ("error" in out) {
-        setError(out.error);
+        setError(uploadErrorText(out));
         return;
       }
       setDraft((d) => ({ ...d, thumbnailUrl: out.url }));
@@ -637,7 +650,7 @@ export function AdminPlatformEventEditorClient({
       setMediaBusy(false);
       if (thumbnailFileRef.current) thumbnailFileRef.current.value = "";
     }
-  }, [lockedDomain]);
+  }, [lockedDomain, uploadErrorText]);
 
   if (scopeBlocked) {
     return (

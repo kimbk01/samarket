@@ -8,6 +8,7 @@ import {
   resolveGiftRedemptionRecognitionState,
 } from "@/lib/gift-certificate/gift-revenue-recognition";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 function s(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -81,7 +82,7 @@ export async function loadAdminGiftLedgerRedemptions(
       .select("id")
       .eq("product_id", productId)
       .limit(500);
-    if (instErr) return { ok: false, error: instErr.message };
+    if (instErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-gift-ledger-loaders]", instErr) };
     instanceIdsFilter = ((instRows ?? []) as Record<string, unknown>[])
       .map((r) => s(r.id))
       .filter(Boolean);
@@ -107,7 +108,7 @@ export async function loadAdminGiftLedgerRedemptions(
   }
 
   const { data, error } = await query;
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-gift-ledger-loaders]", error) };
 
   let rows = (data ?? []) as Record<string, unknown>[];
   if (pageIds) {

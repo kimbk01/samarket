@@ -10,6 +10,7 @@ import { buildTradeAppVisibleAndGroups } from "@/lib/admin/trade-admin/trade-pos
 import { resolveTradeSoldVisibleWindow } from "@/lib/trade/marketplace/sold-visible-window.server";
 import { TRADE_DEAL_TAB_FLOW_STATUSES } from "@/lib/admin/trade-admin/trade-deal-status";
 import { applyPostgrestAndGroup } from "@/lib/posts/apply-postgrest-and-group";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 구역: listings 판매글 · buyer 구매 문의(거래 채팅) · bought 구매 완료 · reviews 후기(받은·쓴).
@@ -150,7 +151,7 @@ async function countVisibleListings(sb: SupabaseClient, uid: string): Promise<Ov
     sb.from("categories").select("id, is_active").eq("type", "trade"),
     resolveTradeSoldVisibleWindow().catch(() => null),
   ]);
-  if (catsRes.error) return { ok: false, error: catsRes.error.message ?? "categories_failed" };
+  if (catsRes.error) return { ok: false, error: dbErrorCode("categories_failed", "[member-trade-tab]", catsRes.error) };
   const active = ((catsRes.data ?? []) as { id: string; is_active: boolean | null }[])
     .filter((c) => c.is_active !== false)
     .map((c) => c.id);
@@ -299,7 +300,7 @@ export async function loadMemberTradeTab(
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-trade-tab]", error) } };
     return {
       ...empty,
       total: totalOf((x) => x.listings),
@@ -330,7 +331,7 @@ export async function loadMemberTradeTab(
       .order("buyer_confirmed_at", { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-trade-tab]", error) } };
     const rows = (data ?? []) as Record<string, unknown>[];
     const chatIds = rows.map((row) => str(row, "id"));
     const [titles, labels, reviewsRes] = await Promise.all([
@@ -380,7 +381,7 @@ export async function loadMemberTradeTab(
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-trade-tab]", error) } };
     const rows = (data ?? []) as Record<string, unknown>[];
     const counterpart = (row: Record<string, unknown>) =>
       str(row, "reviewee_id") === uid ? str(row, "reviewer_id") : str(row, "reviewee_id");
@@ -422,7 +423,7 @@ export async function loadMemberTradeTab(
     .eq("buyer_id", uid)
     .order("id", { ascending: false })
     .range(opts.from, opts.to);
-  if (error) return { ...empty, total: { ok: false, error: error.message } };
+  if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-trade-tab]", error) } };
   const rows = (data ?? []) as Record<string, unknown>[];
   const titles = await loadTitlesById(
     sb,

@@ -31,6 +31,7 @@ import {
 import { resolveMemberPostImages } from "@/lib/philife/post-body-images";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CommunityAdminPostCreateResult = { status: number; body: Record<string, unknown> };
 
@@ -157,7 +158,7 @@ export async function createCommunityAdminPost(
     .select(COMMUNITY_NOTICE_LIST_SELECT)
     .single();
   if (error || !inserted) {
-    return { status: 500, body: { ok: false, error: error?.message ?? "insert_failed" } };
+    return { status: 500, body: { ok: false, error: dbErrorCode("insert_failed", "[community-admin-post-create]", error) } };
   }
   const post = inserted as unknown as Record<string, unknown>;
   const postId = String(post.id);

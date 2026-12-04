@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { normalizeAppLanguage } from "@/lib/i18n/config";
 import { updateMemberPointPlan } from "@/lib/points/member-point-plans";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export async function PATCH(
           : updated.code === "table_missing"
             ? 503
             : 500;
-    return NextResponse.json({ ok: false, error: updated.error }, { status });
+    return adminErrorResponse(updated.error, status);
   }
 
   void appendAuditLog(gate.sb, {

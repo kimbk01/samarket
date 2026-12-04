@@ -15,6 +15,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 
 const CONTENT_OPTIONS: { type: ReportActionType; labelKey: MessageKey }[] = [
   { type: "reject", labelKey: "admin_report_action_reject" },
@@ -110,19 +111,15 @@ export function AdminSanctionPanel({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        warnings?: string[];
       };
       if (!res.ok || !json.ok) {
-        setError(json.error ?? `request_failed_${res.status}`);
+        setError(adminErrorMessage({ json, status: res.status }, t));
         return;
       }
       emitAdminQueueChanged("reports");
-      if (json.warnings && json.warnings.length > 0) {
-        setError(json.warnings.join(" · "));
-      }
       onActionSuccess?.();
     } catch {
-      setError("network_error");
+      setError(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setLoading(null);
     }

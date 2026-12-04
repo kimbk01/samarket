@@ -13,6 +13,7 @@ import {
 import { POST_TRADE_RELATION_SELECT } from "@/lib/posts/post-query-select";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { loadAdminTransactionReviewLogs } from "@/lib/admin-reviews/admin-transaction-review-logs";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ type AdminReviewsDb = import("@supabase/supabase-js").SupabaseClient<any>;
 async function listResponse(sbAny: AdminReviewsDb, sp: URLSearchParams) {
   const params = parseAdminTransactionReviewsListParams(sp);
   const listed = await listAdminTransactionReviewRows(sbAny, params);
-  if (!listed.ok) return NextResponse.json({ ok: false, error: listed.error }, { status: 500 });
+  if (!listed.ok) return adminErrorResponse(listed.error, 500);
   let reviews: Awaited<ReturnType<typeof enrichAdminTransactionReviews>>;
   try {
     reviews = await enrichAdminTransactionReviews(sbAny, listed.rows);

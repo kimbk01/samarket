@@ -10,6 +10,7 @@ import type {
   PlatformPopupCampaignStatus,
 } from "@/lib/platform-popup/types";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,10 +67,7 @@ export async function POST(
       reason,
     });
     if (!result.ok) {
-      return NextResponse.json(
-        { ok: false, error: result.error },
-        { status: result.httpStatus ?? 400 }
-      );
+      return adminErrorResponse(result.error, result.httpStatus ?? 400);
     }
     return NextResponse.json({
       ok: true,
@@ -88,10 +86,7 @@ export async function POST(
   });
 
   if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: result.error },
-      { status: result.httpStatus ?? 400 }
-    );
+    return adminErrorResponse(result.error, result.httpStatus ?? 400);
   }
   return NextResponse.json({
     ok: true,

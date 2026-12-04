@@ -15,6 +15,7 @@ import type {
 import { fetchAdProductByIdFromDb } from "@/lib/ads/ad-products-supabase";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 레거시 `PostAd` DTO → 어드민 목록 행 (DB 경로는 `mapJoinedPostAdRow`) */
 export function postAdToAdminRow(ad: PostAd): AdminPostAdRow {
@@ -370,7 +371,7 @@ export async function applyPostAdInDb(
     if (isMissingPostAdsRelation(insErr)) {
       return { ok: false, error: "missing_table" };
     }
-    return { ok: false, error: insErr.message || "insert_failed" };
+    return { ok: false, error: dbErrorCode("insert_failed", "[post-ads-supabase]", insErr) };
   }
 
   if (input.paymentMethod === "bank_transfer") {
@@ -545,7 +546,7 @@ export async function updatePostAdAdminNoteInDb(
     .select("id")
     .maybeSingle();
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[post-ads-supabase]", error) };
   if (!data) return { ok: false, notFound: true };
   return { ok: true };
 }
@@ -592,7 +593,7 @@ export async function refundPostAdPointsViaRpc(
     p_reason: input.reason,
   });
   if (error) {
-    return { ok: false, error: "rpc_failed", message: error.message };
+    return { ok: false, error: "rpc_failed", message: dbErrorCode("save_failed", "[post-ads-supabase]", error) };
   }
   const j = (data ?? {}) as Record<string, unknown>;
   if (j.ok !== true) {
@@ -711,7 +712,7 @@ export async function adminPatchPostAdInDb(
       .eq("id", adId)
       .in("apply_status", [...from])
       .select("id");
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("save_failed", "[post-ads-supabase]", error) };
     if (!Array.isArray(data) || data.length === 0) {
       return { ok: false, error: "not_allowed", httpStatus: 409 };
     }

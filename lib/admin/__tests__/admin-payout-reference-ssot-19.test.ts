@@ -91,7 +91,7 @@ describe("POST /api/admin/coin-withdrawals mark_paid", () => {
       postReq({ action: "mark_paid", requestId: "w1", payoutMethod: "bank", payoutReference: "R1", reason: "지급 확인" })
     );
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ ok: false, error: "payout_reference_required" });
+    expect(await res.json()).toEqual({ ok: false, error: "payout_reference_required", errorKey: "admin_api_err_payout_reference_required" });
   });
 });
 

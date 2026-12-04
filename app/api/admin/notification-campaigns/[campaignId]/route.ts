@@ -35,6 +35,7 @@ import {
   allowedCampaignActions,
   resolveEffectiveCampaignStatus,
 } from "@/lib/admin/notification-campaigns/campaign-status-machine";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -193,7 +194,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ campaignI
 
   const loadedRes = await loadCampaignForAction(svc, id);
   if (!loadedRes.ok) {
-    return NextResponse.json({ ok: false, error: loadedRes.error }, { status: loadedRes.status });
+    return adminErrorResponse(loadedRes.error, loadedRes.status);
   }
   let loaded = loadedRes.loaded;
   const ip = readAuditRequestIp(req.headers);
@@ -261,7 +262,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ campaignI
     if (edited) {
       const reloaded = await loadCampaignForAction(svc, id);
       if (!reloaded.ok) {
-        return NextResponse.json({ ok: false, error: reloaded.error }, { status: reloaded.status });
+        return adminErrorResponse(reloaded.error, reloaded.status);
       }
       loaded = reloaded.loaded;
     }

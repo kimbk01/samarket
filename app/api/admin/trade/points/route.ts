@@ -32,6 +32,7 @@ import {
   mergeTradeLedgerPage,
   type TradeLedgerRow,
 } from "@/lib/admin/trade-admin/trade-point-ledger-scope";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,7 +112,7 @@ export async function GET(req: NextRequest) {
     const rows: LedgerRow[] = [];
     for (let from = 0; from < MANUAL_ROW_CAP; from += MANUAL_PAGE) {
       const { data, error, count } = await build().range(from, Math.min(from + MANUAL_PAGE, MANUAL_ROW_CAP) - 1);
-      if (error) return { ok: false, error: error.message, status: 500 };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin trade points]", error), status: 500 };
       if ((count ?? 0) > MANUAL_ROW_CAP) return { ok: false, error: "ledger_too_large", status: 500 };
       const got = (data ?? []) as unknown as LedgerRow[];
       rows.push(...got);

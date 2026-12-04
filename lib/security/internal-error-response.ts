@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { internalErrorLogMessage } from "@/lib/security/internal-error-code";
+
+export { internalErrorLogMessage };
 
 /**
  * v4 W1 API-10~12 — 내부 오류(DB·Storage·예외 원문)는 서버 로그(console.error)에만 남기고
@@ -7,17 +10,6 @@ import { NextResponse } from "next/server";
  * - `code`: 화면이 분기할 수 있는 고정 snake_case 코드 (예: `load_failed`, `save_failed`).
  * - `err`: 로그용 원본 (PostgrestError·Error·문자열 모두 허용) — 응답 본문에 포함하지 않는다.
  */
-export function internalErrorLogMessage(err: unknown): string {
-  if (err == null) return "";
-  if (typeof err === "string") return err;
-  if (err instanceof Error) return err.message;
-  if (typeof err === "object" && "message" in err) {
-    const m = (err as { message?: unknown }).message;
-    return typeof m === "string" ? m : String(m ?? "");
-  }
-  return String(err);
-}
-
 export function internalErrorResponse(
   code: string,
   logTag: string,

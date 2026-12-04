@@ -17,6 +17,7 @@ import {
   resolveCampaignOccurrenceForRecipients,
 } from "@/lib/admin/notification-campaigns/campaign-recipients-service";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
     create_request_id: requestKey ? requestKey.slice(0, 128) : null,
     save_as_draft: false,
   });
-  if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: result.status ?? 500 });
+  if (!result.ok) return adminErrorResponse(result.error, result.status ?? 500);
 
   if (!result.replay) {
     await writeCampaignAuditLog(svc, {

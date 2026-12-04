@@ -30,6 +30,7 @@ import {
   type ChatPushEventGroup,
   type ChatRoomStateKey,
 } from "@/lib/admin/metrics/chat-metrics";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 export type ChatMetricsSnapshot = {
   values: ReadonlyMap<ChatMetricId, ChatMetricValue>;
@@ -83,7 +84,7 @@ export async function loadChatMetrics(
     await Promise.all([
       defs.some((d) => d.source.kind === "queue")
         ? loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny }).catch((e: unknown) => {
-            sectionErrors.push(`action_queue:${e instanceof Error ? e.message : "error"}`);
+            sectionErrors.push(`action_queue:${internalErrorCode("load_failed", "[load-chat-metrics]", e)}`);
             return null;
           })
         : skip,

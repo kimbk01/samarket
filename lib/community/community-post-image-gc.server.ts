@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { POST_IMAGES_BUCKET } from "@/lib/media/canonical-image-contract";
 import { parseSupabasePublicObjectUrl } from "@/lib/media/canonical-image-path";
 import { canonicalStoragePathsForOriginal } from "@/lib/media/canonical-image-upload.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 커뮤니티 글 사진 정리 (Owner 승인 ③ 2026-10-31 · docs/audit/philife-editor-storage-design-2026-10-31.md §5).
@@ -37,7 +38,7 @@ export async function removeCommunityPostImageOriginals(
   for (const original of originals) {
     const paths = canonicalStoragePathsForOriginal(original, POST_IMAGES_BUCKET);
     const { error } = await sb.storage.from(POST_IMAGES_BUCKET).remove(paths);
-    if (error) out.failed.push({ path: original, error: error.message || "remove_failed" });
+    if (error) out.failed.push({ path: original, error: dbErrorCode("remove_failed", "[community-post-image-gc.server]", error) });
     else out.removed.push(...paths);
   }
   return out;
@@ -49,7 +50,7 @@ async function rpcNames(
   args: Record<string, unknown>
 ): Promise<{ ok: true; names: string[] } | { ok: false; error: string }> {
   const { data, error } = await sb.rpc(fn, args);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[community-post-image-gc.server]", error) };
   const names = ((data ?? []) as { name?: unknown }[])
     .map((r) => (typeof r.name === "string" ? r.name : ""))
     .filter(Boolean);
@@ -128,7 +129,7 @@ export async function loadRevisionImageRows(
   const msg = String(full.error.message ?? "");
   if (full.error.code === "42703" || /images.*does not exist|column .*images/i.test(msg)) {
     const base = await sb.from("community_post_revisions").select("post_id, content, content_blocks").in("post_id", [...postIds]);
-    return { data: (base.data ?? []) as Record<string, unknown>[], error: base.error ? { message: base.error.message } : null };
+    return { data: (base.data ?? []) as Record<string, unknown>[], error: base.error ? { message: dbErrorCode("load_failed", "[community-post-image-gc.server]", base.error) } : null };
   }
   return { data: null, error: { message: msg } };
 }
@@ -165,7 +166,7 @@ export async function purgeExpiredDeletedPostImages(
     .is("deleted_images_purged_at", null)
     .order("deleted_at", { ascending: true })
     .limit(COMMUNITY_DELETED_POST_IMAGE_PURGE_LIMIT);
-  if (postsRes.error) return { ok: false, error: postsRes.error.message };
+  if (postsRes.error) return { ok: false, error: dbErrorCode("load_failed", "[community-post-image-gc.server]", postsRes.error) };
   const rows = (postsRes.data ?? []) as Record<string, unknown>[];
   if (!rows.length) return { ok: true, posts: [], skippedOpenReports: [], originals: [], removed: [], failed: [] };
   const ids = rows.map((r) => String(r.id));
@@ -176,7 +177,7 @@ export async function purgeExpiredDeletedPostImages(
     loadRevisionImageRows(sb, ids),
   ]);
   const firstErr = [reportsRes, attachRes, revisionsRes].find((r) => r.error);
-  if (firstErr?.error) return { ok: false, error: firstErr.error.message };
+  if (firstErr?.error) return { ok: false, error: dbErrorCode("load_failed", "[community-post-image-gc.server]", firstErr.error) };
 
   const openReports = new Set(((reportsRes.data ?? []) as { target_id: string }[]).map((r) => String(r.target_id)));
   const due = ids.filter((id) => !openReports.has(id));
@@ -215,7 +216,7 @@ export async function purgeExpiredDeletedPostImages(
       .update({ deleted_images_purged_at: now.toISOString() })
       .in("id", done)
       .eq("status", "deleted");
-    if (mark.error) return { ok: false, error: mark.error.message };
+    if (mark.error) return { ok: false, error: dbErrorCode("save_failed", "[community-post-image-gc.server]", mark.error) };
   }
   return { ok: true, posts: done, skippedOpenReports, originals: allOriginals, removed, failed };
 }

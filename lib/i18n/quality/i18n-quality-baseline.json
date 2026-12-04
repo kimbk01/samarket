@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 18:42 PHT",
+ "generatedAtPht": "2026-12-04 20:03 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -231,7 +231,6 @@
    "lib/notifications/notification-item-sound-seeds.ts": 33,
    "lib/notifications/notification-sound-registry.ts": 56,
    "lib/notifications/publish-notification-side-effect.ts": 1,
-   "lib/platform-events/admin-validation.ts": 21,
    "lib/platform-events/publication.ts": 8,
    "lib/platform-popup/admin-surface-target-mode.ts": 1,
    "lib/platform-popup/popup-cta-destination-ux.ts": 6,

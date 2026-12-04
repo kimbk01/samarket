@@ -7,6 +7,7 @@ import {
   signLaunchIntroDraftImage,
 } from "@/lib/launch-intro/server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   }
   if (body.action === "start") {
     const res = await createLaunchIntroDraftUpload(sb, { mime: body.mime, bytes: body.bytes });
-    if (!res.ok) return NextResponse.json({ ok: false, error: res.error }, { status: res.status ?? 500 });
+    if (!res.ok) return adminErrorResponse(res.error, res.status ?? 500);
     return NextResponse.json({ ok: true, path: res.path, signedUrl: res.signedUrl });
   }
   if (body.action === "finish") {

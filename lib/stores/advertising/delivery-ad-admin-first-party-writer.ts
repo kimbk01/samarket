@@ -46,6 +46,7 @@ import {
   BANNER_AD_DB_SURFACE,
   INVENTORY_KEY_TO_BANNER_DB_SURFACE,
 } from "@/lib/stores/advertising/delivery-ad-placement";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const BANNER_JUNCTION = "delivery_banner_campaign_inventories" as const;
 
@@ -198,7 +199,7 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
       .select("id, slug")
       .eq("id", destStoreId)
       .maybeSingle();
-    if (storeErr) return { ok: false, error: "db_error", detail: storeErr.message };
+    if (storeErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[delivery-ad-admin-first-party-writer]", storeErr) };
     storeSlug = String((storeRow as { slug?: unknown } | null)?.slug ?? "").trim() || null;
     if (!storeSlug) return { ok: false, error: "invalid_destination", detail: "store_not_found" };
     if (destSlug && destSlug !== storeSlug) {
@@ -220,7 +221,7 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
     .eq("is_active", true)
     .maybeSingle();
   if (invErr || !invRow) {
-    return { ok: false, error: "inventory_lookup_failed", detail: invErr?.message };
+    return { ok: false, error: "inventory_lookup_failed", detail: dbErrorCode("load_failed", "[delivery-ad-admin-first-party-writer]", invErr) };
   }
   const inventoryId = String((invRow as { id: string }).id);
 
@@ -257,7 +258,7 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
     .select("id")
     .maybeSingle();
   if (creativeErr || !creative) {
-    return { ok: false, error: "db_error", detail: creativeErr?.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[delivery-ad-admin-first-party-writer]", creativeErr) };
   }
   const creativeId = String((creative as { id: string }).id);
 
@@ -293,7 +294,7 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
     .select("id")
     .maybeSingle();
   if (campErr || !campaign) {
-    return { ok: false, error: "db_error", detail: campErr?.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[delivery-ad-admin-first-party-writer]", campErr) };
   }
   const campaignId = String((campaign as { id: string }).id);
 
@@ -303,7 +304,7 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
     priority: 0,
   });
   if (junErr) {
-    return { ok: false, error: "db_error", detail: junErr.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-admin-first-party-writer]", junErr) };
   }
 
   // Synthetic package row for first-party quote (FIRST_PARTY_NO_CHARGE).

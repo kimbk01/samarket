@@ -24,6 +24,7 @@ import {
   type DeliveryAdOperationsTimelineMessage,
 } from "@/lib/stores/advertising/delivery-ad-operations-message";
 import { safeNotifyDeliveryAdHumanOwner } from "@/lib/stores/advertising/delivery-ad-operations-notification";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type DeliveryAdOpsMessagingActorRole = "owner" | "admin";
 
@@ -154,7 +155,7 @@ export async function sendDeliveryAdOperationsMessage(
   });
   if (error) {
     console.error("[sendDeliveryAdOperationsMessage]", error.message);
-    return { ok: false, error: "db_error", detail: error.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-operations-messaging]", error) };
   }
   const payload = data as {
     ok?: boolean;

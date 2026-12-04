@@ -20,6 +20,7 @@ import {
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import type { AdminAuthProvider } from "@/lib/types/admin-user";
 import type { AdminLinkedIdentity } from "@/lib/admin-users/resolve-admin-user-display";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 
 type AuthPayload = {
   signupProvider?: AdminAuthProvider;
@@ -163,7 +164,9 @@ export function AdminMemberAuthPanel({ user }: { user: AdminUserDetailPayload })
         />
         <Field label={safeT("admin_users_cc_auth_email_confirmed")} value={fmt(auth?.emailConfirmedAt)} />
         <Field label={t("admin_users_member_internal_login_methods")} value={internalLoginMethods} />
-        {authLoadError ? <p className="mt-2 text-[12px] text-sam-danger">{authLoadError}</p> : null}
+        {authLoadError ? (
+          <p className="mt-2 text-[12px] text-sam-danger">{adminErrorMessage({ code: authLoadError }, t)}</p>
+        ) : null}
       </Fieldset>
       <Fieldset title={safeT("admin_users_auth_login")}>
         <Field label={safeT("admin_users_label_app_last_login")} value={fmt(profile?.lastLoginAt || user.last_login_at)} />

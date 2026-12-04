@@ -10,6 +10,7 @@ import {
   executeMemberPrivilegeRevoke,
 } from "@/lib/admin-users/member-admin-privilege-mutation";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,11 +88,7 @@ export async function POST(
       });
     }
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    return NextResponse.json(
-      { ok: false, error: "privilege_mutation_failed", detail: detail.slice(0, 300) },
-      { status: 500 },
-    );
+    return adminErrorResponse("privilege_mutation_failed", 500, err);
   }
 
   return NextResponse.json({ ok: false, error: "invalid_op" }, { status: 400 });

@@ -24,6 +24,7 @@ import {
   type AdminSettingCasOp,
   type AdminSettingVersionToken,
 } from "@/lib/admin/concurrency/admin-settings-cas";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -228,10 +229,7 @@ export async function PUT(req: NextRequest) {
   // 각 행은 이전 updated_at 조건부로만 UPDATE/DELETE(없던 행은 INSERT, 동시 INSERT 는 PK 충돌 → 409).
   const loaded = await loadAdminSettingVersions(sb, COMMERCE_SETTINGS_KEYS);
   if (!loaded.ok) {
-    return NextResponse.json(
-      { ok: false, error: loaded.error },
-      { status: loaded.error === "table_missing" ? 503 : 500 }
-    );
+    return adminErrorResponse(loaded.error, loaded.error === "table_missing" ? 503 : 500);
   }
   const currentByField = adminSettingVersionsByField(COMMERCE_SETTINGS_FIELD_TO_KEY, loaded.versions);
   const check = checkExpectedAdminSettingVersions(

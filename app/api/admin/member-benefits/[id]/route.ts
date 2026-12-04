@@ -12,6 +12,7 @@ import {
 } from "@/lib/member-benefits/member-benefit-policies-db";
 import type { MemberBenefitPolicy } from "@/lib/types/member-benefit";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export async function GET(
     }
     return NextResponse.json({ ok: true, policy, logs });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }
 
@@ -98,6 +99,6 @@ export async function PATCH(
 
     return NextResponse.json({ ok: true, policy });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

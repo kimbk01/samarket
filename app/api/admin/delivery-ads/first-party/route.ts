@@ -12,6 +12,7 @@ import {
 import { isDeliveryAdCtaTarget } from "@/lib/stores/advertising/delivery-ad-creative";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
 import { clientSafeErrorDetail } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,10 +88,7 @@ export async function POST(req: NextRequest) {
   if (!result.ok) {
     /** R-46: 자리 확인 실패는 일시 오류(503) — 입력 오류(400)와 나눈다 */
     const status = result.error === "capacity_check_failed" ? 503 : 400;
-    return NextResponse.json(
-      { ok: false, error: result.error, detail: clientSafeErrorDetail(result.error, result.detail, status, "[admin delivery-ads first-party]") },
-      { status }
-    );
+    return adminErrorResponse(result.error, status, undefined, { extra: { detail: clientSafeErrorDetail(result.error, result.detail, status, "[admin delivery-ads first-party]") } });
   }
 
   return NextResponse.json({

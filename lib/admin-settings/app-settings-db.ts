@@ -11,6 +11,7 @@ import {
   casWriteAdminSetting,
   type AdminSettingVersionToken,
 } from "@/lib/admin/concurrency/admin-settings-cas";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 export type AppSettingsBundleV1 = {
   version: 1;
@@ -53,8 +54,10 @@ function interpretBundleRead(
   error: { message?: string; code?: string } | null
 ): AppSettingsBundleLoad {
   if (error) {
-    if (isMissingAdminSettings(error)) return { ok: false, reason: "missing_table", message: error.message };
-    return { ok: false, reason: "error", message: error.message };
+    // 원문은 로그로만 (재감사 v2 §4-9) — 결과에는 사유 코드만
+    console.error("[app-settings-db] bundle read failed", error.message);
+    if (isMissingAdminSettings(error)) return { ok: false, reason: "missing_table" };
+    return { ok: false, reason: "error" };
   }
 
   const v = data?.value_json;

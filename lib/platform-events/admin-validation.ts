@@ -10,6 +10,8 @@ import { parseDestinationHref } from "@/lib/destination/destination-contract";
 import { validatePlatformPopupCta } from "@/lib/platform-popup/cta";
 import { normalizePlatformEventSections } from "@/lib/platform-events/sections";
 import { PLATFORM_EVENT_CATEGORY_MAX } from "@/lib/platform-events/types";
+import { PLATFORM_EVENT_ERROR_KEYS } from "@/lib/platform-events/admin-error-keys";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 export const PLATFORM_EVENT_SORT_ORDER_MIN = -100000;
 export const PLATFORM_EVENT_SORT_ORDER_MAX = 100000;
@@ -141,32 +143,18 @@ export function isPlatformEventLifecycleAction(v: unknown): v is PlatformEventLi
   return (PLATFORM_EVENT_LIFECYCLE_ACTIONS as readonly string[]).includes(String(v));
 }
 
-const ADMIN_ERROR_KO: Record<string, string> = {
-  title_required: "이벤트 제목을 입력해 주세요.",
-  cta_missing: "이동 유형을 선택해 주세요.",
-  event_detail_loop_forbidden: "이벤트 CTA는 다른 이벤트 상세로 연결할 수 없습니다.",
-  destination_id_required: "이동할 대상을 설정해 주세요.",
-  external_url_required: "외부 URL을 입력해 주세요.",
-  internal_path_required: "이동할 앱 내부 경로(/로 시작)를 입력해 주세요.",
-  internal_path_forbidden: "관리자·사장님 화면으로는 연결할 수 없습니다.",
-  invalid_internal_path: "앱 내부 경로 형식이 올바르지 않습니다.",
-  invalid_url: "URL 형식이 올바르지 않습니다.",
-  invalid_url_scheme: "허용되지 않는 URL입니다.",
-  https_required: "외부 링크는 https:// 로 시작해야 합니다.",
-  destination_empty: "이동할 대상을 설정해 주세요.",
-  thumbnail_url_invalid: "썸네일 이미지는 https:// 주소여야 합니다.",
-  sort_order_invalid: "정렬 순서는 정수로 입력해 주세요.",
-  is_pinned_invalid: "상단 고정 값이 올바르지 않습니다.",
-  category_too_long: `카테고리는 ${PLATFORM_EVENT_CATEGORY_MAX}자 이내로 입력해 주세요.`,
-  schedule_range_invalid: "노출 종료는 노출 시작 이후여야 합니다.",
-  starts_at_invalid: "노출 시작 일시가 올바르지 않습니다.",
-  ends_at_invalid: "노출 종료 일시가 올바르지 않습니다.",
-};
+type PlatformEventErrorTranslate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
-/** Operator-facing message for an editor/API error code. */
-export function platformEventAdminErrorMessage(code: string, lang: "ko" | "en" = "ko"): string {
-  const base = code.startsWith("section_cta_") ? code.slice("section_cta_".length) : code;
-  if (lang === "en") return code.startsWith("section_cta_") ? `Section CTA: ${base}` : base;
-  const msg = ADMIN_ERROR_KO[base] ?? "입력값을 확인해 주세요.";
-  return code.startsWith("section_cta_") ? `섹션 버튼: ${msg}` : msg;
+/**
+ * Operator-facing message for an editor/API error code — 문구는 카탈로그 키(ko·en)로만.
+ * 코드 → 키 표는 `lib/admin/ui/admin-error-message.ts` 한 곳 (재감사 v2 §6-13 · 감사 I3: 영어 모드에서 코드 원문이 보였음).
+ */
+export function platformEventAdminErrorMessage(code: string, t: PlatformEventErrorTranslate): string {
+  const isSection = code.startsWith("section_cta_");
+  const base = isSection ? code.slice("section_cta_".length) : code;
+  const key: MessageKey = Object.prototype.hasOwnProperty.call(PLATFORM_EVENT_ERROR_KEYS, base)
+    ? PLATFORM_EVENT_ERROR_KEYS[base as keyof typeof PLATFORM_EVENT_ERROR_KEYS]
+    : "admin_platform_event_err_check_input";
+  const msg = t(key, { max: PLATFORM_EVENT_CATEGORY_MAX });
+  return isSection ? t("admin_err_section_cta_prefix", { message: msg }) : msg;
 }

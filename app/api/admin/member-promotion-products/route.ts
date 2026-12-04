@@ -19,6 +19,7 @@ import {
   MEMBER_PROMOTION_PRODUCTS_TABLE,
 } from "@/lib/points/member-promotion-products-server";
 import { serviceErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -173,7 +174,7 @@ export async function PATCH(req: NextRequest) {
     ) {
       return NextResponse.json({ ok: false, error: "migration_required" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, error);
   }
   const res = (data ?? {}) as { ok?: boolean; error?: string; before?: Record<string, unknown>; after?: Record<string, unknown> };
   if (!res.ok) {

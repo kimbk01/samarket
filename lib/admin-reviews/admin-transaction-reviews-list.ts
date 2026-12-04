@@ -19,6 +19,7 @@ import {
 } from "@/lib/admin-reviews/map-transaction-review-to-admin";
 import { escapeAdminIlike, sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
 import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-list-page";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const BASE_FIELDS =
   "id, product_id, room_id, reviewer_id, reviewee_id, role_type, public_review_type, private_manner_score, private_tags, is_anonymous_negative, created_at, positive_tag_keys, negative_tag_keys, review_comment, rating_status, trade_happened, disputed_at, dispute_reason, dispute_note, dispute_decision";
@@ -70,7 +71,7 @@ async function loadHiddenReviewIds(sbAny: any): Promise<{ ok: true; ids: string[
     .select("id")
     .eq("is_hidden_by_admin", true)
     .limit(ADMIN_HIDDEN_REVIEW_ID_LIMIT + 1);
-  if (error) return { ok: false, error: String(error.message ?? "hidden_ids_failed") };
+  if (error) return { ok: false, error: dbErrorCode("hidden_ids_failed", "[admin-transaction-reviews-list]", error) };
   const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
   if (ids.length > ADMIN_HIDDEN_REVIEW_ID_LIMIT) return { ok: false, error: "hidden_review_ids_over_limit" };
   return { ok: true, ids };
@@ -128,7 +129,7 @@ export async function listAdminTransactionReviewRows(
     const q = build(status, true);
     if (!q) return { n: 0 };
     const { count, error } = await q;
-    if (error) return { error: String(error.message ?? "count_failed") };
+    if (error) return { error: dbErrorCode("count_failed", "[admin-transaction-reviews-list]", error) };
     return { n: typeof count === "number" ? count : 0 };
   };
 
@@ -142,7 +143,7 @@ export async function listAdminTransactionReviewRows(
     countOf("hidden"),
     countOf("disputed"),
   ]);
-  if (listRes.error) return { ok: false, error: String(listRes.error.message ?? "list_failed") };
+  if (listRes.error) return { ok: false, error: dbErrorCode("list_failed", "[admin-transaction-reviews-list]", listRes.error) };
   for (const c of [cAll, cVisible, cHidden, cDisputed]) if ("error" in c) return { ok: false, error: c.error };
   let rows = (listRes.data ?? []) as TransactionReviewDbRow[];
 

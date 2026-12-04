@@ -8,6 +8,7 @@ import {
 } from "@/lib/admin/notification-campaigns/campaign-lifecycle-service";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ occurrence
 
   const loaded = await loadCampaignForAction(svc, campaignId);
   if (!loaded.ok) {
-    return NextResponse.json({ ok: false, error: loaded.error }, { status: loaded.status });
+    return adminErrorResponse(loaded.error, loaded.status);
   }
 
   const outcome = await cancelCampaignReservation(svc, loaded.loaded, admin.userId, { occurrenceId: id });

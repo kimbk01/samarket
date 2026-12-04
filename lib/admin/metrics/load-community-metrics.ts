@@ -30,6 +30,7 @@ import {
 } from "@/lib/community-feed/admin-community-reports";
 import { parsePointChargeStatusFilter } from "@/lib/points/admin-point-charge-list-query";
 import { POINT_CHARGE_ADMIN_SCOPE_COMMUNITY } from "@/lib/points/point-charge-admin-scope";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 /** 상위노출 노출 중 판정용 행 상한 — 넘으면 확인 불가(잘린 값을 쓰지 않는다) */
 const COMMUNITY_PROMOTION_SCAN_LIMIT = 2000;
@@ -157,7 +158,7 @@ export async function loadCommunityMetrics(
   const [queueRes, direct, statsRes] = await Promise.all([
     loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny, permissionScope: scope ?? undefined }).catch(
       (e: unknown) => {
-        sectionErrors.push(`action_queue:${e instanceof Error ? e.message : "error"}`);
+        sectionErrors.push(`action_queue:${internalErrorCode("load_failed", "[load-community-metrics]", e)}`);
         return null;
       }
     ),
@@ -176,7 +177,7 @@ export async function loadCommunityMetrics(
         .then((r: { data: { ok?: boolean; counts?: { pending?: unknown } } | null; error: { message?: string; code?: string } | null }) => {
           const pending = Number(r.data?.counts?.pending);
           if (r.error || r.data?.ok !== true || !Number.isFinite(pending)) {
-            sectionErrors.push(`appeals_waiting:${r.error ? (isMissingRpc(r.error) ? "rpc_missing" : (r.error.message ?? "error")) : "unavailable"}`);
+            sectionErrors.push(`appeals_waiting:${r.error ? (isMissingRpc(r.error) ? "rpc_missing" : internalErrorCode("load_failed", "[load-community-metrics]", r.error)) : "unavailable"}`);
             return null;
           }
           return pending;
@@ -231,7 +232,7 @@ export async function loadCommunityMetrics(
         .rpc("admin_community_members", { p_account: "suspended", p_limit: 1, p_offset: 0 })
         .then((r: { data: { ok?: boolean; total?: number } | null; error: { message?: string } | null }) => {
           if (r.error || r.data?.ok !== true || typeof r.data.total !== "number") {
-            sectionErrors.push(`suspended_authors:${r.error?.message ?? "unavailable"}`);
+            sectionErrors.push(`suspended_authors:${r.error ? internalErrorCode("load_failed", "[load-community-metrics]", r.error) : "unavailable"}`);
             return null;
           }
           return r.data.total;
@@ -252,7 +253,7 @@ export async function loadCommunityMetrics(
           (r: { data: { start_at?: string | null; end_at?: string | null; duration_days?: number | null }[] | null; error: { message?: string } | null }) => {
             const rows = Array.isArray(r.data) ? r.data : null;
             if (r.error || !rows || rows.length >= COMMUNITY_PROMOTION_SCAN_LIMIT) {
-              sectionErrors.push(`promotions_running:${r.error?.message ?? "unavailable"}`);
+              sectionErrors.push(`promotions_running:${r.error ? internalErrorCode("load_failed", "[load-community-metrics]", r.error) : "unavailable"}`);
               return null;
             }
             const nowMs = now.getTime();

@@ -2,6 +2,8 @@
 
 import { translate } from "@/lib/i18n/messages";
 import { normalizeAppLanguage } from "@/lib/i18n/config";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { COMMON_API_ERROR_CODE_MAP } from "@/lib/http/common-api-error-code-map";
 
 /**
  * 카테고리 관리 쓰기 — 서버 API 호출 (거래 Admin 설계 v2 §C-9 · D-05).
@@ -30,12 +32,19 @@ const ERROR_KEY = {
 
 /** 서버 오류 코드 → 관리자에게 보일 문구 (키 방식은 화면 언어, 옛 문구 표는 그대로) */
 export function categoryAdminErrorText(code: string): string {
+  const lang = normalizeAppLanguage(typeof document !== "undefined" ? document.documentElement.lang : "ko");
   const key = ERROR_KEY[code as keyof typeof ERROR_KEY];
-  if (key) {
-    const lang = normalizeAppLanguage(typeof document !== "undefined" ? document.documentElement.lang : "ko");
-    return translate(lang, key);
-  }
-  return ERROR_KO[code] ?? code;
+  if (key) return translate(lang, key);
+  if (ERROR_KO[code]) return ERROR_KO[code]!;
+  // 표에 없는 코드(`http_500`·`forbidden`·`network_error` …)는 원문 대신 공통 문구 (재감사 v2 §6-13).
+  // 이 파일은 회원 화면 묶음에도 실리므로 어드민 오류 표(`lib/admin/ui/admin-error-message.ts`)를 import 하지 않는다.
+  const fallback: MessageKey =
+    code === "network_error"
+      ? "common_network_error"
+      : Object.prototype.hasOwnProperty.call(COMMON_API_ERROR_CODE_MAP, code)
+        ? COMMON_API_ERROR_CODE_MAP[code]!
+        : "common_error";
+  return translate(lang, fallback);
 }
 
 export async function postCategoryAdminOp<T = object>(body: Record<string, unknown>): Promise<CategoryAdminWriteResult<T>> {
@@ -50,7 +59,8 @@ export async function postCategoryAdminOp<T = object>(body: Record<string, unkno
     if (res.ok && json.ok) return json as { ok: true } & T;
     const code = String(json.error ?? `http_${res.status}`);
     return { ok: false, error: categoryAdminErrorText(code) };
-  } catch (e) {
-    return { ok: false, error: (e as Error).message || "network_error" };
+  } catch {
+    // 브라우저 예외 문장(「Failed to fetch」)은 보이지 않는다 (재감사 v2 §6-13 · 감사 E1)
+    return { ok: false, error: categoryAdminErrorText("network_error") };
   }
 }

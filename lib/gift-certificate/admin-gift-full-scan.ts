@@ -5,6 +5,7 @@
  * (현황 기간별 합계를 DB 함수로 옮기는 것은 운영 DB 변경이라 별도 승인 — 그 전까지 이 방식)
  */
 import type { PostgrestError } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_GIFT_SCAN_CHUNK = 1000;
 
@@ -17,7 +18,7 @@ export async function adminGiftFetchAllRows<T>(
   const rows: T[] = [];
   for (let from = 0; ; from += ADMIN_GIFT_SCAN_CHUNK) {
     const { data, error } = await fetchChunk(from, from + ADMIN_GIFT_SCAN_CHUNK - 1);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-gift-full-scan]", error) };
     const chunk = data ?? [];
     rows.push(...chunk);
     if (chunk.length < ADMIN_GIFT_SCAN_CHUNK) return { ok: true, rows };

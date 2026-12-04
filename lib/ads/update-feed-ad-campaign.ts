@@ -18,6 +18,7 @@ import {
 } from "@/lib/ads/feed-ad-community-card";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 띠 위치 → 저장 칸 값 (가운데 = null · D 계약 「null·없음 = 가운데」) */
 export function feedAdWideAnchorColumnValue(raw: unknown): "top" | "bottom" | null {
@@ -167,7 +168,7 @@ async function applyFeedAdCampaignPatchWithoutPoolInvalidate(
   // FB-A10: 기간을 바꿔 다시 점유하게 되면 DB 트리거가 자리 없음으로 막는다 → 409 + 한국어
   const capacity = feedAdPoolCapacityErrorResult(error);
   if (capacity) return { ok: false, error: capacity.error, status: capacity.httpStatus };
-  if (error) return { ok: false, error: error.message, status: 500 };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[update-feed-ad-campaign]", error), status: 500 };
   if ((updated ?? []).length === 0) return { ok: false, error: "status_changed", status: 409 };
 
   if (plan.slides.length === 0) return { ok: true };
@@ -175,7 +176,7 @@ async function applyFeedAdCampaignPatchWithoutPoolInvalidate(
     .from("feed_ad_creatives")
     .select("id, sort_order")
     .eq("campaign_id", campaignId);
-  if (exErr) return { ok: false, error: exErr.message, status: 500 };
+  if (exErr) return { ok: false, error: dbErrorCode("load_failed", "[update-feed-ad-campaign]", exErr), status: 500 };
   const bySort = new Map((existing ?? []).map((r) => [Number((r as { sort_order?: number }).sort_order), String((r as { id?: string }).id)]));
   // 띠 위치 칸이 아직 없는 DB(마이그레이션 전)면 그 칸만 빼고 한 번 더 (D · `isFeedAdWideAnchorColumnMissingError`)
   const withoutAnchor = <T extends Record<string, unknown>>(row: T) => {
@@ -190,13 +191,13 @@ async function applyFeedAdCampaignPatchWithoutPoolInvalidate(
       if (isFeedAdWideAnchorColumnMissingError(uErr)) {
         ({ error: uErr } = await sb.from("feed_ad_creatives").update({ ...withoutAnchor(s), updated_at: nowIso }).eq("id", id));
       }
-      if (uErr) return { ok: false, error: uErr.message, status: 500 };
+      if (uErr) return { ok: false, error: dbErrorCode("save_failed", "[update-feed-ad-campaign]", uErr), status: 500 };
     } else if (s.image_url) {
       let { error: iErr } = await sb.from("feed_ad_creatives").insert({ ...s, campaign_id: campaignId });
       if (isFeedAdWideAnchorColumnMissingError(iErr)) {
         ({ error: iErr } = await sb.from("feed_ad_creatives").insert({ ...withoutAnchor(s), campaign_id: campaignId }));
       }
-      if (iErr) return { ok: false, error: iErr.message, status: 500 };
+      if (iErr) return { ok: false, error: dbErrorCode("save_failed", "[update-feed-ad-campaign]", iErr), status: 500 };
     }
   }
   return { ok: true };

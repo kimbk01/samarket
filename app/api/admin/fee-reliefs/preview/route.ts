@@ -4,6 +4,7 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { FEE_RELIEF_ERROR_KEYS, validateFeeReliefDraft } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { previewFeeReliefDraft } from "@/lib/stores/fee-relief/fee-relief.server";
 import { feeReliefHttpStatus, feeReliefPublicError, parseFeeReliefDraftBody } from "../fee-relief-route-helpers";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   const res = await previewFeeReliefDraft(sb, draft);
   if (!res.ok) {
     if (!(res.error in FEE_RELIEF_ERROR_KEYS)) console.error("[admin fee-reliefs preview]", res.error);
-    return NextResponse.json({ ok: false, error: feeReliefPublicError(res.error) }, { status: feeReliefHttpStatus(res.error) });
+    return adminErrorResponse(feeReliefPublicError(res.error), feeReliefHttpStatus(res.error));
   }
   return NextResponse.json({ ok: true, preview: res.value });
 }

@@ -5,6 +5,7 @@ import {
   executePointRewardServer,
   verifyRewardTargetOwnedByUser,
 } from "@/lib/point-executions/execute-point-reward-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,6 +82,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ ok: true, outcome: result.outcome, ledgerId: result.ledgerId, execution });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

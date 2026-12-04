@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_DOMAINS, type ChatDomain } from "@/lib/chat-domain/four-domain-freeze";
 import { asCount, isMissingRelation, type OverviewMetric } from "@/lib/admin-users/member-tab-query";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const PARTICIPANT_CAP = 1000;
 const ROOM_SELECT_FULL = "id, chat_domain, room_type, room_status, domain_identity, title, last_message_at, created_at";
@@ -65,7 +66,7 @@ async function loadMessengerRooms(
     .eq("user_id", userId)
     .is("left_at", null)
     .limit(PARTICIPANT_CAP);
-  if (error) return { ids: [], error: error.message };
+  if (error) return { ids: [], error: dbErrorCode("load_failed", "[member-chat-tab]", error) };
   return {
     ids: [
       ...new Set(
@@ -200,7 +201,7 @@ export async function loadMemberChatTab(
         domain: opts.domain,
         page: opts.page,
         pageSize: opts.pageSize,
-        total: missing ? { ok: true, value: 0 } : { ok: false, error: error.message },
+        total: missing ? { ok: true, value: 0 } : { ok: false, error: dbErrorCode("load_failed", "[member-chat-tab]", error) },
         rooms: [],
       };
     }

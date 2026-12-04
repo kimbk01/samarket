@@ -16,6 +16,7 @@ import {
   readLinkedPlatformEventId,
   type CampaignLinkLabel,
 } from "@/lib/admin/notification-campaigns/campaign-linked-source";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** ADM-05 server-paginated campaign list (tab · filters · page). */
 
@@ -230,7 +231,7 @@ export async function countAdminNotificationCampaigns(
   }
   if (res.error) {
     if (isMissingRelationError(res.error)) return { ok: true, total: 0 };
-    return { ok: false, error: String(res.error.message || "count_failed") };
+    return { ok: false, error: String(dbErrorCode("count_failed", "[campaign-list-service]", res.error)) };
   }
   return { ok: true, total: res.count ?? 0 };
 }
@@ -510,7 +511,7 @@ export async function listAdminNotificationCampaigns(
         table_missing: true,
       };
     }
-    return { ok: false, error: String(res.error.message ?? "list_failed") };
+    return { ok: false, error: dbErrorCode("list_failed", "[campaign-list-service]", res.error) };
   }
 
   const campaigns = (res.data ?? []) as Array<Record<string, unknown>>;

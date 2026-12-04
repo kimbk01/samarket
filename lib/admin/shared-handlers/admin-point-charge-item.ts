@@ -20,6 +20,8 @@ import {
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
 import { isPointChargeInAdminScope, parsePointChargeAdminScope, type PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { POINT_CHARGE_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 
 /** = 처리 대기 단일 정의 (재감사 v2 §3) */
@@ -55,7 +57,7 @@ async function denyOutOfScopeCharge(
     if (isMissingPointsTable(error.message ?? "", "point_charge_requests")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, error);
   }
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   if (!isPointChargeInAdminScope(scope, data as { service_domain?: string | null })) {
@@ -88,7 +90,7 @@ export async function handleAdminPointChargeGet(
     if (isMissingPointsTable(error.message ?? "", "point_charge_requests")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, error);
   }
   if (!row) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -162,7 +164,7 @@ export async function handleAdminPointChargePatch(
       if (isMissingPointsTable(memoErr.message ?? "", "point_charge_requests")) {
         return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: memoErr.message }, { status: 500 });
+      return adminErrorResponse(dbErrorCode("save_failed", "[admin point charge]", memoErr), 500);
     }
     await appendCommunityAdminAudit(sb, req, {
       actorId: actor.userId,
@@ -197,7 +199,7 @@ export async function handleAdminPointChargePatch(
     if (isMissingPointsTable(fetchErr.message ?? "", "point_charge_requests")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: fetchErr.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, fetchErr);
   }
   if (!reqRow) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -219,7 +221,7 @@ export async function handleAdminPointChargePatch(
       if (/approve_user_point_charge_request/i.test(error.message ?? "")) {
         return NextResponse.json({ ok: false, error: "point_charge_rpc_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return adminErrorResponse(dbErrorCode("approve_failed", "[admin point charge]", error), 500);
     }
 
     const result = (data ?? {}) as Record<string, unknown>;
@@ -289,7 +291,7 @@ export async function handleAdminPointChargePatch(
     if (isMissingPointsTable(uErr.message ?? "", "point_charge_requests")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: uErr.message }, { status: 500 });
+    return adminErrorResponse(dbErrorCode("save_failed", "[admin point charge]", uErr), 500);
   }
   if (!updatedRow) {
     return NextResponse.json({ ok: false, error: "not_found_or_already_processed" }, { status: 400 });

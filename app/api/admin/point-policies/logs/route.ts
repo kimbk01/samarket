@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-list-page";
 import { listPointPolicyLogsPage } from "@/lib/points/point-policy-db";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,6 @@ export async function GET(req: Request): Promise<NextResponse> {
     const { logs, total } = await listPointPolicyLogsPage(gate.sb, page);
     return NextResponse.json({ ok: true, logs, total, limit: page.limit, offset: page.offset });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }

@@ -91,7 +91,7 @@ describe("D-14 경고·차단은 종료일 없음 — 라우트 400", () => {
     for (const level of ["warn", "block"]) {
       const res = await sanction({ level, endsAt: FUTURE });
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_not_allowed" });
+      expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_not_allowed", errorKey: "admin_operator_ux_could_not_complete_the_action" });
     }
     expect(rpc.moimAdminSanctionApply).not.toHaveBeenCalled();
   });
@@ -108,7 +108,7 @@ describe("D-14 경고·차단은 종료일 없음 — 라우트 400", () => {
     expect(rpc.moimAdminSanctionApply.mock.calls[0][2]).toMatchObject({ reasonCode: "new_reason" });
     const bad = await sanction({ level: "warn", reasonCode: "Bad-Code" });
     expect(bad.status).toBe(400);
-    expect(await bad.json()).toEqual({ ok: false, error: "moim_report_reason_invalid" });
+    expect(await bad.json()).toEqual({ ok: false, error: "moim_report_reason_invalid", errorKey: "admin_operator_ux_could_not_complete_the_action" });
   });
 
   const decide = (body: Record<string, unknown>) =>
@@ -118,7 +118,7 @@ describe("D-14 경고·차단은 종료일 없음 — 라우트 400", () => {
     for (const moimLevel of ["warn", "block"]) {
       const res = await decide({ moimLevel, moimEndsAt: FUTURE });
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_not_allowed" });
+      expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_not_allowed", errorKey: "admin_operator_ux_could_not_complete_the_action" });
     }
     expect(rpc.moimAdminReportDecide).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe("D-14 경고·차단은 종료일 없음 — 라우트 400", () => {
     expect((await decide({ moimLevel: "unlist", moimEndsAt: FUTURE })).status).toBe(200);
     expect(rpc.moimAdminReportDecide.mock.calls[0][2]).toMatchObject({ moimLevel: "unlist", moimEndsAt: new Date(FUTURE).toISOString() });
     const res = await decide({ contentHide: true, moimEndsAt: FUTURE });
-    expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_invalid" });
+    expect(await res.json()).toEqual({ ok: false, error: "moim_sanction_period_invalid", errorKey: "admin_operator_ux_could_not_complete_the_action" });
   });
 
   it("계약: 기간을 줄 수 있는 단계 = 추천 제외만", () => {
@@ -195,7 +195,7 @@ describe("§3 정책 저장 라우트 — 새 키 3개", () => {
     for (const b of bads) {
       const res = await put({ prohibited_types: b });
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ ok: false, error: "moim_policy_invalid" });
+      expect(await res.json()).toEqual({ ok: false, error: "moim_policy_invalid", errorKey: "admin_operator_ux_could_not_complete_the_action" });
     }
   });
 

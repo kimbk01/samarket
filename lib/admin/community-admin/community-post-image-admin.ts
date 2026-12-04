@@ -28,6 +28,7 @@ import { normalizeToObjectPublicUrl } from "@/lib/media/canonical-image-path";
 import { notifyCommunityContentModerated } from "@/lib/notifications/notify-community-moderation";
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const POST_SELECT =
   "id, user_id, origin_kind, status, title, content, content_blocks, images, thumbnail_url, " +
@@ -227,7 +228,7 @@ export async function deleteCommunityPostImageAsAdmin(
     .eq("updated_at", String(before.updated_at))
     .select(POST_SELECT)
     .maybeSingle();
-  if (upErr) return { status: 500, body: { ok: false, error: upErr.message } };
+  if (upErr) return { status: 500, body: { ok: false, error: dbErrorCode("save_failed", "[community-post-image-admin]", upErr) } };
   if (!updatedRaw) {
     const { data: fresh } = await sb.from("community_posts").select(POST_SELECT).eq("id", postId).maybeSingle();
     return { status: 409, body: { ok: false, error: "conflict", post: fresh ?? null } };

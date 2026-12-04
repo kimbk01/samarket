@@ -11,6 +11,7 @@ import { parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-l
 import { manilaDateRangeToUtc } from "@/lib/admin/metrics/manila-period";
 import { adminPointBucketsFromSumsByKind } from "@/lib/admin/points/admin-point-ledger-bucket-sums";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         entries: [],
       });
     }
-    return NextResponse.json({ ok: false, error: historyRes.error }, { status: 500 });
+    return adminErrorResponse(historyRes.error, 500);
   }
 
   const history = serializePointFinancialPage(historyRes.page);

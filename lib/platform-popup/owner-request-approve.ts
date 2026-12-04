@@ -30,6 +30,7 @@ import type {
 import { PLATFORM_POPUP_DEFAULT_TIMEZONE } from "@/lib/platform-popup/types";
 import { OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED } from "@/lib/platform-popup/owner-popup-new-sales-gate";
 import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** V3-03 — 거절 = 비즈캐시 환불 + 상태 rejected 단일 트랜잭션. */
 export const ADMIN_REJECT_POPUP_OWNER_REQUEST_RPC =
@@ -96,7 +97,7 @@ async function createCampaignFromOwnerRequest(
         .maybeSingle();
       if (existing?.id) return { ok: true, campaignId: String(existing.id) };
     }
-    return { ok: false, error: error.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("load_failed", "[owner-request-approve]", error), httpStatus: 500 };
   }
   if (!data?.id) return { ok: false, error: "campaign_create_failed", httpStatus: 500 };
 
@@ -105,7 +106,7 @@ async function createCampaignFromOwnerRequest(
   const { error: sErr } = await sb.from("platform_popup_campaign_surfaces").insert(
     surfaces.map((surface) => ({ campaign_id: campaignId, surface }))
   );
-  if (sErr) return { ok: false, error: sErr.message, httpStatus: 500 };
+  if (sErr) return { ok: false, error: dbErrorCode("save_failed", "[owner-request-approve]", sErr), httpStatus: 500 };
 
   if (req.creativeAssetPath || req.creativeAssetUrl) {
     const creative = await replacePlatformPopupReadyCreative(sb, {
@@ -297,7 +298,7 @@ async function adminApprovePlatformPopupOwnerRequestImpl(
         idempotent: true,
       };
     }
-    return { ok: false, error: linkErr.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("save_failed", "[owner-request-approve]", linkErr), httpStatus: 500 };
   }
 
   const refreshed = await loadPlatformPopupOwnerRequest(sb, request.id);
@@ -364,7 +365,7 @@ async function adminActOnPlatformPopupOwnerRequestImpl(
     if (atomic.error) {
       return {
         ok: false,
-        error: isMissingRpcError(atomic.error) ? `${ADMIN_REJECT_POPUP_OWNER_REQUEST_RPC}_missing` : atomic.error.message,
+        error: isMissingRpcError(atomic.error) ? `${ADMIN_REJECT_POPUP_OWNER_REQUEST_RPC}_missing` : dbErrorCode("save_failed", "[owner-request-approve]", atomic.error),
         httpStatus: isMissingRpcError(atomic.error) ? 503 : 500,
       };
     }
@@ -439,7 +440,7 @@ async function adminActOnPlatformPopupOwnerRequestImpl(
         updated_at: now,
       })
       .eq("id", request.id);
-    if (error) return { ok: false, error: error.message, httpStatus: 500 };
+    if (error) return { ok: false, error: dbErrorCode("save_failed", "[owner-request-approve]", error), httpStatus: 500 };
 
     const refreshed = await loadPlatformPopupOwnerRequest(sb, request.id);
     await appendAuditLog(sb, {
@@ -469,7 +470,7 @@ async function adminActOnPlatformPopupOwnerRequestImpl(
       updated_at: now,
     })
     .eq("id", request.id);
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[owner-request-approve]", error), httpStatus: 500 };
 
   const refreshed = await loadPlatformPopupOwnerRequest(sb, request.id);
   await appendAuditLog(sb, {

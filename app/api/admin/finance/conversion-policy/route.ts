@@ -6,6 +6,7 @@ import {
   loadCoinCashConversionPolicy,
   updateCoinCashConversionPolicy,
 } from "@/lib/finance/conversion-policy";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    return adminErrorResponse(result.error, 400);
   }
   await appendAdminRouteAudit(gate.sb, req, {
     actorId: gate.actor.userId,

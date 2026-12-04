@@ -3,6 +3,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUSINESS_CASH_CONVERSION_RATE_POLICIES_TABLE } from "@/lib/stores/advertising/canonical-business-cash-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CoinCashConversionPolicy = {
   id: string;
@@ -166,13 +167,13 @@ export async function updateCoinCashConversionPolicy(
   }
 
   const { error: histErr } = await sb.from("business_cash_conversion_rate_history").insert(histRow);
-  if (histErr) return { ok: false, error: histErr.message };
+  if (histErr) return { ok: false, error: dbErrorCode("save_failed", "[conversion-policy]", histErr) };
 
   const { error } = await sb
     .from(BUSINESS_CASH_CONVERSION_RATE_POLICIES_TABLE)
     .update(patch)
     .eq("id", "default");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[conversion-policy]", error) };
 
   const updated = await loadCoinCashConversionPolicy(sb);
   if (!updated) return { ok: false, error: "reload_failed" };

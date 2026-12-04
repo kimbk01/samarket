@@ -14,6 +14,7 @@ import type { AdminBanner } from "@/lib/types/admin-banner";
 import { validateMyPageBannerLinkForSave } from "@/lib/my/my-page-banner-destination";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/operator-ux/admin-reason";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(
     if (!banner) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     return NextResponse.json({ ok: true, banner, logs });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }
 
@@ -105,7 +106,7 @@ export async function PATCH(
     });
     return NextResponse.json({ ok: true, banner });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }
 
@@ -155,6 +156,6 @@ export async function DELETE(
     });
     return NextResponse.json({ ok: true, result: result.kind });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("delete_failed", 500, e);
   }
 }

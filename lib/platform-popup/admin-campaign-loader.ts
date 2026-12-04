@@ -49,6 +49,7 @@ import type {
   PlatformPopupSuppressionMode,
   PlatformPopupTargetSurface,
 } from "@/lib/platform-popup/types";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type PlatformPopupAdminListItem = {
   id: string;
@@ -261,7 +262,7 @@ export async function listPlatformPopupAdminCampaigns(
   }
 
   const { data, error } = await q;
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   const rows = (data ?? []) as CampaignRow[];
   if (!rows.length) return { ok: true, items: [] };
   return { ok: true, items: await buildPlatformPopupAdminListItems(sb, rows) };
@@ -280,7 +281,7 @@ export async function listPlatformPopupAdminCampaignsByIds(
     .from("platform_popup_campaigns")
     .select(PLATFORM_POPUP_ADMIN_LIST_COLUMNS)
     .in("id", uniq);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   const rows = (data ?? []) as CampaignRow[];
   if (!rows.length) return { ok: true, items: [] };
   const items = await buildPlatformPopupAdminListItems(sb, rows);
@@ -331,7 +332,7 @@ async function loadArtworkCampaignIds(sb: SupabaseClient): Promise<{ ok: true; i
     .select("*")
     .eq("status", "ready")
     .eq("creative_mode", "artwork");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   const ids = new Set<string>();
   for (const c of data ?? []) {
     const row = c as { campaign_id?: string | null; variant?: string | null };
@@ -354,7 +355,7 @@ export async function loadPlatformPopupDomainCampaignIds(
     .from("platform_popup_campaign_surfaces")
     .select("campaign_id")
     .in("surface", [...platformPopupSurfacesForDomainScope(scope)]);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   const ids = new Set<string>();
   for (const r of (data ?? []) as { campaign_id?: string | null }[]) {
     const id = String(r.campaign_id ?? "").trim();
@@ -475,7 +476,7 @@ export async function listPlatformPopupAdminCampaignPage(
     error: { message: string } | null;
     count: number | null;
   }>));
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   const rows = (data ?? []) as CampaignRow[];
   const items = rows.length ? await buildPlatformPopupAdminListItems(sb, rows) : [];
   if (items.length && input.filter.scope !== "ptr") {
@@ -515,7 +516,7 @@ export async function countPlatformPopupAdminCampaigns(
     error: { message: string } | null;
     count: number | null;
   }>));
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error) };
   return { ok: true, total: count ?? 0 };
 }
 
@@ -676,7 +677,7 @@ export async function loadPlatformPopupAdminCampaignDetail(
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-campaign-loader]", error), httpStatus: 500 };
   if (!data) return { ok: false, error: "not_found", httpStatus: 404 };
 
   const row = data as CampaignRow;

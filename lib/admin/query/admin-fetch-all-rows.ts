@@ -4,6 +4,7 @@
  * `fetchChunk(from, to)` 는 같은 정렬(고유 키 포함)로 `range(from, to)` 를 건 질의를 돌려준다.
  */
 import type { PostgrestError } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_FETCH_ALL_CHUNK = 1000;
 
@@ -15,7 +16,7 @@ export async function adminFetchAllRows<T>(
   const rows: T[] = [];
   for (let from = 0; ; from += ADMIN_FETCH_ALL_CHUNK) {
     const { data, error } = await fetchChunk(from, from + ADMIN_FETCH_ALL_CHUNK - 1);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-fetch-all-rows]", error) };
     const chunk = data ?? [];
     rows.push(...chunk);
     if (chunk.length < ADMIN_FETCH_ALL_CHUNK) return { ok: true, rows };

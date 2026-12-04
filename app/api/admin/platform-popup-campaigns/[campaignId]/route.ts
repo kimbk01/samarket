@@ -9,6 +9,7 @@ import { PTR_REVEAL_PRESENTATION } from "@/lib/platform-popup/ptr-reveal-contrac
 import { updatePlatformPopupAdminCampaign } from "@/lib/platform-popup/admin-campaign-writer";
 import type { PlatformPopupMaterialField } from "@/lib/platform-popup/admin-campaign-authority";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,10 +30,7 @@ export async function GET(
   const { campaignId } = await ctx.params;
   const result = await loadPlatformPopupAdminCampaignDetail(sb, campaignId);
   if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: result.error },
-      { status: result.httpStatus ?? 400 }
-    );
+    return adminErrorResponse(result.error, result.httpStatus ?? 400);
   }
   // v3 ④: 상세도 목록과 같은 서버 「앱에 나오나」 — PTR 띠 캠페인은 팝업 조회 대상이 아니라 넣지 않는다
   const campaign =
@@ -96,10 +94,7 @@ export async function PATCH(
   });
 
   if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: result.error },
-      { status: result.httpStatus ?? 400 }
-    );
+    return adminErrorResponse(result.error, result.httpStatus ?? 400);
   }
   return NextResponse.json({
     ok: true,

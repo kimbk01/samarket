@@ -3,6 +3,7 @@
  * Gift external cash-out bridges via source_kind=gift_cash_out_bridge.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const COIN_WITHDRAWAL_REQUESTS_TABLE = "coin_withdrawal_requests" as const;
 export const COIN_WITHDRAWAL_REQUEST_RPC = "coin_withdrawal_request" as const;
@@ -40,7 +41,7 @@ export async function requestCoinWithdrawal(
     p_source_kind: input.sourceKind ?? "coin",
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[coin-withdrawal-writer]", error) };
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok === false) return { ok: false, error: String(row.error ?? "request_failed") };
   return { ok: true, requestId: String(row.request_id ?? "") };
@@ -55,7 +56,7 @@ export async function rejectCoinWithdrawal(
     p_request_id: input.requestId,
     p_reason: input.reason ?? null,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[coin-withdrawal-writer]", error) };
   const row = (data ?? {}) as Record<string, unknown>;
   return row.ok === true ? { ok: true } : { ok: false, error: String(row.error ?? "reject_failed") };
 }
@@ -77,7 +78,7 @@ export async function markCoinWithdrawalPaid(
     p_payout_reference: input.payoutReference ?? null,
     p_payout_note: input.payoutNote ?? null,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[coin-withdrawal-writer]", error) };
   const row = (data ?? {}) as Record<string, unknown>;
   return row.ok === true ? { ok: true } : { ok: false, error: String(row.error ?? "mark_paid_failed") };
 }

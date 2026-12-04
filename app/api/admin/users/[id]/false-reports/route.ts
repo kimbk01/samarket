@@ -14,6 +14,7 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { CREW_REP_MANNER_START_ISO, buildCrewRepEventIdempotencyKey } from "@/lib/trust/crew-rep-policy";
 import { recordTrustEvent, reverseTrustEvent } from "@/lib/trust/trust-event-ledger";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -155,7 +156,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     occurredAt: new Date().toISOString(),
     metadata: { report_kind: kind, reason, operator_id: actorId, report_decided_at: decidedAt },
   });
-  if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+  if (!result.ok) return adminErrorResponse(result.error, 500);
   if (!result.inserted) {
     return NextResponse.json({ ok: false, error: "already_decided", eventId: result.eventId }, { status: 409 });
   }
@@ -194,7 +195,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (row.status !== "confirmed") return NextResponse.json({ ok: false, error: "already_revoked" }, { status: 409 });
 
   const r = await reverseTrustEvent(sb, eventId, `false_report_revoked: ${reason}`);
-  if (!r.ok) return NextResponse.json({ ok: false, error: r.error ?? "revoke_failed" }, { status: 500 });
+  if (!r.ok) return adminErrorResponse(r.error ?? "revoke_failed", 500);
   await appendAdminRouteAudit(sb, req, {
     actorId: gate.actor.userId,
     targetType: "member_trust",

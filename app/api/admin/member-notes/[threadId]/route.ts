@@ -5,6 +5,7 @@ import {
   getNoteThreadWithMessages,
   markAdminNoteThreadRead,
 } from "@/lib/notifications/member-admin-notes-service";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,10 +23,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   const res = await getNoteThreadWithMessages(sb, threadId);
   if (!res.ok) {
-    return NextResponse.json(
-      { ok: false, error: res.error },
-      { status: res.notFound ? 404 : 500 }
-    );
+    return adminErrorResponse(res.error, res.notFound ? 404 : 500);
   }
   await markAdminNoteThreadRead(sb, threadId);
   return NextResponse.json({

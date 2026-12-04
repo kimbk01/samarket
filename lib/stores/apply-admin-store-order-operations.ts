@@ -8,6 +8,7 @@ import {
 import { invalidateStoreOrderCountsCache } from "@/lib/stores/store-order-counts-cache";
 import { invalidateOwnerHubBadgeCache } from "@/lib/chats/owner-hub-badge-cache";
 import { ADMIN_REJECT_LEDGER_REASON_FALLBACK } from "@/lib/stores/store-order-reject-reason-text";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type AdminOrderOpsAudit = {
   adminUserId: string;
@@ -159,7 +160,7 @@ export async function adminApproveStoreOrderCancelRequest(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (rErr) return { ok: false, error: rErr.message, httpStatus: 500 };
+  if (rErr) return { ok: false, error: dbErrorCode("load_failed", "[apply-admin-store-order-operations]", rErr), httpStatus: 500 };
   if (!reqRow?.id) return { ok: false, error: "cancel_request_not_found", httpStatus: 404 };
 
   // ORD-04/06: CAS on cancel_requested (never the force-cancel path on a newer status) and the
@@ -212,7 +213,7 @@ export async function adminRejectStoreOrderCancelRequest(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (rErr) return { ok: false, error: rErr.message, httpStatus: 500 };
+  if (rErr) return { ok: false, error: dbErrorCode("load_failed", "[apply-admin-store-order-operations]", rErr), httpStatus: 500 };
   if (!reqRow?.id) return { ok: false, error: "cancel_request_not_found", httpStatus: 404 };
 
   /**

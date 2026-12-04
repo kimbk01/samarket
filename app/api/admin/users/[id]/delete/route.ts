@@ -33,6 +33,7 @@ import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operat
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { runMoimAccountCleanup } from "@/lib/moim/server/moim-account-cleanup.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -140,7 +141,7 @@ export async function POST(
     /** 아무것도 바꾸기 전에 — 기기 삭제 때 발송 기록 고유키 충돌을 없앤다(설계 D2·C1) */
     const prepared = await prepareAuthUserPurge(sb, userId);
     if (!prepared.ok) {
-      return NextResponse.json({ ok: false, error: "purge_prepare_failed", message: prepared.error }, { status: 500 });
+      return adminErrorResponse("purge_prepare_failed", 500, prepared.error);
     }
     /**
      * 모임 정리 — Auth 삭제 바로 앞(모임 기록 FK 에 막히지 않게 · 모임장은 자동 위임, 모임 설계 P8 · 감사 B8).
@@ -197,8 +198,7 @@ export async function POST(
         reason,
       });
     } catch (eventErr) {
-      const message = eventErr instanceof Error ? eventErr.message : "moderation_event_failed";
-      return NextResponse.json({ ok: false, error: message }, { status: 500 });
+      return adminErrorResponse("moderation_event_failed", 500, eventErr);
     }
   }
 
@@ -250,7 +250,6 @@ export async function POST(
         {
           ok: false,
           error: "auth_user_delete_failed",
-          message: purged.error,
         },
         { status: 500 }
       );

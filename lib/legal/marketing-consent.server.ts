@@ -11,6 +11,7 @@ import {
   MARKETING_CONSENT_DEFAULT,
   MARKETING_CONSENT_DEFAULT_VERSION,
 } from "@/lib/legal/marketing-consent-default";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** admin_created = 어드민이 만든 회원·직원 계정(동의 받은 적 없음 → OFF · 회원이 내정보에서 켬). */
 export type MarketingConsentSource = "signup" | "existing_member_default" | "settings" | "admin_created";
@@ -99,6 +100,6 @@ export async function writeMemberMarketingConsent(
     },
     { onConflict: "user_id" }
   );
-  if (error) return { ok: false, error: error.message || "marketing_consent_save_failed" };
+  if (error) return { ok: false, error: dbErrorCode("marketing_consent_save_failed", "[marketing-consent.server]", error) };
   return { ok: true, at };
 }

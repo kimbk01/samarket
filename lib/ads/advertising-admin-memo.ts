@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { splitAdminMessages } from "@/lib/ads/admin-authority-matrix";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type AdvertisingMemoKind = "internal" | "public";
 
@@ -63,7 +64,7 @@ export async function persistAdvertisingAdminMemo(
       .from(input.publicPatch.table)
       .update({ [input.publicPatch.column]: text.slice(0, 500) })
       .eq(idCol, input.publicPatch.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("save_failed", "[advertising-admin-memo]", error) };
   }
 
   return { ok: true };

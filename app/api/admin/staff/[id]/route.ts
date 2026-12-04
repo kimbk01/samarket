@@ -20,6 +20,7 @@ import type { AdminRole } from "@/lib/admin-menu-config";
 import { isPrivilegedAdminRole } from "@/lib/auth/admin-policy";
 import { invalidateTradeSellerPublicSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -108,7 +109,7 @@ export async function PATCH(
         reason: "staff_disabled",
       });
       if (!revoked.ok && revoked.error !== "not_admin") {
-        return NextResponse.json({ ok: false, error: revoked.error }, { status: 400 });
+        return adminErrorResponse(revoked.error, 400);
       }
       // R6-B: privilege revoke only — do not withdraw the member profile.
       void appendAuditLog(sb, {
@@ -243,13 +244,13 @@ export async function DELETE(
     reason: "staff_privilege_removed",
   });
   if (!revoked.ok && revoked.error === "last_super_admin") {
-    return NextResponse.json({ ok: false, error: revoked.error }, { status: 400 });
+    return adminErrorResponse(revoked.error, 400);
   }
   if (!revoked.ok && revoked.error === "not_admin") {
     return NextResponse.json({ ok: false, error: "not_staff" }, { status: 400 });
   }
   if (!revoked.ok) {
-    return NextResponse.json({ ok: false, error: revoked.error }, { status: 400 });
+    return adminErrorResponse(revoked.error, 400);
   }
 
   void appendAuditLog(sb, {

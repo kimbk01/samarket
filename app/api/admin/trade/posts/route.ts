@@ -20,6 +20,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
   const { limit, offset } = parseTradeAdminListPage(sp);
 
   const ctxRes = await loadTradePostsContext(sb, { lguId: filter.lguId, buyer: filter.buyer });
-  if (!ctxRes.ok) return NextResponse.json({ ok: false, error: ctxRes.error }, { status: 500 });
+  if (!ctxRes.ok) return adminErrorResponse(ctxRes.error, 500);
   const ctx = ctxRes.ctx;
 
   const [list, counts] = await Promise.all([

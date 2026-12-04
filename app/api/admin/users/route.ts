@@ -57,6 +57,7 @@ import {
 } from "@/lib/auth/store-member-policy";
 import { resolveRequiredConsentVersions } from "@/lib/legal/resolve-required-consent-versions";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -419,16 +420,13 @@ export async function GET(req: NextRequest) {
     ]);
 
     if (storeOwnerResult.error || adminIdResult.error) {
-      const message = storeOwnerResult.error?.message ?? adminIdResult.error?.message ?? "relation_lookup_failed";
-      console.warn("[admin-users] relation id lookup failed", { message });
-      return NextResponse.json(
-        {
-          error: message,
+      return adminErrorResponse("load_failed", 500, storeOwnerResult.error ?? adminIdResult.error, {
+        logTag: "[admin-users] relation id lookup failed",
+        extra: {
           code: "admin_users_relation_lookup_failed",
           summary: { profilesFetchOk: false, profilesRowCount: 0, dedupedCount: 0 },
         },
-        { status: 500 },
-      );
+      });
     }
 
     const ownerIds = uniqueAdminMemberIds(
@@ -805,12 +803,11 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "admin_users_list_failed";
+    console.error("[admin-users] list build failed", err);
     return NextResponse.json(
       {
         error: await adminServerText("admin_api_users_list_build_failed"),
         code: "admin_users_list_failed",
-        detail: message,
       },
       { status: 500 },
     );

@@ -6,6 +6,7 @@
  * 그림 = D 의 `SingleImageWithSafeBand` (기존 업로드 API) · 저장은 부모가 한다.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -91,46 +92,84 @@ function useImageSize(url: string | null | undefined, onSize: (w: number, h: num
 
 type Option = { value: string; label: string };
 
-function useOptions(kind: "topic" | "category" | "dipick" | "event", enabled: boolean, lang: string): Option[] {
+type OptionsState = { options: Option[]; error: string | null; retry: () => void };
+
+/**
+ * 광고 등록 폼 선택지 (분류·주제·디픽 업종·이벤트).
+ * 재감사 v2 §6-14 (감사 E2) — 응답 실패(권한·서버 오류·네트워크)를 빈 목록으로 숨기지 않고 실패 문구 + 다시 시도를 돌려준다.
+ */
+function useOptions(kind: "topic" | "category" | "dipick" | "event", enabled: boolean, lang: string): OptionsState {
+  const { t } = useI18n();
   const [opts, setOpts] = useState<Option[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     const en = lang === "en";
+    const fail = (json: unknown, status: number | null) => {
+      if (cancelled) return;
+      setOpts([]);
+      setError(adminErrorMessage({ json, status, fallbackKey: "admin_err_options_load_failed" }, t));
+    };
     (async () => {
       try {
         if (kind === "dipick") {
-          const { json } = await fetchStoresTaxonomyDeduped();
+          const { status, json } = await fetchStoresTaxonomyDeduped();
+          if (status < 200 || status >= 300) return fail(json, status);
           const cats = (json as { categories?: Array<{ slug: string; name: string }> }).categories ?? [];
-          if (!cancelled) setOpts(cats.map((c) => ({ value: c.slug, label: c.name })));
+          if (!cancelled) {
+            setError(null);
+            setOpts(cats.map((c) => ({ value: c.slug, label: c.name })));
+          }
           return;
         }
         if (kind === "event") {
           const res = await fetch("/api/admin/platform-events", { credentials: "include", cache: "no-store" });
-          const j = (await res.json().catch(() => ({}))) as { events?: Array<{ id: string; title?: string }> };
-          if (!cancelled) setOpts((j.events ?? []).map((e) => ({ value: e.id, label: e.title || e.id })));
+          const j = (await res.json().catch(() => ({}))) as { ok?: boolean; events?: Array<{ id: string; title?: string }> };
+          if (!res.ok || j.ok === false) return fail(j, res.status);
+          if (!cancelled) {
+            setError(null);
+            setOpts((j.events ?? []).map((e) => ({ value: e.id, label: e.title || e.id })));
+          }
           return;
         }
         const res = await fetch("/api/admin/feed-ads/targets", { credentials: "include", cache: "no-store" });
         const j = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
           tradeCategories?: Array<{ id: string; name: string; nameEn?: string | null }>;
           communityTopics?: Array<{ slug: string; name: string; nameEn?: string | null }>;
         };
+        if (!res.ok || j.ok === false) return fail(j, res.status);
         if (cancelled) return;
+        setError(null);
         setOpts(
           kind === "topic"
             ? (j.communityTopics ?? []).map((x) => ({ value: x.slug, label: (en && x.nameEn) || x.name }))
             : (j.tradeCategories ?? []).map((x) => ({ value: x.id, label: (en && x.nameEn) || x.name }))
         );
       } catch {
-        if (!cancelled) setOpts([]);
+        fail({ error: "network_error" }, null);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [kind, enabled, lang]);
-  return opts;
+  }, [kind, enabled, lang, attempt, t]);
+  return { options: opts, error, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** 선택지·검색 실패 안내 + 다시 시도 (§6-14) */
+function OptionsLoadError({ message, onRetry, testId }: { message: string; onRetry: () => void; testId: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-ads-form-options-error={testId} role="alert">
+      <p className="text-[13px] text-sam-danger">{message}</p>
+      <AdminActionButton size="sm" variant="secondary" onClick={onRetry}>
+        {t("admin_err_retry")}
+      </AdminActionButton>
+    </div>
+  );
 }
 
 function Select({
@@ -164,13 +203,21 @@ function StoreSearch({ onPick, disabled }: { onPick: (s: { id: string; slug: str
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Array<{ id: string; slug: string; name: string }> | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const search = async () => {
     try {
       const res = await fetch(`/api/admin/feed-ads/stores?q=${encodeURIComponent(q.trim())}`, { credentials: "include", cache: "no-store" });
-      const j = (await res.json().catch(() => ({}))) as { stores?: Array<{ id: string; slug: string; name: string }> };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; stores?: Array<{ id: string; slug: string; name: string }> };
+      if (!res.ok || j.ok === false) {
+        setItems(null);
+        setSearchError(adminErrorMessage({ json: j, status: res.status, fallbackKey: "admin_err_options_load_failed" }, t));
+        return;
+      }
+      setSearchError(null);
       setItems(j.stores ?? []);
     } catch {
-      setItems([]);
+      setItems(null);
+      setSearchError(adminErrorMessage({ code: "network_error" }, t));
     }
   };
   return (
@@ -181,6 +228,7 @@ function StoreSearch({ onPick, disabled }: { onPick: (s: { id: string; slug: str
           {t("ads_v4_b_store_search")}
         </AdminActionButton>
       </div>
+      {searchError ? <OptionsLoadError testId="store" message={searchError} onRetry={() => void search()} /> : null}
       {items && items.length === 0 ? <p className="text-[12px] text-sam-muted">{t("ads_v4_b_store_search_empty")}</p> : null}
       {items && items.length > 0 ? (
         <div className="flex flex-wrap gap-1">
@@ -284,8 +332,9 @@ export function AdsForm({
 
       {has("event") ? (
         <Row field="event" locked={locked("event")} note={lockNote}>
-          {events.length === 0 ? <p className="text-[13px] text-sam-muted">{t("ads_v4_b_event_none")}</p> : null}
-          <Select testId="event" value={values.eventId} options={events} disabled={locked("event")} placeholder={t("ads_v4_b_event_pick")} onChange={(v) => set({ eventId: v })} />
+          {events.error ? <OptionsLoadError testId="event" message={events.error} onRetry={events.retry} /> : null}
+          {!events.error && events.options.length === 0 ? <p className="text-[13px] text-sam-muted">{t("ads_v4_b_event_none")}</p> : null}
+          <Select testId="event" value={values.eventId} options={events.options} disabled={locked("event")} placeholder={t("ads_v4_b_event_pick")} onChange={(v) => set({ eventId: v })} />
           {/* 이벤트 배너는 기간 칸이 없다 — 이벤트 기간 동안 나온다 */}
           <p className="text-[12px] text-sam-muted" data-ads-form-event-period-note="1">{t("ads_v4_b_event_period_note")}</p>
         </Row>
@@ -311,17 +360,20 @@ export function AdsForm({
 
       {has("topic") ? (
         <Row field="topic" locked={locked("topic")} note={lockNote}>
-          <Select testId="topic" value={values.targetTopicSlug} options={topics} disabled={locked("topic")} placeholder={t("ads_v4_b_f_topic")} onChange={(v) => set({ targetTopicSlug: v })} />
+          {topics.error ? <OptionsLoadError testId="topic" message={topics.error} onRetry={topics.retry} /> : null}
+          <Select testId="topic" value={values.targetTopicSlug} options={topics.options} disabled={locked("topic")} placeholder={t("ads_v4_b_f_topic")} onChange={(v) => set({ targetTopicSlug: v })} />
         </Row>
       ) : null}
       {has("category") ? (
         <Row field="category" locked={locked("category")} note={lockNote}>
-          <Select testId="category" value={values.targetCategoryId} options={categories} disabled={locked("category")} placeholder={t("ads_v4_b_f_category")} onChange={(v) => set({ targetCategoryId: v })} />
+          {categories.error ? <OptionsLoadError testId="category" message={categories.error} onRetry={categories.retry} /> : null}
+          <Select testId="category" value={values.targetCategoryId} options={categories.options} disabled={locked("category")} placeholder={t("ads_v4_b_f_category")} onChange={(v) => set({ targetCategoryId: v })} />
         </Row>
       ) : null}
       {has("dipickCategory") ? (
         <Row field="dipickCategory" locked={locked("dipickCategory")} note={lockNote}>
-          <Select testId="dipick" value={values.browsePrimarySlug} options={dipickCats} disabled={locked("dipickCategory")} placeholder={t("ads_v4_b_f_dipick_category")} onChange={(v) => set({ browsePrimarySlug: v })} />
+          {dipickCats.error ? <OptionsLoadError testId="dipick" message={dipickCats.error} onRetry={dipickCats.retry} /> : null}
+          <Select testId="dipick" value={values.browsePrimarySlug} options={dipickCats.options} disabled={locked("dipickCategory")} placeholder={t("ads_v4_b_f_dipick_category")} onChange={(v) => set({ browsePrimarySlug: v })} />
         </Row>
       ) : null}
 

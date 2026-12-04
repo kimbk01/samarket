@@ -4,6 +4,7 @@ import {
   invalidateTradePostDetailSharedCache,
   invalidateTradeSellerPublicSharedCache,
 } from "@/lib/posts/post-detail-shared-cache.server";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 /** 어드민 회원 삭제 모드 — 제품 용어 */
 export type AdminUserDeleteMode = "withdraw" | "purge";
@@ -77,7 +78,8 @@ export async function fetchAuthUserPurgeBlockers(
     if (error.message?.includes("admin_can_purge_auth_user") && error.message.includes("does not exist")) {
       return fetchAuthUserPurgeBlockersFallback(sb, uid);
     }
-    return { ok: false, blockers: [error.message || "purge_blocker_check_failed"] };
+    // 원문은 로그로만 — 막힌 이유 목록은 화면에 그대로 나간다 (재감사 v2 §4-9)
+    return { ok: false, blockers: [internalErrorCode("purge_blocker_check_failed", "[admin-user-deletion] blockers", error)] };
   }
 
   const payload = data as { ok?: boolean; blockers?: unknown } | null;
@@ -164,13 +166,13 @@ export async function purgeAuthUserById(
 
   const message = error.message || "auth_user_delete_failed";
   if (!isAuthUserNotFoundError(message)) {
-    return { ok: false, error: message };
+    return { ok: false, error: internalErrorCode("auth_user_delete_failed", "[admin-user-deletion] auth delete", error) };
   }
 
   /** auth.users 는 없고 profiles 만 남은 orphan — profiles 행 제거로 purge 완료 처리 */
   const { error: profileDeleteError } = await sb.from("profiles").delete().eq("id", uid);
   if (profileDeleteError) {
-    return { ok: false, error: profileDeleteError.message || message };
+    return { ok: false, error: internalErrorCode("profile_delete_failed", "[admin-user-deletion] orphan profile delete", profileDeleteError) };
   }
   expireMemberTradePostSharedCaches(uid, tradePostIds);
   return { ok: true };

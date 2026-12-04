@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPrivilegedAdminRole, normalizeAdminRole } from "@/lib/auth/admin-policy";
 import { isSuperAdminRole } from "@/lib/admin/admin-user-server";
 import { releaseSupportAssigneeOnActiveCases } from "@/lib/support/support-admin-work-check";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type AdminMembershipRole = "admin" | "super_admin";
 export type AdminMembershipStatus = "active" | "suspended" | "revoked";
@@ -239,7 +240,7 @@ export async function upsertActiveAdminMembership(
       if (isMissingMembershipTable(upErr.message)) {
         return { ok: false, error: "admin_memberships_missing" };
       }
-      return { ok: false, error: upErr.message };
+      return { ok: false, error: dbErrorCode("save_failed", "[admin-membership]", upErr) };
     }
   } else {
     const { data: inserted, error: insErr } = await sb
@@ -261,7 +262,7 @@ export async function upsertActiveAdminMembership(
       if (isMissingMembershipTable(insErr.message)) {
         return { ok: false, error: "admin_memberships_missing" };
       }
-      return { ok: false, error: insErr.message };
+      return { ok: false, error: dbErrorCode("load_failed", "[admin-membership]", insErr) };
     }
     if (!inserted?.id) {
       return { ok: false, error: "membership_insert_failed" };
@@ -317,7 +318,7 @@ export async function revokeActiveAdminMembership(
     if (isMissingMembershipTable(error.message)) {
       return { ok: false, error: "admin_memberships_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[admin-membership]", error) };
   }
   invalidateAdminMembershipJudgmentCache(userId);
 

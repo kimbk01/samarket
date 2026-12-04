@@ -28,6 +28,7 @@ import {
   type DeliveryAdProductKey,
   isDeliveryAdProductKey,
 } from "@/lib/stores/advertising/delivery-ad-product-registry";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type DeliveryAdCommercialCatalogReadModel = {
   products: Array<{
@@ -247,7 +248,7 @@ export async function insertCampaignCommercialSnapshot(
   const { error } = await sb
     .from(DELIVERY_AD_CAMPAIGN_COMMERCIAL_SNAPSHOT_TABLE)
     .insert(campaignCommercialSnapshotToDbRow(snapshot));
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-commercial-catalog]", error) };
   return { ok: true };
 }
 

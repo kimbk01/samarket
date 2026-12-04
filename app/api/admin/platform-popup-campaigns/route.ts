@@ -12,6 +12,7 @@ import {
 } from "@/lib/platform-popup/admin-campaign-writer";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       offset: page.offset,
     });
     if (!paged.ok) {
-      return NextResponse.json({ ok: false, error: paged.error }, { status: 500 });
+      return adminErrorResponse(paged.error, 500);
     }
     return NextResponse.json({
       ok: true,
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
   const result = await listPlatformPopupAdminCampaigns(sb, { status, scope });
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+    return adminErrorResponse(result.error, 500);
   }
   return NextResponse.json({ ok: true, items: result.items });
 }
@@ -104,10 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
 
   if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: result.error },
-      { status: result.httpStatus ?? 400 }
-    );
+    return adminErrorResponse(result.error, result.httpStatus ?? 400);
   }
   return NextResponse.json({ ok: true, id: result.id });
 }

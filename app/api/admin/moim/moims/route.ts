@@ -26,6 +26,7 @@ import {
 } from "@/lib/admin/moim/moim-admin-queries.server";
 import { moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
 import { parseCommunityAdminPeriodFromSearch } from "@/lib/admin/community-admin/community-admin-period";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,7 +83,7 @@ export async function GET(req: NextRequest) {
     let exported = 0;
     for (let offset = 0; offset < CSV_MAX_ROWS; offset += 100) {
       const page = await listAdminMoims(gate.sb, { ...filter, limit: 100, offset });
-      if (!page.ok) return NextResponse.json({ ok: false, error: page.error }, { status: 500 });
+      if (!page.ok) return adminErrorResponse(page.error, 500);
       for (const r of page.rows) {
         lines.push(
           [r.id, r.name, r.status, r.platformState, r.categoryLabelKo ?? "", r.categoryLabelEn ?? "", r.topicLabel ?? "", r.lguLabel ?? r.lguId, r.memberCount, r.capacity ?? "", r.host?.nickname ?? "", r.host?.dibayId ?? "", r.reportCount, r.lastActivityAt, r.createdAt]

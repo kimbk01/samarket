@@ -5,6 +5,7 @@ import { allowedDeliveryTransitions, isValidDeliveryStatus, type StoreOrderDeliv
 import { syncOrderArrivedFromDeliveredRow } from "@/lib/stores/store-order-delivery-order-sync";
 import { createStoreOrderDeliveryLifecycleEvent } from "@/lib/stores/store-order-events";
 import type { StoreOrderDeliveryMilestone } from "@/lib/stores/store-order-events";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type StoreOrderDeliveryRow = {
   order_id: string;
@@ -263,7 +264,7 @@ async function ensureDeliveryRow(
     if (isDeliveryTableMissingError(eErr.message)) {
       return { ok: false, error: "schema_missing_store_order_deliveries", httpStatus: 503 };
     }
-    return { ok: false, error: eErr.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("save_failed", "[store-order-delivery-service]", eErr), httpStatus: 500 };
   }
   if (existing) return { ok: true, row: existing as unknown as StoreOrderDeliveryRow };
 
@@ -277,7 +278,7 @@ async function ensureDeliveryRow(
     insertRow,
   });
   if (cErr || !created) {
-    return { ok: false, error: cErr?.message ?? "create_failed", httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("create_failed", "[store-order-delivery-service]", cErr), httpStatus: 500 };
   }
   return { ok: true, row: created as unknown as StoreOrderDeliveryRow };
 }
@@ -489,7 +490,7 @@ export async function adminPatchStoreOrderDelivery(
     if (/failure_reason/i.test(msg) && /does not exist/i.test(msg)) {
       return { ok: false, error: "failure_reason_column_missing_apply_migration", httpStatus: 503 };
     }
-    return { ok: false, error: uErr?.message ?? "update_failed", httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("update_failed", "[store-order-delivery-service]", uErr), httpStatus: 500 };
   }
 
   void appendAuditLog(sb, {
@@ -544,7 +545,7 @@ export async function adminOrchestrateDeliveryRelease(
     .select("delivery_status")
     .eq("order_id", oid)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[store-order-delivery-service]", error), httpStatus: 500 };
   const st = safeTrim((row as { delivery_status?: string } | null)?.delivery_status);
   const common = {
     orderId: oid,
@@ -635,7 +636,7 @@ export async function ownerPatchStoreOrderDelivery(
     return { ok: false, error: "order_status_blocks_dispatch", httpStatus: 409 };
   }
   if (!uErr && !updated) return { ok: false, error: "delivery_status_stale_retry", httpStatus: 409 };
-  if (uErr || !updated) return { ok: false, error: uErr?.message ?? "update_failed", httpStatus: 500 };
+  if (uErr || !updated) return { ok: false, error: dbErrorCode("update_failed", "[store-order-delivery-service]", uErr), httpStatus: 500 };
 
   void appendAuditLog(sb, {
     actor_type: "user",
@@ -761,7 +762,7 @@ export async function riderSelfPatchPresence(
     .maybeSingle();
 
   if (uErr || !updated) {
-    return { ok: false, error: uErr?.message ?? "update_failed", httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("update_failed", "[store-order-delivery-service]", uErr), httpStatus: 500 };
   }
 
   void appendAuditLog(sb, {
@@ -812,7 +813,7 @@ export async function riderSelfPostLocation(
     .eq("id", rr)
     .eq("user_id", uid);
 
-  if (uErr) return { ok: false, error: uErr.message, httpStatus: 500 };
+  if (uErr) return { ok: false, error: dbErrorCode("save_failed", "[store-order-delivery-service]", uErr), httpStatus: 500 };
 
   void appendAuditLog(sb, {
     actor_type: "user",
@@ -1091,7 +1092,7 @@ export async function riderPatchStoreOrderDelivery(
   if (opts.action.type === "decline" || opts.action.type === "report_delivery_failure") {
     const { error: oErr } = await sb.from("store_orders").update({ needs_admin_attention: true }).eq("id", oid);
     if (oErr) {
-      return { ok: false, error: oErr.message ?? "order_flag_failed", httpStatus: 500 };
+      return { ok: false, error: dbErrorCode("order_flag_failed", "[store-order-delivery-service]", oErr), httpStatus: 500 };
     }
   }
 

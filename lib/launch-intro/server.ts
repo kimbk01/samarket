@@ -33,6 +33,7 @@ import {
 
 import { extractEventIdFromHref } from "@/lib/platform-promotion-lifecycle/content-visit-contract";
 import { loadPopupEventDestinationLookups } from "@/lib/platform-popup/popup-event-destination-availability";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type Sb = ReturnType<typeof getSupabaseServer>;
 
@@ -121,7 +122,7 @@ export async function loadLaunchIntroLive(sb: Sb): Promise<Result<{ live: Launch
     .select("publication_id, state, revision, updated_at")
     .eq("id", "default")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   if (!data) return { ok: false, error: "live_row_missing" };
   const row = data as LaunchIntroLiveRow;
   return { ok: true, live: { ...row, revision: Number(row.revision) } };
@@ -136,7 +137,7 @@ export async function loadLaunchIntroPublication(
     .select("id, source_draft_id, source_draft_version, document, assets, eligibility, created_at")
     .eq("id", id)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   if (!data) return { ok: true, publication: null };
   const pub = normalizeStored(data as LaunchIntroPublicationRow, "publication");
   if (!pub) return { ok: false, error: "publication_document_invalid" };
@@ -160,7 +161,7 @@ export async function loadDeletedLaunchIntroPublicationIds(sb: Sb, ids: string[]
     .in("action", ["ad.delete", "ad.undelete"])
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   const seen = new Set<string>();
   for (const row of (data ?? []) as { target_id: string; action: string }[]) {
     if (seen.has(row.target_id)) continue;
@@ -181,7 +182,7 @@ export async function listLaunchIntroPublications(
     .select(PUBLICATION_COLUMNS, { count: "exact" })
     .order("created_at", { ascending: false })
     .limit(limit);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   const rows = ((data as LaunchIntroPublicationRow[]) ?? []);
   const deleted = await loadDeletedLaunchIntroPublicationIds(sb, rows.map((r) => r.id));
   if (!deleted.ok) return deleted;
@@ -213,7 +214,7 @@ export async function loadLaunchIntroPublicationForAdmin(
   Result<{ publication: LaunchIntroPublicationRow | null; invalid: LaunchIntroInvalidPublicationRow | null }>
 > {
   const { data, error } = await sb.from("launch_intro_publications").select(PUBLICATION_COLUMNS).eq("id", id).maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   if (!data) return { ok: true, publication: null, invalid: null };
   return { ok: true, ...splitStoredLaunchIntroPublication(data as LaunchIntroPublicationRow) };
 }
@@ -258,7 +259,7 @@ export async function loadLatestLaunchIntroDraft(sb: Sb): Promise<Result<{ draft
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   if (!data) return { ok: true, draft: null };
   const draft = normalizeStored(data as LaunchIntroDraftRow, "draft");
   if (!draft) return { ok: false, error: "draft_document_invalid" };
@@ -271,7 +272,7 @@ export async function loadLaunchIntroDraft(sb: Sb, id: string): Promise<Result<{
     .select("id, document, version, updated_at")
     .eq("id", id)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   if (!data) return { ok: true, draft: null };
   const draft = normalizeStored(data as LaunchIntroDraftRow, "draft");
   if (!draft) return { ok: false, error: "draft_document_invalid" };
@@ -292,7 +293,7 @@ export async function saveLaunchIntroDraft(
       .insert({ document: v.document, version: 1, updated_at: now, updated_by: input.actor })
       .select("id, document, version, updated_at")
       .single();
-    if (error || !data) return { ok: false, error: error?.message ?? "create_failed" };
+    if (error || !data) return { ok: false, error: dbErrorCode("create_failed", "[server]", error) };
     return { ok: true, draft: data as LaunchIntroDraftRow };
   }
   if (!Number.isInteger(input.expectedVersion)) return { ok: false, error: "version_required", status: 400 };
@@ -312,7 +313,7 @@ export async function saveLaunchIntroDraft(
     .eq("version", input.expectedVersion as number)
     .select("id, document, version, updated_at")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[server]", error) };
   if (!data) return { ok: false, error: "version_conflict", status: 409 };
   if (before.ok && before.draft && before.draft.version === input.expectedVersion) {
     const keep = new Set(launchIntroDraftPaths(v.document));
@@ -341,7 +342,7 @@ export async function deleteLaunchIntroDraft(sb: Sb, id: string): Promise<Result
     .map((ref) => ref.draftPath)
     .filter((p): p is string => typeof p === "string");
   const { error } = await sb.from("launch_intro_drafts").delete().eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("delete_failed", "[server]", error) };
   if (paths.length) await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).remove(paths);
   return { ok: true };
 }
@@ -365,7 +366,7 @@ export async function createLaunchIntroDraftUpload(
   if (bytes > max) return { ok: false, error: mime === "video/mp4" ? "video_too_big" : "too_big_bytes", status: 400 };
   const path = `draft/${randomUUID()}.${launchIntroAssetExtension(mime)}`;
   const { data, error } = await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).createSignedUploadUrl(path);
-  if (error || !data?.signedUrl) return { ok: false, error: error?.message ?? "upload_url_failed" };
+  if (error || !data?.signedUrl) return { ok: false, error: dbErrorCode("upload_url_failed", "[server]", error) };
   return { ok: true, path, signedUrl: data.signedUrl };
 }
 
@@ -436,7 +437,7 @@ export async function publishLaunchIntroDraft(
     .eq("source_draft_id", draft.id)
     .eq("source_draft_version", draft.version)
     .maybeSingle();
-  if (existing.error) return { ok: false, error: existing.error.message };
+  if (existing.error) return { ok: false, error: dbErrorCode("load_failed", "[server]", existing.error) };
   // 진입 감사 IN-7: 같은 초안·버전의 게시본이 삭제돼 있으면 재사용하지 않고 새 게시본을 만든다(초안 다시 저장 → 버전 +1).
   let existingDeleted = false;
   if (existing.data) {
@@ -501,7 +502,7 @@ export async function publishLaunchIntroDraft(
       upsert: false,
     });
     if (up.error && !/exists|duplicate/i.test(up.error.message)) {
-      return { ok: false, error: `asset_copy_failed: ${up.error.message}` };
+      return { ok: false, error: `asset_copy_failed: ${dbErrorCode("save_failed", "[server]", up.error)}` };
     }
   }
 
@@ -513,7 +514,7 @@ export async function publishLaunchIntroDraft(
     p_eligibility: elig.eligibility,
     p_actor: input.actor,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[server]", error) };
   const row = (Array.isArray(data) ? data[0] : data) as
     | { publication_id: string; revision: number; state: LaunchIntroLiveState }
     | undefined;
@@ -571,7 +572,7 @@ export async function setLaunchIntroLiveState(
   if (error) {
     if (/transition_rejected/.test(error.message)) return { ok: false, error: "transition_rejected", status: 409 };
     if (/publication_not_found/.test(error.message)) return { ok: false, error: "publication_not_found", status: 404 };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[server]", error) };
   }
   return { ok: true };
 }

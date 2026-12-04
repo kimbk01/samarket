@@ -4,6 +4,7 @@ import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { adminActOnOwnerEventPromoRequest } from "@/lib/platform-event-owner-requests/admin-review";
 import { isPlatformEventOwnerAdminAction } from "@/lib/platform-event-owner-requests/types";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.httpStatus });
+    return adminErrorResponse(result.error, result.httpStatus);
   }
 
   if ("platformEventId" in result) {

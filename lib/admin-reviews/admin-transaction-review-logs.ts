@@ -5,6 +5,7 @@
  * 서버 전용 (서비스 롤 클라이언트를 받는다).
  */
 import { batchNicknamesByUserIds } from "@/lib/admin-reviews/batch-nicknames-server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_REVIEW_LOG_LIMIT = 50;
 
@@ -46,7 +47,7 @@ export async function loadAdminTransactionReviewLogs(
     .eq("target_id", reviewId)
     .order("created_at", { ascending: false })
     .limit(ADMIN_REVIEW_LOG_LIMIT);
-  if (error) return { ok: false, error: String(error.message ?? "audit_read_failed") };
+  if (error) return { ok: false, error: dbErrorCode("audit_read_failed", "[admin-transaction-review-logs]", error) };
   const rows = (data ?? []) as Record<string, unknown>[];
   const nick = await batchNicknamesByUserIds(
     sbAny,

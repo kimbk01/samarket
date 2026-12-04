@@ -6,6 +6,7 @@ import {
   createMemberPointPlan,
   listMemberPointPlans,
 } from "@/lib/points/member-point-plans";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (listed.code === "table_missing") {
       return NextResponse.json({ ok: true, plans: [] });
     }
-    return NextResponse.json({ ok: false, error: listed.error }, { status: 500 });
+    return adminErrorResponse(listed.error, 500);
   }
   return NextResponse.json({ ok: true, plans: listed.plans });
 }
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (!created.ok) {
     const status = created.code === "invalid_input" ? 400 : created.code === "table_missing" ? 503 : 500;
-    return NextResponse.json({ ok: false, error: created.error }, { status });
+    return adminErrorResponse(created.error, status);
   }
 
   void appendAuditLog(gate.sb, {

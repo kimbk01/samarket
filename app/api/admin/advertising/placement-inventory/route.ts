@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { loadPlacementInventory } from "@/lib/admin/ads-exposure/placement-inventory";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,6 @@ export async function GET() {
     if (message === "capacity_check_failed") {
       return NextResponse.json({ ok: false, error: "load_failed" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }

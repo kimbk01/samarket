@@ -21,6 +21,7 @@ import {
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -179,7 +180,7 @@ export async function POST(req: NextRequest) {
       requestId,
       reason,
     });
-    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    if (!result.ok) return adminErrorResponse(result.error, 400);
     await appendAdminRouteAudit(gate.sb, req, {
       actorId: gate.actor.userId,
       targetType: "coin_withdrawal_request",
@@ -209,7 +210,7 @@ export async function POST(req: NextRequest) {
     });
     if (!result.ok) {
       /* RPC: payout_reference_required (blank ref) 등 — 코드 그대로 400 */
-      return NextResponse.json({ ok: false, error: result.error ?? "mark_paid_failed" }, { status: 400 });
+      return adminErrorResponse(result.error ?? "mark_paid_failed", 400);
     }
     await appendAdminRouteAudit(gate.sb, req, {
       actorId: gate.actor.userId,

@@ -134,7 +134,7 @@ describe("P0-3 — 결제 실패 후 환급 확인", () => {
       })),
     };
     const r = await refundPointsAfterFailedPurchase(sb as never, input);
-    expect(r).toEqual({ ok: false, refundPending: true, error: "db down", refundKey: "ad_application:ad-1" });
+    expect(r).toEqual({ ok: false, refundPending: true, error: "rpc_failed", refundKey: "ad_application:ad-1" });
     expect(sb.rpc).toHaveBeenCalledTimes(3);
     for (const call of sb.rpc.mock.calls as unknown as unknown[][]) {
       expect((call[1] as { p_related_id: string }).p_related_id).toBe("ad-1");

@@ -7,6 +7,7 @@ import {
   listPointExpirePolicies,
   summarizePointExpireExecutions,
 } from "@/lib/points/point-expire-db";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,6 @@ export async function GET(req: Request): Promise<NextResponse> {
     ]);
     return NextResponse.json({ ok: true, policies, summary });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }

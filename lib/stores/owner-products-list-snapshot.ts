@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { compareStoreMenuDisplayOrder } from "@/lib/stores/group-store-products-by-menu";
 import { isMissingStoreProductLockColumnError } from "@/lib/stores/store-product-admin-lock";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** List GET / RSC — embed 제거·배치 attach. 상세 필드(options_json·images_json·description_html) 제외. */
 export const OWNER_PRODUCTS_LIST_SELECT =
@@ -241,7 +242,7 @@ async function loadOwnerProductsListSnapshotUncached(
   const products_query_ms = Math.round(perfNow() - tProducts0);
 
   if (pErr) {
-    return { ok: false, error: pErr.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[owner-products-list-snapshot]", pErr) };
   }
 
   let rows = (products ?? []) as unknown as OwnerProductsListRow[];
@@ -300,10 +301,10 @@ async function loadOwnerProductsListSnapshotUncached(
   const sections_query_ms = sectionIds.length > 0 ? attachWall : 0;
 
   if (catRes.error) {
-    return { ok: false, error: catRes.error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[owner-products-list-snapshot]", catRes.error) };
   }
   if (secRes.error) {
-    return { ok: false, error: secRes.error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[owner-products-list-snapshot]", secRes.error) };
   }
 
   const tSort0 = perfNow();

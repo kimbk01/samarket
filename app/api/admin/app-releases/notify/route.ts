@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 function notFoundOr500(err: unknown, tag: string) {
   const msg = String(err instanceof Error ? err.message : err);
   if (msg === "app_release_not_found") {
-    return NextResponse.json({ ok: false, error: msg }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "app_release_not_found" }, { status: 404 });
   }
   console.error(tag, err, msg);
   return NextResponse.json({ ok: false, error: "temporarily_unavailable" }, { status: 500 });
