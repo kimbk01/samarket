@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
-import { formatAdminNumber, formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
+import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { isSuperAdminFromSnapshot } from "@/lib/admin-auth/admin-me-context";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
@@ -78,9 +78,6 @@ export function useCommunityAdminAccess() {
   return { isSuperAdmin, allowed, deniedTitle, known: Boolean(snapshot) };
 }
 
-/** 결과 배너 상태 (AdminResultBanner) */
-export type CommunityBannerState = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
-
 /** 한국어 문장(기존 호출부 호환). 화면에서는 키 `admin_community_post_stale`·`admin_community_list_gone` 을 `t()` 로 쓴다. */
 export const COMMUNITY_STALE_MESSAGE = translate("ko", "admin_community_post_stale");
 export const COMMUNITY_GONE_MESSAGE = translate("ko", "admin_community_list_gone");
@@ -88,9 +85,4 @@ export const COMMUNITY_GONE_MESSAGE = translate("ko", "admin_community_list_gone
 export function formatCommunityPoints(n: number | null | undefined): string {
   if (typeof n !== "number" || !Number.isFinite(n)) return "—";
   return `${formatAdminNumber(n)} P`;
-}
-
-export function formatCommunityPeso(n: number | null | undefined): string {
-  if (typeof n !== "number" || !Number.isFinite(n)) return "—";
-  return formatAdminPhp(n);
 }

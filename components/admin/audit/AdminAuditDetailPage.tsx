@@ -40,7 +40,7 @@ function getRelatedHref(log: AuditDetailLog): string | null {
     case "setting":
       return "/admin/settings";
     case "store_order":
-      return "/admin/orders";
+      return log.target_id ? `/admin/stores/orders/${encodeURIComponent(log.target_id)}` : "/admin/stores/orders";
     default:
       return null;
   }

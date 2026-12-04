@@ -14,7 +14,9 @@ describe("Admin count semantic SSOT contract", () => {
     const aq = read("lib/admin/admin-action-queue.ts");
     // 마무리 R1: 거래 개요 숫자(admin-trade-overview-counts)는 쓰는 화면이 없어 삭제 — 처리 대기 정의만 본다
     expect(aq).toContain("trade_promo_pending");
-    expect(aq).toMatch(/point_promotion_orders[\s\S]*domain[\s\S]*trade[\s\S]*pending_review/);
+    // 재감사 v2 §3: 거래 화면 숫자(trade-metrics)도 같은 함수 countTradePromoPendingHead — 원장 승인 대기 판정 거름
+    expect(aq).toMatch(/countTradePromoPendingHead[\s\S]*point_promotion_orders[\s\S]*"domain", "trade"[\s\S]*ADS_RAW_OPS_PENDING_OR_FILTER/);
+    expect(read("lib/admin/trade-admin/trade-metrics.ts")).toContain("countTradePromoPendingHead(");
   });
 
   it("sidebar binds Trade leaf to tradePromoPending and Growth leaf to feedAdPending", () => {

@@ -15,6 +15,34 @@ export const STORE_REPORT_ADMIN_ACTIONABLE = ["open"] as const;
 
 export const COMMUNITY_REPORT_ADMIN_ACTIONABLE = ["open", "reviewing"] as const;
 
+/*
+ * ── 처리 대기 상태 목록 단일 정의 (재감사 v2 §3 결함 11 · 2026-12-04) ──
+ * 처리 대기 숫자(DB 함수 인자)·목록 화면 기본 거름·대시보드·재무 처리 대기가 모두 이 상수를 쓴다.
+ * 같은 값을 다른 파일에 글자로 다시 적지 않는다 — `lib/admin/__tests__/admin-queue-status-single-definition.test.ts` 가 막는다.
+ */
+
+/** 회원 포인트 충전 `point_charge_requests.request_status` — 관리자가 승인·반려할 것 (on_hold 도 관리자 결정) */
+export const POINT_CHARGE_ADMIN_ACTIONABLE = ["pending", "waiting_confirm", "on_hold"] as const;
+/** 매장 Cash 충전 `business_cash_charge_requests.status` */
+export const CASH_CHARGE_ADMIN_ACTIONABLE = ["PENDING"] as const;
+/** Coin 출금 `coin_withdrawal_requests.status` */
+export const COIN_WITHDRAWAL_ADMIN_ACTIONABLE = ["REQUESTED"] as const;
+/** 매장 수수료 환불 검토 `store_sale_fee_obligations.adjustment_status` */
+export const SETTLEMENT_REVIEW_ADMIN_ACTIONABLE = ["review_required"] as const;
+/** 메신저 신고 `community_messenger_reports.status` */
+export const MESSENGER_REPORT_ADMIN_ACTIONABLE = ["received", "reviewing"] as const;
+/** 모임 신고 `moim_reports.status` (모임 신고 목록 「처리 대기」 = 이 두 값) */
+export const MOIM_REPORT_ADMIN_ACTIONABLE = ["received", "reviewing"] as const;
+/** 옛 거래 채팅 신고 `chat_reports.status` */
+export const LEGACY_CHAT_REPORT_ADMIN_ACTIONABLE = ["received", "triaging", "escalated"] as const;
+/**
+ * 배달 운영 알림 `delivery_operation_alert_events.event_status` = 목록 기본 탭 (muted 는 소리만 끈 미종결 건).
+ * 감사 2026-11-24: 숫자는 muted 를 빼고 목록은 넣어 어긋났다.
+ */
+export const DELIVERY_ALERT_ADMIN_ACTIONABLE = ["open", "acknowledged", "muted"] as const;
+/** 배달 광고 파트너 가입 `delivery_ad_partner_memberships.status` */
+export const PARTNER_MEMBERSHIP_ADMIN_ACTIONABLE = ["PENDING_REVIEW"] as const;
+
 /**
  * Store settlement rows the admin must still pay out (scheduled → processing → paid; held = admin decision).
  * Same set as the settlements list `unpaid_only=1` filter.

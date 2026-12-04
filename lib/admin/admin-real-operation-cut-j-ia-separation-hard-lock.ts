@@ -89,9 +89,6 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "store-owner-notices",
       "business-shops",
       "store-products-admin",
-      "store-inquiries-admin",
-      "store-reports-admin",
-      "store-reviews-admin",
     ],
   },
   {
@@ -117,6 +114,8 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       // 어드민 감사 4단계 (§1-3): 배달 출시 점검 → 시스템 › 출시 점검 (12-01 결정을 4단계 설계가 대체)
     ],
   },
+  // 재감사 v2 §7 D17 (2026-12-04): 매장 신뢰 — 신고 · 후기 · 문의 (매장 묶음에서 분리)
+  { key: "delivery-section-store-trust", children: ["store-reports-admin", "store-reviews-admin", "store-inquiries-admin"] },
   // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰 · 상품권 · 매장 노출 (← 프로모션)
   {
     key: "delivery-section-ad-promo",
@@ -644,7 +643,8 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_J_AMD_3_OWNER_APPROVED === true &&
     CUT_J_J_AMD_3_DELIVERY_TREE[0].key === "delivery-dashboard" &&
     // 5-G 「기록」 그룹 추가 (2026-10-29) = 9 · 감사 v2 (2026-12-01) 혜택·프로모션 별칭 묶음 삭제 = 8 · 4단계 광고·홍보 = 9
-    CUT_J_J_AMD_3_DELIVERY_TREE.length === 9 &&
+    // · 재감사 v2 §7 D17 (2026-12-04) 매장 신뢰 묶음 = 10
+    CUT_J_J_AMD_3_DELIVERY_TREE.length === 10 &&
     // 4단계: + 배달 출시 점검 → 시스템
     CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY.length === 2;
 

@@ -1,10 +1,4 @@
-/**
- * R1 Member Admin Visual System SSOT.
- * Shared authority for Dialog chrome, CTA hierarchy, typography, spacing, form presentation.
- * Consumes existing Admin / sam tokens — does not invent a parallel design language.
- */
 
-export const MEMBER_ADMIN_VISUAL_AUTHORITY = "R1_ADMIN_VISUAL_SYSTEM" as const;
 
 /** Dialog size variants — screens must not invent arbitrary widths. */
 export type MemberAdminDialogSize = "small" | "standard" | "large";
@@ -16,12 +10,6 @@ export const MEMBER_ADMIN_DIALOG_SIZE_CLASS: Record<MemberAdminDialogSize, strin
   standard: "member-admin-dialog--size-standard",
   /** dense create — ~max-w-xl */
   large: "member-admin-dialog--size-large",
-};
-
-export const MEMBER_ADMIN_DIALOG_SIZE_MAX_PX: Record<MemberAdminDialogSize, number> = {
-  small: 448,
-  standard: 512,
-  large: 576,
 };
 
 /** Which R0 screen/modal uses which dialog size (R1 runtime consumers). */
@@ -96,10 +84,6 @@ export const MEMBER_ADMIN_TYPOGRAPHY_CLASS: Record<MemberAdminTypographyRole, st
   BADGE_TEXT: "text-xs font-medium",
   BUTTON_TEXT: "text-sm font-medium",
 };
-
-export function memberAdminTypographyClass(role: MemberAdminTypographyRole): string {
-  return MEMBER_ADMIN_TYPOGRAPHY_CLASS[role];
-}
 
 /** Spacing rhythm (px): 4 / 8 / 12 / 16 / 24 */
 export const MEMBER_ADMIN_SPACING = {

@@ -30,7 +30,7 @@ import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import {
-  MOIM_ADMIN_REPORT_STATUSES,
+  MOIM_ADMIN_REPORT_TABS,
   MOIM_ADMIN_REPORT_TARGET_TYPES,
   type MoimAdminPerson,
 } from "@/lib/admin/moim/moim-admin-contract";
@@ -92,11 +92,12 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
   const { label: reasonLabel } = useMoimReasonLabel();
   const q = useCommunityListQuery({
     extras: EXTRAS,
-    statuses: MOIM_ADMIN_REPORT_STATUSES,
-    defaults: { status: "received" },
+    statuses: MOIM_ADMIN_REPORT_TABS,
+    // 기본 = 처리 대기(접수 + 검토 중) — 종·사이드바·신고함 범위 탭 숫자와 같은 거름 (재감사 v2 1-1)
+    defaults: { status: "open" },
     keepOnReset: { status: true },
   });
-  const status = q.query.status || "received";
+  const status = q.query.status || "open";
   const view = q.query.extras.view === "group" ? "group" : q.query.extras.view === "messenger" ? "messenger" : "list";
   // 기간(period/from/to) 포함 — 다른 정보 공유 목록과 같은 쿼리 · 탭 건수는 조회할 때마다 같은 조건으로 함께 받는다
   const params = q.apiParams({ omit: ["reportId"] });
@@ -159,7 +160,7 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
         <CommunityTabs
           value={status}
           onChange={q.setStatus}
-          tabs={MOIM_ADMIN_REPORT_STATUSES.map((s) => ({
+          tabs={MOIM_ADMIN_REPORT_TABS.map((s) => ({
             value: s,
             label: t(`admin_moim_report_status_${s}` as MessageKey),
             count: tabCounts?.[s] ?? null,

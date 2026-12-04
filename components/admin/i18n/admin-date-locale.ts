@@ -1,5 +1,5 @@
 import type { AppLanguageCode } from "@/lib/i18n/config";
-import { formatAdminManilaDate, formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
 export function adminDateLocaleTag(language: AppLanguageCode | string): string {
   return language === "en" ? "en-US" : "ko-KR";
@@ -12,10 +12,4 @@ export function adminDateLocaleTag(language: AppLanguageCode | string): string {
 export function formatAdminDateTime(iso: string, _language?: AppLanguageCode | string): string {
   if (!Number.isFinite(Date.parse(String(iso ?? "")))) return "";
   return formatAdminManilaDateTime(iso);
-}
-
-/** 관리자 날짜 표시 — PHT 「YYYY-MM-DD」. 잘못된 값 = "". */
-export function formatAdminDate(iso: string, _language?: AppLanguageCode | string): string {
-  if (!Number.isFinite(Date.parse(String(iso ?? "")))) return "";
-  return formatAdminManilaDate(iso);
 }

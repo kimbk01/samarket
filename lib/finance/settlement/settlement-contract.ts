@@ -6,7 +6,8 @@
  * 금액 표시 규칙 (Owner 2026-12-01): 단위는 칸·타일 제목에만(「매출 (PHP)」「보유 포인트 (P)」), 숫자에는 ₱ 기호를 붙이지 않는다.
  * 판매 수수료(Cash 성격)는 센타보 minor → PHP 소수 2자리.
  */
-import { financeWithdrawalsHref } from "@/lib/finance/routes";
+import { ADMIN_ACTION_QUEUE_REGISTRY } from "@/lib/admin/admin-action-queue-registry";
+import type { AdminActionQueueCategory } from "@/lib/admin/admin-action-queue-registry";
 
 export const SETTLEMENT_UNITS = ["day", "week", "month"] as const;
 export type SettlementUnit = (typeof SETTLEMENT_UNITS)[number];
@@ -508,6 +509,22 @@ export type SettlementAmountUnit = "php" | "php_minor" | "coin";
  */
 export type SettlementPermission = "point" | "business" | "master";
 
+/** 재무 처리 대기 줄 → 같은 처리 대기 칸 (줄 링크 = 그 칸의 처리 화면 `listHref` · 종·사이드바와 같은 곳 · 재감사 v2 §3) */
+export const SETTLEMENT_QUEUE_CATEGORY: Readonly<Record<SettlementQueueKey, AdminActionQueueCategory>> = {
+  point_charge: "user_charges",
+  cash_charge: "cash_charges",
+  coin_withdrawal: "coin_withdrawals",
+  gift_payout: "gift_payout_pending",
+  fee_review: "settlements_actionable",
+  platform_coupon: "platform_coupon_payable",
+};
+
+export function settlementQueueHref(key: SettlementQueueKey): string {
+  const href = ADMIN_ACTION_QUEUE_REGISTRY.find((d) => d.key === SETTLEMENT_QUEUE_CATEGORY[key])?.listHref;
+  if (!href) throw new Error(`settlement_queue_href_missing:${key}`);
+  return href;
+}
+
 export const SETTLEMENT_QUEUE_ITEMS: readonly {
   key: SettlementQueueKey;
   side: "member" | "store";
@@ -515,12 +532,12 @@ export const SETTLEMENT_QUEUE_ITEMS: readonly {
   unit: SettlementAmountUnit;
   permission: SettlementPermission;
 }[] = [
-  { key: "point_charge", side: "member", href: "/admin/point-charges", unit: "php", permission: "point" },
-  { key: "cash_charge", side: "store", href: "/admin/delivery-ads/cash-charges", unit: "php_minor", permission: "business" },
-  { key: "coin_withdrawal", side: "store", href: financeWithdrawalsHref(), unit: "coin", permission: "business" },
-  { key: "gift_payout", side: "store", href: "/admin/gift-certificates?tab=ledger&ledger=settlement", unit: "php", permission: "business" },
-  { key: "fee_review", side: "store", href: "/admin/store-settlements?tab=review", unit: "php_minor", permission: "master" },
-  { key: "platform_coupon", side: "store", href: "/admin/store-settlements?tab=payable", unit: "php", permission: "business" },
+  { key: "point_charge", side: "member", href: settlementQueueHref("point_charge"), unit: "php", permission: "point" },
+  { key: "cash_charge", side: "store", href: settlementQueueHref("cash_charge"), unit: "php_minor", permission: "business" },
+  { key: "coin_withdrawal", side: "store", href: settlementQueueHref("coin_withdrawal"), unit: "coin", permission: "business" },
+  { key: "gift_payout", side: "store", href: settlementQueueHref("gift_payout"), unit: "php", permission: "business" },
+  { key: "fee_review", side: "store", href: settlementQueueHref("fee_review"), unit: "php_minor", permission: "master" },
+  { key: "platform_coupon", side: "store", href: settlementQueueHref("platform_coupon"), unit: "php", permission: "business" },
 ];
 
 /** 관리자 조치 → 그 조치를 할 수 있는 권한 */

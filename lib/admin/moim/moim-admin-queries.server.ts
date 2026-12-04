@@ -1,4 +1,5 @@
 import "server-only";
+import { MOIM_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 import type { SupabaseServer } from "@/lib/chat/supabase-server";
 import { lguPublicName } from "@/lib/neighborhood/lgu-location.server";
@@ -10,7 +11,8 @@ import {
   MOIM_ADMIN_MESSENGER_STATUS_BY_TAB,
   MOIM_ADMIN_PAGE_DEFAULT,
   MOIM_ADMIN_PAGE_MAX,
-  MOIM_ADMIN_REPORT_STATUSES,
+  MOIM_ADMIN_REPORT_TABS,
+  moimAdminReportRawStatuses,
   type MoimAdminActivityFilter,
   type MoimAdminCategoryRow,
   type MoimAdminTopicRankRow,
@@ -20,7 +22,7 @@ import {
   type MoimAdminListTab,
   type MoimAdminPerson,
   type MoimAdminPoliciesRow,
-  type MoimAdminReportStatus,
+  type MoimAdminReportTab,
   type MoimAdminReportTargetType,
   type MoimAdminSanctionFilter,
   type MoimAdminSanctionKind,
@@ -629,7 +631,7 @@ export async function loadAdminMoimSection(
         .select("id, reporter_id, target_type, target_id, reason_code, detail, status, handled_by, handled_at, created_at", { count: "exact" })
         .eq("moim_id", moimId);
       /** R5 D15: 직접 제재에 연결할 신고 = 처리 전(접수·검토 중)만 */
-      if (opts.open) q = q.in("status", ["received", "reviewing"]);
+      if (opts.open) q = q.in("status", [...MOIM_REPORT_ADMIN_ACTIONABLE]);
       const { data, error, count } = await q.order("created_at", { ascending: false }).range(...range);
       if (error) return { ok: false, error: error.message };
       const rows = (data ?? []) as { reporter_id: string }[];
@@ -750,13 +752,13 @@ export function moimReportSearchOrFilter(s: MoimAdminReportSearch, cols: { id: s
 
 export async function listAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
+  f: { statuses: readonly string[] | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ) {
   if (f.search?.empty) return { ok: true as const, total: 0, rows: [] };
   let q = sb
     .from("moim_reports")
     .select("id, reporter_id, moim_id, target_type, target_id, reason_code, detail, status, handled_by, handled_at, created_at", { count: "exact" });
-  if (f.status) q = q.eq("status", f.status);
+  if (f.statuses) q = q.in("status", [...f.statuses]);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   if (f.moimId) q = q.eq("moim_id", f.moimId);
   if (f.search) q = q.or(moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS));
@@ -775,11 +777,11 @@ export async function listAdminMoimReports(
 /** 같은 모임 신고 묶음 — 상태·유형 조건에 맞는 신고(최대 MOIM_REPORT_SCAN_CAP)를 모임별로 센다 */
 export async function groupAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
+  f: { statuses: readonly string[] | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ) {
   if (f.search?.empty) return { ok: true as const, total: 0, capped: false, rows: [] };
   let q = sb.from("moim_reports").select("moim_id, target_type, created_at").limit(MOIM_REPORT_SCAN_CAP);
-  if (f.status) q = q.eq("status", f.status);
+  if (f.statuses) q = q.in("status", [...f.statuses]);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   /** R5 신규3: 모임 필터가 켜진 채 묶음 보기 → 그 모임 한 줄 */
   if (f.moimId) q = q.eq("moim_id", f.moimId);
@@ -840,7 +842,7 @@ export async function loadAdminMoimReportDetail(sb: Sb, reportId: string) {
       .eq("moim_id", report.moim_id)
       .eq("target_type", report.target_type)
       .eq("target_id", report.target_id)
-      .in("status", ["received", "reviewing"])
+      .in("status", [...MOIM_REPORT_ADMIN_ACTIONABLE])
       .neq("id", report.id),
     // M6: 경고 누적 (설계 P14 — 자동 차단 없음, 사람이 판단)
     sb.from("moim_sanctions").select("id", { count: "exact", head: true }).eq("moim_id", report.moim_id).eq("level", "warn"),
@@ -981,16 +983,16 @@ export async function listAdminMoimMessengerReports(
 export async function countAdminMoimReportTabs(
   sb: Sb,
   f: { view: "list" | "group" | "messenger"; targetType: MoimAdminReportTargetType | null; moimId: string | null; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
-): Promise<Record<MoimAdminReportStatus, number | null>> {
+): Promise<Record<MoimAdminReportTab, number | null>> {
   const head = { count: "exact" as const, head: true as const };
-  const zero = () => Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, 0])) as Record<MoimAdminReportStatus, number | null>;
+  const zero = () => Object.fromEntries(MOIM_ADMIN_REPORT_TABS.map((s) => [s, 0])) as Record<MoimAdminReportTab, number | null>;
   if (f.search?.empty) return zero();
   let searchOr: string | null = null;
   if (f.search) {
     try {
       searchOr = f.view === "messenger" ? await messengerReportSearchOr(sb, f.search) : moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS);
     } catch {
-      return Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, null])) as Record<MoimAdminReportStatus, number | null>;
+      return Object.fromEntries(MOIM_ADMIN_REPORT_TABS.map((s) => [s, null])) as Record<MoimAdminReportTab, number | null>;
     }
     if (searchOr === "") return zero();
   }
@@ -999,11 +1001,11 @@ export async function countAdminMoimReportTabs(
     try {
       roomIds = await moimRoomIds(sb, f.moimId);
     } catch {
-      return Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, null])) as Record<MoimAdminReportStatus, number | null>;
+      return Object.fromEntries(MOIM_ADMIN_REPORT_TABS.map((s) => [s, null])) as Record<MoimAdminReportTab, number | null>;
     }
   }
   const entries = await Promise.all(
-    MOIM_ADMIN_REPORT_STATUSES.map(async (status) => {
+    MOIM_ADMIN_REPORT_TABS.map(async (status) => {
       try {
         if (f.view === "messenger") {
           if (roomIds && !roomIds.length) return [status, 0] as const;
@@ -1017,7 +1019,7 @@ export async function countAdminMoimReportTabs(
           const r = await applyCreatedRange(q, f);
           return [status, r.error ? null : (r.count ?? 0)] as const;
         }
-        let q = sb.from("moim_reports").select("id", head).eq("status", status);
+        let q = sb.from("moim_reports").select("id", head).in("status", [...moimAdminReportRawStatuses(status)]);
         if (f.targetType) q = q.eq("target_type", f.targetType);
         if (f.moimId) q = q.eq("moim_id", f.moimId);
         if (searchOr) q = q.or(searchOr);
@@ -1028,7 +1030,7 @@ export async function countAdminMoimReportTabs(
       }
     })
   );
-  return Object.fromEntries(entries) as Record<MoimAdminReportStatus, number | null>;
+  return Object.fromEntries(entries) as Record<MoimAdminReportTab, number | null>;
 }
 
 async function loadReportTargetPreview(sb: Sb, moimId: string, type: string, id: string): Promise<Record<string, unknown> | null> {

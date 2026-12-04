@@ -92,19 +92,6 @@ describe("F3 support admin writes leave an admin audit row", () => {
     expect(appendAdminRouteAudit).not.toHaveBeenCalled();
   });
 
-  it("guidance upsert audits create", async () => {
-    adminUpsertSupportGuidanceEntry.mockResolvedValue({ ok: true, entry: { id: "g1", title: "t" } });
-    const { POST } = await import("../guidance/route");
-    const res = await POST(
-      req("http://x/api/admin/support/guidance", "POST", { category: "ACCOUNT", issueType: "LOGIN", title: "t" })
-    );
-    expect(res.status).toBe(200);
-    expect(appendAdminRouteAudit.mock.calls[0][2]).toMatchObject({
-      targetType: "support_guidance",
-      targetId: "g1",
-      action: "support_guidance.create",
-    });
-  });
 });
 
 describe("support admin routes — final check 2026-11-28 (M6 · L6 · L12)", () => {

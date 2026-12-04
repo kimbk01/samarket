@@ -23,6 +23,7 @@ import {
   isAdminUuid,
   type AdminChatRoomListQuery,
 } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
+import { MESSENGER_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 export type AdminChatRoomListMember = { userId: string; label: string; role: string };
 
@@ -78,7 +79,8 @@ const ROOM_SELECT =
 
 /** URL 길이 보호 — `id.in.(…)` 후보 상한. */
 const MAX_ID_CANDIDATES = 300;
-const OPEN_CM_REPORT_STATUSES = ["received", "reviewing"] as const;
+/** = 처리 대기 단일 정의 (재감사 v2 §3) */
+const OPEN_CM_REPORT_STATUSES = MESSENGER_REPORT_ADMIN_ACTIONABLE;
 
 type RoomRow = {
   id: string;

@@ -41,18 +41,9 @@ export const SANCTION_TYPE_MAP: Partial<Record<ReportActionType, string>> = {
   chat_ban: "chat_ban",
 };
 
-export const TRADE_REPORT_ACTION_TYPES: ReadonlySet<ReportActionType> = new Set(
-  Object.keys(REPORT_STATUS_BY_ACTION) as ReportActionType[]
-);
-
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function looksLikeProfileUserId(value: unknown): boolean {
   return typeof value === "string" && UUID_RE.test(value.trim());
-}
-
-export function isChatReportTargetType(targetType: unknown): boolean {
-  const tt = String(targetType ?? "").toLowerCase();
-  return tt === "chat" || tt === "chat_room" || tt === "chat_message";
 }

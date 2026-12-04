@@ -108,7 +108,7 @@ beforeEach(() => {
 });
 
 describe("R-1 · 마켓 신고 범위 (trade-report-scope)", () => {
-  it("거래글 = product·post · 회원 = user · 없으면 둘 다 — 피드 광고·댓글·채팅은 들어가지 않는다", async () => {
+  it("거래글 = product·post·comment · 회원 = user · 없으면 둘 다 — 피드 광고·채팅은 들어가지 않는다", async () => {
     const post = from("reports");
     applyTradeReportScopeFilter(post, "post");
     await post;
@@ -118,11 +118,12 @@ describe("R-1 · 마켓 신고 범위 (trade-report-scope)", () => {
     const all = from("reports");
     applyTradeReportScopeFilter(all);
     await all;
-    expect(targetTypesOf(calls[0])).toEqual(["product", "post"]);
+    expect(targetTypesOf(calls[0])).toEqual(["product", "post", "comment"]);
     expect(targetTypesOf(calls[1])).toEqual(["user"]);
-    expect(targetTypesOf(calls[2])).toEqual(["product", "post", "user"]);
+    expect(targetTypesOf(calls[2])).toEqual(["product", "post", "comment", "user"]);
     for (const c of calls) {
-      for (const outside of ["feed_ad", "comment", "chat_room", "chat_message"]) {
+      // 재감사 v2 §3: 댓글(거래글 게시판 글의 댓글)은 등록부상 거래글 칸 — 피드 광고·채팅만 밖
+      for (const outside of ["feed_ad", "chat_room", "chat_message"]) {
         expect(targetTypesOf(c) as string[]).not.toContain(outside);
       }
     }
@@ -150,7 +151,7 @@ describe("R-1 · 마켓 신고 범위 (trade-report-scope)", () => {
   it("scope 없음(판매자 상세 sellerId 호출) = 거래글+회원 · 모르는 scope·채팅 대상 거름은 400", async () => {
     await reportsGET(req("/api/admin/trade/reports", { sellerId: ALIVE, tab: "all" }));
     const list = calls.find((c) => c.table === "admin_trade_reports_v" && c.range)!;
-    expect(targetTypesOf(list)).toEqual(["product", "post", "user"]);
+    expect(targetTypesOf(list)).toEqual(["product", "post", "comment", "user"]);
     expect((await reportsGET(req("/api/admin/trade/reports", { scope: "feed_ad" }))).status).toBe(400);
     expect((await reportsGET(req("/api/admin/trade/reports", { targetType: "chat_room" }))).status).toBe(400);
   });
@@ -185,10 +186,10 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
     // 탭별 나눔 4개(처리 대기·기간 접수 × 거래글·회원) — 모두 마켓 범위 안
     expect(reports).toHaveLength(5);
     const scopes = reports.map((c) => targetTypesOf(c).join(","));
-    expect(scopes.filter((x) => x === "product,post,user")).toHaveLength(1);
-    expect(scopes.filter((x) => x === "product,post")).toHaveLength(2);
+    expect(scopes.filter((x) => x === "product,post,comment,user")).toHaveLength(1);
+    expect(scopes.filter((x) => x === "product,post,comment")).toHaveLength(2);
     expect(scopes.filter((x) => x === "user")).toHaveLength(2);
-    for (const c of reports) expect(targetTypesOf(c).every((t) => ["product", "post", "user"].includes(t))).toBe(true);
+    for (const c of reports) expect(targetTypesOf(c).every((t) => ["product", "post", "comment", "user"].includes(t))).toBe(true);
 
     expect(o.market).not.toBeNull();
     expect(o.market!.pending).toEqual({ disputes: 1, withdrawnVisible: 2, openAppeals: 4, disputeTitles: [], withdrawnVisibleTitles: [] });

@@ -27,6 +27,7 @@ import {
 import { applyTradeReportScopeFilter } from "@/lib/admin/trade-admin/trade-report-scope";
 import { TRADE_DEAL_TAB_FLOW_STATUSES } from "@/lib/admin/trade-admin/trade-deal-status";
 import { loadTradeChatReportCounts } from "@/lib/admin/trade-admin/trade-chat-report-counts";
+import { countTradePromoPendingHead } from "@/lib/admin/admin-action-queue";
 import {
   resolveTradeSoldVisibleWindow,
   type TradeSoldVisibleWindow,
@@ -299,7 +300,8 @@ export async function loadTradeOverview(
   ] = await Promise.all([
     postCountsReq,
     summaryReportsReq,
-    headCount(head("point_promotion_orders").eq("domain", "trade").eq("order_status", "pending_review"), errors, "promo_review"),
+    // 상위노출 검토 = 처리 대기 칸 `trade_promo_pending` 과 같은 원장 판정·삭제 제외 (재감사 v2 §3 · 정의 1곳)
+    headCount(countTradePromoPendingHead(s), errors, "promo_review"),
     promoStatsReq,
     headCount(
       head("sanctions")

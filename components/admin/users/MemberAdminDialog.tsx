@@ -20,16 +20,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { DibayOverlayButton } from "@/components/ui/dibay-overlay";
 import { OVERLAY_Z_CLASS, OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot";
-import {
-  MEMBER_ADMIN_DIALOG_CLOSE_HIT_MIN_PX,
-  memberAdminBackdropDismissible,
-  memberAdminDirtyCloseCopy,
-  resolveMemberAdminAfterMutation,
-  resolveMemberAdminDismiss,
-  resolveMemberAdminMutationUi,
-  type MemberAdminCloseIntent,
-  type MemberAdminDialogTone,
-} from "@/lib/admin-users/member-admin-dialog-contract";
+import { MEMBER_ADMIN_DIALOG_CLOSE_HIT_MIN_PX, memberAdminBackdropDismissible, memberAdminDirtyCloseCopy, resolveMemberAdminDismiss, resolveMemberAdminMutationUi, type MemberAdminCloseIntent, type MemberAdminDialogTone } from "@/lib/admin-users/member-admin-dialog-contract";
 import {
   MEMBER_ADMIN_DIALOG_BODY_CLASS,
   MEMBER_ADMIN_DIALOG_CLOSE_CLASS,
@@ -343,11 +334,4 @@ export function MemberAdminDialog({
     </div>,
     document.body,
   );
-}
-
-/** Helper for consumers: close only after confirmed mutation success. */
-export function memberAdminDialogShouldCloseAfterMutation(
-  outcome: "success" | "failure",
-): boolean {
-  return resolveMemberAdminAfterMutation(outcome).kind === "close_and_return_focus";
 }

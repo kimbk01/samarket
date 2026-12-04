@@ -36,6 +36,9 @@ describe("admin action queue counts via RPC", () => {
         community_reports: 0, store_applications: 4, delivery_ad_ops: 3, meeting_reports: 9, orders_attention: 5,
         settlements_actionable: 0, coin_withdrawals: 0, platform_popup_pending: 0, partner_pending: 0,
         messenger_actionable: null, event_owner_requests: 2, trade_user_reports: 1,
+        // 재감사 v2 §3 (20271204210000): 등록부 칸 · 승인 6종 직접 세기 · 재무 칸
+        moim_reports: 1, trade_chat_reports: 2, feed_ad_reports: 0, feed_ad_requests: 1,
+        operator_popup_pending: 1, gift_payout_pending: 0, platform_coupon_payable: 3,
       },
       error: null,
     }));
@@ -55,12 +58,15 @@ describe("admin action queue counts via RPC", () => {
     // 감사 v3 6-1: 사장님 이벤트 신청은 같은 RPC 1회의 새 칸 (호출 수 그대로)
     expect(byKey.event_owner_requests).toMatchObject({ status: "ok", count: 2 });
     expect(r.event_owner_requests).toBe(2);
+    expect(byKey.trade_chat_reports).toMatchObject({ status: "ok", count: 2 });
+    expect(byKey.operator_popup_pending).toMatchObject({ status: "ok", count: 1 });
+    expect(byKey.platform_coupon_payable).toMatchObject({ status: "ok", count: 3 });
     // meeting_reports still returned by the DB function is ignored
     expect(byKey).not.toHaveProperty("meeting_reports");
     expect(r.by_category).not.toHaveProperty("meeting_reports");
   });
 
-  it("예전 DB 함수(trade_user_reports 키 없음) → 거래글·회원 신고 2칸만 표별 조회로 다시 센다", async () => {
+  it("예전 DB 함수(새 칸 키 없음) → 키 없는 칸 + 거래글 신고만 표별 조회 · 원장 전용 칸은 확인 불가(0 아님)", async () => {
     const calls: string[] = [];
     const rpc = vi.fn(async () => ({
       data: {
@@ -74,11 +80,17 @@ describe("admin action queue counts via RPC", () => {
     }));
     const sb = { ...legacyClient({ reports: 2 }, calls), rpc } as unknown as SupabaseClient<any>;
     const r = await loadAdminActionQueueCounts({ storesSb: sb, notesSb: sb });
-    expect(calls).toEqual(["reports", "reports"]);
+    expect([...calls].sort()).toEqual(["chat_reports", "moim_reports", "reports", "reports", "reports", "reports"]);
+    expect(rpc).toHaveBeenCalledTimes(1);
     const byKey = Object.fromEntries(r.categories.map((c) => [c.key, c]));
     // 예전 함수의 reports(9, 회원 포함)는 쓰지 않는다
     expect(byKey.reports).toMatchObject({ status: "ok", count: 2 });
     expect(byKey.trade_user_reports).toMatchObject({ status: "ok", count: 2 });
+    // 거래 채팅 = 통합 신고(채팅 대상) + 옛 거래 채팅 신고
+    expect(byKey.trade_chat_reports).toMatchObject({ status: "ok", count: 2 });
+    for (const k of ["feed_ad_requests", "operator_popup_pending", "gift_payout_pending", "platform_coupon_payable"]) {
+      expect(byKey[k], k).toMatchObject({ status: "unavailable", count: null });
+    }
   });
 
   it("RPC 실패 → 기존 표별 조회", async () => {
@@ -86,15 +98,16 @@ describe("admin action queue counts via RPC", () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: "boom" } }));
     const sb = { ...legacyClient({ reports: 3 }, calls), rpc } as unknown as SupabaseClient<any>;
     const r = await loadAdminActionQueueCounts({ storesSb: sb, notesSb: sb });
-    // 표별 조회 + 배달 광고·팝업 = 승인 대기 원장 함수(rpc) 1번 (감사 v3 6-1 · DB 20271202170000)
+    // 표별 조회 · 원장 함수 호출 없음 — 승인 대기 직접 세기 칸은 DB 함수에만 있어 확인 불가 (재감사 v2 §3 · 20271204210000)
     expect(calls.length).toBeGreaterThanOrEqual(18);
     expect(calls).toContain("platform_event_owner_requests");
     expect(calls).not.toContain("platform_popup_owner_requests");
     const rpcNames = rpc.mock.calls.map((c) => (c as unknown[])[0]);
-    expect(rpcNames.filter((n) => n === "admin_ads_ledger_rows")).toHaveLength(1);
-    expect(rpcNames).not.toContain("admin_delivery_ad_campaign_index");
+    expect(rpcNames).toEqual(["admin_action_queue_counts"]);
     const byKey = Object.fromEntries(r.categories.map((c) => [c.key, c]));
     expect(byKey.reports).toMatchObject({ status: "ok", count: 3 });
+    expect(byKey.delivery_ad_ops).toMatchObject({ status: "unavailable", count: null });
+    expect(byKey.platform_popup_pending).toMatchObject({ status: "unavailable", count: null });
   });
 
   it("RPC 호출이 예외를 던져도 기존 표별 조회", async () => {
@@ -114,7 +127,13 @@ describe("admin action queue counts via RPC", () => {
     expect(p.support_statuses).toEqual(["OPEN", "WAITING_ADMIN"]);
     // legacy meeting feature removed (2026-11-12): DB arg still exists but TS no longer sends it
     expect(p).not.toHaveProperty("meeting_report_statuses");
-    expect(p.feed_ad_scan_limit).toBe(2000);
+    // 재감사 v2 §3: 원장 행 읽기·피드 광고 행 목록 인자 없음 — 승인 대기는 DB 함수가 원천 표를 직접 센다
+    expect(p).not.toHaveProperty("feed_ad_scan_limit");
+    expect(p).not.toHaveProperty("feed_ad_status");
+    expect(p.gift_include_test).toBe(false);
+    expect(p.trade_chat_report_target_types).toEqual(["chat_room", "chat_message"]);
+    expect(p.chat_report_target_types).toEqual(["room", "message", "user", "item"]);
+    expect(p.feed_ad_report_target_types).toEqual(["feed_ad"]);
     expect(typeof p.order_active_from).toBe("string");
   });
 });

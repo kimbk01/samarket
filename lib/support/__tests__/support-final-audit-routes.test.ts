@@ -126,16 +126,6 @@ describe("support final audit 2026-11-28 — routes", () => {
     expect(existsSync(join(process.cwd(), "lib/admin/support-control-plane"))).toBe(false);
   });
 
-  it("D4: guidance read and write require the support permission", async () => {
-    state.adminAllowed = false;
-    const { GET, POST } = await import("@/app/api/admin/support/guidance/route");
-    const g = await GET(json("http://x/api/admin/support/guidance?category=ACCOUNT&issueType=LOGIN", "GET"));
-    const p = await POST(json("http://x/api/admin/support/guidance", "POST", { category: "ACCOUNT", issueType: "LOGIN" }));
-    expect(state.adminKeys).toEqual(["support", "support"]);
-    expect(g.status).toBe(403);
-    expect(p.status).toBe(403);
-  });
-
   it("L4: an unknown priority is rejected with a stable key before any write", async () => {
     const { PATCH } = await import("@/app/api/admin/support/cases/[caseId]/route");
     const res = await PATCH(json(`http://x/api/admin/support/cases/${CASE}`, "PATCH", { action: "priority", priority: "BOGUS" }), {

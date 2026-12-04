@@ -10,13 +10,15 @@
  *     reports 행에는 접수 화면 칸이 없어 거래에서 온 것만 고를 수 없다 — 승인 설계 §C-4 「거래 사용자 신고」대로 회원 신고는 모두 포함한다.
  * - 거래 채팅 탭 = chat_room · chat_message 는 이 함수가 아니라 채팅 신고 큐(`/api/admin/chat/report-queue?domain=trade`)가 맡는다
  *     (구매자 문제 신고 = chat_room, room_id = product_chats.id — `app/api/trade/product-chat/[roomId]/buyer-issue/route.ts`).
- * - feed_ad(피드 광고) · comment(커뮤니티 댓글) 은 마켓 범위 밖 — 전체 신고함(`/admin/reports`)에서만 처리한다.
+ * - comment(거래글 게시판 글의 댓글)는 거래글 탭, feed_ad(피드 광고)는 광고·배너 › 제재 「신고된 광고」 탭 —
+ *   신고 대상 등록부(`lib/admin/reports/report-target-registry.ts`)가 정한다 (재감사 v2 §3).
  *
  * 거래 신고 목록 API(`/api/admin/trade/reports`)·마켓 대시보드 신고 숫자(`trade-metrics.ts`)가 이 함수만 쓴다 (숫자 = 목록).
  * 클라이언트 안전(서버 모듈 import 없음).
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
+import { reportTargetTypesFor } from "@/lib/admin/reports/report-target-registry";
 type Q = any;
 
 /** 거래 신고 화면 위 탭 */
@@ -26,9 +28,10 @@ export type TradeReportScope = (typeof TRADE_REPORT_SCOPES)[number];
 /** reports 표를 읽는 탭 (거래 채팅 탭은 채팅 신고 큐) */
 export type TradeReportTableScope = Exclude<TradeReportScope, "chat">;
 
+/** 탭 대상 종류 = 신고 대상 등록부의 처리 대기 칸 대상 (재감사 v2 §3 — 댓글은 거래글 게시판 칸) */
 export const TRADE_REPORT_SCOPE_TARGET_TYPES: Readonly<Record<TradeReportTableScope, readonly string[]>> = {
-  post: ["product", "post"],
-  user: ["user"],
+  post: reportTargetTypesFor("reports", "reports"),
+  user: reportTargetTypesFor("reports", "trade_user_reports"),
 };
 
 /** 마켓 범위 reports 대상 전체 (거래글 + 회원) — 대시보드 처리 대기·기간 신고 숫자 */

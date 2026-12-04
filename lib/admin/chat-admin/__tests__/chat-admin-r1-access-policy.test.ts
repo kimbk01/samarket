@@ -192,6 +192,10 @@ describe("R1-A permission gate per chat admin route group (source contract)", ()
       expect(src, f).not.toContain("lib/audit");
     }
     const policy = read("lib/admin/chat-admin/chat-content-access-policy.ts");
-    expect(policy).not.toMatch(/^import /m);
+    // 순수 모듈 — 상태 상수 파일(admin-ops-actionable-status, import 없음)만 가져온다 (재감사 v2 §3 상태 목록 한 곳)
+    expect(policy.match(/^import .*$/gm) ?? []).toEqual([
+      'import { MESSENGER_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";',
+    ]);
+    expect(read("lib/admin/admin-ops-actionable-status.ts")).not.toMatch(/^import /m);
   });
 });

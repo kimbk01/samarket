@@ -68,16 +68,18 @@ describe("① 재무 관제 미납 = 미납 화면 정의", () => {
     expect(names).not.toContain("admin_finance_outstanding_sums");
     // 두 곳 모두 같은 함수·같은 조건 (매장 null · 기간 null · 상태 outstanding)
     const ledgerCalls = sb.rpc.mock.calls.filter((c) => c[0] === "store_commission_ledger_page").map((c) => c[1] as Record<string, unknown>);
-    expect(ledgerCalls).toHaveLength(2);
+    // 재무 관제 2번(합계 · 가장 오래된 미납 줄) + 미납 화면 1번 — 모두 같은 함수·같은 조건
+    expect(ledgerCalls).toHaveLength(3);
     for (const a of ledgerCalls) {
       expect(a).toMatchObject({ p_store_ids: null, p_from: null, p_to: null, p_state: "outstanding", p_order_no: null });
     }
   });
 
-  it("재무 관제 요청 수는 그대로 (미납 합계 RPC 1회)", () => {
+  it("재무 관제 미납 = 원장 함수만 (합계 1회 + 줄 1회 · 원천 표 직접 읽기 없음 · 재감사 v2 §3)", () => {
     const src = readFileSync(join(process.cwd(), "lib/admin/finance-control-plane/load-finance-control-plane.ts"), "utf8");
     expect(src).not.toContain('"admin_finance_outstanding_sums"');
-    expect((src.match(/sb\.rpc\(/g) ?? []).length).toBe(1);
+    expect((src.match(/sb\.rpc\(/g) ?? []).length).toBe(2);
+    expect(src).not.toContain('from("store_sale_fee_obligations")');
   });
 });
 

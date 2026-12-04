@@ -11,7 +11,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { categoryForEventType } from "@/lib/notifications/core/notification-policy";
 import { createAndDispatchNotificationEvent } from "@/lib/notifications/pipeline/notification-event-dispatcher";
-import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
+import { loadNotificationUserLanguages } from "@/lib/notifications/notification-user-language";
+import { runWithConcurrencyLimit } from "@/lib/shared/run-with-concurrency-limit";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
 import {
@@ -174,6 +175,27 @@ export async function loadTrustedActiveDeviceVersions(
   return out;
 }
 
+/**
+ * 어드민 재감사 v2 §5-7 — 한 실행 안에서 회원을 묶음으로 처리한다.
+ * 이전: 회원마다 차례로 언어 읽기 2 + 알림 만들기·발송(1회 최대 209호출 직렬) · 예약 작업에 maxDuration 없음.
+ * 지금: 묶음(최대 25명)마다 언어를 한 번에 읽고(`loadNotificationUserLanguages` — 묶음당 2호출), 알림 만들기는 동시 5개.
+ *       묶음 시작 전에 마감(기본 45초 · 예약 작업 maxDuration 60초)을 보고, 넘었으면 incomplete=true 로 멈춘다
+ *       (notified_at 을 쓰지 않으므로 다음 실행이 dedupe 로 중복 없이 이어 한다).
+ * 회원 한 명당 알림 1건·푸시 1번은 그대로다(발송 경로는 바꾸지 않음).
+ */
+export const APP_RELEASE_NOTIFY_BATCH = 25;
+export const APP_RELEASE_NOTIFY_CONCURRENCY = 5;
+export const APP_RELEASE_SYNC_DEADLINE_MS = 45_000;
+
+export type AppReleaseRunClock = { deadlineAt: number; now: () => number };
+
+export function createAppReleaseRunClock(
+  deadlineMs: number = APP_RELEASE_SYNC_DEADLINE_MS,
+  now: () => number = Date.now
+): AppReleaseRunClock {
+  return { deadlineAt: now() + deadlineMs, now };
+}
+
 export type NotifyReleaseResult = {
   releaseId: string;
   attempted: number;
@@ -190,7 +212,7 @@ export type NotifyReleaseResult = {
 export async function notifyReleaseFanOut(
   sb: SupabaseClient,
   release: AppReleaseRow,
-  opts: { forceAdminConfirm?: boolean; maxPerRun?: number } = {}
+  opts: { forceAdminConfirm?: boolean; maxPerRun?: number; clock?: AppReleaseRunClock } = {}
 ): Promise<NotifyReleaseResult> {
   const eligible = opts.forceAdminConfirm
     ? isEligibleForAdminConfirmedNotify(release)
@@ -221,45 +243,54 @@ export async function notifyReleaseFanOut(
   let created = 0;
   let incomplete = false;
 
+  const clock = opts.clock ?? createAppReleaseRunClock();
+  const candidates: string[] = [];
   for (const [userId, installed] of devices) {
-    if (!shouldNotifyUserForRelease(release.platform, installed, release)) continue;
-    if (created >= max) {
+    if (shouldNotifyUserForRelease(release.platform, installed, release)) candidates.push(userId);
+  }
+  const linkUrl = buildAppReleaseHistoryPath(release.platform, release.version_name);
+  const body = `DIBAY ${release.version_name}${release.version_code != null ? ` (${release.version_code})` : ""}`;
+  const meta = {
+    kind: "app_release",
+    platform: release.platform,
+    version: release.version_name,
+    version_code: release.version_code,
+    ...notificationCopyMeta({ titleKey: "notify_app_release_title" }),
+  };
+
+  let cursor = 0;
+  while (cursor < candidates.length) {
+    if (created >= max || clock.now() >= clock.deadlineAt) {
       incomplete = true;
       break;
     }
-    attempted += 1;
-    const lang = await loadNotificationUserLanguage(sb, userId);
-    const linkUrl = buildAppReleaseHistoryPath(release.platform, release.version_name);
-    const dedupeKey = buildAppReleaseNotifyDedupeKey(release.platform, identity, userId);
-    const meta = {
-      kind: "app_release",
-      platform: release.platform,
-      version: release.version_name,
-      version_code: release.version_code,
-      ...notificationCopyMeta({ titleKey: "notify_app_release_title" }),
-    };
-    // createAndDispatch: duplicate 와 신규를 구분해 재개 시 상한을 중복에 낭비하지 않음.
-    // push_kind notice → admin_notice → 공지 채널(D-N2). 공지 OFF 는 preference gate 가 푸시만 막음(D-N3).
-    const result = await createAndDispatchNotificationEvent(sb, {
-      userId,
-      type: "admin_notice",
-      category: categoryForEventType("admin_notice"),
-      title: notifySafeT(lang, "notify_app_release_title"),
-      body: `DIBAY ${release.version_name}${
-        release.version_code != null ? ` (${release.version_code})` : ""
-      }`,
-      dedupeKey,
-      displayPayload: {
-        routeUrl: linkUrl,
-        legacyNotificationType: "system",
-        legacyPushKind: "notice",
-        legacyMeta: meta,
-      },
-      unread: true,
-      appState: "background",
-    });
-    if (result.ok) created += 1;
+    // 상한(신규 생성 수) 을 넘지 않게 남은 만큼만 묶는다
+    const batch = candidates.slice(cursor, cursor + Math.min(APP_RELEASE_NOTIFY_BATCH, max - created));
+    cursor += batch.length;
+    attempted += batch.length;
+    const langs = await loadNotificationUserLanguages(sb, batch);
+    const results = await runWithConcurrencyLimit(batch, APP_RELEASE_NOTIFY_CONCURRENCY, (userId) =>
+      // createAndDispatch: duplicate 와 신규를 구분해 재개 시 상한을 중복에 낭비하지 않음.
+      // push_kind notice → admin_notice → 공지 채널(D-N2). 공지 OFF 는 preference gate 가 푸시만 막음(D-N3).
+      createAndDispatchNotificationEvent(sb, {
+        userId,
+        type: "admin_notice",
+        category: categoryForEventType("admin_notice"),
+        title: notifySafeT(langs.get(userId) ?? "en", "notify_app_release_title"),
+        body,
+        dedupeKey: buildAppReleaseNotifyDedupeKey(release.platform, identity, userId),
+        displayPayload: {
+          routeUrl: linkUrl,
+          legacyNotificationType: "system",
+          legacyPushKind: "notice",
+          legacyMeta: meta,
+        },
+        unread: true,
+        appState: "background",
+      })
+    );
     // duplicate / error → 다음 회원 (상한은 신규 생성 수만)
+    for (const r of results) if (r.ok && r.value.ok) created += 1;
   }
 
   if (!incomplete) {
@@ -289,7 +320,7 @@ async function notifyNewestEligible(
   sb: SupabaseClient,
   platform: AppReleasePlatform,
   rows: AppReleaseRow[],
-  opts: { forceAdminConfirm?: boolean } = {}
+  opts: { forceAdminConfirm?: boolean; clock?: AppReleaseRunClock } = {}
 ): Promise<NotifyReleaseResult | null> {
   const pending = rows.filter((r) =>
     opts.forceAdminConfirm ? isEligibleForAdminConfirmedNotify(r) : isEligibleForAutoReleaseNotify(r)
@@ -312,9 +343,11 @@ export type AppReleaseSyncResult = {
 
 export async function syncAppReleases(
   sb: SupabaseClient,
-  opts: { notify?: boolean } = {}
+  opts: { notify?: boolean; clock?: AppReleaseRunClock } = {}
 ): Promise<{ results: AppReleaseSyncResult[] }> {
   const doNotify = opts.notify !== false;
+  /** §5-7 — 두 플랫폼이 마감 하나를 나눠 쓴다 */
+  const clock = opts.clock ?? createAppReleaseRunClock();
   const results: AppReleaseSyncResult[] = [];
 
   for (const platform of ["android", "ios"] as const) {
@@ -346,7 +379,7 @@ export async function syncAppReleases(
       res.inserted = await upsertCollectedReleases(sb, platform, collected, existing, res.seed);
       if (doNotify && !res.seed) {
         const rows = await loadAppReleasesForSync(sb, platform);
-        const n = await notifyNewestEligible(sb, platform, rows);
+        const n = await notifyNewestEligible(sb, platform, rows, { clock });
         if (n) {
           res.notified = n.created;
           res.attempted = n.attempted;

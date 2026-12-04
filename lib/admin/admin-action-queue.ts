@@ -22,17 +22,23 @@
  */
 import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { projectFeedAdOpsProductStatus } from "@/lib/ads/feed-ad-ops-presentation";
 import {
   applyStoreApprovalStatusFilter,
   applySupportCaseTabFilter,
 } from "@/lib/admin/metrics/admin-metric-filters";
 import {
   ADMIN_ACTIONABLE_STORE_APPROVAL,
+  CASH_CHARGE_ADMIN_ACTIONABLE,
+  COIN_WITHDRAWAL_ADMIN_ACTIONABLE,
   COMMUNITY_REPORT_ADMIN_ACTIONABLE,
+  DELIVERY_ALERT_ADMIN_ACTIONABLE,
+  PARTNER_MEMBERSHIP_ADMIN_ACTIONABLE,
+  POINT_CHARGE_ADMIN_ACTIONABLE,
+  SETTLEMENT_REVIEW_ADMIN_ACTIONABLE,
   STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES,
-  TRADE_REPORT_ADMIN_ACTIONABLE,
+  STORE_REPORT_ADMIN_ACTIONABLE,
 } from "@/lib/admin/admin-ops-actionable-status";
+import { REPORT_TABLE_ADMIN_ACTIONABLE, REPORT_TABLE_TARGET_COLUMN, reportTargetTypesFor } from "@/lib/admin/reports/report-target-registry";
 import { ADMIN_SUPPORT_TAB_STATUSES } from "@/lib/support/support-case-types";
 import {
   ADMIN_ACTION_QUEUE_REGISTRY,
@@ -44,7 +50,6 @@ import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { resolveAdminOrderOpsPeriod } from "@/lib/admin/store-orders/admin-store-order-ops-contract";
 import { DELIVERY_BANNER_CREATIVE_READINESS } from "@/lib/stores/advertising/delivery-ad-banner-creative-readiness";
 import { OWNER_EVENT_PROMO_PENDING_STATUSES } from "@/lib/platform-event-owner-requests/types";
-import { TRADE_REPORT_SCOPE_TARGET_TYPES } from "@/lib/admin/trade-admin/trade-report-scope";
 
 export {
   ADMIN_ACTION_QUEUE_META,
@@ -53,22 +58,14 @@ export {
   type AdminActionQueueRtPolicy,
 } from "@/lib/admin/admin-action-queue-registry";
 
-/** Member Point charge rows that still need Admin action. */
-export const USER_CHARGE_ACTIONABLE_STATUSES = [
-  "pending",
-  "waiting_confirm",
-  "on_hold",
-] as const;
+/** Member Point charge rows that still need Admin action. (= 처리 대기 단일 정의 `POINT_CHARGE_ADMIN_ACTIONABLE`) */
+export const USER_CHARGE_ACTIONABLE_STATUSES = POINT_CHARGE_ADMIN_ACTIONABLE;
 
 /**
  * Archived store-credit charge rows that still need Admin action.
- * Must stay aligned with PENDING_CHARGE_STATUSES (owner deposit UI).
+ * Must stay aligned with PENDING_CHARGE_STATUSES (owner deposit UI) — 같은 충전 신청 상태 체계라 같은 상수.
  */
-export const STORE_CHARGE_ACTIONABLE_STATUSES = [
-  "pending",
-  "waiting_confirm",
-  "on_hold",
-] as const;
+export const STORE_CHARGE_ACTIONABLE_STATUSES = POINT_CHARGE_ADMIN_ACTIONABLE;
 
 /**
  * Store orders the ADMIN must act on: operational exceptions only — the attention flag on an order
@@ -86,27 +83,31 @@ export function storeOrderAdminQueueActiveFromIso(now: Date = new Date()): strin
   return String(resolveAdminOrderOpsPeriod("last_7_days", null, null, now).fromIso);
 }
 
-/** feed_ad_requests are projected in JS; cap guards the scan and is surfaced when hit. */
-const FEED_AD_SCAN_LIMIT = 2000;
+/** 배달 운영 알림 「미처리」 = 목록 기본 탭과 같은 상태 (단일 정의 `DELIVERY_ALERT_ADMIN_ACTIONABLE`). */
+export const DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES = DELIVERY_ALERT_ADMIN_ACTIONABLE;
 
 /**
- * 배달 운영 알림 「미처리」 = 목록 기본 탭과 같은 상태 (open·acknowledged·muted — muted 는 소리만 끈 미종결 건).
- * 감사 2026-11-24: 숫자는 muted 를 빼고 목록은 넣어 어긋났다.
+ * 승인 대기 화면이 보이는 승인 종류(`isAdsConsoleAwaitingApproval` · action-matrix `approval`) → 그 종류를 세는 처리 대기 칸.
+ * DB 함수가 원천 표를 직접 센다(재감사 v2 5-2 · 원장 `admin_ads_ledger_rows` 전체 계산 없음). 판정은 원장과 같은 식이며
+ * 운영 데이터 행 단위 대조로 증명했다(마이그레이션 20271204210000 머리말).
+ * `admin-action-queue-count-list-parity.test.ts` 가 「승인 종류 전부 = 이 표의 합」을 강제한다.
  */
-export const DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES = ["open", "acknowledged", "muted"] as const;
-
-/**
- * 배달 광고 운영 · 팝업 승인 대기 = 승인 대기 화면과 같은 원장(admin_ads_ledger_rows)·같은 거름
- * (status_tab pending · 삭제 제외). DB 20271202170000 · 감사 v3 6-1 · Owner 승인 2026-12-02.
- */
-export const ADMIN_QUEUE_LEDGER_DELIVERY_KINDS = ["delivery_banner", "delivery_sponsored"] as const;
-export const ADMIN_QUEUE_LEDGER_POPUP_KIND = "popup_owner" as const;
+export const ADMIN_QUEUE_APPROVAL_KINDS = {
+  delivery_ad_ops: ["delivery_banner", "delivery_sponsored"],
+  feed_ad_requests: ["feed_member"],
+  platform_popup_pending: ["popup_owner"],
+  operator_popup_pending: ["popup_admin", "ptr"],
+} as const satisfies Partial<Record<AdminActionQueueCategory, readonly string[]>>;
+export const ADMIN_QUEUE_LEDGER_DELIVERY_KINDS = ADMIN_QUEUE_APPROVAL_KINDS.delivery_ad_ops;
+export const ADMIN_QUEUE_LEDGER_POPUP_KIND = ADMIN_QUEUE_APPROVAL_KINDS.platform_popup_pending[0];
 /** 사장님 이벤트 신청 처리 대기 = 목록 `?status=pending` 이 쓰는 같은 상수 (admin-review listAdmin…). */
 export const EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES = OWNER_EVENT_PROMO_PENDING_STATUSES;
 
-/** 커뮤니티 신고 목록이 다루는 대상 종류 (admin_community_report_groups_page 기본). */
-export const COMMUNITY_REPORT_LISTED_TARGET_TYPES = ["post", "comment", "user"] as const;
+/** 커뮤니티 신고 목록이 다루는 대상 종류 = 신고 대상 등록부 (admin_community_report_groups_page 기본). */
+export const COMMUNITY_REPORT_LISTED_TARGET_TYPES: readonly string[] = reportTargetTypesFor("community_reports", "community_reports");
 const COMMUNITY_REPORT_SCAN_LIMIT = 2000;
+/** 피드 광고 신고 표별 예비 조회 상한 (신고된 광고 목록 `sanction-reads` 와 같은 단위 = 광고 수) */
+const FEED_AD_REPORT_SCAN_LIMIT = 2000;
 
 export type AdminActionQueueCounts = {
   /** @deprecated AST-002 archive — not Cash; excluded from Action Center total (CUT E). */
@@ -119,8 +120,7 @@ export type AdminActionQueueCounts = {
   /** TRADE_PROMO_PENDING semantic */
   trade_promo_pending: number;
   /**
-   * 거래글 신고 (`reports` 중 product·post) = 거래 신고 화면 「거래글」 탭(scope 없음 기본). 회원 신고는 `trade_user_reports`,
-   * 채팅 대상(chat_room·chat_message)은 채팅 신고 큐, feed_ad·comment 는 전체 신고함 (관리자 감사 3단계 · DB 20271203150000).
+   * 거래글 신고 (`reports` 중 product·post·comment) = 거래 신고 화면 「거래글」 탭(scope 없음 기본). 대상 배치 = 신고 대상 등록부.
    */
   reports: number;
   /** 거래 회원 신고 (`reports` 중 user) = 거래 신고 화면 「회원」 탭 (`/admin/trade/reports?scope=user`) */
@@ -143,8 +143,20 @@ export type AdminActionQueueCounts = {
   /** platform_event_owner_requests submitted|under_review */
   event_owner_requests: number;
   partner_pending: number;
-  /** community_messenger_reports received|reviewing (trade chat_room reports are owned by `reports`). */
+  /** community_messenger_reports received|reviewing. */
   messenger_actionable: number;
+  /** 모임 신고 received|reviewing (재감사 v2 1-1) */
+  moim_reports: number;
+  /** 거래 채팅 신고 = reports(chat_room·chat_message) + 옛 chat_reports (재감사 v2 §3) */
+  trade_chat_reports: number;
+  /** 처리 대기 신고가 있는 피드 광고 수 */
+  feed_ad_reports: number;
+  /** 운영자 팝업·당겨서 새로고침 검토 요청 */
+  operator_popup_pending: number;
+  /** 지급할 상품권 매출이 남은 매장 수 (재무 처리 대기와 같은 정의) */
+  gift_payout_pending: number;
+  /** 지급할 플랫폼 쿠폰 주문 수 */
+  platform_coupon_payable: number;
   /** Σ ok counts of registry total categories visible to the caller. */
   total: number;
   /** false when any total category the caller may see is unavailable. */
@@ -185,6 +197,12 @@ export type AdminActionQueueCounts = {
     event_owner_requests: number;
     partner_pending: number;
     messenger_actionable: number;
+    moim_reports: number;
+    trade_chat_reports: number;
+    feed_ad_reports: number;
+    operator_popup_pending: number;
+    gift_payout_pending: number;
+    platform_coupon_payable: number;
   };
 };
 
@@ -256,216 +274,21 @@ function permitted(
   return adminPermissionKeyAllowed(scope.permissions, required);
 }
 
-type QueueRows = [
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  FeedRowsRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-  CountRes,
-];
-
-type FeedRowsRes = { data: unknown[] | null; error: QueryError };
+type QueueRes = CountRes & { data?: unknown };
 
 /**
- * 표별 예비 경로(RPC 실패 때만)의 배달 광고 운영 · 팝업 승인 대기 — 승인 대기 화면과 같은 원장 함수를 1회 불러
- * 두 숫자를 함께 센다 (RPC 블록과 같은 거름). 행이 배열이 아니면 둘 다 확인 불가.
+ * 처리 대기 칸 = DB 함수 `admin_action_queue_counts` 결과 키 (칸 이름과 같다).
+ * 회원 문의·플랫폼 문의(옛 칸)는 세지 않는다(A2-2).
  */
-async function countLedgerPendingLegacy(sb: SupabaseClient<any>): Promise<[CountRes, CountRes]> {
-  const fail = (error: QueryError): [CountRes, CountRes] => [
-    { count: null, error },
-    { count: null, error },
-  ];
-  if (typeof (sb as { rpc?: unknown }).rpc !== "function") return [NOT_CONFIGURED, NOT_CONFIGURED];
-  try {
-    const rpc = (sb as unknown as {
-      rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data?: unknown; error?: QueryError }>;
-    }).rpc.bind(sb);
-    const res = await rpc("admin_ads_ledger_rows", {
-      p_popup_winner_ids: [] as string[],
-      p_pending_asset: DELIVERY_BANNER_CREATIVE_READINESS.pendingAssetPath,
-      p_now: new Date().toISOString(),
-      p_include_deleted: true,
-    });
-    if (res.error) return fail(res.error);
-    if (!Array.isArray(res.data)) return fail({ message: "ads_ledger_unavailable" });
-    const deliveryKinds: readonly string[] = ADMIN_QUEUE_LEDGER_DELIVERY_KINDS;
-    let delivery = 0;
-    let popup = 0;
-    for (const row of res.data) {
-      const r = row as { kind?: unknown; status_tab?: unknown; deleted?: unknown };
-      if (r.status_tab !== "pending" || r.deleted === true) continue;
-      const kind = String(r.kind ?? "");
-      if (deliveryKinds.includes(kind)) delivery += 1;
-      else if (kind === ADMIN_QUEUE_LEDGER_POPUP_KIND) popup += 1;
-    }
-    return [
-      { count: delivery, error: null },
-      { count: popup, error: null },
-    ];
-  } catch {
-    return fail({ message: "ads_ledger_unavailable" });
-  }
-}
-
-/**
- * 광고 원장 「승인 대기」 판정(`admin_ads_map_raw_ops(order_status) = 'pending'`, DB 20270601100300)을 PostgREST 거름으로 —
- * 표별 예비 경로 전용. 원장 판정 순서: 빈 값 → 종료 · archiv/deleted/삭제 → 보관 · draft/임시 → 초안 ·
- * pending/review/submitted(·한국어 대기/검토) 포함 또는 held → 승인 대기. (아래 `.or` = 승인 대기 조건, `.not(... ilike)` = 앞 단계 제외)
- * 상위노출 주문 상태는 영어 값만 쓴다(`PointPromotionOrderStatus`) — 원장 판정의 한국어 패턴은 이 표에 해당 값이 없어 생략.
- */
-const ADS_RAW_OPS_PENDING_OR_FILTER =
-  "order_status.ilike.*pending*,order_status.ilike.*review*,order_status.ilike.*submitted*,order_status.ilike.held";
-
-function tradeReportsHead(sb: SupabaseClient<any>, targetTypes: readonly string[]): PromiseLike<CountRes> {
-  return sb
-    .from("reports")
-    .select("id", { count: "exact", head: true })
-    .in("status", [...TRADE_REPORT_ADMIN_ACTIONABLE])
-    .in("target_type", [...targetTypes]) as unknown as PromiseLike<CountRes>;
-}
-/** 거래글 신고 (거래 신고 화면 「거래글」 탭) — 표별 조회 */
-function countTradePostReportsLegacy(sb: SupabaseClient<any>): PromiseLike<CountRes> {
-  return tradeReportsHead(sb, TRADE_REPORT_SCOPE_TARGET_TYPES.post);
-}
-/** 거래 회원 신고 (거래 신고 화면 「회원」 탭) — 표별 조회 */
-function countTradeUserReportsLegacy(sb: SupabaseClient<any>): PromiseLike<CountRes> {
-  return tradeReportsHead(sb, TRADE_REPORT_SCOPE_TARGET_TYPES.user);
-}
-
-/** 기존 표별 조회 — RPC 실패 시 같은 결과를 이 경로로 만든다. */
-async function loadAdminActionQueueRowsLegacy(
-  storesSb: SupabaseClient<any> | null,
-  notesSb: SupabaseClient<any> | null
-): Promise<QueueRows> {
-  const head = { count: "exact" as const, head: true };
-  const ledgerPending = storesSb ? countLedgerPendingLegacy(storesSb) : null;
-  return (await Promise.all([
-    storesSb
-      ? storesSb
-          .from("store_point_charge_requests")
-          .select("id", head)
-          .in("request_status", [...STORE_CHARGE_ACTIONABLE_STATUSES])
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb.from("business_cash_charge_requests").select("id", head).eq("status", "PENDING")
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("point_charge_requests")
-          .select("id", head)
-          .in("request_status", [...USER_CHARGE_ACTIONABLE_STATUSES])
-      : NOT_CONFIGURED,
-    storesSb ? countTradePostReportsLegacy(storesSb) : NOT_CONFIGURED,
-    storesSb ? storesSb.from("store_reports").select("id", head).eq("status", "open") : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("delivery_operation_alert_events")
-          .select("id", head)
-          .in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES])
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("feed_ad_requests")
-          .select("id, status, start_at, end_at")
-          .eq("status", "pending_review")
-          // 삭제된 신청 제외 (RPC 는 삭제된 연결 캠페인도 뺀다 — 표별 조회는 예비 경로라 신청 행만)
-          .is("deleted_at", null)
-          .limit(FEED_AD_SCAN_LIMIT)
-      : Promise.resolve({ data: null as unknown[] | null, error: NOT_CONFIGURED.error }),
-    storesSb
-      ? storesSb
-          .from("point_promotion_orders")
-          .select("id", head)
-          .eq("domain", "trade")
-          .or(ADS_RAW_OPS_PENDING_OR_FILTER)
-          .not("order_status", "ilike", "*archiv*")
-          .not("order_status", "ilike", "*deleted*")
-          .not("order_status", "ilike", "*draft*")
-          .is("deleted_at", null)
-      : NOT_CONFIGURED,
-    storesSb ? storesSb.from("store_inquiries").select("id", head).eq("status", "open") : NOT_CONFIGURED,
-    notesSb
-      ? applySupportCaseTabFilter(notesSb.from("support_cases").select("id", head), "ACTIONABLE")
-      : NOT_CONFIGURED,
-    notesSb
-      ? notesSb
-          .from("community_reports")
-          .select("target_type, target_id")
-          .in("status", [...COMMUNITY_REPORT_ADMIN_ACTIONABLE])
-          .in("target_type", [...COMMUNITY_REPORT_LISTED_TARGET_TYPES])
-          .limit(COMMUNITY_REPORT_SCAN_LIMIT)
-      : NOT_CONFIGURED,
-    storesSb
-      ? applyStoreApprovalStatusFilter(storesSb.from("stores").select("id", head), "actionable").neq(
-          "store_kind",
-          "sample"
-        )
-      : NOT_CONFIGURED,
-    ledgerPending ? ledgerPending.then(([delivery]) => delivery) : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("store_orders")
-          .select("id", head)
-          .or(STORE_ORDER_ADMIN_QUEUE_OR_FILTER)
-          .gte("created_at", storeOrderAdminQueueActiveFromIso())
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("store_sale_fee_obligations")
-          .select("id", head)
-          .eq("adjustment_status", "review_required")
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb.from("coin_withdrawal_requests").select("id", head).eq("status", "REQUESTED")
-      : NOT_CONFIGURED,
-    ledgerPending ? ledgerPending.then(([, popup]) => popup) : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("delivery_ad_partner_memberships")
-          .select("id", head)
-          .eq("status", "PENDING_REVIEW")
-      : NOT_CONFIGURED,
-    notesSb
-      ? notesSb
-          .from("community_messenger_reports")
-          .select("id", head)
-          .in("status", ["received", "reviewing"])
-      : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("platform_event_owner_requests")
-          .select("id", head)
-          .in("request_status", [...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES])
-      : NOT_CONFIGURED,
-    storesSb ? countTradeUserReportsLegacy(storesSb) : NOT_CONFIGURED,
-  ])) as unknown as QueueRows;
-}
-
-/** RPC 결과 키 순서 = QueueRows 순서 (위 destructuring 과 같은 순서). */
-const RPC_COUNT_KEYS = [
+const QUEUE_SOURCE_KEYS = [
   "store_charges",
   "cash_charges",
   "user_charges",
   "reports",
+  "trade_user_reports",
   "store_reports",
   "delivery_alerts",
-  "feed_ad_rows",
+  "feed_ad_requests",
   "trade_promo_pending",
   "store_inquiry_open",
   "support_actionable",
@@ -476,53 +299,241 @@ const RPC_COUNT_KEYS = [
   "settlements_actionable",
   "coin_withdrawals",
   "platform_popup_pending",
+  "operator_popup_pending",
   "partner_pending",
   "messenger_actionable",
   "event_owner_requests",
-  "trade_user_reports",
-] as const;
+  "moim_reports",
+  "trade_chat_reports",
+  "feed_ad_reports",
+  "gift_payout_pending",
+  "platform_coupon_payable",
+] as const satisfies readonly AdminActionQueueCategory[];
+type QueueSourceKey = (typeof QUEUE_SOURCE_KEYS)[number];
+type QueueRows = Record<QueueSourceKey, QueueRes>;
 
+/**
+ * 표별 예비 경로가 셀 수 없는 칸 — 원장과 같은 판정(승인 대기 4칸)·매장별 계산(상품권·쿠폰)은 DB 함수에만 있다.
+ * RPC 가 실패하거나 예전 함수가 이 키를 주지 않으면 「확인 불가」(0 아님).
+ */
+const RPC_ONLY_KEYS: ReadonlySet<QueueSourceKey> = new Set<QueueSourceKey>([
+  "feed_ad_requests",
+  "delivery_ad_ops",
+  "platform_popup_pending",
+  "operator_popup_pending",
+  "gift_payout_pending",
+  "platform_coupon_payable",
+]);
+
+const RPC_ONLY_UNAVAILABLE: QueueRes = { count: null, error: { message: "admin_action_queue_counts_rpc_only" } };
+
+/**
+ * 광고 원장 「승인 대기」 판정(`admin_ads_map_raw_ops(order_status) = 'pending'`, DB 20270601100300)을 PostgREST 거름으로.
+ * 원장 판정 순서: 빈 값 → 종료 · archiv/deleted/삭제 → 보관 · draft/임시 → 초안 ·
+ * pending/review/submitted(·한국어 대기/검토) 포함 또는 held → 승인 대기. (아래 `.or` = 승인 대기 조건, `.not(... ilike)` = 앞 단계 제외)
+ * 상위노출 주문 상태는 영어 값만 쓴다(`PointPromotionOrderStatus`) — 원장 판정의 한국어 패턴은 이 표에 해당 값이 없어 생략.
+ */
+const ADS_RAW_OPS_PENDING_OR_FILTER =
+  "order_status.ilike.*pending*,order_status.ilike.*review*,order_status.ilike.*submitted*,order_status.ilike.held";
+
+/**
+ * 거래 상위노출 「검토 대기」 = 처리 대기 칸 `trade_promo_pending` 과 같은 원장 판정 · 삭제 제외 (재감사 v2 §3 —
+ * 거래 대시보드 `trade-metrics` 도 이 함수만 쓴다).
+ */
+export function countTradePromoPendingHead(sb: SupabaseClient<any>): PromiseLike<CountRes> {
+  return sb
+    .from("point_promotion_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("domain", "trade")
+    .or(ADS_RAW_OPS_PENDING_OR_FILTER)
+    .not("order_status", "ilike", "*archiv*")
+    .not("order_status", "ilike", "*deleted*")
+    .not("order_status", "ilike", "*draft*")
+    .is("deleted_at", null) as unknown as PromiseLike<CountRes>;
+}
+
+function reportsHead(sb: SupabaseClient<any>, targetTypes: readonly string[]): PromiseLike<CountRes> {
+  return sb
+    .from("reports")
+    .select("id", { count: "exact", head: true })
+    .in("status", [...REPORT_TABLE_ADMIN_ACTIONABLE.reports])
+    .in("target_type", [...targetTypes]) as unknown as PromiseLike<CountRes>;
+}
+
+/** 거래 채팅 신고 = 통합 `reports`(채팅 대상) + 옛 `chat_reports` — 두 표 합 (하나라도 실패면 확인 불가) */
+async function countTradeChatReportsLegacy(sb: SupabaseClient<any>): Promise<CountRes> {
+  const [a, b] = await Promise.all([
+    reportsHead(sb, reportTargetTypesFor("reports", "trade_chat_reports")),
+    sb
+      .from("chat_reports")
+      .select("id", { count: "exact", head: true })
+      .in("status", [...REPORT_TABLE_ADMIN_ACTIONABLE.chat_reports])
+      .in(REPORT_TABLE_TARGET_COLUMN.chat_reports ?? "report_type", [...reportTargetTypesFor("chat_reports", "trade_chat_reports")]) as unknown as PromiseLike<CountRes>,
+  ]);
+  const oa = countOutcome(a, "reports");
+  const ob = countOutcome(b, "chat_reports");
+  if (oa.status !== "ok" || ob.status !== "ok") return { count: null, error: { message: "trade_chat_reports_unavailable" } };
+  return { count: oa.count + ob.count, error: null };
+}
+
+/** 피드 광고 신고 = 처리 대기 신고가 있는 광고 수 (신고된 광고 목록과 같은 단위) */
+async function countFeedAdReportsLegacy(sb: SupabaseClient<any>): Promise<CountRes> {
+  const res = (await sb
+    .from("reports")
+    .select("target_id")
+    .in("status", [...REPORT_TABLE_ADMIN_ACTIONABLE.reports])
+    .in("target_type", [...reportTargetTypesFor("reports", "feed_ad_reports")])
+    .limit(FEED_AD_REPORT_SCAN_LIMIT)) as { data?: unknown; error?: QueryError };
+  if (res.error) return { count: null, error: res.error };
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (rows.length >= FEED_AD_REPORT_SCAN_LIMIT) return { count: null, error: { message: "feed_ad_reports_scan_cap" } };
+  return { count: new Set(rows.map((r) => String((r as { target_id?: unknown }).target_id ?? ""))).size, error: null };
+}
+
+const HEAD = { count: "exact" as const, head: true };
+
+type LegacyCounter = (stores: SupabaseClient<any>, notes: SupabaseClient<any>) => PromiseLike<QueueRes>;
+
+/** 표별 예비 조회 — RPC 실패(또는 예전 함수에 없는 키) 때 그 칸만 이 경로로 센다. 인자는 RPC 와 같은 상수. */
+const LEGACY_COUNTERS: Partial<Record<QueueSourceKey, LegacyCounter>> = {
+  store_charges: (s) =>
+    s.from("store_point_charge_requests").select("id", HEAD).in("request_status", [...STORE_CHARGE_ACTIONABLE_STATUSES]),
+  cash_charges: (s) =>
+    s.from("business_cash_charge_requests").select("id", HEAD).in("status", [...CASH_CHARGE_ADMIN_ACTIONABLE]),
+  user_charges: (s) =>
+    s.from("point_charge_requests").select("id", HEAD).in("request_status", [...USER_CHARGE_ACTIONABLE_STATUSES]),
+  reports: (s) => reportsHead(s, reportTargetTypesFor("reports", "reports")),
+  trade_user_reports: (s) => reportsHead(s, reportTargetTypesFor("reports", "trade_user_reports")),
+  store_reports: (s) =>
+    s
+      .from("store_reports")
+      .select("id", HEAD)
+      .in("status", [...STORE_REPORT_ADMIN_ACTIONABLE])
+      .in("target_type", [...reportTargetTypesFor("store_reports", "store_reports")]),
+  delivery_alerts: (s) =>
+    s
+      .from("delivery_operation_alert_events")
+      .select("id", HEAD)
+      .in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES]),
+  trade_promo_pending: (s) => countTradePromoPendingHead(s),
+  store_inquiry_open: (s) => s.from("store_inquiries").select("id", HEAD).eq("status", "open"),
+  support_actionable: (_s, n) => applySupportCaseTabFilter(n.from("support_cases").select("id", HEAD), "ACTIONABLE"),
+  community_reports: (_s, n) =>
+    n
+      .from("community_reports")
+      .select("target_type, target_id")
+      .in("status", [...COMMUNITY_REPORT_ADMIN_ACTIONABLE])
+      .in("target_type", [...COMMUNITY_REPORT_LISTED_TARGET_TYPES])
+      .limit(COMMUNITY_REPORT_SCAN_LIMIT),
+  store_applications: (s) =>
+    applyStoreApprovalStatusFilter(s.from("stores").select("id", HEAD), "actionable").neq("store_kind", "sample"),
+  orders_attention: (s) =>
+    s
+      .from("store_orders")
+      .select("id", HEAD)
+      .or(STORE_ORDER_ADMIN_QUEUE_OR_FILTER)
+      .gte("created_at", storeOrderAdminQueueActiveFromIso()),
+  settlements_actionable: (s) =>
+    s
+      .from("store_sale_fee_obligations")
+      .select("id", HEAD)
+      .in("adjustment_status", [...SETTLEMENT_REVIEW_ADMIN_ACTIONABLE]),
+  coin_withdrawals: (s) =>
+    s.from("coin_withdrawal_requests").select("id", HEAD).in("status", [...COIN_WITHDRAWAL_ADMIN_ACTIONABLE]),
+  partner_pending: (s) =>
+    s.from("delivery_ad_partner_memberships").select("id", HEAD).in("status", [...PARTNER_MEMBERSHIP_ADMIN_ACTIONABLE]),
+  messenger_actionable: (_s, n) =>
+    n
+      .from("community_messenger_reports")
+      .select("id", HEAD)
+      .in("status", [...REPORT_TABLE_ADMIN_ACTIONABLE.community_messenger_reports]),
+  event_owner_requests: (s) =>
+    s
+      .from("platform_event_owner_requests")
+      .select("id", HEAD)
+      .in("request_status", [...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES]),
+  moim_reports: (_s, n) =>
+    n.from("moim_reports").select("id", HEAD).in("status", [...REPORT_TABLE_ADMIN_ACTIONABLE.moim_reports]),
+  trade_chat_reports: (s) => countTradeChatReportsLegacy(s),
+  feed_ad_reports: (s) => countFeedAdReportsLegacy(s),
+};
+
+function legacyCount(
+  key: QueueSourceKey,
+  storesSb: SupabaseClient<any> | null,
+  notesSb: SupabaseClient<any> | null
+): Promise<QueueRes> {
+  const counter = LEGACY_COUNTERS[key];
+  if (!counter) return Promise.resolve(RPC_ONLY_KEYS.has(key) ? RPC_ONLY_UNAVAILABLE : NOT_CONFIGURED);
+  if (!storesSb || !notesSb) return Promise.resolve(NOT_CONFIGURED);
+  // 한 칸이 예외를 던져도 종 전체가 아니라 그 칸만 확인 불가
+  return Promise.resolve(counter(storesSb, notesSb)).catch(() => ({
+    count: null,
+    error: { message: "admin_action_queue_legacy_count_failed" },
+  }));
+}
+
+async function loadAdminActionQueueRowsLegacy(
+  storesSb: SupabaseClient<any> | null,
+  notesSb: SupabaseClient<any> | null,
+  keys: readonly QueueSourceKey[] = QUEUE_SOURCE_KEYS
+): Promise<Partial<QueueRows>> {
+  const results = await Promise.all(keys.map((k) => legacyCount(k, storesSb, notesSb)));
+  return Object.fromEntries(keys.map((k, i) => [k, results[i]])) as Partial<QueueRows>;
+}
+
+/**
+ * RPC 인자 — 모든 상태·대상 종류는 단일 정의(처리 대기 상태 상수 · 신고 대상 등록부)에서만 만든다.
+ * 목록 화면 기본 거름도 같은 상수를 쓴다(`dashboard-link-filter-contract.test.ts`).
+ */
 export function buildAdminActionQueueCountsRpcParams(now: Date = new Date()): Record<string, unknown> {
   return {
     store_charge_statuses: [...STORE_CHARGE_ACTIONABLE_STATUSES],
-    cash_charge_status: "PENDING",
+    cash_charge_status: CASH_CHARGE_ADMIN_ACTIONABLE[0],
     user_charge_statuses: [...USER_CHARGE_ACTIONABLE_STATUSES],
-    trade_report_statuses: [...TRADE_REPORT_ADMIN_ACTIONABLE],
-    /** 거래 신고 화면 「거래글」 탭과 같은 대상 종류 (DB 20271203150000 — 키가 없으면 함수 안 기본값 product·post) */
-    trade_report_target_types: [...TRADE_REPORT_SCOPE_TARGET_TYPES.post],
-    /** 거래 회원 신고 = 「회원」 탭 대상 (DB 20271203150000 · 키가 없으면 함수 안 기본값 user) */
-    trade_user_report_target_types: [...TRADE_REPORT_SCOPE_TARGET_TYPES.user],
-    store_report_status: "open",
+    trade_report_statuses: [...REPORT_TABLE_ADMIN_ACTIONABLE.reports],
+    trade_report_target_types: reportTargetTypesFor("reports", "reports"),
+    trade_user_report_target_types: reportTargetTypesFor("reports", "trade_user_reports"),
+    trade_chat_report_target_types: reportTargetTypesFor("reports", "trade_chat_reports"),
+    chat_report_statuses: [...REPORT_TABLE_ADMIN_ACTIONABLE.chat_reports],
+    chat_report_target_types: reportTargetTypesFor("chat_reports", "trade_chat_reports"),
+    feed_ad_report_target_types: reportTargetTypesFor("reports", "feed_ad_reports"),
+    store_report_status: STORE_REPORT_ADMIN_ACTIONABLE[0],
+    store_report_target_types: reportTargetTypesFor("store_reports", "store_reports"),
     delivery_alert_statuses: [...DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES],
-    feed_ad_status: "pending_review",
-    feed_ad_scan_limit: FEED_AD_SCAN_LIMIT,
     trade_promo_domain: "trade",
-    /** 예전 함수(20271202170000)만 읽는다 — 새 함수는 원장 판정 admin_ads_map_raw_ops(order_status) = 'pending' 으로 센다 */
-    trade_promo_status: "pending_review",
     store_inquiry_status: "open",
     support_statuses: ADMIN_SUPPORT_TAB_STATUSES.ACTIONABLE ? [...ADMIN_SUPPORT_TAB_STATUSES.ACTIONABLE] : null,
-    community_report_statuses: [...COMMUNITY_REPORT_ADMIN_ACTIONABLE],
+    community_report_statuses: [...REPORT_TABLE_ADMIN_ACTIONABLE.community_reports],
+    community_report_target_types: [...COMMUNITY_REPORT_LISTED_TARGET_TYPES],
+    moim_report_statuses: [...REPORT_TABLE_ADMIN_ACTIONABLE.moim_reports],
     store_approval_statuses: [...ADMIN_ACTIONABLE_STORE_APPROVAL],
-    delivery_ad_ops_status: "WAITING_ADMIN",
     /** 원장 admin_ads_ledger_rows 의 배너 준비 기준 경로 (함수 안 기본값과 같은 값). */
     delivery_ad_pending_asset: DELIVERY_BANNER_CREATIVE_READINESS.pendingAssetPath,
     order_excluded_statuses: [...STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES],
     order_active_from: storeOrderAdminQueueActiveFromIso(now),
-    settlement_status: "review_required",
-    coin_withdrawal_status: "REQUESTED",
-    popup_statuses: ["submitted", "under_review"],
-    partner_status: "PENDING_REVIEW",
-    messenger_report_statuses: ["received", "reviewing"],
+    settlement_status: SETTLEMENT_REVIEW_ADMIN_ACTIONABLE[0],
+    coin_withdrawal_status: COIN_WITHDRAWAL_ADMIN_ACTIONABLE[0],
+    partner_status: PARTNER_MEMBERSHIP_ADMIN_ACTIONABLE[0],
+    messenger_report_statuses: [...REPORT_TABLE_ADMIN_ACTIONABLE.community_messenger_reports],
     event_owner_request_statuses: [...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES],
+    /** 상품권 지급·플랫폼 쿠폰 = 재무 처리 대기(`admin_finance_queue_counts`)와 같은 매장 범위 — 시험 매장 제외 */
+    gift_include_test: false,
   };
 }
 
-/** null = RPC 실패 → 호출자가 기존 표별 조회. 칸별 null = 그 표만 확인 불가(기존 오류 처리와 같음). */
-async function loadAdminActionQueueRowsViaRpc(sb: SupabaseClient<any>): Promise<QueueRows | null> {
-  if (typeof (sb as { rpc?: unknown }).rpc !== "function") return null;
+/**
+ * null = RPC 자체 실패 → 호출자가 표별 조회. 키가 없는 칸(예전 함수)은 그 칸만 표별 조회(원장·매장별 칸은 확인 불가).
+ * 숫자가 아닌 값(DB 함수가 그 블록에서 오류 → null) = 그 칸만 확인 불가.
+ */
+async function loadAdminActionQueueRowsViaRpc(
+  storesSb: SupabaseClient<any>,
+  notesSb: SupabaseClient<any> | null
+): Promise<QueueRows | null> {
+  if (typeof (storesSb as { rpc?: unknown }).rpc !== "function") return null;
   let data: unknown;
   try {
-    const res = await (sb as any).rpc("admin_action_queue_counts", { p: buildAdminActionQueueCountsRpcParams() });
+    const res = await (storesSb as any).rpc("admin_action_queue_counts", { p: buildAdminActionQueueCountsRpcParams() });
     if (res.error) return null;
     data = res.data;
   } catch {
@@ -533,25 +544,52 @@ async function loadAdminActionQueueRowsViaRpc(sb: SupabaseClient<any>): Promise<
   const row = data as Record<string, unknown>;
   const unavailable = { message: "admin_action_queue_counts_category_unavailable" };
   /**
-   * 예전 DB 함수(20271203150000 적용 전)는 `trade_user_reports` 키가 없고 `reports` 에 회원 신고가 섞여 있다 →
-   * 이 두 칸만 표별 조회로 다시 센다(목록과 같은 값). 새 함수가 적용되면 이 분기는 타지 않는다.
+   * 예전 DB 함수는 `reports` 를 product·post 만 세고 새 칸 키가 없다 → 새 칸이 하나라도 없으면(= 예전 함수)
+   * 키 없는 칸과 `reports` 를 표별 조회로 다시 센다(목록과 같은 값). 새 함수(20271204210000)가 적용되면 이 분기는 타지 않는다.
    */
-  const legacyTradeReports = !("trade_user_reports" in row);
-  // 다시 세기가 예외를 던져도 종 전체가 아니라 그 칸만 「확인 불가」가 되게 칸별로 감싼다
-  const recount = <T,>(p: PromiseLike<T>) => Promise.resolve(p).catch(() => ({ count: null, error: unavailable }));
-  const [tradePostRes, tradeUserRes] = legacyTradeReports
-    ? await Promise.all([recount(countTradePostReportsLegacy(sb)), recount(countTradeUserReportsLegacy(sb))])
-    : [null, null];
-  return RPC_COUNT_KEYS.map((key) => {
-    if (legacyTradeReports && key === "reports") return tradePostRes;
-    if (legacyTradeReports && key === "trade_user_reports") return tradeUserRes;
-    const v = row[key];
-    if (key === "feed_ad_rows") {
-      return Array.isArray(v) ? { data: v, error: null } : { data: null, error: unavailable };
-    }
-    return typeof v === "number" ? { count: v, error: null } : { count: null, error: unavailable };
-  }) as unknown as QueueRows;
+  const missing = QUEUE_SOURCE_KEYS.filter((k) => !(k in row));
+  const recountKeys: QueueSourceKey[] = missing.length > 0 && !missing.includes("reports") ? [...missing, "reports"] : missing;
+  const recounted = recountKeys.length > 0 ? await loadAdminActionQueueRowsLegacy(storesSb, notesSb, recountKeys) : {};
+  return Object.fromEntries(
+    QUEUE_SOURCE_KEYS.map((key) => {
+      const re = (recounted as Partial<QueueRows>)[key];
+      if (re) return [key, re];
+      const v = row[key];
+      return [key, typeof v === "number" ? { count: v, error: null } : { count: null, error: unavailable }];
+    })
+  ) as QueueRows;
 }
+
+/** 칸 → 없는 표 판정에 쓰는 원천 표 이름 (feature not deployed = 0) */
+const QUEUE_SOURCE_RELATION: Record<QueueSourceKey, string> = {
+  store_charges: "store_point_charge_requests",
+  cash_charges: "business_cash_charge_requests",
+  user_charges: "point_charge_requests",
+  reports: "reports",
+  trade_user_reports: "reports",
+  store_reports: "store_reports",
+  delivery_alerts: "delivery_operation_alert_events",
+  feed_ad_requests: "feed_ad_requests",
+  trade_promo_pending: "point_promotion_orders",
+  store_inquiry_open: "store_inquiries",
+  support_actionable: "support_cases",
+  community_reports: "community_reports",
+  store_applications: "stores",
+  delivery_ad_ops: "store_paid_ad_campaigns",
+  orders_attention: "store_orders",
+  settlements_actionable: "store_sale_fee_obligations",
+  coin_withdrawals: "coin_withdrawal_requests",
+  platform_popup_pending: "platform_popup_campaigns",
+  operator_popup_pending: "platform_popup_campaigns",
+  partner_pending: "delivery_ad_partner_memberships",
+  messenger_actionable: "community_messenger_reports",
+  event_owner_requests: "platform_event_owner_requests",
+  moim_reports: "moim_reports",
+  trade_chat_reports: "chat_reports",
+  feed_ad_reports: "reports",
+  gift_payout_pending: "gift_certificate_issuances",
+  platform_coupon_payable: "store_orders",
+};
 
 /**
  * Durable ADMIN ACTION QUEUE counts — shared by /api/admin/admin-bell, CP overview,
@@ -565,82 +603,28 @@ export async function loadAdminActionQueueCounts(input: {
   const { storesSb, notesSb, permissionScope } = input;
   /**
    * 관리자 종 1회 조회 (docs/audit/supabase-request-fanout-full-root-cause-2026-11-01.md 순서 1):
-   * 표별 count(원장 2칸·사장님 이벤트 신청 포함) + 피드 광고 행을 `admin_action_queue_counts` 1회로. 조건값은 아래 TS 상수 그대로 넘긴다.
-   * RPC 자체가 실패하면 기존 표별 조회(`loadAdminActionQueueRowsLegacy`).
+   * 모든 칸을 `admin_action_queue_counts` 1회로. 조건값은 위 단일 정의 상수·신고 대상 등록부 그대로 넘긴다.
+   * RPC 자체가 실패하면 표별 조회(`loadAdminActionQueueRowsLegacy`) — 원장·매장별 칸은 확인 불가.
    */
-  const viaRpc = storesSb && notesSb ? await loadAdminActionQueueRowsViaRpc(storesSb) : null;
-  const [
-    storeChargesRes,
-    cashChargesRes,
-    userChargesRes,
-    reportsRes,
-    storeReportsRes,
-    alertsRes,
-    feedAdRes,
-    tradePromoRes,
-    storeInquiryRes,
-    supportActionableRes,
-    communityReportsRes,
-    storeApplicationsRes,
-    deliveryAdOpsRes,
-    ordersAttentionRes,
-    settlementsRes,
-    coinWithdrawRes,
-    popupPendingRes,
-    partnerPendingRes,
-    cmMessengerReportsRes,
-    eventOwnerRequestsRes,
-    tradeUserReportsRes,
-  ] = viaRpc ?? (await loadAdminActionQueueRowsLegacy(storesSb, notesSb));
-
-  const feedOutcome = ((): Outcome => {
-    if (feedAdRes.error) {
-      return isMissingRelationError(feedAdRes.error, "feed_ad_requests")
-        ? { status: "ok", count: 0 }
-        : { status: "unavailable" };
-    }
-    const rows = Array.isArray(feedAdRes.data) ? feedAdRes.data : [];
-    // A full page means rows were cut off — the count would be a floor, not the truth.
-    if (rows.length >= FEED_AD_SCAN_LIMIT) return { status: "unavailable" };
-    const count = rows.filter((row) => {
-      const rec = row as { status?: unknown; start_at?: unknown; end_at?: unknown };
-      return (
-        projectFeedAdOpsProductStatus({
-          requestStatus: String(rec.status ?? ""),
-          startAt: typeof rec.start_at === "string" ? rec.start_at : null,
-          endAt: typeof rec.end_at === "string" ? rec.end_at : null,
-        }) === "pending_review"
-      );
-    }).length;
-    return { status: "ok", count };
-  })();
+  const viaRpc = storesSb && notesSb ? await loadAdminActionQueueRowsViaRpc(storesSb, notesSb) : null;
+  const rows = (viaRpc ?? (await loadAdminActionQueueRowsLegacy(storesSb, notesSb))) as QueueRows;
 
   const LEGACY_ZERO: Outcome = { status: "ok", count: 0 };
+  const sourced = Object.fromEntries(
+    QUEUE_SOURCE_KEYS.map((key) => {
+      const res = rows[key] ?? NOT_CONFIGURED;
+      if (res === RPC_ONLY_UNAVAILABLE) return [key, { status: "unavailable" } as Outcome];
+      return [
+        key,
+        key === "community_reports" ? communityReportGroupsOutcome(res) : countOutcome(res, QUEUE_SOURCE_RELATION[key]),
+      ];
+    })
+  ) as Record<QueueSourceKey, Outcome>;
 
   const outcomes: Record<AdminActionQueueCategory, Outcome> = {
-    store_charges: countOutcome(storeChargesRes, "store_point_charge_requests"),
-    cash_charges: countOutcome(cashChargesRes, "business_cash_charge_requests"),
-    user_charges: countOutcome(userChargesRes, "point_charge_requests"),
-    feed_ad_requests: feedOutcome,
-    delivery_ad_ops: countOutcome(deliveryAdOpsRes, "admin_ads_ledger_rows"),
-    trade_promo_pending: countOutcome(tradePromoRes, "point_promotion_orders"),
-    reports: countOutcome(reportsRes, "reports"),
-    trade_user_reports: countOutcome(tradeUserReportsRes, "reports"),
-    store_reports: countOutcome(storeReportsRes, "store_reports"),
-    delivery_alerts: countOutcome(alertsRes, "delivery_operation_alert_events"),
+    ...sourced,
     member_inquiry_open: LEGACY_ZERO, // A2-2: legacy Care removed from actionable queue
-    support_actionable: countOutcome(supportActionableRes, "support_cases"),
-    store_inquiry_open: countOutcome(storeInquiryRes, "store_inquiries"),
     platform_inquiry_open: LEGACY_ZERO, // A2-2: legacy platform inbox archive only
-    community_reports: communityReportGroupsOutcome(communityReportsRes),
-    store_applications: countOutcome(storeApplicationsRes, "stores"),
-    orders_attention: countOutcome(ordersAttentionRes, "store_orders"),
-    settlements_actionable: countOutcome(settlementsRes, "store_sale_fee_obligations"),
-    coin_withdrawals: countOutcome(coinWithdrawRes, "coin_withdrawal_requests"),
-    platform_popup_pending: countOutcome(popupPendingRes, "admin_ads_ledger_rows"),
-    event_owner_requests: countOutcome(eventOwnerRequestsRes, "platform_event_owner_requests"),
-    partner_pending: countOutcome(partnerPendingRes, "delivery_ad_partner_memberships"),
-    messenger_actionable: countOutcome(cmMessengerReportsRes, "community_messenger_reports"),
   };
 
   const categories: AdminActionQueueCategoryResult[] = ADMIN_ACTION_QUEUE_REGISTRY.map((def) => {
@@ -716,6 +700,12 @@ export async function loadAdminActionQueueCounts(input: {
     event_owner_requests: n("event_owner_requests"),
     partner_pending: n("partner_pending"),
     messenger_actionable: n("messenger_actionable"),
+    moim_reports: n("moim_reports"),
+    trade_chat_reports: n("trade_chat_reports"),
+    feed_ad_reports: n("feed_ad_reports"),
+    operator_popup_pending: n("operator_popup_pending"),
+    gift_payout_pending: n("gift_payout_pending"),
+    platform_coupon_payable: n("platform_coupon_payable"),
     total,
     total_complete: totalComplete,
     categories,
@@ -747,6 +737,12 @@ export async function loadAdminActionQueueCounts(input: {
       event_owner_requests: n("event_owner_requests"),
       partner_pending: n("partner_pending"),
       messenger_actionable: n("messenger_actionable"),
-      },
+      moim_reports: n("moim_reports"),
+      trade_chat_reports: n("trade_chat_reports"),
+      feed_ad_reports: n("feed_ad_reports"),
+      operator_popup_pending: n("operator_popup_pending"),
+      gift_payout_pending: n("gift_payout_pending"),
+      platform_coupon_payable: n("platform_coupon_payable"),
+    },
   };
 }

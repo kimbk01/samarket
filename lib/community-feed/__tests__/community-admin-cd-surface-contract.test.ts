@@ -55,7 +55,9 @@ describe("community admin C+D safe-scope surface contract", () => {
     expect(menu).toMatch(/\/admin\/community\/settings/);
     expect(menu).toMatch(/\/admin\/community\/point-policies/);
     expect(menu).toMatch(/community-feed-reports/);
-    expect(menu).toMatch(/\/admin\/community\/reports/);
+    // 신고함 주소는 처리 대기 등록부(adminQueueBadgeLandingHref)에서 온다 (재감사 v2 §3)
+    expect(menu).toMatch(/adminQueueBadgeLandingHref\("community-feed-reports"\)/);
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toMatch(/\/admin\/community\/reports/);
     const nav = read("lib/community/community-nav.ts");
     expect(nav.length).toBeGreaterThan(0);
   });

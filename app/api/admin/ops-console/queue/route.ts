@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { parseDeliveryListPage } from "@/lib/admin/delivery-list/delivery-list-page";
+import { readThroughAdminShortSharedCache } from "@/lib/admin/ops-console/admin-short-shared-cache";
+import {
+  OPS_CONSOLE_QUEUE_CACHE_TTL_MS,
+  OPS_CONSOLE_QUEUE_SHARED_REVALIDATE_SEC,
+  opsConsoleQueueCacheKey,
+} from "./queue-cache-key";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +21,8 @@ function pick<T extends string>(raw: string | null, allowed: readonly T[], fallb
   const v = (raw ?? "").trim();
   return (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 }
+
+type QueueRpcPlain = { data: unknown; errorMessage: string | null };
 
 function isMissingFunction(msg: string): boolean {
   return /function .* does not exist|Could not find the function|schema cache/i.test(msg);
@@ -43,16 +51,32 @@ export async function GET(req: NextRequest) {
   const focus = pick(sp.get("focus"), FOCUS, "all");
   const group = pick(sp.get("group"), GROUPS, "store");
 
-  const { data, error } = await (sb as any).rpc("admin_ops_console_queue_page", {
-    p_tab: tab,
-    p_focus: focus,
-    p_group: group,
-    p_viewer: admin.userId || null,
-    p_limit: page.limit,
-    p_offset: page.offset,
-  });
-  if (error) {
-    const msg = String(error.message ?? "");
+  const viewer = admin.userId || null;
+  const loadRpc = async (): Promise<QueueRpcPlain> => {
+    const res = await (sb as any).rpc("admin_ops_console_queue_page", {
+      p_tab: tab,
+      p_focus: focus,
+      p_group: group,
+      p_viewer: viewer,
+      p_limit: page.limit,
+      p_offset: page.offset,
+    });
+    return { data: res?.data ?? null, errorMessage: res?.error ? String(res.error.message ?? "rpc_error") : null };
+  };
+  const fresh = sp.get("fresh") === "1";
+  const { data, errorMessage } = fresh
+    ? await loadRpc()
+    : await readThroughAdminShortSharedCache(
+        opsConsoleQueueCacheKey({ tab, focus, group, limit: page.limit, offset: page.offset, viewer }),
+        loadRpc,
+        {
+          ttlMs: OPS_CONSOLE_QUEUE_CACHE_TTL_MS,
+          revalidateSec: OPS_CONSOLE_QUEUE_SHARED_REVALIDATE_SEC,
+          shareable: (v) => v.errorMessage == null,
+        }
+      );
+  if (errorMessage != null) {
+    const msg = errorMessage;
     if (isMissingFunction(msg)) {
       return NextResponse.json(
         { ok: false, error: "rpc_missing", hint: "Apply migration 20270601132000_r7_ops_console_queue_page" },

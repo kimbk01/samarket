@@ -1,3 +1,4 @@
+import { POINT_CHARGE_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 /** Historical store operations charge state (account inquiry is independent — not a pipeline step). */
 
 export type OwnerPointChargeUiState = "ready" | "charge_pending";
@@ -23,7 +24,7 @@ export type OwnerPointPendingChargeSnapshot = {
 };
 
 /** Blocks new charge requests and keeps owner on charge_pending state (incl. admin hold). */
-export const PENDING_CHARGE_STATUSES = new Set(["pending", "waiting_confirm", "on_hold"]);
+export const PENDING_CHARGE_STATUSES: ReadonlySet<string> = new Set(POINT_CHARGE_ADMIN_ACTIONABLE);
 
 export function isPendingChargeStatus(status: string | null | undefined): boolean {
   return PENDING_CHARGE_STATUSES.has(String(status ?? "").trim());

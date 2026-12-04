@@ -116,9 +116,19 @@ describe("L2 앱이 읽지 않는 설정 화면 3개 삭제 (결정 3)", () => {
   });
 
   it("앱 쪽에서 그 설정(표·설정 키)을 읽는 곳 0곳", () => {
-    const hits = scanSources(["app", "components", "lib", "hooks", "services"], (rel, src) =>
-      !isTestFile(rel) && /exposure_score_policies|exposure_policy_logs|home_feed_bundle_v1|personalized_feed_bundle_v1/.test(src)
-    );
+    /**
+     * 자료 보관 SSOT(`retention-policy.ts`)의 「표 분류」 줄은 읽기가 아니다 — 운영에 남은 기록 표를 빠짐없이 분류해야 해서
+     * (재감사 v2 §2-7 · retention-policy-coverage.test.ts) `{ table: "…", reasonKey }` 줄만 빼고 센다.
+     */
+    const NAME = /exposure_score_policies|exposure_policy_logs|home_feed_bundle_v1|personalized_feed_bundle_v1/;
+    const hits = scanSources(["app", "components", "lib", "hooks", "services"], (rel, src) => {
+      if (isTestFile(rel)) return false;
+      const lines = src.split("\n").filter((l) => NAME.test(l));
+      if (rel.replace(/\\/g, "/") === "lib/data-retention/retention-policy.ts") {
+        return lines.some((l) => !/^\s*\{ table: "[a-z_]+", reasonKey: "admin_data_retention_excluded_[a-z_]+" \},?\s*$/.test(l));
+      }
+      return lines.length > 0;
+    });
     expect(hits).toEqual([]);
   });
 

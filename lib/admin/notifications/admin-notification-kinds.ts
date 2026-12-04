@@ -25,6 +25,8 @@ export const ADMIN_RECIPIENT_NOTIFICATION_TYPES = [
   "data_backup_overdue",
   /** 어드민 감사 8단계 R3 — 백업 「삭제 요청」 버튼 (실제 삭제 없음 · 최고관리자만). */
   "data_backup_delete_requested",
+  /** 어드민 재감사 v2 §2-4 — 실제 백업 표가 등록부에 없음 (매일 대조 · 표마다 1회 · 최고관리자만). */
+  "data_backup_unregistered",
 ] as const;
 
 /**
@@ -77,8 +79,6 @@ export function settlementWorkStatusFromAdjustment(adjustmentStatus: string | nu
       return workStatus("done", "admin_s7sc_settle_work_resolved");
   }
 }
-
-export type AdminRecipientNotificationType = (typeof ADMIN_RECIPIENT_NOTIFICATION_TYPES)[number];
 
 const ADMIN_RECIPIENT_SET: ReadonlySet<string> = new Set(ADMIN_RECIPIENT_NOTIFICATION_TYPES);
 

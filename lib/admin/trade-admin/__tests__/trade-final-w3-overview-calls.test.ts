@@ -133,7 +133,7 @@ beforeEach(() => {
       return { data: [{ id: "p1", title: "분쟁 글" }], error: null };
     }
     if (c.name === "reports") {
-      if (types(c) === "product,post") return { data: null, error: null, count: isOpenTab(c) ? 3 : isPeriod(c) ? 4 : 0 };
+      if (types(c) === "product,post,comment") return { data: null, error: null, count: isOpenTab(c) ? 3 : isPeriod(c) ? 4 : 0 };
       if (types(c) === "user") return { data: null, error: null, count: isOpenTab(c) ? 1 : isPeriod(c) ? 2 : 0 };
       return { data: null, error: null, count: 9 };
     }
@@ -152,7 +152,7 @@ describe("최종 감사 §5 — 마켓 대시보드 호출 수·단계", () => {
     const reports = log.filter((c) => c.name === "reports");
     // 처리 대기·기간 접수 × 거래글·회원 4 + 기간 처리 1 — 마켓 전체 합계 처리 대기·기간 접수는 따로 세지 않는다
     expect(reports).toHaveLength(5);
-    expect(reports.filter((c) => types(c) === "product,post,user")).toHaveLength(1);
+    expect(reports.filter((c) => types(c) === "product,post,comment,user")).toHaveLength(1);
     expect(o.pending.openReports).toBe(3 + 1);
     expect(o.inPeriod.reportsReceived).toBe(4 + 2);
 
@@ -224,7 +224,7 @@ describe("최종 감사 §5 — 마켓 대시보드 호출 수·단계", () => {
   it("요약 모드는 예전 그대로 — 마켓 범위 합계 2개를 직접 센다 · 마켓 칸 없음", async () => {
     const o = await loadTradeOverview(fakeSb as never, PERIOD, { summaryOnly: true });
     const reports = log.filter((c) => c.name === "reports");
-    expect(reports.map(types)).toEqual(["product,post,user", "product,post,user", "product,post,user"]);
+    expect(reports.map(types)).toEqual(["product,post,comment,user", "product,post,comment,user", "product,post,comment,user"]);
     expect(o.pending.openReports).toBe(9);
     expect(o.inPeriod.reportsReceived).toBe(9);
     expect(o.market).toBeNull();

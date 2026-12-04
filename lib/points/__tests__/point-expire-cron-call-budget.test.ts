@@ -19,7 +19,7 @@ function chain(table: string): Record<string, unknown> {
     if (table === "profiles") return { data: [{ id: "u1", nickname: "n" }], error: null };
     return { data: null, error: null };
   };
-  for (const m of ["select", "eq", "gt", "not", "is", "order", "limit", "in"]) b[m] = () => b;
+  for (const m of ["select", "eq", "gt", "lte", "not", "is", "order", "limit", "in"]) b[m] = () => b;
   b.maybeSingle = async () => result();
   b.insert = async () => ({ error: null });
   b.then = (res: (v: unknown) => unknown) => Promise.resolve(result()).then(res);

@@ -65,6 +65,26 @@ function isPointActionable(status: string): boolean {
   return (USER_CHARGE_ACTIONABLE_STATUSES as readonly string[]).includes(s);
 }
 
+const OUTSTANDING_OLDEST_ROWS = 40;
+
+async function loadOutstandingOldestRows(
+  sb: SupabaseClient,
+  sumsRes: { data: unknown; error: { message?: string } | null }
+): Promise<{ rows: Record<string, unknown>[]; error: { message?: string } | null }> {
+  if (sumsRes.error) return { rows: [], error: sumsRes.error };
+  const total = Math.trunc(Number((sumsRes.data as { total?: unknown } | null)?.total));
+  if (!Number.isFinite(total) || total < 0) return { rows: [], error: { message: "outstanding_total_unavailable" } };
+  if (total === 0) return { rows: [], error: null };
+  const res = await sb.rpc(
+    OUTSTANDING_LEDGER_RPC,
+    outstandingLedgerArgs({ storeId: null, limit: OUTSTANDING_OLDEST_ROWS, offset: Math.max(0, total - OUTSTANDING_OLDEST_ROWS) })
+  );
+  if (res.error) return { rows: [], error: res.error };
+  const rows = (res.data as { rows?: unknown } | null)?.rows;
+  if (!Array.isArray(rows)) return { rows: [], error: { message: "outstanding_rows_unavailable" } };
+  return { rows: [...(rows as Record<string, unknown>[])].reverse(), error: null };
+}
+
 export async function loadFinanceControlPlane(
   sb: SupabaseClient
 ): Promise<FinanceControlPlaneModel> {
@@ -83,7 +103,6 @@ export async function loadFinanceControlPlane(
     cashPendingRes,
     coinWithdrawRes,
     settlementRes,
-    obligationRes,
     coinLedgerRes,
     cashLedgerRes,
     todaySummary,
@@ -114,23 +133,6 @@ export async function loadFinanceControlPlane(
       (page): { page: StorePlatformPayablePage | null; error: { message: string } | null } => ({ page, error: null }),
       (e: unknown) => ({ page: null, error: { message: e instanceof Error ? e.message : "payable_failed" } })
     ),
-    /**
-     * 미납 수수료 줄 40개 — **오래된 순** (가장 오래 밀린 매장이 먼저 · 「가장 오래된 날」·대표 주문이 실제 값).
-     * 조건 = `store_commission_ledger_page(p_state='outstanding')` 의 미납 정의 그대로 (재감사 2026-12-03 · 2차):
-     *   state = store_commission_row_state(adjustment_status, fee_outstanding_minor, status) = 'outstanding'
-     *     ⇔ adjustment_status <> 'review_required' AND fee_outstanding_minor > 0  (20271130120000 정의 · 이후 재정의 없음,
-     *       adjustment_status NOT NULL 기본 'none' — 20270510120000)
-     *   함수의 주문·매장 JOIN 은 store_id·order_id NOT NULL + FK ON DELETE CASCADE(20261202120000)라 항상 맞는다 → 조건 없음.
-     * 예전 줄 조건 `status='open'` 은 검토 필요 행을 넣고 합계와 기준이 달랐다. 함수는 최근 순만 돌려줘 줄에 쓰지 않는다.
-     */
-    sb
-      .from("store_sale_fee_obligations")
-      .select("id, store_id, order_id, fee_outstanding_minor, created_at")
-      .gt("fee_outstanding_minor", 0)
-      .neq("adjustment_status", "review_required")
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .limit(40),
     sb
       .from(STORE_ECONOMIC_POINT_LEDGER_TABLE)
       .select("id, store_id, entry_kind, amount, related_type, related_id, meta, created_at")
@@ -166,13 +168,14 @@ export async function loadFinanceControlPlane(
   if (settlementRes.error) {
     pushSectionError("payable", settlementRes.error);
   }
-  if (
-    obligationRes.error &&
-    !isMissing(obligationRes.error, /store_sale_fee_obligations|schema cache|does not exist/i)
-  ) {
-    pushSectionError("obligation", obligationRes.error);
-  }
-  const obligationLedgerRows = (obligationRes.error ? [] : (obligationRes.data ?? [])) as Record<string, unknown>[];
+  /**
+   * 미납 수수료 줄 40개 — **오래된 순** (가장 오래 밀린 매장이 먼저). 미납 화면·합계와 같은 함수
+   * `store_commission_ledger_page(p_state='outstanding')` 만 쓴다 (재감사 v2 §3 · 예전: 표 직접 조회로 미납 정의를 따로 적음).
+   * 함수는 최근 순(created_at DESC)이라 total 에서 뒤 40줄(offset = total − 40)을 읽어 뒤집는다.
+   */
+  const obligationOldest = await loadOutstandingOldestRows(sb, outstandingSumsRes);
+  if (obligationOldest.error) pushSectionError("obligation", obligationOldest.error);
+  const obligationLedgerRows = obligationOldest.rows;
   if (
     coinLedgerRes.error &&
     !isMissing(coinLedgerRes.error, /store_economic_point_ledger|schema cache|does not exist/i)
@@ -197,9 +200,7 @@ export async function loadFinanceControlPlane(
   const stlUnavailable = !!settlementRes.error || !settlementRes.page;
   const payableRows = settlementRes.page?.rows ?? [];
   const payableSummary = settlementRes.page?.summary ?? null;
-  const oblUnavailable =
-    !!obligationRes.error &&
-    !isMissing(obligationRes.error, /store_sale_fee_obligations|schema cache|does not exist/i);
+  const oblUnavailable = !!obligationOldest.error;
 
   const pointRows = pointUnavailable ? [] : ((pointRes.data ?? []) as Record<string, unknown>[]);
   const pointPending = pointRows.filter((r) => isPointActionable(String(r.request_status ?? "")));

@@ -52,12 +52,9 @@ if (incrementView.includes("getSupabaseClient")) {
   fail("incrementViewCount.ts must not use getSupabaseClient");
 }
 
-const postCount = read("lib/posts/getPostCountByCategory.ts");
-if (!postCount.includes("/api/admin/categories/")) {
-  fail("getPostCountByCategory.ts must use admin post-count API");
-}
-if (postCount.includes("getSupabaseClient")) {
-  fail("getPostCountByCategory.ts must not use getSupabaseClient");
+// getPostCountByCategory.ts 는 import 0 이라 삭제 (어드민 재감사 v2 §7 · 2026-12-04) — 다시 만들지 않는다
+if (fs.existsSync(path.join(root, "lib/posts/getPostCountByCategory.ts"))) {
+  fail("lib/posts/getPostCountByCategory.ts must stay deleted (admin post-count API removed)");
 }
 
 const postsDbTables = read("lib/posts/posts-db-tables.ts");

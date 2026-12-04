@@ -32,15 +32,3 @@ export function buildAdminMessengerMediaUrl(input: {
   if (!reason || !isMessengerMediaRouteUrl(routed)) return routed;
   return `${routed}&reason=${encodeURIComponent(reason)}`;
 }
-
-/** 여러 URL(앨범) 일괄 변환 — 순서 유지. */
-export function buildAdminMessengerMediaUrls(input: {
-  roomId: string | null | undefined;
-  messageId: string | null | undefined;
-  urls: ReadonlyArray<string | null | undefined>;
-  reason?: string | null;
-}): string[] {
-  return input.urls.map((url) =>
-    buildAdminMessengerMediaUrl({ roomId: input.roomId, messageId: input.messageId, url, reason: input.reason })
-  );
-}

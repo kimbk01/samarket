@@ -64,17 +64,3 @@ export function isManualLocalEmailCandidate(email: string | null | undefined): b
   const e = String(email ?? "").trim().toLowerCase();
   return e.endsWith(MANUAL_MEMBER_EMAIL_SUFFIX);
 }
-
-export const PRELAUNCH_PROTECTED_AUTHORITIES = {
-  currentAdmin: true,
-  activeAdminMemberships: true,
-  masterSuperAdmin: true,
-  systemConfig: true,
-  homeShelvesComposition: true,
-  categoryPolicy: true,
-  adProductRegistry: true,
-  adPlacementRegistry: true,
-  auditLogs: true,
-  migrations: true,
-  roleDefinitions: true,
-} as const;

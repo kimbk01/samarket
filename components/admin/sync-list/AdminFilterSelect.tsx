@@ -56,23 +56,3 @@ export function AdminFilterSelect({
     </label>
   );
 }
-
-/** `AdminFilterBar` children 용 날짜 하나 선택 (즉시 적용 값 — 예: 점검 일자). 같은 높이·글자. */
-export function AdminFilterDate({
-  label,
-  value,
-  onChange,
-  name,
-}: {
-  label: ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-  name?: string;
-}) {
-  return (
-    <label className={LABEL}>
-      {label}
-      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} className={FIELD} name={name} />
-    </label>
-  );
-}

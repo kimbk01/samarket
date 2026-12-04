@@ -110,6 +110,41 @@ const eslintConfig = defineConfig([
     },
   },
   /**
+   * 어드민 재감사 v2 §2-8 — 어드민·cron 의 환경변수 켜기 판정은 `isEnvFlagOn()`(`lib/env/env-flag.ts`) 하나로.
+   * `process.env.X === "1"` · `env.X?.trim() === "1"` 같은 직접 비교 금지(trim 누락으로 조용히 꺼지는 재발 방지).
+   * NODE_ENV·NEXT_PUBLIC_*(브라우저 묶음에 직접 접근으로만 박힘)는 대상 아님. 푸시 경로는 통화·푸시 단독 PR(§9)에서 옮긴다.
+   * 시험: `lib/env/__tests__/env-flag.test.ts`.
+   */
+  {
+    files: [
+      "app/api/admin/**/*.{ts,tsx}",
+      "app/api/cron/**/*.{ts,tsx}",
+      "app/admin/**/*.{ts,tsx}",
+      "lib/admin/**/*.{ts,tsx}",
+      "components/admin/**/*.{ts,tsx}",
+      "lib/data-retention/**/*.{ts,tsx}",
+      "lib/points/**/*.{ts,tsx}",
+      "lib/app-releases/**/*.{ts,tsx}",
+      "lib/stores/store-product-images-orphan-gc.ts",
+    ],
+    ignores: ["app/api/admin/push/**", "**/__tests__/**", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "BinaryExpression[operator=/^[!=]==?$/][right.value=/^(1|0|true|false)$/] > MemberExpression.left[property.name=/^(?!NODE_ENV$|NEXT_PUBLIC_)[A-Z][A-Z0-9_]*$/]:matches([object.name='env'], [object.property.name='env'])",
+          message: "환경변수 켜기 판정은 isEnvFlagOn(\"X\") (lib/env/env-flag.ts) 로 — 직접 비교 금지 (재감사 v2 §2-8)",
+        },
+        {
+          selector:
+            "BinaryExpression[operator=/^[!=]==?$/][right.value=/^(1|0|true|false)$/] > ChainExpression.left MemberExpression[property.name=/^(?!NODE_ENV$|NEXT_PUBLIC_)[A-Z][A-Z0-9_]*$/]:matches([object.name='env'], [object.property.name='env'])",
+          message: "환경변수 켜기 판정은 isEnvFlagOn(\"X\") (lib/env/env-flag.ts) 로 — 직접 비교 금지 (재감사 v2 §2-8)",
+        },
+      ],
+    },
+  },
+  /**
    * 내정보 공통 부품(`components/mypage/ds`)은 내정보 전용 — 관리자 화면 import 금지
    * (내정보 최종 설계 Part A §1.2, v2 §7.3). flat config 는 규칙 옵션을 합치지 않으므로 위 제한을 함께 둔다.
    */

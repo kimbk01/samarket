@@ -101,27 +101,6 @@ export async function loadAppSettingsBundleShared(sb: SupabaseClient): Promise<A
   return interpretBundleRead(data, error);
 }
 
-export async function saveAppSettingsBundleToDb(
-  sb: SupabaseClient,
-  bundle: AppSettingsBundleV1
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const trimmed: AppSettingsBundleV1 = {
-    ...bundle,
-    changeLogs: bundle.changeLogs.slice(0, MAX_LOGS),
-  };
-  const value_json = { payload: trimmed, updated_at: new Date().toISOString() };
-  const { error } = await sb.from("admin_settings").upsert(
-    { key: APP_SETTINGS_BUNDLE_KEY, value_json, updated_at: new Date().toISOString() },
-    { onConflict: "key" }
-  );
-  if (error) {
-    if (isMissingAdminSettings(error)) return { ok: false, error: "admin_settings_missing" };
-    return { ok: false, error: error.message };
-  }
-  invalidateAdminSettingSharedCache(APP_SETTINGS_BUNDLE_KEY);
-  return { ok: true };
-}
-
 /**
  * 어드민 감사 5단계 SY3 — 판 대조 저장. `prev` = 화면·서버가 읽은 판. 그 사이 다른 저장이 있으면 409 `stale_updated_at`.
  */

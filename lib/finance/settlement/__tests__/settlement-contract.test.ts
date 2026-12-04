@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  settlementQueueHref,
   clampSettlementLimit,
   clampSettlementOffset,
   formatSettlementInt,
@@ -219,8 +220,10 @@ describe("결제·정산 — 처리 대기 · 관리자 조치 · 표시", () =>
     ]) {
       expect(() => readFileSync(path.join(process.cwd(), route))).not.toThrow();
     }
-    expect(src).toContain('"/admin/store-settlements?tab=review"');
-    expect(src).toContain('"/admin/gift-certificates?tab=ledger&ledger=settlement"');
+    // 재감사 v2 §3: 처리 대기 줄 주소 = 처리 대기 등록부 listHref (손으로 적지 않음)
+    expect(src).toContain("ADMIN_ACTION_QUEUE_REGISTRY");
+    expect(settlementQueueHref("fee_review")).toBe("/admin/store-settlements?tab=review");
+    expect(settlementQueueHref("gift_payout")).toBe("/admin/gift-certificates?tab=ledger&ledger=settlement");
   });
 
   it("감사 기록 금액: *_minor 는 센타보 → PHP, 포인트 조치는 회원 쪽", () => {

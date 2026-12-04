@@ -11,48 +11,10 @@ import type { AdminLinkedIdentity } from "@/lib/admin-users/resolve-admin-user-d
 export const ADMIN_USERS_AUTH_LIST_MAX_PAGES = 25;
 export const ADMIN_USERS_AUTH_LIST_PER_PAGE = 200;
 
-type AuthAdminListClient = SupabaseClient & {
-  auth: SupabaseClient["auth"] & {
-    admin: {
-      listUsers: (params: { page: number; perPage: number }) => Promise<{
-        data?: { users?: AdminAuthListUser[] };
-        error?: { message?: string } | null;
-      }>;
-    };
-  };
-};
-
 function pickString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
-}
-
-/** GoTrue admin.listUsers — 중복 제거·페이지 상한. 실패 시 빈 배열. */
-export async function loadAllAuthAdminUsers(
-  serviceSb: AuthAdminListClient,
-): Promise<AdminAuthListUser[]> {
-  const authUsers: AdminAuthListUser[] = [];
-  const seen = new Set<string>();
-  for (let page = 1; page <= ADMIN_USERS_AUTH_LIST_MAX_PAGES; page += 1) {
-    const result = await serviceSb.auth.admin.listUsers({
-      page,
-      perPage: ADMIN_USERS_AUTH_LIST_PER_PAGE,
-    });
-    const batch = Array.isArray(result?.data?.users) ? result.data.users : [];
-    if (batch.length === 0) break;
-    let added = 0;
-    for (const user of batch) {
-      const id = String(user?.id ?? "").trim();
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      authUsers.push(user);
-      added += 1;
-    }
-    if (added === 0) break;
-    if (batch.length < ADMIN_USERS_AUTH_LIST_PER_PAGE) break;
-  }
-  return authUsers;
 }
 
 export function buildAuthUserMap(authUsers: AdminAuthListUser[]): Map<string, AdminAuthListUser> {

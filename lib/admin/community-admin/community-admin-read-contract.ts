@@ -63,9 +63,6 @@ export function isCommunityPointRelatedType(t: string | null | undefined): t is 
 export const COMMUNITY_MEMBER_SORTS = ["recent", "posts", "comments", "joined", "nickname"] as const;
 export type CommunityMemberSort = (typeof COMMUNITY_MEMBER_SORTS)[number];
 
-/** 계정 정지로 보는 `profiles.status` */
-export const COMMUNITY_SUSPENDED_ACCOUNT_STATUSES = ["suspended", "blocked"] as const;
-
 /** 운영 기록 조치 라벨 i18n 키 — 화면은 키가 없으면 「기타 조치」로 표시 */
 export function communityAuditActionLabelKey(action: string | null | undefined): string {
   return `admin_community_audit_action.${String(action ?? "").trim() || "unknown"}`;

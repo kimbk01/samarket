@@ -8,6 +8,13 @@ import {
 import { runAdminNotificationCronTick } from "@/lib/admin/notifications/admin-notification-cron-tick";
 import { ADMIN_NOTIFICATION_RETENTION_DAYS } from "@/lib/admin/notifications/admin-notification-kinds";
 import { rejectCronIfSideEffectsBlocked } from "@/lib/security/cron-side-effect-gate";
+import { isEnvFlagOn } from "@/lib/env/env-flag";
+import { appendAuditLog } from "@/lib/audit/append-audit-log";
+import {
+  ADMIN_NOTIFICATION_ARCHIVE_AUDIT_ACTION,
+  ADMIN_NOTIFICATION_ARCHIVE_LIMIT,
+  shouldRunAdminNotificationArchive,
+} from "@/lib/admin/notifications/admin-notification-archive-schedule";
 import {
   autoCloseStaleAnsweredSupportCases,
   shouldRunSupportAutoClose,
@@ -22,7 +29,8 @@ export const dynamic = "force-dynamic";
  *   1) source replay (support replies with no admin notification) → outbox
  *   2) outbox claim → idempotent re-create (UNIQUE(recipient, dedupe_key))
  *   3) push retries (authority re-verified; unknown outcomes never resent)
- *   4) 90-day archive — OFF unless ADMIN_NOTIFICATION_ARCHIVE_ENABLED=1 (separate approval)
+ *   4) 90-day archive — OFF unless ADMIN_NOTIFICATION_ARCHIVE_ENABLED=1 (separate approval).
+ *      재감사 v2 §2-10: 하루 1회(UTC 20:00~20:04 시작 실행)만 · 1회 최대 1000행(p_limit) · 감사 `admin_notifications.archive` 1건.
  *   5) 고객 문의 SSOT §2 (F7) — 답변 후 7일 고객 글 없는 문의 자동 종료(새 cron 없이 매시 첫 실행만).
  *   6) 고객 문의 최종 감사 L9 — 고객센터 발송 대기열 처리됨 행 30일 보관 뒤 삭제(매시 첫 실행만, 1회 최대 1000행).
  */
@@ -43,7 +51,9 @@ async function runAdminNotificationDelivery(req: Request) {
   }
 
   // 최종 감사 L14: 매시 첫 실행 판정은 **시작 시각**으로 — 대기열 작업이 길어져 UTC 분 5 를 넘겨도 그 시간 자동 종료를 건너뛰지 않는다.
-  const hourlySupportRun = shouldRunSupportAutoClose(new Date());
+  const startedAt = new Date();
+  const hourlySupportRun = shouldRunSupportAutoClose(startedAt);
+  const dailyArchiveRun = shouldRunAdminNotificationArchive(startedAt);
 
   // Settlement financial exceptions → outbox (idempotent per event) before the worker drains it.
   /**
@@ -62,12 +72,27 @@ async function runAdminNotificationDelivery(req: Request) {
   }
 
   let archived: number | null = null;
-  if (process.env.ADMIN_NOTIFICATION_ARCHIVE_ENABLED === "1") {
+  if (dailyArchiveRun && isEnvFlagOn("ADMIN_NOTIFICATION_ARCHIVE_ENABLED")) {
     const { data, error } = await sb.rpc("admin_notifications_archive_expired", {
       p_days: ADMIN_NOTIFICATION_RETENTION_DAYS,
+      p_limit: ADMIN_NOTIFICATION_ARCHIVE_LIMIT,
     });
     if (error) summary.errors.push(`archive:${error.message}`);
     else archived = Number(data) || 0;
+    await appendAuditLog(sb, {
+      actor_type: "system",
+      target_type: "admin_notifications",
+      target_id: "archive",
+      action: ADMIN_NOTIFICATION_ARCHIVE_AUDIT_ACTION,
+      after_json: {
+        days: ADMIN_NOTIFICATION_RETENTION_DAYS,
+        limit: ADMIN_NOTIFICATION_ARCHIVE_LIMIT,
+        archived,
+        /** 상한만큼 옮겼으면 남은 행이 더 있을 수 있음 — 다음 날 이어서 */
+        hit_limit: archived != null && archived >= ADMIN_NOTIFICATION_ARCHIVE_LIMIT,
+        error: error ? error.message.slice(0, 200) : null,
+      },
+    }).catch((e: unknown) => console.error("[cron admin-notification-delivery] archive audit", e));
   }
 
   let supportAutoClosed: number | null = null;

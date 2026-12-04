@@ -62,8 +62,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
 
   it("Delivery owns store reports and real settlements; config stays delivery", () => {
     expect(findAdminMenuByKey(adminMenu, "store-reports-admin")?.path).toBe("/admin/store-reports");
+    // 재감사 v2 §3-5: 정산 배지(환불 검토) → 「환불 검토」 탭
     expect(findAdminMenuByKey(adminMenu, "store-settlements-admin")?.path).toBe(
-      "/admin/store-settlements"
+      "/admin/store-settlements?tab=review"
     );
     expect(findAdminMenuByKey(adminMenu, "stores-home-shelves")?.path).toBe(
       "/admin/stores-home-shelves"

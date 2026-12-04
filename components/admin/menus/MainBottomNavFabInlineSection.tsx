@@ -7,10 +7,7 @@ import {
   MainBottomNavIconPickerTrigger,
 } from "@/components/admin/menus/MainBottomNavIconPickerModal";
 import type { MainBottomNavAdminRow } from "@/lib/main-menu/main-bottom-nav-types";
-import {
-  applyMainBottomNavFabIconPatch,
-  patchMainBottomNavRowFab,
-} from "@/lib/main-menu/main-bottom-nav-admin-edit";
+import { applyMainBottomNavFabIconPatch } from "@/lib/main-menu/main-bottom-nav-admin-edit";
 import {
   MAIN_BOTTOM_NAV_FAB_MAX_ITEMS,
   type MainBottomNavFabStoredConfig,
@@ -286,12 +283,4 @@ export function MainBottomNavFabInlineSection({
       ) : null}
     </div>
   );
-}
-
-/** row patch helper for parent */
-export function applyFabInlineChange(
-  row: MainBottomNavAdminRow,
-  fab: MainBottomNavFabStoredConfig | undefined
-): MainBottomNavAdminRow {
-  return patchMainBottomNavRowFab(row, fab);
 }

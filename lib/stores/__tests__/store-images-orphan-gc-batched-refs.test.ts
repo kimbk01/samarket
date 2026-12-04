@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import {
   loadStoreImageReferencedPaths,
   loadStoreImageReferencedPathsForStores,
+  loadStoreImagesOrphanGcResumeFrom,
+  rotateStoreFoldersFrom,
   runStoreProductImagesOrphanGc,
 } from "@/lib/stores/store-product-images-orphan-gc.server";
 
@@ -138,5 +140,62 @@ describe("GC 실행", () => {
     if (!out.ok) return;
     expect(out.result.stores.map((r) => r.skipped)).toEqual(["reference_query_failed", "reference_query_failed"]);
     expect(out.result.removed).toBe(0);
+  });
+});
+
+/** 어드민 재감사 v2 §2-9 — 45초 마감 · 이어 할 자리 · 일부만 처리 */
+describe("GC 마감·이어 하기 (§2-9)", () => {
+  const S4 = "44444444-4444-4444-8444-444444444444";
+
+  it("마감에 걸리면 partial·resume_from(다음 매장)·못 본 매장 수를 남기고 멈춘다", async () => {
+    const { sb } = fakeSb({ tables: dataset(), folders: [S3, S1, S2] });
+    let t = 0;
+    // 매장 시작 전 마감 확인마다 20초씩 흐르는 시계: 시작 0 · S1 20 · S2 40 · S3 60(마감 45 넘음)
+    const clock = () => {
+      const v = t;
+      t += 20_000;
+      return v;
+    };
+    const out = await runStoreProductImagesOrphanGc({ sb, dryRun: true, clock, deadlineMs: 45_000 });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.result.partial).toBe(true);
+    expect(out.result.stores.map((r) => r.store_id)).toEqual([S1, S2]); // 이름 순
+    expect(out.result.resume_from).toBe(S3);
+    expect(out.result.stores_not_reached).toBe(1);
+    expect(out.result.started_from).toBeNull();
+  });
+
+  it("다음 실행은 resume_from 부터 시작해 한 바퀴를 돌고, 끝까지 돌면 resume_from = null", async () => {
+    const { sb } = fakeSb({ tables: dataset(), folders: [S1, S2, S3, S4] });
+    const out = await runStoreProductImagesOrphanGc({ sb, dryRun: true, resumeFrom: S3 });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.result.stores.map((r) => r.store_id)).toEqual([S3, S4, S1, S2]);
+    expect(out.result.started_from).toBe(S3);
+    expect(out.result.partial).toBe(false);
+    expect(out.result.resume_from).toBeNull();
+  });
+
+  it("이어 할 자리 폴더가 사라졌으면 그 이름 다음 폴더부터", () => {
+    expect(rotateStoreFoldersFrom([S1, S2, S4], S3)).toEqual([S4, S1, S2]);
+    expect(rotateStoreFoldersFrom([S1, S2], "ffffffff-ffff-4fff-8fff-ffffffffffff")).toEqual([S1, S2]);
+    expect(rotateStoreFoldersFrom([S1, S2], null)).toEqual([S1, S2]);
+  });
+
+  it("이어 할 자리는 마지막 감사 기록에서 읽는다 · 형식이 틀리거나 실패하면 처음부터", async () => {
+    const sbWith = (rows: unknown[] | null, error: unknown = null) =>
+      ({
+        from: () => {
+          const b: Record<string, unknown> = {};
+          for (const m of ["select", "eq", "order"]) b[m] = () => b;
+          b.limit = async () => ({ data: rows, error });
+          return b;
+        },
+      }) as never;
+    expect(await loadStoreImagesOrphanGcResumeFrom(sbWith([{ after_json: { resume_from: S2 } }]))).toBe(S2);
+    expect(await loadStoreImagesOrphanGcResumeFrom(sbWith([{ after_json: { resume_from: "x' or 1=1" } }]))).toBeNull();
+    expect(await loadStoreImagesOrphanGcResumeFrom(sbWith([]))).toBeNull();
+    expect(await loadStoreImagesOrphanGcResumeFrom(sbWith(null, { message: "boom" }))).toBeNull();
   });
 });

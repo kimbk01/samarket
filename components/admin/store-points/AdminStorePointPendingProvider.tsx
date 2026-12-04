@@ -18,6 +18,8 @@
  *   Sound must not invent badge counts.
  *   One INSERT → one ingestAdminOpsSound (canonical rowId dedupe · 관리자 전용 판정 — 감사 SD1~SD10 2026-12-03).
  *   Realtime channel = 관리자 담당 탭 1개만, 다른 탭은 BroadcastChannel 중계로 받는다(SD13).
+ *   종 「새로 읽기」(fresh)는 담당 탭만 — 결과 숫자를 BroadcastChannel 로 다른 탭에 나눠 준다(재감사 v2 §5-1).
+ *   소리·새 건 안내는 종 숫자와 같은 권한 정의로 거른다(§6-4). 재연결·담당 교대 뒤 숫자를 1번 다시 읽는다(§6-5·§6-6).
  *   Future report/store-apply subscribe here — do not add page RT.
  */
 
@@ -64,27 +66,45 @@ import {
   allowAdminOpsSoundAfterPreference,
   preferencesFromAdminOpsStorageRow,
 } from "@/lib/admin/admin-ops-sound-preference-gate";
-import {
-  ADMIN_OPS_SOUND_PREFERENCE_CHANGED,
-  fetchAdminNotificationPreferencesRow,
-} from "@/lib/notifications/fetch-admin-notification-preferences-client";
+import { fetchAdminNotificationPreferencesRow } from "@/lib/notifications/fetch-admin-notification-preferences-client";
+import { subscribeAdminOpsSoundPreferenceChanged } from "@/lib/admin/sound/admin-ops-sound-preference-sync";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { KASAMA_NOTIFICATIONS_UPDATED } from "@/lib/notifications/notification-events";
 import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-trace";
 import { ingestAdminOpsSound, runAsRelayedAdminOpsSignal } from "@/lib/admin/sound/admin-ops-sound-runtime";
 import {
   isAdminOpsLeaderNow,
+  notifyAdminOpsLeaderSubscribed,
   subscribeAdminOpsLeader,
+  subscribeAdminOpsLeaderPeerSubscribed,
   yieldAdminOpsLeader,
 } from "@/lib/admin/sound/admin-ops-sound-leader";
 import {
-  createOpsStatusTracker,
+  createOpsReopenDetector,
   openAdminOpsRelay,
   opsRowStatus,
+  realtimeEventDedupeKey,
+  sharedOpsStatusTracker,
+  sharedRealtimeEventDedupe,
+  type OpsReopenCandidate,
 } from "@/lib/admin/sound/admin-ops-realtime-relay";
+import {
+  adminOpsQueueCategoryKeysForRow,
+  adminOpsSoundPermitted,
+} from "@/lib/admin/sound/admin-ops-sound-permission";
+import { createAdminServerClock, isBeforeShellMount } from "@/lib/admin/sound/admin-ops-server-clock";
+import {
+  ADMIN_BELL_RESULT_CHANNEL,
+  openAdminCrossTabResultShare,
+  type AdminCrossTabResultShare,
+} from "@/lib/admin/sound/admin-cross-tab-result-share";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { ADMIN_ME_SNAPSHOT_READY_EVENT, fetchAdminMeSnapshot } from "@/lib/admin-auth/admin-me-context";
+import {
+  ADMIN_ME_SNAPSHOT_READY_EVENT,
+  fetchAdminMeSnapshot,
+  type AdminMeSnapshot,
+} from "@/lib/admin-auth/admin-me-context";
 import {
   adminMeCanReceiveSupportRealtime,
   createAdminInboxRefreshScheduler,
@@ -148,6 +168,57 @@ const AWARENESS_TOAST_SOURCE: Record<AwarenessToast["kind"], string> = {
   store_application: "admin-store-application-toast",
 };
 
+/** 새 건 안내 종류 → 실시간 표 (권한 거름 `adminOpsSoundPermitted` · 재감사 v2 §6-4) */
+const AWARENESS_TOAST_TABLE: Record<AwarenessToast["kind"], string> = {
+  member_point_charge: "point_charge_requests",
+  store_point_charge: "store_point_charge_requests",
+  feed_ad: "feed_ad_requests",
+  support_case: "support_messages",
+  member_care_inquiry: "member_admin_note_threads",
+  platform_inquiry: "platform_admin_inquiries",
+  trade_report: "reports",
+  community_report: "community_reports",
+  store_report: "store_reports",
+  store_application: "stores",
+};
+
+/**
+ * 재연결 뒤 놓친 새 행 받기(재감사 v2 §6-5) — 실시간 INSERT 를 받는 표와 행 생성 시각 칸(운영 DB 확인 2026-12-04).
+ * 받은 행은 실시간 INSERT 와 같은 처리 함수로 넘긴다(정식 발생 = 행 id 1건, 소리 판정·중복 거름 그대로).
+ */
+const RESYNC_INSERT_TABLES: ReadonlyArray<{ table: string; timeColumn: string }> = [
+  { table: "store_point_charge_requests", timeColumn: "requested_at" },
+  { table: "point_charge_requests", timeColumn: "requested_at" },
+  { table: "member_admin_note_threads", timeColumn: "created_at" },
+  { table: "platform_admin_inquiries", timeColumn: "created_at" },
+  { table: "feed_ad_requests", timeColumn: "created_at" },
+  { table: "business_cash_charge_requests", timeColumn: "created_at" },
+  { table: "delivery_operation_alert_events", timeColumn: "first_triggered_at" },
+  { table: "reports", timeColumn: "created_at" },
+  { table: "store_reports", timeColumn: "created_at" },
+  { table: "community_reports", timeColumn: "created_at" },
+  { table: "stores", timeColumn: "created_at" },
+  { table: "support_messages", timeColumn: "created_at" },
+];
+/** 끊긴 시각보다 이만큼 앞부터 받는다(끊김 알림이 늦게 옴) — 겹친 행은 중복 거름이 1번만 처리 */
+const RESYNC_MARGIN_MS = 15_000;
+const RESYNC_ROW_LIMIT = 20;
+/** 옛 담당이 새 담당의 「구독 끝」을 기다리는 최대 시간(§6-6) */
+const HANDOFF_MAX_MS = 15_000;
+
+type BellJson = {
+  ok?: boolean;
+  total?: number;
+  total_complete?: boolean;
+  categories?: AdminActionQueueCategoryResult[];
+  unavailable?: string[];
+  observed_at?: string;
+  inbox?: Parameters<typeof adminInboxSummaryViewFromPayload>[0];
+  by_category?: Record<string, number | undefined>;
+};
+type BellShare = { json: BellJson; endedAt: number };
+type ReopenRow = Record<string, unknown> | null;
+
 import {
   AdminStorePointPendingContext,
   useAdminStorePointPendingCount,
@@ -176,17 +247,6 @@ function persistSeenIds(ids: Set<string>) {
 }
 
 
-/** 실시간 지연 여유 — 소리 엔진의 세션 시작 기준(HORIZON_GRACE_MS)과 같은 15초 */
-const SHELL_MOUNT_GRACE_MS = 15_000;
-
-/** 감사 C-2 — 행 created_at 이 공통 틀이 열리기(여유 15초) 전이면 이미 있던 행 → 소리 없음. 시각이 없으면 막지 않는다(INSERT = 새 행). */
-export function isBeforeShellMount(createdAt: string | null | undefined, mountedAtMs: number): boolean {
-  if (typeof createdAt !== "string" || !createdAt.trim()) return false;
-  const ms = Date.parse(createdAt);
-  if (!Number.isFinite(ms)) return false;
-  return ms < mountedAtMs - SHELL_MOUNT_GRACE_MS;
-}
-
 export function AdminStorePointPendingProvider({ children }: { children: ReactNode }) {
   const { safeT } = useI18n();
   const toast = useAdminToast();
@@ -203,7 +263,26 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const authRetryCountRef = useRef(0);
   /** 담당이 아니었다가 담당이 된 탭 — 넘겨받는 사이 놓친 신호가 있을 수 있어 구독 직후 숫자를 1번 다시 읽는다 */
   const wasOpsFollowerRef = useRef(false);
+  /** 지금 담당 판정(렌더마다 갱신) — 실시간 효과 정리 때 「담당을 내줬나(교대) / 다시 붙이기만 하나」를 가른다(§6-6) */
+  const opsLeaderRef = useRef<boolean | null>(null);
+  opsLeaderRef.current = opsLeader;
+  /** 틀이 닫힘 — 실시간 효과 정리보다 먼저 표시된다(효과 선언 순서) */
+  const unmountedRef = useRef(false);
+  /** 교대 중 유지하는 옛 채널 닫기(§6-6) — 틀이 닫히면 바로 닫는다 */
+  const handoffFinishersRef = useRef(new Set<() => void>());
+  useEffect(() => {
+    const finishers = handoffFinishersRef.current;
+    return () => {
+      unmountedRef.current = true;
+      for (const finish of [...finishers]) finish();
+    };
+  }, []);
   useEffect(() => subscribeAdminOpsLeader(setOpsLeader), []);
+  /** 권한 스냅샷(실시간 효과가 읽음) — 소리·안내 권한 거름(§6-4) */
+  const opsMeRef = useRef<AdminMeSnapshot | null>(null);
+  /** 첫 종 응답의 서버 시각으로 잰 PC·서버 시계 차이(§6-8) */
+  const serverClockRef = useRef<ReturnType<typeof createAdminServerClock> | null>(null);
+  if (serverClockRef.current == null) serverClockRef.current = createAdminServerClock();
   const [cashChargePendingCount, setCashChargePendingCount] = useState(0);
   const [userChargePendingCount, setUserChargePendingCount] = useState(0);
   const [feedAdPendingCount, setFeedAdPendingCount] = useState(0);
@@ -257,11 +336,11 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       });
     };
     load();
-    // D-8: 설정 화면에서 운영 알림음을 바꾸면 같은 탭에서 바로 다시 읽는다.
-    window.addEventListener(ADMIN_OPS_SOUND_PREFERENCE_CHANGED, load);
+    // D-8: 설정 화면에서 운영 알림음을 바꾸면 바로 다시 읽는다 — 같은 탭·다른 탭 모두(storage·BroadcastChannel · 재감사 v2 §6-3).
+    const off = subscribeAdminOpsSoundPreferenceChanged(load);
     return () => {
       cancelled = true;
-      window.removeEventListener(ADMIN_OPS_SOUND_PREFERENCE_CHANGED, load);
+      off();
     };
   }, []);
 
@@ -273,7 +352,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     }) => {
       // Eligible event already selected by caller; preference only suppresses sound.
       if (!allowAdminOpsSoundAfterPreference(true, adminOpsPreferences)) return;
-      if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
+      if (!adminOpsSoundPermitted(input.sourceTable, opsMeRef.current)) return;
+      if (isBeforeShellMount(input.createdAt, serverClockRef.current!.toServer(shellMountedAtRef.current))) return;
       ingestAdminOpsSound({ sourceTable: input.sourceTable, canonicalEventId: input.rowId });
     },
     [adminOpsPreferences]
@@ -299,7 +379,9 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (!allowAdminOpsSoundAfterPreference(semanticEligible, adminOpsPreferences)) {
         return;
       }
-      if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
+      /** 신고 표는 행의 대상 종류로 칸·권한을 고른다(신고 대상 등록부 = 종 숫자와 같은 정의) */
+      if (!adminOpsSoundPermitted(input.sourceTable, opsMeRef.current, input.newRow ?? input.oldRow ?? null)) return;
+      if (isBeforeShellMount(input.createdAt, serverClockRef.current!.toServer(shellMountedAtRef.current))) return;
       ingestAdminOpsSound({
         sourceTable: input.sourceTable,
         canonicalEventId: input.canonicalEventId ?? input.rowId,
@@ -314,6 +396,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
    */
   const showAwarenessToast = useCallback(
     (item: AwarenessToast) => {
+      /** 재감사 v2 §6-4 — 이 관리자가 볼 수 없는 칸의 새 건은 안내하지 않는다(종 숫자와 같은 권한 정의) */
+      if (!adminOpsSoundPermitted(AWARENESS_TOAST_TABLE[item.kind], opsMeRef.current)) return;
       toast.info(item.label, {
         action: {
           label: item.kind === "support_case" ? safeT("admin_support_toast_open") : safeT("admin_ops_awareness_toast_open"),
@@ -580,9 +664,65 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   if (bellLatestGateRef.current == null) bellLatestGateRef.current = createAdminBellLatestResponseGate();
   const bellLastInputAtRef = useRef(Date.now());
 
+  /** 마지막으로 반영한 종 결과의 조회 시작 시각(이 탭·다른 탭 결과 공통) — 더 늦게 시작한 결과만 반영 */
+  const bellAppliedStartedAtRef = useRef(0);
+  /** 종 결과 나눠 주기(§5-1) — 이 탭이 읽은 결과를 다른 관리자 탭에, 다른 탭 결과를 이 탭에 */
+  const bellShareRef = useRef<AdminCrossTabResultShare<BellShare> | null>(null);
+  /** 다시 대기 판정(§6-1) — 처음 보는 행이 대기로 오면 종 숫자로 판정 */
+  const reopenDetectorRef = useRef<ReturnType<typeof createOpsReopenDetector<ReopenRow>> | null>(null);
+  if (reopenDetectorRef.current == null) {
+    reopenDetectorRef.current = createOpsReopenDetector<ReopenRow>({ tableCategories: adminOpsQueueCategoryKeysForRow });
+  }
+  /** 실시간 효과가 바꿔 끼우는 「다시 대기 확정」 처리(소리·안내) */
+  const reopenConfirmRef = useRef<(items: OpsReopenCandidate<ReopenRow>[]) => void>(() => {});
+
+  /** 종 응답 1건을 화면 숫자에 반영 — 이 탭 조회·다른 탭이 나눠 준 결과 공통 */
+  const applyBellJson = useCallback((json: BellJson, startedAt: number, endedAt: number) => {
+    serverClockRef.current!.observe(json.observed_at, startedAt, endedAt);
+    const n = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+    const by = json.by_category ?? {};
+    const categories = Array.isArray(json.categories) ? json.categories : [];
+    setAdminBellCount(n(json.total));
+    setQueueTotalComplete(json.total_complete !== false);
+    setQueueCategories(categories);
+    setQueueLoadState("ok");
+    const feedAds = n(by.feed_ad_requests);
+    const tradeReports = n(by.trade_reports);
+    const communityReports = n(by.community_reports);
+    setPendingCount(n(by.store_charges));
+    setCashChargePendingCount(n(by.cash_charges));
+    setUserChargePendingCount(n(by.user_charges));
+    setFeedAdPendingCount(feedAds);
+    setTradePromoPendingCount(n(by.trade_promo_pending));
+    setSupportActionableCount(n(by.support_actionable));
+    setDeliveryAdOpsPendingCount(n(by.delivery_ad_ops));
+    setMemberInquiryOpenCount(n(by.member_inquiry_open));
+    setPlatformInquiryOpenCount(n(by.platform_inquiry_open));
+    setTradeReportsCount(tradeReports);
+    setStoreReportsCount(n(by.store_reports));
+    setCommunityReportsCount(communityReports);
+    setGlobalReportsCount(Math.max(0, Math.floor(Number(by.global_reports) || tradeReports + communityReports)));
+    setStoreApplicationsCount(n(by.store_applications));
+    setOrdersAttentionCount(n(by.orders_attention));
+    setSettlementsActionableCount(n(by.settlements_actionable));
+    setCoinWithdrawalsCount(n(by.coin_withdrawals));
+    setPlatformPopupPendingCount(n(by.platform_popup_pending));
+    setPartnerPendingCount(n(by.partner_pending));
+    setDeliveryAlertsCount(n(by.alerts));
+    setMessengerActionableCount(n(by.messenger_actionable));
+    setQueueUnavailable(Array.isArray(json.unavailable) ? json.unavailable.map(String) : []);
+    prevFeedCountRef.current = feedAds;
+    const confirmed = reopenDetectorRef.current!.observe(
+      categories.map((c) => ({ key: String(c.key), count: c.status === "ok" && typeof c.count === "number" ? c.count : null })),
+      startedAt
+    );
+    if (confirmed.length > 0) reopenConfirmRef.current(confirmed);
+  }, []);
+
   /**
    * fresh = 실시간 신호·이 창의 처리 직후 — 서버 종 캐시를 건너뛴다.
    * 주기·다시 보임 조회는 서버 공유 캐시(여러 창이 같은 집계)를 쓴다.
+   * 결과는 다른 관리자 탭에 나눠 준다(§5-1) — 받은 탭은 자기 조회를 하지 않는다.
    */
   const refresh = useCallback(async (opts?: { fresh?: boolean }) => {
     bellLastRefreshAtRef.current = Date.now();
@@ -596,9 +736,10 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       const flightKey = `admin:bell:summary-json${withInbox ? ":inbox" : ""}${fresh ? ":fresh" : ""}`;
       const base = withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell";
       const url = fresh ? `${base}${withInbox ? "&" : "?"}fresh=1` : base;
-      const { resOk, json, seq } = await runSingleFlight(flightKey, async () => {
+      const { resOk, json, seq, startedAt, endedAt } = await runSingleFlight(flightKey, async () => {
         /** 요청 순번 — 합류한 호출도 같은 번호(같은 응답) */
         const seq = bellLatestGateRef.current!.begin();
+        const startedAt = Date.now();
         const res = await adminFetch(url, {
           credentials: "include",
           cache: "no-store",
@@ -606,45 +747,16 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           /** 새로 읽기는 클라이언트 5초 응답 캐시도 쓰지 않는다 (간격은 조정기가 지킨다) */
           cacheTtlMs: fresh ? 0 : 5_000,
         });
-        const json = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          total?: number;
-          total_complete?: boolean;
-          categories?: AdminActionQueueCategoryResult[];
-          unavailable?: string[];
-          inbox?: Parameters<typeof adminInboxSummaryViewFromPayload>[0];
-          by_category?: {
-            charges?: number;
-            store_charges?: number;
-            cash_charges?: number;
-            user_charges?: number;
-            feed_ad_requests?: number;
-            trade_promo_pending?: number;
-            support_actionable?: number;
-            delivery_ad_ops?: number;
-            member_inquiry_open?: number;
-            platform_inquiry_open?: number;
-            trade_reports?: number;
-            store_reports?: number;
-            community_reports?: number;
-            global_reports?: number;
-            store_applications?: number;
-            alerts?: number;
-            orders_attention?: number;
-            settlements_actionable?: number;
-            coin_withdrawals?: number;
-            platform_popup_pending?: number;
-            partner_pending?: number;
-            messenger_actionable?: number;
-          };
-        };
-        return { resOk: res.ok, json, seq };
+        const json = (await res.json().catch(() => ({}))) as BellJson;
+        return { resOk: res.ok, json, seq, startedAt, endedAt: Date.now() };
       });
       /**
        * 늦게 도착한 옛 응답은 버린다 — 나중에 시작한 요청의 결과가 이미 화면에 있으면 덮어쓰지 않는다
        * (예전 「처리 0.8초 뒤 한 번 더 읽기」가 막으려던 것. 그 읽기는 5초 응답 캐시에 막혀 동작하지 않았다).
+       * 다른 탭이 나눠 준 더 새 결과가 이미 반영돼 있어도 버린다.
        */
       if (!bellLatestGateRef.current!.accept(seq)) return;
+      if (startedAt < bellAppliedStartedAtRef.current) return;
       if (withInbox) {
         const inboxFetchOk = resOk && json.ok === true && Boolean(json.inbox?.ok);
         publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json.inbox ?? null, resOk && json.ok === true), Date.now(), {
@@ -656,88 +768,35 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         setQueueLoadState("error");
         return;
       }
-      if (resOk && json.ok) {
-        setAdminBellCount(Math.max(0, Math.floor(Number(json.total) || 0)));
-        setQueueTotalComplete(json.total_complete !== false);
-        setQueueCategories(Array.isArray(json.categories) ? json.categories : []);
-        setQueueLoadState("ok");
-        const storeCharges = Math.max(0, Math.floor(Number(json.by_category?.store_charges) || 0));
-        const cashCharges = Math.max(0, Math.floor(Number(json.by_category?.cash_charges) || 0));
-        const userCharges = Math.max(0, Math.floor(Number(json.by_category?.user_charges) || 0));
-        const feedAds = Math.max(0, Math.floor(Number(json.by_category?.feed_ad_requests) || 0));
-        const tradePromo = Math.max(0, Math.floor(Number(json.by_category?.trade_promo_pending) || 0));
-        const supportActionable = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.support_actionable) || 0)
-        );
-        const deliveryAdOps = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.delivery_ad_ops) || 0)
-        );
-        const memberInquiry = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.member_inquiry_open) || 0)
-        );
-        const platformInquiry = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.platform_inquiry_open) || 0)
-        );
-        const tradeReports = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.trade_reports) || 0)
-        );
-        const storeReports = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.store_reports) || 0)
-        );
-        const communityReports = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.community_reports) || 0)
-        );
-        const globalReports = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.global_reports) || tradeReports + communityReports)
-        );
-        const storeApplications = Math.max(
-          0,
-          Math.floor(Number(json.by_category?.store_applications) || 0)
-        );
-        setPendingCount(storeCharges);
-        setCashChargePendingCount(cashCharges);
-        setUserChargePendingCount(userCharges);
-        setFeedAdPendingCount(feedAds);
-        setTradePromoPendingCount(tradePromo);
-        setSupportActionableCount(supportActionable);
-        setDeliveryAdOpsPendingCount(deliveryAdOps);
-        setMemberInquiryOpenCount(memberInquiry);
-        setPlatformInquiryOpenCount(platformInquiry);
-        setTradeReportsCount(tradeReports);
-        setStoreReportsCount(storeReports);
-        setCommunityReportsCount(communityReports);
-        setGlobalReportsCount(globalReports);
-        setStoreApplicationsCount(storeApplications);
-        setOrdersAttentionCount(Math.max(0, Math.floor(Number(json.by_category?.orders_attention) || 0)));
-        setSettlementsActionableCount(
-          Math.max(0, Math.floor(Number(json.by_category?.settlements_actionable) || 0))
-        );
-        setCoinWithdrawalsCount(Math.max(0, Math.floor(Number(json.by_category?.coin_withdrawals) || 0)));
-        setPlatformPopupPendingCount(
-          Math.max(0, Math.floor(Number(json.by_category?.platform_popup_pending) || 0))
-        );
-        setPartnerPendingCount(Math.max(0, Math.floor(Number(json.by_category?.partner_pending) || 0)));
-        setDeliveryAlertsCount(Math.max(0, Math.floor(Number(json.by_category?.alerts) || 0)));
-        setMessengerActionableCount(
-          Math.max(0, Math.floor(Number(json.by_category?.messenger_actionable) || 0))
-        );
-        setQueueUnavailable(Array.isArray(json.unavailable) ? json.unavailable.map(String) : []);
-        prevFeedCountRef.current = feedAds;
-      }
+      bellAppliedStartedAtRef.current = startedAt;
+      applyBellJson(json, startedAt, endedAt);
+      /** 받은 알림 요약은 따로 나눠 준다(`publishAdminInboxSummary`) — 종 숫자만 */
+      const { inbox: _inbox, ...counts } = json;
+      bellShareRef.current?.post("bell", { json: counts, endedAt }, startedAt);
     } catch {
       if (bellLatestGateRef.current!.appliedSeq() !== appliedAtCall) return;
       setQueueLoadState("error");
     }
-  }, []);
+  }, [applyBellJson]);
 
+  /** 다른 관리자 탭이 나눠 준 종 결과 반영(§5-1) — 반영한 시각을 주기 조회 기준으로 써 75초 주기도 탭 N개 = 1번 */
+  useEffect(() => {
+    const share = openAdminCrossTabResultShare<BellShare>(ADMIN_BELL_RESULT_CHANNEL);
+    bellShareRef.current = share;
+    const off = share.listen((msg) => {
+      const json = msg.payload?.json;
+      if (msg.key !== "bell" || !json || json.ok !== true) return;
+      if (msg.startedAt <= bellAppliedStartedAtRef.current) return;
+      bellAppliedStartedAtRef.current = msg.startedAt;
+      bellLastRefreshAtRef.current = Date.now();
+      applyBellJson(json, msg.startedAt, typeof msg.payload.endedAt === "number" ? msg.payload.endedAt : msg.startedAt);
+    });
+    return () => {
+      off();
+      share.close();
+      if (bellShareRef.current === share) bellShareRef.current = null;
+    };
+  }, [applyBellJson]);
 
   /**
    * 새로 읽기 조정기 — 실시간 신호·알림 변경·이 창의 처리 직후 새로 읽기를 모두 여기서만 내보낸다
@@ -871,6 +930,44 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     const relay = openAdminOpsRelay();
     let offRelay: (() => void) | null = null;
     const routes = new Map<string, (payload: never) => void>();
+    /** §6-6 — 담당을 내준 뒤 새 담당의 「구독 끝」까지 채널을 유지하는 동안: 받은 신호는 중계만(이 탭 처리는 중계로 받음) */
+    let handoff = false;
+    /** §6-6·§6-5 — 같은 변경 2번 처리 방지(교대 중 채널 겹침·재연결 뒤 놓친 행 받기) — 탭 단위 한 벌 */
+    const eventDedupe = sharedRealtimeEventDedupe();
+    /** 실시간 처리 함수 등록 전에 온 중계(새 담당 인증 대기 중 옛 담당이 넘긴 신호)는 모아 두었다가 등록 뒤 처리 */
+    let routesReady = false;
+    const bufferedRelay: Array<{ key: string; payload: unknown; senderLeader: boolean }> = [];
+    const handleRelayed = (msg: { key: string; payload: unknown; senderLeader: boolean }) => {
+      /** 담당 탭은 교대 중인 옛 담당(senderLeader=false)이 넘긴 신호만 받는다 — 자기 채널이 붙기 전 빈틈 메우기 */
+      if (leaderMode && msg.senderLeader) return;
+      const route = routes.get(msg.key);
+      if (!route) return;
+      if (!eventDedupe.first(realtimeEventDedupeKey(msg.key, msg.payload))) return;
+      /** 재감사 B — 보낸 탭이 이미 담당이 아니었고(교대 순간) 이 탭이 지금 담당이면, 이 탭이 소리를 낸다 */
+      if (!msg.senderLeader && isAdminOpsLeaderNow()) route(msg.payload as never);
+      else runAsRelayedAdminOpsSignal(() => route(msg.payload as never));
+    };
+    offRelay = relay.listen((msg) => {
+      if (!routesReady) {
+        if (bufferedRelay.length < 200) bufferedRelay.push(msg);
+        return;
+      }
+      handleRelayed(msg);
+    });
+    const markRoutesReady = () => {
+      routesReady = true;
+      for (const msg of bufferedRelay.splice(0)) handleRelayed(msg);
+    };
+    /** 이 탭이 직접 받은(또는 재연결 뒤 다시 받은) 변경 1건 — 중복이면 버리고, 다른 탭에 넘기고, 처리 */
+    const deliverDirect = (key: string, payload: unknown, cb: (payload: unknown) => void) => {
+      if (handoff) {
+        relay.post(key, payload, false);
+        return;
+      }
+      if (!eventDedupe.first(realtimeEventDedupeKey(key, payload))) return;
+      relay.post(key, payload, isAdminOpsLeaderNow());
+      cb(payload);
+    };
     /**
      * 채널 대리 — `.on(…)` 으로 붙이는 처리 함수를 키(표:이벤트)로 등록한다.
      * 담당 탭: 진짜 채널에 붙이고, 받은 신호를 처리하면서 다른 탭에 중계한다.
@@ -883,10 +980,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           const key = `${filter.table ?? ""}:${filter.event ?? ""}`;
           routes.set(key, cb as (payload: never) => void);
           if (base) {
-            (base.on as unknown as LooseOn).call(base, type, filter, (payload: unknown) => {
-              relay.post(key, payload, isAdminOpsLeaderNow());
-              cb(payload);
-            });
+            (base.on as unknown as LooseOn).call(base, type, filter, (payload: unknown) => deliverDirect(key, payload, cb));
           }
           return proxy;
         },
@@ -897,10 +991,19 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       };
       return proxy as unknown as RealtimeChannel;
     };
-    /** SD10·SD12 — 신고·매장 행의 마지막 상태(실시간 UPDATE 의 이전 행엔 id 만 옴, 운영 DB REPLICA IDENTITY DEFAULT) */
-    const opsStatus = createOpsStatusTracker();
+    /**
+     * SD10·SD12 — 신고·매장 행의 마지막 상태(실시간 UPDATE 의 이전 행엔 id 만 옴, 운영 DB REPLICA IDENTITY DEFAULT).
+     * 재감사 v2 §6-2 — 탭(모듈) 단위 한 벌: 담당 교대·권한 재조회로 이 효과가 다시 돌아도 기억·순번이 이어진다.
+     */
+    const opsStatus = sharedOpsStatusTracker();
+    const reopenDetector = reopenDetectorRef.current!;
 
+    /**
+     * 실시간 신호 → 종 새로 읽기. 재감사 v2 §5-1: 담당 탭만 새로 읽고 결과를 다른 탭에 나눠 준다 —
+     * 담당이 아닌 탭(숨은 탭 포함)·교대 중인 옛 담당은 읽지 않는다.
+     */
     const scheduleRefresh = () => {
+      if (!leaderMode || handoff) return;
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       rtTimeoutRef.current = window.setTimeout(() => {
         rtTimeoutRef.current = null;
@@ -940,6 +1043,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       rowId: string,
       newRow: Record<string, unknown> | null
     ) => {
+      /** 안내도 소리와 같은 행 단위 권한 거름 — 피드 광고 신고는 광고 권한, 거래글 신고는 거래 권한에게만 */
+      if (!adminOpsSoundPermitted(sourceTable, opsMeRef.current, newRow)) return;
       if (sourceTable === "reports") {
         markTradeReportAlert(rowId);
       } else if (sourceTable === "community_reports") {
@@ -963,6 +1068,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       const rowId = String(newRow?.id ?? oldRow?.id ?? "").trim();
       const status = opsRowStatus(newRow);
       const statusKey = `${sourceTable}:${rowId}`;
+      const updatedAt = typeof newRow?.updated_at === "string" ? newRow.updated_at : null;
       if (eventType === "INSERT") {
         if (rowId) opsStatus.seen(statusKey, status);
         if (
@@ -974,6 +1080,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
             oldRow,
           })
         ) {
+          reopenDetector.noteInsert(sourceTable, newRow);
           maybeIngestAdminOpsSound({
             eventType: "INSERT",
             sourceTable,
@@ -991,11 +1098,25 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         scheduleRefresh();
         return;
       }
-      const change = opsStatus.update(statusKey, status);
+      const change = opsStatus.update(statusKey, status, updatedAt);
       /** SD12 — 상태가 그대로면(다른 칸만 바뀜, 예: 매장 영업시간) 처리 대기 수를 다시 읽지 않는다 */
       if (change.kind === "unchanged") return;
       scheduleRefresh();
-      if (change.kind !== "changed") return;
+      if (change.kind === "first_seen") {
+        /**
+         * 재감사 v2 §6-1 — 탭을 열기 전에 처리된 행이 다시 대기로 오면 이 탭은 이전 상태를 모른다.
+         * 대기 상태로 처음 보이면 후보로 두고, 이 신호 뒤 종 조회에서 그 표의 대기 수가 늘었으면 다시 대기로 판정(소리·안내).
+         */
+        if (shouldPlayAdminOpsSound({ eventType: "INSERT", sourceTable, newRow, oldRow: null })) {
+          reopenDetector.register({
+            table: sourceTable,
+            rowId,
+            reopenKey: updatedAt ? `u${updatedAt}` : `f${Date.now()}`,
+            row: newRow,
+          });
+        }
+        return;
+      }
       /** SD10 — 처리 끝남 → 다시 대기로 돌아오면 새 건처럼 소리·안내 */
       const previousRow = { id: rowId, status: change.previous, approval_status: change.previous };
       if (shouldPlayAdminOpsSound({ eventType: "UPDATE", sourceTable, oldRow: previousRow, newRow })) {
@@ -1003,12 +1124,30 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           eventType: "UPDATE",
           sourceTable,
           rowId,
-          canonicalEventId: `${rowId}:reopen:${change.reopenSeq}`,
+          canonicalEventId: `${rowId}:reopen:${change.reopenKey}`,
           createdAt: null,
           oldRow: previousRow,
           newRow,
         });
         markReportOpsAlert(sourceTable, rowId, newRow);
+      }
+    };
+
+    /** §6-1 — 종 숫자로 확정된 다시 대기(처음 보는 행) → 소리·안내. 소리 요청은 그 행의 실시간 UPDATE 1건(정식 발생). */
+    reopenConfirmRef.current = (items) => {
+      for (const item of items) {
+        const table = item.table as "reports" | "store_reports" | "community_reports" | "stores";
+        const previousRow = { id: item.rowId, status: "", approval_status: "" };
+        maybeIngestAdminOpsSound({
+          eventType: "UPDATE",
+          sourceTable: table,
+          rowId: item.rowId,
+          canonicalEventId: `${item.rowId}:reopen:${item.reopenKey}`,
+          createdAt: null,
+          oldRow: previousRow,
+          newRow: item.row,
+        });
+        markReportOpsAlert(table, item.rowId, item.row);
       }
     };
 
@@ -1042,6 +1181,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       }
       const supportRealtimeAllowed = adminMeCanReceiveSupportRealtime(me);
       if (cancelled) return;
+      if (me) opsMeRef.current = me;
       // 최종 감사 D3: 두 번 다 못 읽었으면(권한을 모름) 나중에 어느 화면이든 권한을 읽는 순간 구독을 1번 다시 붙인다
       //   (콘솔은 자기 구독 없이 이 구독만 받는다 — 새로고침 전까지 실시간이 꺼져 있지 않게)
       if (!me) {
@@ -1301,10 +1441,36 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           (payload) => handleReportOpsChange("stores", payload)
         );
 
+      /**
+       * 전체 수정 계약 §4 A-2: 받은 알림 숫자 신호 = 서버가 쓴 내 알림 행 그 자체(생성·읽음).
+       * 재감사 v2 §6-9 — 받는 관리자(recipient_admin_id = 나)로 거른 구독을 모든 관리자에게 연다(예전엔 고객센터 권한 묶음 안이라
+       * 다른 관리자는 다른 기기 반영이 최대 약 88초). 받는 종류 9개 중 7개가 고객센터 밖이다. 권한을 모르면(나를 모름) 붙이지 않는다.
+       */
+      const myAdminId = me?.userId?.trim() ?? "";
+      const withInbox = myAdminId
+        ? opsChannel.on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "admin_notifications", filter: `recipient_admin_id=eq.${myAdminId}` },
+            // 재감사 1: 푸시 결과만 바뀐 UPDATE(push_status·push_attempted_at)는 숫자가 그대로라 다시 읽지 않는다
+            (payload) => {
+              const eventType = String(payload.eventType ?? "");
+              const newRow = rowAsRecord(payload.new);
+              if (shouldRefreshAdminInboxForNotificationChange(inboxRowState, eventType, newRow, rowAsRecord(payload.old))) {
+                inboxRefresh.schedule();
+              }
+              // 재감사 3: 고객센터 문의 알림이 새로 생김 → 그 문의를 보고 있는 콘솔이 읽음을 다시 보낸다
+              if (eventType === "INSERT") {
+                const caseId = supportCaseIdFromAdminNotificationRow(newRow);
+                if (caseId) dispatchAdminSupportAlertCreated({ caseId });
+              }
+            }
+          )
+        : opsChannel;
+
       // 최종 감사 D6: 고객센터 표(support_messages·support_cases)는 support 권한 어드민만 받는다 —
       // 권한 없는 어드민 브라우저에 내부 메모 본문·문의 변경이 실시간으로 가지 않게 (서버 requireAdminPermission("support") 와 같은 판정).
       const withSupport = supportRealtimeAllowed
-        ? opsChannel
+        ? withInbox
             .on(
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "support_messages" },
@@ -1370,25 +1536,6 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
             )
             .on(
               "postgres_changes",
-              // 전체 수정 계약 §4 A-2: 받은 알림 숫자 신호 = 서버가 쓴 내 알림 행 그 자체(생성·읽음).
-              //   추측 대기 시간 없이, 알림 행이 생기거나 읽힌 순간 헤더 숫자를 다시 읽는다(짧게 1번으로 묶음).
-              { event: "*", schema: "public", table: "admin_notifications", filter: `recipient_admin_id=eq.${me?.userId ?? ""}` },
-              // 재감사 1: 푸시 결과만 바뀐 UPDATE(push_status·push_attempted_at)는 숫자가 그대로라 다시 읽지 않는다
-              (payload) => {
-                const eventType = String(payload.eventType ?? "");
-                const newRow = rowAsRecord(payload.new);
-                if (shouldRefreshAdminInboxForNotificationChange(inboxRowState, eventType, newRow, rowAsRecord(payload.old))) {
-                  inboxRefresh.schedule();
-                }
-                // 재감사 3: 고객센터 문의 알림이 새로 생김 → 그 문의를 보고 있는 콘솔이 읽음을 다시 보낸다
-                if (eventType === "INSERT") {
-                  const caseId = supportCaseIdFromAdminNotificationRow(newRow);
-                  if (caseId) dispatchAdminSupportAlertCreated({ caseId });
-                }
-              }
-            )
-            .on(
-              "postgres_changes",
               { event: "DELETE", schema: "public", table: "support_cases" },
               // B-5: 콘솔이 지운 문의를 목록에서 빼도록 넘긴다(구 콘솔 구독 `*` 와 같은 범위)
               (payload) => {
@@ -1396,25 +1543,66 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
                 scheduleRefresh();
               }
             )
-        : opsChannel;
+        : withInbox;
+      /** 처리 함수 등록 끝 — 그동안 모아 둔 중계를 처리(담당: 교대 중 옛 담당이 넘긴 신호 · 담당 아님: 담당이 넘긴 신호) */
+      markRoutesReady();
       if (!leaderMode) {
-        offRelay = relay.listen((msg) => {
-          const route = routes.get(msg.key);
-          if (!route) return;
-          /** 재감사 B — 보낸 탭이 이미 담당이 아니었고(교대 순간) 이 탭이 지금 담당이면, 이 탭이 소리를 낸다 */
-          if (!msg.senderLeader && isAdminOpsLeaderNow()) route(msg.payload as never);
-          else runAsRelayedAdminOpsSignal(() => route(msg.payload as never));
-        });
         traceAdminSound("RT_SUBSCRIBE", { status: "RELAY_FOLLOWER" });
         return;
       }
+
+      /**
+       * 재감사 v2 §6-5 — 끊겼다 다시 붙으면 그 사이 생긴 새 행을 받아 실시간 INSERT 와 같은 처리 함수로 넘긴다
+       * (정식 발생 = 행 id 1건 · 이미 받은 행은 중복 거름 · 소리 판정 그대로). 숫자는 따로 1번 다시 읽는다.
+       */
+      const resyncMissedInserts = async (disconnectedAtClientMs: number) => {
+        const sinceClient = disconnectedAtClientMs - RESYNC_MARGIN_MS;
+        const sinceIso = new Date(serverClockRef.current!.toServer(sinceClient) ?? sinceClient).toISOString();
+        await Promise.all(
+          RESYNC_INSERT_TABLES.map(async ({ table, timeColumn }) => {
+            if (table === "support_messages" && !supportRealtimeAllowed) return;
+            if (!adminOpsSoundPermitted(table, opsMeRef.current)) return;
+            const key = routes.has(`${table}:INSERT`) ? `${table}:INSERT` : routes.has(`${table}:*`) ? `${table}:*` : null;
+            if (!key) return;
+            const route = routes.get(key)!;
+            const { data, error } = await sb
+              .from(table)
+              .select("*")
+              .gt(timeColumn, sinceIso)
+              .order(timeColumn, { ascending: true })
+              .limit(RESYNC_ROW_LIMIT);
+            if (cancelled || error || !Array.isArray(data)) return;
+            for (const row of data as Record<string, unknown>[]) {
+              deliverDirect(key, { eventType: "INSERT", schema: "public", table, new: row, old: {} }, (p) =>
+                route(p as never)
+              );
+            }
+          })
+        );
+      };
+
+      let everSubscribed = false;
+      let disconnectedAt: number | null = null;
       channel = withSupport
         .subscribe((status) => {
           traceAdminSound("RT_SUBSCRIBE", { status });
+          if (cancelled) return;
           if (status === "SUBSCRIBED") {
             void syncSupabaseRealtimeAuthFromSession(sb);
-            /** 담당을 넘겨받은 탭 — 넘겨받는 사이 놓친 변경을 숫자에 반영 */
-            if (regainedLeadership) scheduleRefresh();
+            /** §6-6 — 구독을 마쳤음을 알린다: 교대 중인 옛 담당이 채널을 닫는다 */
+            notifyAdminOpsLeaderSubscribed();
+            if (everSubscribed) {
+              /** §6-5 — 재연결: 숫자 1번 다시 읽기 + 끊긴 사이 새 행 받기 */
+              scheduleRefresh();
+              if (disconnectedAt != null) void resyncMissedInserts(disconnectedAt);
+            } else if (regainedLeadership) {
+              /** 담당을 넘겨받은 탭 — 넘겨받는 사이 놓친 변경을 숫자에 반영(§6-6 바뀐 뒤 1번) */
+              scheduleRefresh();
+            }
+            everSubscribed = true;
+            disconnectedAt = null;
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            if (everSubscribed && disconnectedAt == null) disconnectedAt = Date.now();
           }
         });
     })();
@@ -1424,8 +1612,32 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       removeMeReadyListener?.();
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       // 받은 알림 다시 읽기 예약은 취소하지 않는다 — 구독을 다시 붙이는 사이 온 고객 글 알림 신호를 잃지 않게(창 이벤트 1번뿐)
-      if (channel) void sb.removeChannel(channel);
       offRelay?.();
+      /**
+       * §6-6 — 담당을 내준 경우(틀은 그대로): 새 담당이 구독을 마칠 때까지 채널을 유지하고 받은 신호를 중계만 한다
+       * (예전엔 바로 닫아 그 사이 어느 탭에도 채널이 없었다). 새 담당의 「구독 끝」 소식 또는 최대 15초 뒤 닫는다.
+       */
+      const ch = channel;
+      if (leaderMode && ch && !unmountedRef.current && opsLeaderRef.current === false) {
+        handoff = true;
+        let done = false;
+        let offPeer: () => void = () => {};
+        let timer: number | null = null;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          offPeer();
+          if (timer != null) window.clearTimeout(timer);
+          handoffFinishersRef.current.delete(finish);
+          void sb.removeChannel(ch);
+          relay.close();
+        };
+        offPeer = subscribeAdminOpsLeaderPeerSubscribed(finish);
+        timer = window.setTimeout(finish, HANDOFF_MAX_MS);
+        handoffFinishersRef.current.add(finish);
+        return;
+      }
+      if (ch) void sb.removeChannel(ch);
       relay.close();
     };
     // 감사 C-12 — 처리 함수는 ref 로 읽어 언어 전환·설정 변경에 구독을 다시 맺지 않는다 (refresh 는 고정 함수)

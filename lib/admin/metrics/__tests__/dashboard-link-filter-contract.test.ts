@@ -31,7 +31,21 @@ vi.mock("next/navigation", async (orig) => ({
   },
 }));
 
-import { ADMIN_ACTION_QUEUE_REGISTRY } from "@/lib/admin/admin-action-queue-registry";
+import {
+  ADMIN_ACTION_QUEUE_REGISTRY,
+  ADMIN_QUEUE_BADGE_LANDINGS,
+  adminQueueBadgeLandingHref,
+  type AdminActionQueueCategory,
+} from "@/lib/admin/admin-action-queue-registry";
+import { adminMenu, type AdminMenuItem } from "@/components/admin/admin-menu";
+import { ADS_CONSOLE_KIND_CAPS } from "@/lib/admin/ads-console/action-matrix";
+import { chargeListApiUrl, parseChargeStatusFilter, parseChargeTab } from "@/components/admin/ads-console/charges/charges-model";
+import { parsePointChargeStatusFilter } from "@/lib/points/admin-point-charge-list-query";
+import { parseChatReportQueueQuery } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
+import { chatReportQueueRpcArgs } from "@/lib/admin-chat-reports/list-chat-report-queue";
+import { MOIM_ADMIN_REPORT_TABS, moimAdminReportRawStatuses, pickEnum } from "@/lib/admin/moim/moim-admin-contract";
+import { resolveCommissionTab, tabLedgerState } from "@/components/stores/commission/StoreCommissionLedgerParts";
+import { OWNER_EVENT_PROMO_PENDING_STATUSES } from "@/lib/platform-event-owner-requests/types";
 import {
   ADMIN_DASHBOARD_BAND,
   ADMIN_DASHBOARD_TABS,
@@ -94,6 +108,10 @@ function collectLinks(): Link[] {
   }
   for (const def of ADMIN_ACTION_QUEUE_REGISTRY) {
     if (def.listHref) out.push({ source: `queue ${def.key}`, href: def.listHref });
+  }
+  for (const [menuKey, l] of Object.entries(ADMIN_QUEUE_BADGE_LANDINGS)) {
+    out.push({ source: `badge ${menuKey}`, href: l.href });
+    for (const tab of l.tabs ?? []) out.push({ source: `badge-tab ${menuKey}`, href: tab.href });
   }
   return out;
 }
@@ -259,4 +277,129 @@ describe("trade report queue counts = the tab the trade report page actually ope
     expect(checked).toBeGreaterThan(0);
     expect(failures).toEqual([]);
   }, 60_000);
+});
+
+/**
+ * 사이드바 배지 → 도착 화면 (재감사 v2 §3 자동 검사 ②) — 배지 숫자 칸마다 「누르면 가는 화면의 목록 API 거름 = 숫자 정의」.
+ * 메뉴 주소는 등록부에서만 오고, 배지 칸은 도착 화면(본문 또는 탭) 한 곳에 정확히 한 번 보인다.
+ */
+function walkMenu(items: readonly AdminMenuItem[], out: AdminMenuItem[] = []): AdminMenuItem[] {
+  for (const it of items) {
+    out.push(it);
+    if (it.children) walkMenu(it.children, out);
+  }
+  return out;
+}
+
+const sorted = (a: readonly string[] | null | undefined) => [...(a ?? [])].sort().join(",");
+
+/** 도착 화면 주소 → 그 화면이 목록 API 에 넘기는 거름 (화면 코드의 해석 함수 그대로) */
+function screenFilterOf(category: AdminActionQueueCategory, u: URL): string | null {
+  const sp = u.searchParams;
+  switch (category) {
+    case "user_charges":
+    case "cash_charges": {
+      if (u.pathname !== "/admin/advertising/charges") return `path:${u.pathname}`;
+      const view = parseChargeTab(sp.get("charge"));
+      const tab = category === "user_charges" ? "point" : "cash";
+      if (view !== "all" && view !== tab) return `tab:${view}`;
+      const api = new URL(chargeListApiUrl({ tab, status: parseChargeStatusFilter(sp.get("status")), page: 1, size: 20 }), "http://x");
+      return tab === "point" ? sorted(parsePointChargeStatusFilter(api.searchParams.get("status"))) : sorted([api.searchParams.get("status") ?? ""]);
+    }
+    case "messenger_actionable":
+    case "trade_chat_reports": {
+      if (u.pathname !== "/admin/chats/reported") return `path:${u.pathname}`;
+      const args = chatReportQueueRpcArgs(parseChatReportQueueQuery(sp), { limit: 20, offset: 0 });
+      const st = (args.p_statuses ?? {}) as Record<string, string[]>;
+      return (args.p_sources as string[]).sort().map((s) => `${s}=${sorted(st[s])}`).join(";");
+    }
+    case "moim_reports": {
+      if (u.pathname !== "/admin/community/moims/reports") return `path:${u.pathname}`;
+      return sorted(moimAdminReportRawStatuses(pickEnum(MOIM_ADMIN_REPORT_TABS, sp.get("status"), "open")));
+    }
+    case "settlements_actionable": {
+      if (u.pathname !== "/admin/store-settlements") return `path:${u.pathname}`;
+      const r = resolveCommissionTab(sp.get("tab"), ["ledger", "review", "cash", "exceptions", "payable"]);
+      return r.tab === "review" ? tabLedgerState("review", "all", r.review ?? "review_required") : `tab:${String(r.tab)}`;
+    }
+    case "event_owner_requests": {
+      if (u.pathname !== "/admin/platform-event-owner-requests") return `path:${u.pathname}`;
+      // admin-review.ts: status=pending → OWNER_EVENT_PROMO_PENDING_STATUSES
+      return sp.get("status") === "pending" ? sorted(OWNER_EVENT_PROMO_PENDING_STATUSES) : `status:${String(sp.get("status"))}`;
+    }
+    default:
+      return null;
+  }
+}
+
+describe("sidebar badge → landing screen = the counted definition", () => {
+  const p = buildAdminActionQueueCountsRpcParams(NOW) as Record<string, any>;
+  /** 숫자 정의 (RPC 인자 그대로) */
+  const COUNTED: Partial<Record<AdminActionQueueCategory, string>> = {
+    user_charges: sorted(p.user_charge_statuses),
+    cash_charges: sorted([p.cash_charge_status]),
+    messenger_actionable: `messenger=${sorted(p.messenger_report_statuses)}`,
+    trade_chat_reports: `trade_chat=${sorted(p.chat_report_statuses)};trade_report=${sorted(p.trade_report_statuses)}`,
+    moim_reports: sorted(p.moim_report_statuses),
+    settlements_actionable: String(p.settlement_status),
+    event_owner_requests: sorted(p.event_owner_request_statuses),
+  };
+
+  it("배지 메뉴 주소 = 등록부 도착 주소, 배지 칸은 도착 화면 한 곳에 정확히 한 번", () => {
+    const menu = walkMenu(adminMenu);
+    const failures: string[] = [];
+    for (const [menuKey, l] of Object.entries(ADMIN_QUEUE_BADGE_LANDINGS)) {
+      const items = menu.filter((m) => m.key === menuKey);
+      if (items.length !== 1) failures.push(`${menuKey}: menu items ${items.length}`);
+      else if (items[0].path !== adminQueueBadgeLandingHref(menuKey)) failures.push(`${menuKey}: menu path ${items[0].path} ≠ ${l.href}`);
+    }
+    for (const def of ADMIN_ACTION_QUEUE_REGISTRY) {
+      for (const menuKey of def.sidebarMenuKeys) {
+        const l = ADMIN_QUEUE_BADGE_LANDINGS[menuKey];
+        if (!l) {
+          failures.push(`${def.key}: badge menu ${menuKey} has no landing`);
+          continue;
+        }
+        const n = l.categories.filter((c) => c === def.key).length + (l.tabs ?? []).filter((t) => t.categories.includes(def.key)).length;
+        if (n !== 1) failures.push(`${def.key}: shown ${n} times on ${menuKey}`);
+      }
+    }
+    for (const [menuKey, l] of Object.entries(ADMIN_QUEUE_BADGE_LANDINGS)) {
+      for (const c of [...l.categories, ...(l.tabs ?? []).flatMap((t) => t.categories)]) {
+        if (!ADMIN_ACTION_QUEUE_REGISTRY.find((d) => d.key === c)?.sidebarMenuKeys.includes(menuKey)) failures.push(`${menuKey}: ${c} not badged here`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("배지 칸마다 도착 화면(redirect 끝까지)의 목록 거름 = 숫자 정의", async () => {
+    const failures: string[] = [];
+    let checked = 0;
+    for (const [menuKey, l] of Object.entries(ADMIN_QUEUE_BADGE_LANDINGS)) {
+      const targets = [
+        ...l.categories.map((c) => ({ c, href: l.href })),
+        ...(l.tabs ?? []).flatMap((t) => t.categories.map((c) => ({ c, href: t.href }))),
+      ];
+      for (const { c, href } of targets) {
+        const want = COUNTED[c];
+        if (want === undefined) continue;
+        const { final, hops } = await follow(href);
+        checked += 1;
+        const got = screenFilterOf(c, final);
+        if (got !== want) failures.push(`${menuKey}/${c}: ${hops.join(" → ")} lists [${got}] but counts [${want}]`);
+      }
+    }
+    expect(checked).toBe(Object.keys(COUNTED).length);
+    expect(failures).toEqual([]);
+  }, 60_000);
+
+  it("승인 대기 배지 = 승인 받는 종류 전부 (각 칸 목록 주소의 kind 합)", () => {
+    const approvalKinds = (Object.keys(ADS_CONSOLE_KIND_CAPS) as (keyof typeof ADS_CONSOLE_KIND_CAPS)[]).filter((k) => ADS_CONSOLE_KIND_CAPS[k].approval);
+    const kinds = new Set<string>();
+    for (const c of ADMIN_QUEUE_BADGE_LANDINGS["ads-console-approvals"].categories) {
+      const href = ADMIN_ACTION_QUEUE_REGISTRY.find((d) => d.key === c)?.listHref ?? "";
+      for (const k of (new URL(href, "http://x").searchParams.get("kind") ?? "").split(",").filter(Boolean)) kinds.add(k);
+    }
+    expect([...kinds].sort()).toEqual([...approvalKinds].sort());
+  });
 });

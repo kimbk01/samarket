@@ -18,7 +18,6 @@ export const MOIM_ROOM_MANAGED_BY_MOIM_STATUS = 422;
  */
 export const MOIM_ROOM_READONLY_MANAGED_BY_MOIM = MOIM_ROOM_MANAGED_BY_MOIM;
 export const MOIM_ROOM_READONLY_MANAGED_BY_MOIM_MESSAGE_KEY: MessageKey = MOIM_ROOM_MANAGED_BY_MOIM_MESSAGE_KEY;
-export const MOIM_ROOM_READONLY_MANAGED_BY_MOIM_STATUS = MOIM_ROOM_MANAGED_BY_MOIM_STATUS;
 
 /** 모임 방에서 거부하는 메신저 어드민 방 조치 — 방 상태(차단·보관)와 읽기 전용 */
 export const CM_ROOM_ACTIONS_MANAGED_BY_MOIM = ["block_room", "unblock_room", "archive_room", "unarchive_room", "readonly_on", "readonly_off"] as const;

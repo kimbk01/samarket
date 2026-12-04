@@ -9,6 +9,7 @@
  *   막는다(페이지가 영구 허용으로 바꿀 방법 없음). 그래서 띠 「소리 허용」을 누르거나 잠금이 실제로 풀리면(running)
  *   `admin-sound-allowed-once` 에 기억하고, 기억이 있으면 띠 대신 헤더 스피커의 작은 「막힘」 점만 보인다(`AdminShellToolbar`).
  *   띠는 ① 이 브라우저에서 한 번도 허용한 적이 없을 때 ② 잠긴 채 운영 알림이 와서 소리를 못 냈을 때(`admin-ops-sound-missed`)만.
+ *   ② 놓침은 담당 탭에서 생기지만 모든 관리자 탭에 전해진다(`admin-ops-sound-missed` · 재감사 v2 §1-3) — 보고 있는 탭이 담당이 아니어도 띠·깜빡임.
  *   ② 때는 탭 제목도 1초 간격으로 「새 알림 — 소리 막힘」과 원래 제목을 번갈아 보인다 — 잠금이 풀리거나 탭에 포커스가 오면 멈춘다.
  *   localStorage 를 못 쓰면 기억이 없는 것으로 보고 예전처럼 띠를 보인다.
  * - 헤더 「알림음 끄기」로 끈 상태(`admin-alarm-muted`)면 띠를 보이지 않는다 — 꺼짐은 헤더가 이미 알려 준다(재감사).
@@ -114,9 +115,13 @@ export function AdminOpsSoundBanner() {
     for (const key of ADMIN_OPS_SOUND_EVENT_KEYS) void prewarmAdminOpsSound(key);
   }, [status]);
 
-  /** 잠긴 채 알림을 놓쳤으면 탭 제목을 깜빡인다 — 잠금이 풀리면(놓침 0) 또는 탭에 포커스가 오면 멈춘다. */
+  /**
+   * 잠긴 채 알림을 놓쳤으면 탭 제목을 깜빡인다 — 잠금이 풀리면(놓침 0) 또는 탭에 포커스가 오면 멈춘다.
+   * 놓침은 모든 관리자 탭에 전해진다(재감사 v2 §1-3) — 이 탭 소리가 풀려 있어도 담당 탭 소리가 막혀 있으면 깜빡인다.
+   */
   const missedTabTitle = t("admin_sound_missed_tab_title");
-  const blinkTitle = missedCount > 0 && !alarmMuted && status !== "ready";
+  const leaderBlocked = !isLeader && leaderInfo.audioReady === false;
+  const blinkTitle = missedCount > 0 && !alarmMuted && (status !== "ready" || leaderBlocked);
   useEffect(() => {
     if (!blinkTitle || typeof document === "undefined") return;
     let original = document.title === missedTabTitle ? "" : document.title;
@@ -148,7 +153,6 @@ export function AdminOpsSoundBanner() {
    * 단, 이 브라우저에서 한 번 허용했으면 잠긴 채 알림을 놓쳤을 때만 — 평소엔 헤더 「막힘」 점만.
    * 헤더로 끈 상태면 보이지 않는다 — 꺼짐은 헤더가 알려 준다.
    */
-  const leaderBlocked = !isLeader && leaderInfo.audioReady === false;
   if (alarmMuted) return null;
   if (status !== "blocked" && !leaderBlocked) return null;
   if (allowedOnce && missedCount === 0) return null;

@@ -21,7 +21,7 @@ type ConfirmState = {
 };
 
 /**
- * Minimal Point 지급/회수 panel — wraps existing adjustUserPoints writer.
+ * Minimal Point 지급/회수 panel — `/api/admin/points/adjust` (writer: `lib/admin/shared-handlers/admin-points-adjust.ts`).
  * Mutation only after confirmation.
  */
 export function AdminPointAdjustPanel({

@@ -15,6 +15,20 @@ import {
   parseSettlementView,
 } from "@/lib/finance/settlement/settlement-contract";
 
+import {
+  CASH_CHARGE_ADMIN_ACTIONABLE,
+  COIN_WITHDRAWAL_ADMIN_ACTIONABLE,
+  POINT_CHARGE_ADMIN_ACTIONABLE,
+  SETTLEMENT_REVIEW_ADMIN_ACTIONABLE,
+} from "@/lib/admin/admin-ops-actionable-status";
+
+const FINANCE_QUEUE_STATUS_PARAMS = {
+  point_charge_statuses: [...POINT_CHARGE_ADMIN_ACTIONABLE],
+  cash_charge_statuses: [...CASH_CHARGE_ADMIN_ACTIONABLE],
+  coin_withdrawal_statuses: [...COIN_WITHDRAWAL_ADMIN_ACTIONABLE],
+  settlement_review_statuses: [...SETTLEMENT_REVIEW_ADMIN_ACTIONABLE],
+};
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -89,7 +103,8 @@ export async function GET(req: NextRequest) {
         p_include_test: includeTest,
         p_archive: archive,
       }),
-      sb.rpc("admin_finance_queue_counts", { p_include_test: includeTest }),
+      // 상태 목록 = 처리 대기 단일 정의 상수 (종·사이드바 숫자와 같은 값 · 재감사 v2 §3 · DB 20271204210000)
+      sb.rpc("admin_finance_queue_counts", { p_include_test: includeTest, p: FINANCE_QUEUE_STATUS_PARAMS }),
     ]);
     if (m.error || s.error || qc.error) {
       console.error("[finance-settlement] summary", m.error?.message ?? "", s.error?.message ?? "", qc.error?.message ?? "");

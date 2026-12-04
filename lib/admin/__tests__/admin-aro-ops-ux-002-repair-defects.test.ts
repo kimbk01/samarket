@@ -49,7 +49,9 @@ describe("ARO-OPS-UX-002 repair — DEF-002 Messenger count", () => {
 describe("ARO-OPS-UX-002 repair — DEF-003 error ≠ zero", () => {
   it("marks real queue errors unavailable instead of silent zero-only path for cash", () => {
     const src = read("lib/admin/admin-action-queue.ts");
-    expect(src).toContain('cash_charges: countOutcome(cashChargesRes, "business_cash_charge_requests")');
+    // 칸마다 원천 표 이름으로 countOutcome (재감사 v2 §3 — 칸 목록 한 곳)
+    expect(src).toContain('cash_charges: "business_cash_charge_requests"');
+    expect(src).toContain("countOutcome(res, QUEUE_SOURCE_RELATION[key])");
     expect(src).toContain("messenger_actionable");
   });
 });

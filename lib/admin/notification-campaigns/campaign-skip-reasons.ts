@@ -35,7 +35,3 @@ export const CAMPAIGN_SKIP_REASONS = [
 ] as const;
 
 export type CampaignSkipReason = (typeof CAMPAIGN_SKIP_REASONS)[number];
-
-export function isCampaignSkipReason(value: string): value is CampaignSkipReason {
-  return (CAMPAIGN_SKIP_REASONS as readonly string[]).includes(value);
-}

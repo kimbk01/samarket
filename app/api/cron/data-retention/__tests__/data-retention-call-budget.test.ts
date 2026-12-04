@@ -32,7 +32,9 @@ function chain(table: string): Record<string, unknown> {
 }
 const sb = {
   from: (t: string) => (calls.push(`from:${t}`), chain(t)),
-  rpc: (n: string) => (calls.push(`rpc:${n}`), Promise.resolve({ data: n === "admin_archive_backup_list" ? state.backups : 0, error: null })),
+  rpc: (n: string) =>
+    (calls.push(`rpc:${n}`),
+    Promise.resolve({ data: n === "admin_archive_backup_list" ? state.backups : n === "admin_unregistered_backup_tables" ? [] : 0, error: null })),
 };
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => sb }));
 vi.mock("@/lib/security/cron-auth", () => ({ verifyCronRequestAuthorization: () => true }));
@@ -68,11 +70,11 @@ async function run(env: Record<string, string | undefined>) {
 }
 
 describe("data-retention cron 하루 호출 예산", () => {
-  it("시험 실행 · 기한 지난 백업 없음 = 표마다 1 + 목록 1 + 감사 1", async () => {
+  it("시험 실행 · 기한 지난 백업 없음 = 표마다 1 + 백업 목록 1 + 미등록 대조 1 + 감사 1", async () => {
     state.eligible = 7250;
     state.backups = [];
     await run({});
-    expect(calls).toHaveLength(DATA_RETENTION_TARGETS.length + 2);
+    expect(calls).toHaveLength(DATA_RETENTION_TARGETS.length + 3);
     expect(calls.length).toBeLessThanOrEqual(budget);
   });
 

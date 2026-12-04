@@ -100,7 +100,7 @@ describe("D-17 화면", () => {
     } as unknown as Report;
     act(() => root.render(<AdminReportTable reports={[r]} />));
     const link = container.querySelector("[data-admin-report-feed-ad-link]") as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("/admin/feed-ads/camp-1");
+    expect(link.getAttribute("href")).toBe("/admin/feed-ads/camp-1/edit");
     expect(link.textContent).toBe("광고 · 가을 세일");
     expect(container.textContent).toContain("광고");
   });

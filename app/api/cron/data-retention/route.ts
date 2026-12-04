@@ -24,6 +24,7 @@ export const maxDuration = 60;
  *   (Owner 승인 뒤 Vercel 설정). 메시지·통화 기록(call_logs)은 대상이 아니다.
  * - 결과는 감사 기록 `data_retention.run` 1건 — 시스템 › 자료 › 보관 기간 화면이 마지막 실행을 읽는다.
  * - 작업 백업(`archive.data_backups`)은 지우지 않는다. 기한이 지난 묶음마다 최고관리자에게 관리자 알림 1건(묶음+기한 dedupe).
+ *   받는 사람 0명이면 실패로 남겨 다음 날 다시 보낸다(재감사 v2 §2-6). 등록부에 없는 실제 백업 표도 매일 대조해 알린다(§2-4).
  * 인증: `CRON_SECRET` (다른 크론 라우트와 동일).
  */
 async function run(req: Request) {
@@ -48,6 +49,8 @@ async function run(req: Request) {
     alreadyNotified: 0,
     notified: 0,
     failed: 0,
+    unregistered: 0,
+    unregisteredNotified: 0,
     error: e instanceof Error ? e.message.slice(0, 200) : "backup_notify_failed",
   }));
 

@@ -110,9 +110,8 @@ describe("G-01 (P0) · IA-04 — 광고 워크스페이스 조치 = 계열별 �
   });
 
   it("같은 업무의 다른 진입점과 같은 키", () => {
-    expect(handler("delivery-ads/[campaignId]/actions/route.ts", "POST")).toMatch(permRe("business"));
-    expect(handler("delivery-ads/[campaignId]/extend/route.ts", "POST")).toMatch(permRe("business"));
-    expect(handler("platform-popup-requests/[requestId]/actions/route.ts", "POST")).toMatch(permRe("business"));
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — 배달 광고 actions·extend, 매장 팝업 신청 actions (조치는 광고 콘솔 공통 경로)
+    expect(handler("delivery-ads/[campaignId]/route.ts", "PATCH")).toMatch(permRe("business"));
   });
 
   it("거래 홍보 = requireTradeAdmin (O-2) · 커뮤니티 홍보 = requireCommunityAdmin(promotion) 유지", () => {
@@ -153,7 +152,6 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     ["platform-popup-campaigns/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/route.ts", "PATCH"],
     ["platform-popup-campaigns/[campaignId]/transition/route.ts", "POST"],
-    ["platform-popup-campaigns/[campaignId]/copy/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/creative/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/creative/route.ts", "DELETE"],
     ["platform-events/route.ts", "POST"],
@@ -278,8 +276,7 @@ describe("E-7 — 고객지원 = support (GET 과 같은 키)", () => {
     ["support/cases/route.ts", "GET"],
     // 최종 감사 L12 (2026-11-28): POST 405 껍데기·summary(호출처 0) 삭제 — 남은 support 어드민 경로
     // 최종 점검 L11 (2026-11-28): support-control-plane(호출처 0) 삭제
-    ["support/guidance/route.ts", "GET"],
-    ["support/guidance/route.ts", "POST"],
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — support/guidance
   ])("%s %s", (route, method) => {
     expectHandlerKey(route, method, "support");
   });

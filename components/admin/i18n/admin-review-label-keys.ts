@@ -8,12 +8,6 @@ export const REVIEW_STATUS_KEYS: Record<ReviewStatus, MessageKey> = {
   reported: "admin_review_status_reported",
 };
 
-export const REVIEW_PUBLIC_TYPE_KEYS: Record<string, MessageKey> = {
-  good: "admin_review_public_good",
-  normal: "admin_review_public_normal",
-  bad: "admin_review_public_bad",
-};
-
 export const REVIEW_ROLE_KEYS: Record<ReviewRole, MessageKey> = {
   buyer_to_seller: "admin_review_role_buyer_to_seller",
   seller_to_buyer: "admin_review_role_seller_to_buyer",

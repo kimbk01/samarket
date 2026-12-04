@@ -10,6 +10,12 @@ import type {
   PointExpireLogActionType,
 } from "@/lib/types/point-expire";
 import type { PointLedgerEntryType } from "@/lib/types/point";
+import { isEnvFlagOn } from "@/lib/env/env-flag";
+
+/** 포인트 자동 만료 예약 작업 켜짐 — 운영 환경변수 `POINT_EXPIRE_CRON_ENABLED` (공통 판정 `isEnvFlagOn`). cron·보관 화면이 같이 쓴다 */
+export function isPointExpireCronEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isEnvFlagOn("POINT_EXPIRE_CRON_ENABLED", env);
+}
 
 /** 획득일 기준 만료일 계산 (정책 일수 적용) */
 export function computeExpiresAt(

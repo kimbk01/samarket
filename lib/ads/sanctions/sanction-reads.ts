@@ -7,13 +7,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adsConsoleFeedCampaignIdentity } from "@/lib/admin/ads-console/kinds";
+import { REPORT_TABLE_ADMIN_ACTIONABLE, reportTargetTypesFor } from "@/lib/admin/reports/report-target-registry";
 import {
   isAdSanctionReasonCode,
   type AdSanctionEventRow,
   type ReportedFeedAdRow,
 } from "@/lib/ads/sanctions/sanction-contract";
 
-const OPEN_REPORT_STATUSES = new Set(["pending", "reviewing"]);
+/** 처리 대기 신고 = 처리 대기 칸 `feed_ad_reports` 와 같은 상태·대상 (신고 대상 등록부 · 재감사 v2 §3) */
+const OPEN_REPORT_STATUSES: ReadonlySet<string> = new Set(REPORT_TABLE_ADMIN_ACTIONABLE.reports);
+const FEED_AD_REPORT_TARGET_TYPES = reportTargetTypesFor("reports", "feed_ad_reports");
 /** 한 번에 모으는 신고 수 상한 (최근 순) */
 const REPORT_SCAN_LIMIT = 1000;
 
@@ -50,7 +53,7 @@ export async function listReportedFeedAds(
   const { data: reports, error } = await sb
     .from("reports")
     .select("id, target_id, status, created_at")
-    .eq("target_type", "feed_ad")
+    .in("target_type", FEED_AD_REPORT_TARGET_TYPES)
     .order("created_at", { ascending: false })
     .limit(REPORT_SCAN_LIMIT);
   if (error) {

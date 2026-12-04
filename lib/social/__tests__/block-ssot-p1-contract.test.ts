@@ -72,10 +72,8 @@ describe("bumpNotificationTarget actor gate", () => {
     expect(routeSrc).toContain("startCommunityMessengerCallSession");
   });
 
-  it("admin block-history reads SSOT first", () => {
-    const src = read("app/api/admin/chat/block-history/route.ts");
-    expect(src).toContain('from("user_social_relations")');
-    expect(src).toContain('source: "ssot"');
-    expect(src).toContain('source: "legacy"');
+  it("admin block-history API is removed (호출처 0 · 재감사 v2 §7)", () => {
+    expect(() => read("app/api/admin/chat/block-history/route.ts")).toThrow();
   });
+
 });
