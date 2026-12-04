@@ -13,7 +13,7 @@ export const adminAuditS5bMessages = {
     admin_support_assignee_pick: "담당자",
     admin_sanction_ledger_action_other: "기타 처리",
     admin_sanction_ledger_action_scope: "{action} ({scope})",
-    admin_sanction_ledger_ad_sanction_end: "광고 종료(정책 위반)",
+    admin_sanction_ledger_ad_sanction_end: "정책 위반으로 광고가 종료됨",
     admin_sanction_ledger_scope_chat: "채팅",
     admin_member_sanctions_reports_capped: "신고가 많아 최근 신고 1,000건의 처리 기록만 보여요.",
     admin_campaign_recall_partial_failed: "일부만 회수했어요 ({n}건). 다시 누르면 남은 알림을 회수해요.",

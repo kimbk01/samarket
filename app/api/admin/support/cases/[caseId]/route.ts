@@ -22,9 +22,30 @@ import { normalizeShownMessageIds } from "@/lib/support/support-notification-led
 import { supportErrorHttpStatus } from "@/lib/support/support-display-labels";
 import type { SupportCasePriority, SupportCaseStatus } from "@/lib/support/support-case-types";
 import { isSupportCaseInCommunityScope, parseSupportCasePatchScope } from "@/lib/support/support-community-filter";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  isSupportAppealReferenceType,
+  SUPPORT_APPEAL_DECISIONS_TABLE,
+  type SupportAppealDecisionRow,
+} from "@/lib/support/support-appeal-decision";
 
 /** DB CHECK `support_cases.priority IN ('NORMAL','HIGH','URGENT')` (20261202170000) — 최종 감사 L4 */
 const SUPPORT_CASE_PRIORITIES: readonly SupportCasePriority[] = ["NORMAL", "HIGH", "URGENT"];
+
+/** 판정 기록 1건 — 표가 없는 예전 DB·읽기 실패는 null(판정 버튼이 남고, 누르면 판정 API 가 503 으로 멈춘다) */
+async function loadSupportAppealDecision(
+  sb: SupabaseClient,
+  c: { id: string; reference_type?: string | null }
+): Promise<SupportAppealDecisionRow | null> {
+  if (!isSupportAppealReferenceType(c.reference_type)) return null;
+  const { data, error } = await sb
+    .from(SUPPORT_APPEAL_DECISIONS_TABLE)
+    .select("decision, reason, decided_by, decided_at")
+    .eq("case_id", c.id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as SupportAppealDecisionRow;
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,15 +75,18 @@ export async function GET(
   // header keeps the member name when the case is not in the current filtered list.
   // 재감사 D8: 진행 중 문의에 이어 붙은 접수에서 고객이 고른 세부 (글 id → 세부)
   // 최종 감사 L11: 서로 무관한 두 읽기는 동시에
-  const [[displayCase], followupIssues] = await Promise.all([
+  // 어드민 감사 마무리 R2 (G7): 이의제기 참조(거래 제한·계정 조치·모임 제재) 문의만 판정 기록 1건을 함께 읽는다 — 다른 문의는 읽지 않음
+  const [[displayCase], followupIssues, appealDecision] = await Promise.all([
     enrichSupportCasesForAdminDisplay(sb, [gate.case]),
     listSupportFollowupIssueSelections(sb, caseId),
+    loadSupportAppealDecision(sb, gate.case),
   ]);
   return NextResponse.json({
     ok: true,
     case: displayCase ?? gate.case,
     messages: messages.messages,
     followupIssues,
+    appealDecision,
   });
 }
 

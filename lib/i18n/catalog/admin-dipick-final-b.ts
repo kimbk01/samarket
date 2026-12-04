@@ -36,7 +36,7 @@ export const adminDipickFinalBMessages = {
     admin_dfb_recent_fee_relief_change_end: "수수료 감면 종료일 변경",
     admin_dfb_recent_fee_relief_stop: "수수료 감면 중지",
     admin_dfb_recent_fee_relief_cancel: "수수료 감면 취소",
-    admin_dfb_recent_cash_order_gate_update: "캐시 부족 시 주문 막기 설정 변경",
+    admin_dfb_recent_cash_order_gate_update: "Cash 부족 시 주문 막기 설정 변경",
     admin_dfb_report_action_hide_review: "리뷰 숨김",
     admin_dfb_report_action_hide_review_title: "이 리뷰를 숨길까요?",
     admin_dfb_report_action_hide_review_desc: "신고된 리뷰만 고객 화면에서 내리고 신고를 처리됨으로 닫습니다. 매장은 그대로 운영됩니다.",

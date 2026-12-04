@@ -52,19 +52,12 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
-/** 어드민 감사 9단계 L6: 이동만 하던 화면은 next.config 이동 표로 옮겨 page.tsx 가 없다 — 화면 파일 검사 대상 밖 */
-const CONFIG_REDIRECT_SOURCES = new Set(
-  (JSON.parse(fs.readFileSync(path.join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{ source: string }>).map(
-    (r) => r.source
-  )
-);
-
 describe("UI/UX/CTA 표준 래칫 — 적용 화면 위반 0건", () => {
   for (const [ws, routes] of Object.entries(ADMIN_UI_STANDARD_SCREENS)) {
     it(`${ws}: 화면 파일 위반 0건`, () => {
       const violations: string[] = [];
       for (const route of routes) {
-        if (CONFIG_REDIRECT_SOURCES.has(route)) continue;
+        // 마무리 R1: 목록 = 화면 파일이 있는 주소만 (이동 표 주소는 목록에서 뺐다 — admin-final-r1-contract 4번)
         expect(fs.existsSync(path.join(ROOT, `app${route}/page.tsx`)), `${route} page.tsx`).toBe(true);
         for (const f of adminScreenFiles(route)) {
           const src = stripComments(fs.readFileSync(path.join(ROOT, f), "utf8"));

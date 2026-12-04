@@ -314,6 +314,6 @@ describe("§5-2 — 마켓 메뉴 10묶음 16메뉴", () => {
     expect(findAdminMenuByKey(adminMenu, "reports-posts")!.matchPaths).toContain("/admin/chats/reported?domain=trade");
     expect(findAdminMenuByKey(adminMenu, "chat-trade")!.matchPaths).toContain("/admin/chats?type=trade");
     // M-6: 공용 운영 기록은 마켓에서 강조하지 않는다
-    expect(findAdminMenuByKey(adminMenu, "trade-audit")!.matchPaths).not.toContain("/admin/audit-logs?target_type=post");
+    expect(findAdminMenuByKey(adminMenu, "trade-audit")!.matchPaths ?? []).not.toContain("/admin/audit-logs?target_type=post");
   });
 });

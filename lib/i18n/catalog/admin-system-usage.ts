@@ -70,7 +70,7 @@ export const adminSystemUsageMessages = {
     admin_runtime_cron_name_discovery_popularity: "매장 인기 점수 만료",
     admin_runtime_cron_name_discovery_coverage: "매장 노출 범위 다시 만들기",
     admin_runtime_cron_name_trade_promo_expire: "거래 프로모션 만료",
-    admin_runtime_cron_name_feed_ad_expire: "피드 광고 심사 기한 만료",
+    admin_runtime_cron_name_feed_ad_expire: "피드 배너 심사 기한 만료",
     admin_runtime_cron_name_community_promo_expire: "커뮤니티 프로모션 만료",
     admin_runtime_cron_name_orders_auto_complete: "주문 자동 완료",
     admin_runtime_cron_name_orders_minute: "주문 1분 점검",
@@ -136,7 +136,7 @@ export const adminSystemUsageMessages = {
     admin_reset_count_relations: "친구·차단 관계",
     admin_reset_count_profiles: "회원",
     admin_reset_count_point_ledger: "포인트 기록",
-    admin_reset_count_cash_ledger: "캐시 기록",
+    admin_reset_count_cash_ledger: "Cash 기록",
     admin_reset_count_gift_instances: "상품권",
     admin_reset_count_other: "기타 기록",
     /** 옛 내부 도구 문구 파일 삭제 뒤에도 다른 화면이 쓰는 2키 (값 그대로 옮김) */

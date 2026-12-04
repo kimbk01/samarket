@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_TRADE_OPEN_REPORT_STATUSES } from "@/lib/admin-products/admin-trade-overview-counts";
 
 const ROOT = path.resolve(__dirname, "../../..");
 
@@ -10,15 +9,7 @@ function read(rel: string): string {
 }
 
 describe("Cut A Trade Admin SSOT (S1–S5)", () => {
-  it("S1+S2: Overview open-report set is pending|reviewing and export is shared", () => {
-    expect([...ADMIN_TRADE_OPEN_REPORT_STATUSES]).toEqual(["pending", "reviewing"]);
-    const overview = read("lib/admin-products/admin-trade-overview-counts.ts");
-    expect(overview).toContain('.eq("type", "trade")');
-    expect(overview).toContain("ADMIN_TRADE_OPEN_REPORT_STATUSES");
-    const list = read("lib/admin-products/admin-posts-management-data.ts");
-    expect(list).toContain("ADMIN_TRADE_OPEN_REPORT_STATUSES");
-    expect(list).toContain('.eq("type", "trade")');
-  });
+  // 마무리 R1: S1+S2 대상(거래 개요 숫자 admin-trade-overview-counts·옛 게시물 목록 로더)은 쓰는 화면이 없어 삭제
 
   it("S3: product_hide → admin_decide_trade_report (moderation_state, no direct status write)", () => {
     // 거래 Admin 설계 v2 §C-4: 예전 신고 처리 TS 함수 삭제 — 숨김은 DB 함수 한 트랜잭션에서 moderation_state 로.

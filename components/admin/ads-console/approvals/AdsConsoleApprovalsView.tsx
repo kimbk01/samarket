@@ -13,6 +13,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import {
   AdminEmptyState,
@@ -45,6 +46,7 @@ import {
   adsConsoleStatusTone,
   formatAdsConsoleMoney,
   formatAdsConsolePeriod,
+  adsConsoleApproveHoldKeptMessageKey,
 } from "@/lib/admin/ads-console/display";
 import { parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
 import {
@@ -86,6 +88,7 @@ const DIALOG_TITLE: Record<ApprovalAction, MessageKey> = {
  */
 export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   const { sp, setParams } = useAdsConsoleUrlParams();
@@ -197,8 +200,14 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
         // 범위판 = 서버가 원장 행 도메인을 다시 확인 (정보 공유 5단계 D1 · 범위 밖 403 out_of_scope)
         body: JSON.stringify(withAdsConsoleActionScope(approvalActionBody(row, action, reason), lockedDomain)),
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || j.ok === false) {
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; holdKept?: boolean };
+      const holdKeptKey = adsConsoleApproveHoldKeptMessageKey(j);
+      if (holdKeptKey) {
+        // 자리가 차서 승인 안 됨 — 신청은 승인 대기 · 보류 포인트 그대로 (마무리 R1, FB-P09). 닫을 때까지 남는 공용 토스트
+        setResult(null);
+        toast.error(t(holdKeptKey));
+        await load();
+      } else if (!res.ok || j.ok === false) {
         setResult(
           isAdsConsoleOutOfScopeError(j)
             ? { ok: false, code: ADS_CONSOLE_OUT_OF_SCOPE_ERROR, message: t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) }

@@ -9,7 +9,6 @@ import "@/lib/admin/status-labels/ads-status-labels";
 import { MEMBERS_REPORT_STATUS_NS } from "@/lib/admin/status-labels/members-status-labels";
 import { FINANCE_PAYMENT_STATUS_NS, MEMBERS_ACCOUNT_STATUS_NS } from "@/lib/admin/status-labels/r5-members-finance-status-labels";
 import { POINTS_CHARGE_STATUS_NS } from "@/lib/admin/status-labels/r5-points-status-labels";
-import { PLATFORM_POPUP_STATUS_NS } from "@/lib/admin/status-labels/r5-platform-status-labels";
 import {
   DELIVERY_AD_STATUS_NAMESPACE,
   DELIVERY_STORE_ORDER_STATUS_NAMESPACE,
@@ -20,7 +19,6 @@ const PLAN_NAMESPACES: Record<string, string> = {
   회원: MEMBERS_ACCOUNT_STATUS_NS,
   신고: MEMBERS_REPORT_STATUS_NS,
   광고: "ads.domain",
-  팝업: PLATFORM_POPUP_STATUS_NS,
   결제: FINANCE_PAYMENT_STATUS_NS,
   포인트: POINTS_CHARGE_STATUS_NS,
   "매장 주문": DELIVERY_STORE_ORDER_STATUS_NAMESPACE,
@@ -55,7 +53,7 @@ describe("상태 라벨 네임스페이스 (계획 2-4)", () => {
   });
 
   it("모르는 값은 원문이 아니라 「알 수 없는 상태」", () => {
-    const r = lookupAdminStatusLabel(PLATFORM_POPUP_STATUS_NS, "SOME_RAW_ENUM");
+    const r = lookupAdminStatusLabel(POINTS_CHARGE_STATUS_NS, "SOME_RAW_ENUM");
     expect(r.ko).not.toContain("SOME_RAW_ENUM");
   });
 });

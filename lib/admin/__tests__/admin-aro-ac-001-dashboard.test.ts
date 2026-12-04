@@ -99,8 +99,8 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     expect(read("app/api/admin/admin-bell/route.ts")).toContain("unavailable");
     // 감사 v2 (2026-12-01): 묶음 「재무」 아래 줄 이름으로 구분 (캐시·포인트·코인 — 영문 지갑 이름 대신 운영 용어)
     expect(translate("ko", getAdminActionQueueCategoryDef("user_charges").titleKey)).toBe("포인트 충전 승인");
-    expect(translate("ko", getAdminActionQueueCategoryDef("cash_charges").titleKey)).toBe("캐시 충전 승인");
-    expect(translate("ko", getAdminActionQueueCategoryDef("coin_withdrawals").titleKey)).toBe("코인 출금 승인");
+    expect(translate("ko", getAdminActionQueueCategoryDef("cash_charges").titleKey)).toBe("Cash 충전 승인");
+    expect(translate("ko", getAdminActionQueueCategoryDef("coin_withdrawals").titleKey)).toBe("Coin 출금 승인");
     for (const key of ["user_charges", "cash_charges", "coin_withdrawals"] as const) {
       expect(getAdminActionQueueCategoryDef(key).group).toBe("finance");
     }

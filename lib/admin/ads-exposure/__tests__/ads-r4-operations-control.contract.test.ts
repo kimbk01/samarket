@@ -1,78 +1,12 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import { resolveOperationsPrimaryCta } from "@/lib/admin/ads-exposure/operations-primary-cta";
 import {
   formatActualPlacement,
   formatRequestedPlacement,
 } from "@/lib/admin/ads-exposure/canonical-location-period";
-import { adsShellKindLabel } from "@/lib/admin/ads-exposure/shell-row";
 import { adsLiveRouteHref, adsBoostExactTargetHref, adsLiveLinkLabel } from "@/lib/admin/ads-exposure/live-route";
 
-describe("CUT R4 operations primary CTA", () => {
-  it("live with liveHref → 실제 노출 보기 (not pause)", () => {
-    const cta = resolveOperationsPrimaryCta({
-      statusTab: "live",
-      domain: "delivery",
-      liveHref: "/stores",
-      href: "/admin/delivery-ads/manage/1",
-      waitingReasonLabel: null,
-      runtimeExposureStatusLabel: "현재 노출",
-    });
-    expect(cta.kind).toBe("view_live");
-    expect(cta.href).toBe("/stores");
-    expect(cta.mutation).toBeFalsy();
-  });
-
-  it("waiting → 대기 이유 보기", () => {
-    const cta = resolveOperationsPrimaryCta({
-      statusTab: "waiting",
-      domain: "popup",
-      liveHref: null,
-      href: "/admin/platform-popup/1",
-      waitingReasonLabel: "다른 팝업이 우선",
-      runtimeExposureStatusLabel: "노출 대기",
-    });
-    expect(cta.kind).toBe("waiting_reason");
-    expect(cta.selectDetail).toBe(true);
-  });
-
-  it("boost live → 제재; boost paused → 재개", () => {
-    const sanction = resolveOperationsPrimaryCta({
-      statusTab: "live",
-      domain: "community_promote",
-      liveHref: "/philife",
-      href: "/admin/x",
-      waitingReasonLabel: null,
-      runtimeExposureStatusLabel: "현재 노출",
-    });
-    expect(sanction.kind).toBe("sanction");
-    expect(sanction.mutation).toBe("pause");
-
-    const resume = resolveOperationsPrimaryCta({
-      statusTab: "paused",
-      domain: "trade_promote",
-      liveHref: null,
-      href: "/admin/x",
-      waitingReasonLabel: null,
-      runtimeExposureStatusLabel: "제재 중",
-    });
-    expect(resume.kind).toBe("resume");
-    expect(resume.mutation).toBe("resume");
-  });
-
-  it("paused non-boost → 재개", () => {
-    const cta = resolveOperationsPrimaryCta({
-      statusTab: "paused",
-      domain: "delivery",
-      liveHref: null,
-      href: "/admin/delivery-ads/manage/1",
-      waitingReasonLabel: null,
-      runtimeExposureStatusLabel: "비노출",
-    });
-    expect(cta.kind).toBe("resume");
-    expect(cta.mutation).toBe("resume");
-  });
-});
+// 마무리 R1: 운영 주 버튼 판정(operations-primary-cta)은 9단계에서 지운 광고 작업 화면만 써서 삭제 — 그 시험 삭제
 
 describe("CUT R4 placement / labels / live links", () => {
   it("Delivery Hero actual uses Slide N not Slot", () => {
@@ -116,14 +50,7 @@ describe("CUT R4 placement / labels / live links", () => {
     ).toMatch(/마켓/);
   });
 
-  it("kind labels match R4 domain/product matrix", () => {
-    expect(adsShellKindLabel("community_promote", "boost", true)).toBe(
-      "[정보공유] 상위노출"
-    );
-    expect(adsShellKindLabel("trade_promote", "boost", true)).toBe("[마켓] 상위노출");
-    expect(adsShellKindLabel("popup", "platform_popup", true)).toBe("[앱 공통] 팝업");
-    expect(adsShellKindLabel("feed", "feed_banner_community", true)).toBe("[정보공유] 배너");
-  });
+  // 마무리 R1: 옛 광고 작업 화면 행 투영(shell-row)은 9단계에서 지운 화면만 써서 삭제 — 그 행 투영 시험 삭제
 
   it("boost domains do not claim domain-root as exact live href", () => {
     expect(

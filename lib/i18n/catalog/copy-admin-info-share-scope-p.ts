@@ -11,8 +11,8 @@ export const copyAdminInfoShareScopePMessages = {
     admin_info_share_p_toggle_confirm_title: "「{name}」 {field} 바꾸기 → {value}",
     admin_info_share_p_value_off: "꺼짐",
     admin_info_share_p_saved: "저장했습니다",
-    admin_info_share_p_result_synced: "{base} · 앱 반영 (캐시 비움 · 다른 서버는 최대 1분 안에 반영)",
-    admin_info_share_p_result_cache_failed: "{base} · 앱 캐시를 비우지 못했어요 — 최대 5분 뒤 앱에 반영돼요",
+    admin_info_share_p_result_synced: "{base} · 앱 반영 (임시 저장본 비움 · 다른 서버는 최대 1분 안에 반영)",
+    admin_info_share_p_result_cache_failed: "{base} · 앱 임시 저장본을 비우지 못했어요 — 최대 5분 뒤 앱에 반영돼요",
     admin_info_share_p_ops_delay_note: "금칙어·글자 수 제한은 최대 1분 안에 모든 서버에 반영돼요",
     admin_info_share_p_err_section_used_by_feed:
       "앱 정보 공유 피드가 쓰는 섹션이라 주소 이름을 바꾸거나 끄거나 지울 수 없어요. 먼저 「앱 동네 피드에 쓸 섹션」을 다른 섹션으로 바꾸세요",

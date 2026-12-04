@@ -72,12 +72,14 @@ describe("admin-workspace-routing (CUT J)", () => {
     ).toBe("trade");
     expect(resolveActiveWorkspace("/admin/trade", "master").id).toBe("trade");
     expect(resolveActiveWorkspace("/admin/community/posts", "master").id).toBe("community");
-    expect(resolveActiveWorkspace("/admin/philife/sections", "master").id).toBe("community");
+    // 마무리 R1: 옛 `/admin/philife/sections` 는 next.config 가 `/admin/community/sections` 로 넘긴다
+    expect(resolveActiveWorkspace("/admin/community/sections", "master").id).toBe("community");
     expect(resolveActiveWorkspace("/admin/stores/orders", "master").id).toBe("delivery");
     expect(resolveActiveWorkspace("/admin/stores-home-shelves", "master").id).toBe("delivery");
     expect(resolveActiveWorkspace("/admin/stores-category-policy", "master").id).toBe("delivery");
     expect(resolveActiveWorkspace("/admin/chats/messenger", "master").id).toBe("messenger");
-    expect(resolveActiveWorkspace("/admin/promoted-items", "master").id).toBe("ads");
+    // 마무리 R1: 옛 `/admin/promoted-items` 는 next.config 가 `/admin/advertising/history` 로 넘긴다
+    expect(resolveActiveWorkspace("/admin/advertising/history", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/settings", "master").id).toBe("system");
     expect(resolveActiveWorkspace("/admin/prelaunch-reset", "master").id).toBe("system");
   });
@@ -110,9 +112,11 @@ describe("admin-workspace-routing (CUT J)", () => {
     const leaves = new Set(collectAdminMenuPathEntries(adminMenu).map((e) => e.path));
     expect(leaves.has("/admin/delivery-orders")).toBe(false);
     expect(leaves.has("/admin/operations")).toBe(false);
+    // 마무리 R1: 옛 주소는 next.config 이동 표가 넘기므로(`/admin/delivery-orders` → `/admin/stores/orders`) 강조 주소에도 두지 않는다
     const delivery = adminMenu.find((w) => w.key === "delivery")!;
     const matches = collectWorkspaceMatchPaths(delivery);
-    expect(matches).toContain("/admin/delivery-orders");
+    expect(matches).not.toContain("/admin/delivery-orders");
+    expect(matches).toContain("/admin/stores/orders");
   });
 
   it("isolates owner routes from platform admin pathname guard", () => {

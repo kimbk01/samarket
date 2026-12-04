@@ -501,7 +501,7 @@ describe("회원 재동의·회원 화면 비영향", () => {
     expect(APP_LEGAL_KINDS).toContain("store_partner_terms");
     expect(isAppLegalKind("store_partner_terms")).toBe(true);
     expect(isRequiredConsentLegalKind("store_partner_terms")).toBe(false);
-    expect(legalPublishNeedsConsentRequirement("store_partner_terms", "ko")).toBe(false);
+    expect(legalPublishNeedsConsentRequirement("store_partner_terms")).toBe(false);
     expect(isPublishedTextFixedLegalKind("store_partner_terms")).toBe(true);
   });
 

@@ -8,6 +8,9 @@
  *   (`allowAdminOpsSoundAfterPreference`)가 먼저 거른다.
  * - 같은 건은 1번(행 id 기준), 긴급(배달 경고)은 2.5초 묶음에서 빼서 항상 울린다(SD6).
  * - 다시 대기로 돌아온 건(UPDATE)은 호출부가 `${id}:reopen:${updated_at}` 처럼 새 식별값을 준다(SD10).
+ * - 헤더 「알림음 끄기」(`admin-alarm-muted`)가 켜져 있으면 긴급(배달 경고)까지 울리지 않는다(마무리 R1 보완 — 1단계 설계에
+ *   「긴급은 끌 수 없음」 규칙이 없고 「관리자 설정만 따름」이라 관리자가 끈 값을 따른다). 꺼진 동안 온 건은 처리된 것으로 보고
+ *   다시 켜도 뒤늦게 울리지 않는다. 저장값은 재생 때마다 읽어 담당 탭이 바뀌어도 같은 값을 본다.
  */
 import {
   ADMIN_SOUND_BURST_WINDOW_MS,
@@ -18,6 +21,7 @@ import { resolveAdminOpsSoundEventKey } from "@/lib/admin/admin-ops-sound-event-
 import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-trace";
 import { isAdminOpsLeaderNow } from "@/lib/admin/sound/admin-ops-sound-leader";
 import { playAdminOpsSound } from "@/lib/admin/sound/admin-sound-player";
+import { isAdminAlarmMuted } from "@/lib/admin-ui-prefs";
 
 export type AdminOpsSoundReason =
   | "PLAY"
@@ -25,6 +29,7 @@ export type AdminOpsSoundReason =
   | "SKIP_ALREADY_CONSUMED"
   | "SKIP_NOT_LEADER"
   | "SKIP_ADMIN_INFORMATIONAL"
+  | "SKIP_MUTED_BY_ADMIN"
   | "SKIP_COALESCED";
 
 export type AdminOpsSoundDecision = { action: "PLAY" | "SKIP"; reason: AdminOpsSoundReason; soundKey: string };
@@ -63,6 +68,7 @@ export function decideAdminOpsSound(input: {
   if (consumed.has(soundKey)) return { action: "SKIP", reason: "SKIP_ALREADY_CONSUMED", soundKey };
   markConsumed(soundKey);
   if (!isAdminSoundEligible(table)) return { action: "SKIP", reason: "SKIP_ADMIN_INFORMATIONAL", soundKey };
+  if (isAdminAlarmMuted()) return { action: "SKIP", reason: "SKIP_MUTED_BY_ADMIN", soundKey };
   const leader = relayedDepth > 0 ? false : (input.isLeader ?? isAdminOpsLeaderNow());
   if (!leader) return { action: "SKIP", reason: "SKIP_NOT_LEADER", soundKey };
   if (classifyAdminSoundSource(table) !== "CRITICAL") {

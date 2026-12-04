@@ -162,6 +162,16 @@ const ADS_CONSOLE_ERROR_REASON_KEY: Readonly<Record<string, MessageKey>> = {
   [ADS_CONSOLE_OUT_OF_SCOPE_ERROR]: ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
 };
 
+/**
+ * 피드 배너 회원 신청 승인 — 같은 순간 다른 승인이 마지막 자리를 가져가(또는 이미 가득 차) 승인되지 않았고,
+ * 신청은 승인 대기로 남고 보류 포인트는 그대로인 경우(`capacity_full` + `holdKept: true`, FB-P09) → 안내 키.
+ * 그 밖(환급하고 닫힌 경우 `holdKept: false` 포함)은 null — 기존 실패 안내를 쓴다. 마무리 R1.
+ */
+export function adsConsoleApproveHoldKeptMessageKey(body: Record<string, unknown> | null | undefined): MessageKey | null {
+  if (!body || body.error !== "capacity_full" || body.holdKept !== true) return null;
+  return "ads_console_feed_approve_hold_kept";
+}
+
 export function adsConsoleActionFailureOf(
   status: number,
   body: Record<string, unknown>

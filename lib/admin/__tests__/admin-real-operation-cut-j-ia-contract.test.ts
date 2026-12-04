@@ -61,8 +61,18 @@ import {
 
 const ROOT = path.resolve(__dirname, "../../..");
 
+/**
+ * 마무리 R1: 화면 없이 next.config 이동 표가 넘기는 옛 주소는 도착 주소로 판정한다(브라우저가 실제로 머무는 곳).
+ * 그래서 메뉴 강조 주소(matchPaths)에 옛 주소를 둘 필요가 없다.
+ */
+function landing(route: string): string {
+  const base = route.split(/[?#]/)[0]!;
+  if (existsSync(path.join(ROOT, `app${base}/page.tsx`))) return route;
+  return legacyRedirectDestination(base) ?? route;
+}
+
 function workspaceOf(route: string) {
-  return resolveActiveWorkspace(route, "master").id;
+  return resolveActiveWorkspace(landing(route), "master").id;
 }
 
 function liveTree(key: string) {
@@ -81,7 +91,8 @@ function walkLeaves(items: AdminMenuItem[], out: AdminMenuItem[] = []): AdminMen
 }
 
 /** Sidebar-equivalent: some leaf of the resolved workspace is active for `route`. */
-function activeLeafKeys(route: string): string[] {
+function activeLeafKeys(rawRoute: string): string[] {
+  const route = landing(rawRoute);
   const ws = resolveActiveWorkspace(route, "master");
   const children = ws.item.children?.length ? ws.item.children : [ws.item];
   const scope = collectMenuPathEntries(children);
@@ -393,7 +404,7 @@ describe("CUT J IA separation hard lock", () => {
       expect(leafPaths).not.toContain(removed.path);
       const cover = findAdminMenuByKey(adminMenu, removed.coveredBy);
       expect(cover?.path).toBeTruthy();
-      if (removed.via === "matchPaths") expect(cover?.matchPaths ?? []).toContain(removed.path);
+      if (removed.via === "matchPaths" && landing(removed.path) === removed.path) expect(cover?.matchPaths ?? []).toContain(removed.path);
       expect(activeLeafKeys(removed.path), removed.path).toEqual([removed.coveredBy]);
     }
     expect(workspaceOf("/admin/platform-promotion/notifications")).toBe("notifications");
@@ -453,6 +464,17 @@ describe("CUT J IA separation hard lock", () => {
         (l) => l.path === old.path || (l.matchPaths ?? []).includes(old.path!)
       );
       const removed = removedByPath.get(old.path);
+      // 마무리 R1: 화면 없는 옛 주소 — next.config 이동 표가 넘기고 도착 화면의 원래 메뉴가 강조된다. 그 옛 leaf 는 삭제(별칭 0)
+      // (`delivery-bottom-nav` = `/admin/stores/bottom-nav` → 시스템 › 하단 탭 `/admin/menus/main-bottom-nav`)
+      const configDest =
+        direct == null && removed == null && !existsSync(path.join(ROOT, `app${base}/page.tsx`))
+          ? legacyRedirectDestination(base)
+          : undefined;
+      if (configDest) {
+        expect(findAdminMenuByKey(adminMenu, old.key), old.key).toBeUndefined();
+        expect(activeLeafKeys(configDest).length, `not highlightable ${configDest}`).toBeGreaterThan(0);
+        continue;
+      }
       expect(direct != null || removed != null, `uncovered ${old.path}`).toBe(true);
       // 앱 진입 어드민 v3 (2026-11-17): 옮긴 leaf 는 새 key 가 같은 URL 을 맡는다
       const moved =
@@ -509,7 +531,8 @@ describe("CUT J IA separation hard lock", () => {
     // 어드민 감사 4단계 (2026-12-03): − 프로모션 홈 · 고객센터 매장 문의 사본 · telRING 배달 주문 + 시스템 › 자료 › 보관 기록 = 159.
     // 어드민 감사 6단계 (2026-12-03 · §5-6 G11): + 마켓 광고·홍보 범위판 6 · 마켓 충전 신청 1 · 배달 광고 범위판 5 = 171.
     // 어드민 감사 8단계 (2026-12-04 · R1): + 시스템 › 자료 › 보관 기간 = 172.
-    expect(leaves).toHaveLength(172);
+    // 마무리 R1 (2026-12-04): − 배달·매장 「하단 메뉴」(숨김, 시스템 › 하단 탭과 같은 화면) = 171.
+    expect(leaves).toHaveLength(171);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -531,7 +554,8 @@ describe("CUT J IA separation hard lock", () => {
     // 어드민 감사 4단계: − 3 + 1 = 159
     // 어드민 감사 6단계: + 마켓 범위판 6 · 마켓 충전 신청 1 · 배달 범위판 5 = 171 (범위판 = 원래 메뉴, 별칭 아님)
     // 어드민 감사 8단계 R1: + 시스템 › 자료 › 보관 기간 = 172
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(172);
+    // 마무리 R1: − 배달·매장 「하단 메뉴」(숨김 · 옛 화면 삭제로 시스템 › 하단 탭과 같은 화면) = 171 (별칭 0 유지)
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(171);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 

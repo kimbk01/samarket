@@ -341,7 +341,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "store-settings-alerts": "admin_menu_store_settings_alerts",
   "delivery-ride-time": "admin_menu_delivery_ride_time",
   "delivery-order-buyers": "admin_menu_delivery_order_buyers",
-  "delivery-bottom-nav": "admin_menu_delivery_bottom_nav",
   "store-products-admin": "admin_menu_store_products",
   "delivery-orders": "admin_menu_delivery_ops",
   "delivery-orders-list": "admin_menu_delivery_order_list",
@@ -602,7 +601,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/finance/transactions?wallet=COIN",
             // Legacy AST-002 path still redirects here — keep finance workspace match.
-            matchPaths: ["/admin/store-point-ledger"],
             status: "done",
           },
           {
@@ -667,7 +665,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           "/admin/ptr-reveal-ads/",
           "/admin/my/banners/",
           "/admin/platform-promotion/intro",
-          "/admin/promoted-items",
         ],
         status: "done",
       },
@@ -675,7 +672,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "ads-console-approvals",
         title: "",
         path: "/admin/advertising/approvals",
-        matchPaths: ["/admin/feed-ad-requests/", "/admin/platform-popup/requests", "/admin/ad-applications/"],
+        matchPaths: ["/admin/feed-ad-requests/", "/admin/ad-applications/"],
         status: "done",
       },
       {
@@ -689,7 +686,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "ads-authority-products",
         title: "",
         path: "/admin/advertising/products",
-        matchPaths: ["/admin/feed-ad-products", "/admin/delivery-ads/commercial-settings", "/admin/trade-ad-policies", "/admin/delivery-ads/partner"],
+        matchPaths: ["/admin/delivery-ads/commercial-settings", "/admin/trade-ad-policies", "/admin/delivery-ads/partner"],
         status: "done",
       },
       {
@@ -769,7 +766,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "ads-startup-os",
             title: "",
             path: "/admin/platform-promotion/os-start",
-            matchPaths: ["/admin/settings/startup-config"],
             status: "done",
           },
         ],
@@ -821,7 +817,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         path: "/admin/notifications",
         // J-AMD-5: former promotion 「알림」 link hub (URL kept, no separate leaf).
-        matchPaths: ["/admin/platform-promotion/notifications"],
         status: "done",
       },
       // R13 — Admin notification inbox (admin_notifications). ≠ Action Queue bell. (← 고객센터, 어드민 감사 4단계)
@@ -859,7 +854,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "cp-dashboard",
         title: "",
         path: "/admin/customer-platform",
-        matchPaths: ["/admin/order-notifications"],
         status: "done",
       },
       {
@@ -1005,7 +999,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "delivery-orders-list",
             title: "",
             path: "/admin/stores/orders",
-            matchPaths: ["/admin/delivery-orders"],
             status: "done",
           },
           {
@@ -1049,7 +1042,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "delivery-order-chats",
             title: "",
             path: "/admin/chats?type=store_order",
-            matchPaths: ["/admin/order-chats", "/admin/chats/business", "/admin/order-chats?from=messenger"],
+            matchPaths: ["/admin/order-chats", "/admin/order-chats?from=messenger"],
             status: "done",
           },
         ],
@@ -1190,18 +1183,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             ],
             status: "done",
           },
-          {
-            key: "delivery-bottom-nav",
-            title: "",
-            /**
-             * DIPICK 감사 v2 연동-1 (Owner 「권장안대로 진행」 2026-12-02): 고객 앱 배달 하단은 플랫폼 운영 › 메뉴 관리의
-             * 하단 메뉴를 쓴다(이 표를 읽는 고객 화면 0). 효과 없는 메뉴라 사이드바에서 숨기고 주소는 메뉴 관리로 이동. 코드·표 보존.
-             */
-            sidebarPublic: false,
-            path: "/admin/stores/bottom-nav",
-            matchPaths: ["/admin/delivery/bottom-nav"],
-            status: "done",
-          },
         ],
       },
       {
@@ -1278,7 +1259,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "menu-trade",
             title: "",
             path: "/admin/menus/trade",
-            matchPaths: ["/admin/categories"],
             status: "done",
           },
         ],
@@ -1292,7 +1272,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "chat-trade-flow",
             title: "",
             path: "/admin/trade-flow",
-            matchPaths: ["/admin/chats/trade-complete", "/admin/trade-flow?panel=complete"],
+            matchPaths: ["/admin/trade-flow?panel=complete"],
             status: "done",
           },
           { key: "reviews-trade", title: "", path: "/admin/reviews", status: "done" },
@@ -1395,7 +1375,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/trade/audit",
             // M-6: 공용 운영 기록 `/admin/audit-logs?target_type=post` 는 회원·권한 › 운영 기록 메뉴 (마켓에서 강조하지 않음)
-            matchPaths: ["/admin/favorites"],
             status: "done",
           },
         ],
@@ -1417,7 +1396,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "community-home", title: "", path: "/admin/community", matchPaths: ["/admin/philife"], status: "done" },
+          { key: "community-home", title: "", path: "/admin/community", status: "done" },
           { key: "community-stats", title: "", path: "/admin/community/stats", status: "done" },
           { key: "community-audit", title: "", path: "/admin/community/audit", status: "done" },
         ],
@@ -1431,7 +1410,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "community-feed-reports",
             title: "",
             path: "/admin/community/reports",
-            matchPaths: ["/admin/philife/reports", "/admin/community/moims/reports"],
+            matchPaths: ["/admin/community/moims/reports"],
             fallbackPaths: ["/admin/community/moims/reports"],
             status: "done",
           },
@@ -1532,21 +1511,18 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "community-topics",
             title: "",
             path: "/admin/community/topics",
-            matchPaths: ["/admin/philife/topics"],
             status: "done",
           },
           {
             key: "community-sections",
             title: "",
             path: "/admin/community/sections",
-            matchPaths: ["/admin/philife/sections"],
             status: "done",
           },
           {
             key: "community-feed-settings",
             title: "",
             path: "/admin/community/settings",
-            matchPaths: ["/admin/philife/settings"],
             status: "done",
           },
         ],
@@ -1590,7 +1566,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "chat-general",
             title: "",
             path: "/admin/chats?type=general_direct",
-            matchPaths: ["/admin/chats/general", "/admin/chats/community"],
+            matchPaths: ["/admin/chats/general"],
             status: "done",
           },
           {

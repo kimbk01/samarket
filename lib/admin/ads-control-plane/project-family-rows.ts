@@ -48,7 +48,7 @@ import { adsBoostOrderDeepLinkHref } from "@/lib/admin/ads-exposure/boost-order-
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 
-/** 이 목록은 한국어 운영 화면 문구로 만든다(상태 문구는 `shell-row` 판정이 읽는다) — 카탈로그 한국어 값 */
+/** 이 목록은 한국어 운영 화면 문구로 만든다(상태 문구는 원장 행 표시가 읽는다) — 카탈로그 한국어 값 */
 function K(key: MessageKey, vars?: Record<string, string | number>): string {
   return translate("ko", key, vars);
 }
@@ -838,7 +838,7 @@ function ledgerOps(raw: string): AdsOpsStatus {
   return (LEDGER_OPS.has(raw) ? raw : mapRawToAdsOpsStatus(raw)) as AdsOpsStatus;
 }
 
-/** 원장 상태 탭 → 노출 표시 상태 (`resolveShellStatusTab` 가 같은 탭을 다시 낸다) */
+/** 원장 상태 탭 → 노출 표시 상태 (같은 탭) */
 function runtimeFromLedgerTab(tab: string): NonNullable<AdsActionItem["runtimeDisplayStatus"]> {
   switch (tab) {
     case "live":

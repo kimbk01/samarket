@@ -1,10 +1,5 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import {
-  adsShellKindLabel,
-  isAdsApprovalQueueRow,
-  toAdsShellListRow,
-} from "@/lib/admin/ads-exposure/shell-row";
 import type { AdsActionItem } from "@/lib/admin/ads-control-plane/types";
 import { projectFeedRequestToActionItem } from "@/lib/admin/ads-control-plane/project-family-rows";
 import { adsWorkspaceMutationConfirmCopy } from "@/lib/admin/ads-exposure/admin-mutation-confirm-copy";
@@ -45,111 +40,8 @@ function item(partial: Partial<AdsActionItem>): AdsActionItem {
 }
 
 describe("CUT R3 approval queue inclusion", () => {
-  it("includes member Community/Trade banner and Delivery products only", () => {
-    const community = toAdsShellListRow(item({}), true, "applications");
-    expect(isAdsApprovalQueueRow(community)).toBe(true);
-    expect(community.kindLabel).toBe("[정보공유] 배너");
+  // 마무리 R1: 옛 광고 작업 화면 행 투영(shell-row)은 9단계에서 지운 화면만 써서 삭제 — 그 행 투영 시험 삭제
 
-    const trade = toAdsShellListRow(
-      item({ id: "feed:2", product: "feed_banner_trade" }),
-      true,
-      "applications"
-    );
-    expect(isAdsApprovalQueueRow(trade)).toBe(true);
-    expect(adsShellKindLabel("feed", "feed_banner_trade", true)).toBe("[마켓] 배너");
-
-    const sponsored = toAdsShellListRow(
-      item({
-        id: "delivery:s1",
-        domain: "delivery",
-        product: "store_sponsored",
-        href: "/admin/delivery-ads/manage/s1",
-        sourceKind: "owner",
-      }),
-      true,
-      "applications"
-    );
-    expect(isAdsApprovalQueueRow(sponsored)).toBe(true);
-
-    const hero = toAdsShellListRow(
-      item({
-        id: "delivery:b1",
-        domain: "delivery",
-        product: "banner",
-        href: "/admin/delivery-ads/manage/b1",
-        sourceKind: "owner",
-      }),
-      true,
-      "applications"
-    );
-    expect(isAdsApprovalQueueRow(hero)).toBe(true);
-  });
-
-  it("excludes boost / admin direct / popup / feed campaign hub rows", () => {
-    expect(
-      isAdsApprovalQueueRow(
-        toAdsShellListRow(
-          item({
-            id: "boost:1",
-            domain: "community_promote",
-            product: "boost",
-            entity: "execution",
-            sourceKind: "member",
-          }),
-          true,
-          "applications"
-        )
-      )
-    ).toBe(false);
-
-    expect(
-      isAdsApprovalQueueRow(
-        toAdsShellListRow(
-          item({
-            id: "delivery:d1",
-            domain: "delivery",
-            product: "banner",
-            sourceKind: "admin_direct",
-            entity: "application",
-          }),
-          true,
-          "applications"
-        )
-      )
-    ).toBe(false);
-
-    expect(
-      isAdsApprovalQueueRow(
-        toAdsShellListRow(
-          item({
-            id: "popup_req:1",
-            domain: "popup",
-            product: "popup",
-            entity: "application",
-            sourceKind: "owner",
-          }),
-          true,
-          "applications"
-        )
-      )
-    ).toBe(false);
-
-    expect(
-      isAdsApprovalQueueRow(
-        toAdsShellListRow(
-          item({
-            id: "feed_campaign:1",
-            domain: "feed",
-            product: "feed_banner",
-            entity: "application",
-            href: "/admin/feed-ads",
-          }),
-          true,
-          "applications"
-        )
-      )
-    ).toBe(false);
-  });
 
   it("feed request projector routes to request detail with domain product + creative", () => {
     const row = projectFeedRequestToActionItem({

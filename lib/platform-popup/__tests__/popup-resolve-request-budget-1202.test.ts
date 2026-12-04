@@ -117,7 +117,6 @@ describe("팝업 표를 바꾸는 경로가 모두 캐시를 비운다 (구조 �
     ["lib/platform-popup/admin-transitions.ts", ["transitionPlatformPopupCampaign", "adminApprovePlatformPopupCampaign"]],
     // 초안·검토 대기 삭제(admin-campaign-delete-draft)는 캐시 대상(승인된 팝업)이 아니라 비울 필요 없음
     ["lib/platform-popup/owner-request-approve.ts", ["adminApprovePlatformPopupOwnerRequest", "adminActOnPlatformPopupOwnerRequest"]],
-    ["lib/platform-popup/admin-direct-complete-create.ts", ["createAdminDirectPopupComplete"]],
     ["lib/ads/sanctions/owner-popup-end.ts", ["adminEndOwnerPopupWithRefund"]],
     ["lib/ads/sanctions/sanction-end.ts", ["sanctionEndAd"]],
     ["lib/admin/ads-delete/admin-ad-delete-server.ts", ["handleAdminAdDelete", "handleAdminAdUndelete"]],

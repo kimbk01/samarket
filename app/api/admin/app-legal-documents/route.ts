@@ -12,7 +12,11 @@ import {
   legalDocAuditSnapshot,
   legalPublishNeedsConsentRequirement,
 } from "@/lib/legal/app-legal-document-edit-policy";
-import { withLegalConsentRequirement } from "@/lib/legal/legal-document-consent-requirement.server";
+import {
+  legalConsentRequirementMismatchDbResponse,
+  legalConsentRequirementMismatchResponse,
+  withLegalConsentRequirement,
+} from "@/lib/legal/legal-document-consent-requirement.server";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
   APP_LEGAL_DOCUMENT_SELECT,
@@ -99,12 +103,22 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
-  const needsRequirement = status === "published" && legalPublishNeedsConsentRequirement(body.kind, body.locale);
+  const needsRequirement = status === "published" && legalPublishNeedsConsentRequirement(body.kind);
   if (needsRequirement && !isLegalConsentRequirement(body.consentRequirement)) {
     return NextResponse.json(
       { ok: false, error: "consent_requirement_required", message: await adminServerText("admin_api_legal_consent_required") },
       { status: 400 },
     );
+  }
+  if (needsRequirement && isLegalConsentRequirement(body.consentRequirement)) {
+    // R3 — 같은 번호 = 같은 판: 다른 언어 문서와 개정 유형이 다르면 게시하지 않는다.
+    const mismatch = await legalConsentRequirementMismatchResponse(sb, {
+      kind: body.kind,
+      version,
+      locale: body.locale,
+      requested: body.consentRequirement,
+    });
+    if (mismatch) return mismatch;
   }
   const now = new Date().toISOString();
   const effectiveAt = body.effective_at?.trim() || (status === "published" ? now : null);
@@ -140,6 +154,9 @@ export async function POST(req: NextRequest) {
         { status: 409 },
       );
     }
+    // R3 재감사 — 확인과 저장 사이 다른 언어가 먼저 게시된 경쟁: DB 트리거 예외 → 409
+    const mismatch = await legalConsentRequirementMismatchDbResponse(error);
+    if (mismatch) return mismatch;
     if (isMissingConsentRequirementColumnError(error)) {
       return NextResponse.json(
         { ok: false, error: "consent_requirement_unavailable", message: await adminServerText("admin_api_legal_consent_unavailable") },

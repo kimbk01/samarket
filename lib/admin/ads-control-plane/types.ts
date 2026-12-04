@@ -90,7 +90,7 @@ export type AdsActionItem = {
   currency: AdsBillingCurrency;
   status: string;
   /**
-   * 원천 projector 가 계산한 운영 상태 (schedule 반영). 상태 탭 = 이 값 (`resolveShellStatusTab`) —
+   * 원천 projector 가 계산한 운영 상태 (schedule 반영). 상태 탭 = 이 값 —
    * 표시 문구(status·exposureLabel)를 다시 읽지 않는다. SQL `admin_ads_workspace_rows` 의 ops 와 같은 정의.
    */
   opsStatus?: AdsOpsStatus | null;

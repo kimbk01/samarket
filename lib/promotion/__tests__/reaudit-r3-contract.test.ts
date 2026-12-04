@@ -155,10 +155,7 @@ describe("배너 B-3 · B-4 · B-6", () => {
 });
 
 describe("어드민 문구 A-3 · A-4 · A-5 · P-6", () => {
-  it("A-3: 한국어 가격 원본 안내에 테이블 이름이 없다", () => {
-    const model = read("lib/admin/ads-commercial/products-control-model.ts");
-    expect(model).not.toMatch(/priceAuthorityKo: "[^"]*(member_promotion_products|delivery_ad_packages|feed_ad_products)/);
-  });
+  // 마무리 R1: A-3 대상(옛 상품 화면 모델 products-control-model)은 9단계에서 지운 route 만 써서 삭제
   it("A-4·A-5: 「Community」 대신 「커뮤니티」, 지면 이름은 한 곳", () => {
     expect(read("lib/admin/ads-control-plane/project-family-rows.ts")).not.toContain('"Community 상위노출"');
     // 한국어 문구(ko ? "…") 쪽에만 영문이 없으면 된다 — 영어 화면 문구는 그대로

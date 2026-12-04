@@ -1,18 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLATFORM_POPUP_ADMIN_REQUEST_ROUTES } from "@/lib/platform-popup/platform-popup-owner-routes";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 
 describe("관리자 팝업 오너 신청 경로", () => {
   it("신청 목록 = 광고 작업 「팝업」 종류 · /admin/platform-popup/requests 정적 경로가 그곳으로 보낸다", () => {
-    expect(PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue).toBe("/admin/advertising?family=popup");
     // 어드민 감사 9단계 L6: 정적 주소 이동 = next.config 이동 표 (route 매칭 전에 넘겨 [campaignId] 로 해석되지 않음)
+    // 마무리 R1: 주소 상수(PLATFORM_POPUP_ADMIN_REQUEST_ROUTES)는 지운 route 만 써서 삭제 — 이동 표 값으로 확인
     const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
-    expect(rules.find((r) => r.source === "/admin/platform-popup/requests")?.destination).toBe(
-      PLATFORM_POPUP_ADMIN_REQUEST_ROUTES.queue
-    );
+    expect(rules.find((r) => r.source === "/admin/platform-popup/requests")?.destination).toBe("/admin/advertising?family=popup");
   });
 
   // 어드민 감사 9단계 L4: 옛 신청 상세 부품(AdminPlatformPopupRequestDetailWorkspace)은 쓰는 페이지가 없어 삭제

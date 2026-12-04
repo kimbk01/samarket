@@ -109,7 +109,7 @@ describe("DB 3건 — O-10 · O-6② · O-4", () => {
     expect(sql).toContain("TO service_role");
     expect(read("lib/admin/ads-control-plane/load-ads-control-plane.ts")).toContain("p_domain: domain,");
     expect(read("app/api/admin/ads-control-plane/route.ts")).toContain('pick("domain", DOMAINS)');
-    expect(read("lib/admin/ads-control-plane/fetch-ads-control-plane.ts")).toContain('params.set("domain", page.domain)');
+    // 마무리 R1: 옛 광고 작업 화면 fetch(fetch-ads-control-plane)는 쓰는 화면이 없어 삭제
     // 어드민 감사 9단계 L4: 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
   });
   it("O-4: 서버가 키를 만들고 새 행일 때만 숫자 +1 · service_role 만", () => {

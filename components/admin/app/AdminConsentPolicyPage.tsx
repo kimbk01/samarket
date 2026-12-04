@@ -73,7 +73,8 @@ const ROWS: ReadonlyArray<{
 /** 동의 정책 (조회 전용) — 항목별 필수·선택, 가입 때 묻는지, 내정보에서 어디서 보는지, 다시 묻는 조건. */
 /**
  * 어드민 감사 5단계 PR6 — 이용약관·개인정보 줄의 「재동의」 칸은 고정 문구가 아니라 실제 선택값:
- * 지금 게시된 ko 버전과 게시 때 고른 개정 유형(재동의 필요 / 공지만). 판정 SSOT 와 같은 문서를 고른다.
+ * 지금 판과 게시 때 고른 개정 유형(재동의 필요 / 공지만). 마무리 R3 — 판은 언어 무관 버전 번호 기준이고,
+ * 다시 동의 기준 판(가장 최근 「재동의」)을 함께 보인다. 판정 SSOT(DB `required_consent_versions`)와 같은 규칙.
  */
 type CurrentState =
   | { status: "loading" }
@@ -85,9 +86,12 @@ function currentLine(
   t: (key: MessageKey, vars?: Record<string, string>) => string
 ): string {
   if (!cur) return t("admin_consent_v5c_current_none");
+  const baseline = cur.reconsentVersion
+    ? t("admin_consent_r3_reconsent_baseline", { version: cur.reconsentVersion })
+    : t("admin_consent_r3_reconsent_baseline_none");
   if (cur.consentRequirement === "reconsent") return t("admin_consent_v5c_current_reconsent", { version: cur.version });
-  if (cur.consentRequirement === "notice") return t("admin_consent_v5c_current_notice", { version: cur.version });
-  return t("admin_consent_v5c_current_unknown_type", { version: cur.version });
+  if (cur.consentRequirement === "notice") return `${t("admin_consent_v5c_current_notice", { version: cur.version })} · ${baseline}`;
+  return `${t("admin_consent_v5c_current_unknown_type", { version: cur.version })} · ${baseline}`;
 }
 
 export function AdminConsentPolicyPage() {
@@ -134,6 +138,9 @@ export function AdminConsentPolicyPage() {
       />
       <p className="rounded-ui-rect bg-sam-surface p-3 sam-text-body text-sam-muted">
         {t("admin_app_do_not_flip_required_optional_via")}
+      </p>
+      <p className="sam-text-body text-sam-muted" data-consent-basis="version">
+        {t("admin_consent_r3_basis_note")}
       </p>
       <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
         <table className="min-w-full text-left text-[13px]">

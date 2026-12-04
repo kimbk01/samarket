@@ -12,10 +12,9 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 describe("Admin count semantic SSOT contract", () => {
   it("action queue defines TRADE_PROMO_PENDING same filter as Trade Hub", () => {
     const aq = read("lib/admin/admin-action-queue.ts");
-    const overview = read("lib/admin-products/admin-trade-overview-counts.ts");
+    // 마무리 R1: 거래 개요 숫자(admin-trade-overview-counts)는 쓰는 화면이 없어 삭제 — 처리 대기 정의만 본다
     expect(aq).toContain("trade_promo_pending");
     expect(aq).toMatch(/point_promotion_orders[\s\S]*domain[\s\S]*trade[\s\S]*pending_review/);
-    expect(overview).toMatch(/point_promotion_orders[\s\S]*domain[\s\S]*trade[\s\S]*pending_review/);
   });
 
   it("sidebar binds Trade leaf to tradePromoPending and Growth leaf to feedAdPending", () => {

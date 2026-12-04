@@ -21,9 +21,8 @@
  *   Future report/store-apply subscribe here — do not add page RT.
  */
 
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -135,6 +134,20 @@ type AwarenessToast = {
   href: string;
 };
 
+/** 공용 토스트 출처 표시(`data-admin-toast-source`) — 예전 새 건 알림 토스트의 data-testid 값 그대로 */
+const AWARENESS_TOAST_SOURCE: Record<AwarenessToast["kind"], string> = {
+  member_point_charge: "admin-member-point-charge-toast",
+  store_point_charge: "admin-store-point-charge-toast",
+  feed_ad: "admin-feed-ad-toast",
+  support_case: "admin-support-case-toast",
+  member_care_inquiry: "admin-member-care-inquiry-toast",
+  platform_inquiry: "admin-platform-inquiry-toast",
+  trade_report: "admin-trade-report-toast",
+  community_report: "admin-community-report-toast",
+  store_report: "admin-store-report-toast",
+  store_application: "admin-store-application-toast",
+};
+
 import {
   AdminStorePointPendingContext,
   useAdminStorePointPendingCount,
@@ -176,6 +189,7 @@ export function isBeforeShellMount(createdAt: string | null | undefined, mounted
 
 export function AdminStorePointPendingProvider({ children }: { children: ReactNode }) {
   const { safeT } = useI18n();
+  const toast = useAdminToast();
   const [pendingCount, setPendingCount] = useState(0);
   /** 최종 감사 D3: 권한 조회 실패로 고객센터 구독을 빼고 붙었을 때, 권한을 읽으면 +1 → 공통 구독을 다시 붙인다 */
   const [realtimeMeRetryTick, setRealtimeMeRetryTick] = useState(0);
@@ -215,8 +229,6 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const [queueCategories, setQueueCategories] = useState<AdminActionQueueCategoryResult[]>([]);
   const [queueTotalComplete, setQueueTotalComplete] = useState(true);
   const [queueLoadState, setQueueLoadState] = useState<"loading" | "ok" | "error">("loading");
-  const [awarenessToast, setAwarenessToast] = useState<AwarenessToast | null>(null);
-  const awarenessToastTimeoutRef = useRef<number | null>(null);
   const rtTimeoutRef = useRef<number | null>(null);
   /** 전체 수정 계약 §4 A-2: 받은 알림 다시 읽기 예약 — 구독을 다시 붙여도(효과 재실행) 하나로 묶이게 화면 틀 수명 동안 1개 */
   const supportInboxRefreshRef = useRef<ReturnType<typeof createAdminInboxRefreshScheduler> | null>(null);
@@ -296,20 +308,22 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     [adminOpsPreferences]
   );
 
-  const dismissAwarenessToast = useCallback(() => {
-    if (awarenessToastTimeoutRef.current) window.clearTimeout(awarenessToastTimeoutRef.current);
-    awarenessToastTimeoutRef.current = null;
-    setAwarenessToast(null);
-  }, []);
-
-  const showAwarenessToast = useCallback((toast: AwarenessToast) => {
-    setAwarenessToast(toast);
-    if (awarenessToastTimeoutRef.current) window.clearTimeout(awarenessToastTimeoutRef.current);
-    awarenessToastTimeoutRef.current = window.setTimeout(() => {
-      awarenessToastTimeoutRef.current = null;
-      setAwarenessToast(null);
-    }, 8000);
-  }, []);
+  /**
+   * 새 건 알림 = 공용 토스트(왼쪽 아래) + 「열기」 링크 칸 (어드민 감사 마무리 R1 — 7단계 S5 에서 남긴 화면 자체 토스트를 옮김).
+   * 링크 달린 안내는 공용 토스트가 8초 보인다(예전과 같음). 출처 표시 = 예전 data-testid 값.
+   */
+  const showAwarenessToast = useCallback(
+    (item: AwarenessToast) => {
+      toast.info(item.label, {
+        action: {
+          label: item.kind === "support_case" ? safeT("admin_support_toast_open") : safeT("admin_ops_awareness_toast_open"),
+          href: item.href,
+        },
+        source: AWARENESS_TOAST_SOURCE[item.kind],
+      });
+    },
+    [safeT, toast]
+  );
 
   const markMemberPointChargeAlert = useCallback(
     (requestId: string, meta?: { amount?: number | null }) => {
@@ -1408,7 +1422,6 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     return () => {
       cancelled = true;
       removeMeReadyListener?.();
-      if (awarenessToastTimeoutRef.current) window.clearTimeout(awarenessToastTimeoutRef.current);
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       // 받은 알림 다시 읽기 예약은 취소하지 않는다 — 구독을 다시 붙이는 사이 온 고객 글 알림 신호를 잃지 않게(창 이벤트 1번뿐)
       if (channel) void sb.removeChannel(channel);
@@ -1481,57 +1494,6 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
 
   return (
     <AdminStorePointPendingContext.Provider value={value}>
-      {awarenessToast ? (
-        <div className="fixed bottom-4 right-4 z-[60] flex max-w-sm items-start gap-2 rounded-ui-rect border border-sam-primary/40 bg-sam-surface px-4 py-3 text-sm font-medium text-sam-fg shadow-lg">
-        <Link
-          href={awarenessToast.href}
-          /** 토스트는 새 건마다 모든 관리자 화면에 뜬다 — 미리읽기 끔(헤더 아이콘·셸 링크와 같게) */
-          prefetch={false}
-          onClick={dismissAwarenessToast}
-          className="min-w-0 flex-1"
-          role="status"
-          data-testid={
-            awarenessToast.kind === "member_point_charge"
-              ? "admin-member-point-charge-toast"
-              : awarenessToast.kind === "store_point_charge"
-                ? "admin-store-point-charge-toast"
-                : awarenessToast.kind === "support_case"
-                  ? "admin-support-case-toast"
-                  : awarenessToast.kind === "member_care_inquiry"
-                  ? "admin-member-care-inquiry-toast"
-                  : awarenessToast.kind === "platform_inquiry"
-                    ? "admin-platform-inquiry-toast"
-                    : awarenessToast.kind === "trade_report"
-                      ? "admin-trade-report-toast"
-                      : awarenessToast.kind === "community_report"
-                        ? "admin-community-report-toast"
-                        : awarenessToast.kind === "store_report"
-                          ? "admin-store-report-toast"
-                          : awarenessToast.kind === "store_application"
-                            ? "admin-store-application-toast"
-                            : "admin-feed-ad-toast"
-          }
-          data-request-id={awarenessToast.requestId}
-        >
-          <span className="block">{awarenessToast.label}</span>
-          <span className="mt-1 block sam-text-helper text-sam-primary underline">
-            {awarenessToast.kind === "support_case"
-              ? safeT("admin_support_toast_open")
-              : safeT("admin_ops_awareness_toast_open")}
-          </span>
-        </Link>
-        <AdminActionButton
-          variant="quiet"
-          size="sm"
-          onClick={dismissAwarenessToast}
-          className="shrink-0 px-1"
-          aria-label={safeT("common_close")}
-          data-testid="admin-awareness-toast-close"
-        >
-          ×
-        </AdminActionButton>
-        </div>
-      ) : null}
       {children}
     </AdminStorePointPendingContext.Provider>
   );

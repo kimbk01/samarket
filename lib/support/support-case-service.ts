@@ -1682,6 +1682,18 @@ export async function adminUpdateSupportCaseStatus(
   return { ok: true, case: r.case };
 }
 
+/**
+ * 고객 「종료」 알림 — 이의제기 판정 DB 함수가 같은 상태 전이(`support_transition_case('admin_resolve')`)로 문의를 닫았을 때
+ * 위 「상담 종료」와 같은 알림을 보낸다. 바뀐 때만 부른다(이미 종료 = 보내지 않음).
+ */
+export async function notifySupportCaseResolvedToRequester(
+  sb: SupabaseClient,
+  c: SupportCaseRow,
+  adminUserId: string
+): Promise<void> {
+  await notifyRequester(sb, c.requester_user_id, (lang) => buildResolvedNotification(c, adminUserId, lang));
+}
+
 export async function adminAssignSupportCase(
   sb: SupabaseClient,
   input: { adminUserId: string; caseId: string; assigneeAdminId: string | null }

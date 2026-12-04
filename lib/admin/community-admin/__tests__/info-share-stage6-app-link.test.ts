@@ -278,7 +278,7 @@ describe("F6 앱 캐시 비우기 · 결과 배너", () => {
       String((P.ko as Record<string, string>)[key] ?? key).replace("{base}", String(vars?.base ?? ""));
     expect(infoShareAppCacheBanner("저장했습니다", "cleared", tr as never)).toEqual({
       ok: true,
-      message: "저장했습니다 · 앱 반영 (캐시 비움 · 다른 서버는 최대 1분 안에 반영)",
+      message: "저장했습니다 · 앱 반영 (임시 저장본 비움 · 다른 서버는 최대 1분 안에 반영)",
     });
     expect(infoShareAppCacheBanner("저장했습니다", "failed", tr as never).tone).toBe("warning");
     expect(infoShareAppCacheBanner("저장했습니다", undefined, tr as never).tone).toBe("warning");

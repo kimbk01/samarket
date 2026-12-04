@@ -142,7 +142,6 @@ import {
   ADS_LEDGER_PAGE_RPC as ADS_WORKSPACE_PAGE_RPC,
   loadAdsControlPlane,
 } from "@/lib/admin/ads-control-plane/load-ads-control-plane";
-import { computeAdsWorkspaceSummaryCounts } from "@/lib/admin/advertising-workspace/workspace-summary";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -231,20 +230,8 @@ describe("광고 작업 화면 — R7 서버 페이지", () => {
 
   it("summary cards = server summaryCounts (same SQL as the list) for every mode", async () => {
     const model = await loadAdsControlPlane(fakeSb() as unknown as SupabaseClient);
-    expect(computeAdsWorkspaceSummaryCounts(model, "all")).toEqual({
-      pending: 131,
-      live: 180,
-      waiting: 12,
-      incomplete: 90,
-      scheduled: 4,
-    });
-    expect(computeAdsWorkspaceSummaryCounts(model, "applications")).toEqual({
-      pending: 40,
-      live: 0,
-      waiting: 0,
-      incomplete: 0,
-      scheduled: 0,
-    });
+    // 마무리 R1: 옛 요약 카드 계산(workspace-summary)은 9단계에서 지운 광고 작업 화면만 써서 삭제 — 모델의 서버 숫자만 본다
+    expect(model.summaryCounts).toMatchObject({ all: { pending: 131, live: 180 }, applications: { pending: 40 } });
     // 페이지 조건 없음(대시보드) = 기본 전체·첫 페이지
     expect(calls.find((c) => c.kind === "rpc")?.args).toMatchObject({
       p_mode: "all",

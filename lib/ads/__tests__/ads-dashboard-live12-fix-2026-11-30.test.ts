@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/messages";
-import { adsStatusTabKey } from "@/lib/admin/ads-exposure/ads-status-tab-copy";
+/** 마무리 R1: 상태 탭 이름 표(ads-status-tab-copy)는 쓰는 화면이 없어 삭제 — 같은 문구 키로 확인 */
+const adsStatusTabKey = (tab: string, mode?: string) =>
+  (tab === "paused" && mode === "boosts" ? "admin_ads_tab_sanctioned" : `admin_ads_tab_${tab}`) as never;
 import { ADMIN_DASHBOARD_BAND, ADMIN_METRIC_BY_ID } from "@/lib/admin/metrics/registry";
 import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 import { isOwnerSellableDeliveryAdPlacement } from "@/lib/stores/advertising/delivery-ad-owner-sellable";

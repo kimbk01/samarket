@@ -116,7 +116,7 @@ export const adminFinanceSettlementMessages = {
     admin_fin_settle_cancel_tile: "취소 · 환불 (건)",
     admin_fin_settle_cancel_amount: "주문 금액 {amount}",
     admin_fin_settle_platform_to_store_php: "플랫폼 → 매장 (PHP)",
-    admin_fin_settle_platform_to_store_split: "상품권 정산 대기 {gift} · 쿠폰 Coin {coupon}",
+    admin_fin_settle_platform_to_store_split: "상품권 정산 대기 {gift} · 쿠폰 지원금 Coin {coupon}",
     admin_fin_settle_mismatch_n: "금액 불일치 {n}건",
     admin_fin_settle_order_settlement: "주문별 정산 · {n}건",
     admin_fin_settle_order_settlement_scope: "상품권·쿠폰·수수료가 있는 주문",

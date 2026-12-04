@@ -23,6 +23,7 @@ import {
   legalPublishNeedsConsentRequirement,
   type LegalConsentRequirement,
 } from "@/lib/legal/app-legal-document-edit-policy";
+import { resolveConsentVersionBasis } from "@/lib/legal/consent-version-basis";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -83,7 +84,7 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
   const isPublished = loaded?.status === "published";
   /** terms/privacy·매장 입점 약관 once published = a signed record: text and identity are fixed (republish only). */
   const textLocked = Boolean(loaded?.published_at) && isPublishedTextFixedLegalKind(loaded?.kind);
-  const needsRequirement = !loaded?.published_at && legalPublishNeedsConsentRequirement(kind, locale);
+  const needsRequirement = !loaded?.published_at && legalPublishNeedsConsentRequirement(kind);
 
   const loadAll = useCallback(async () => {
     const res = await fetch("/api/admin/app-legal-documents", { credentials: "include", cache: "no-store" });
@@ -130,11 +131,36 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
     };
   }, [documentId, reloadKey]);
 
-  /** Version members currently consent against for this kind/locale (published + effective now). */
+  /** Text members see for this kind/locale (published + effective now) — consent is judged by version number across languages (`currentConsentEdition`). */
   const currentPublished = useMemo(() => {
     const rows = allDocs.filter((d) => d.kind === kind && d.locale === locale && d.status === "published");
     return pickCurrentPublishedLegalDoc(rows);
   }, [allDocs, kind, locale]);
+  /**
+   * R3 — 같은 종류·번호의 다른 언어 문서(같은 판)가 이미 게시됐으면 그 개정 유형. 다르게 고르면 서버가 409
+   * (`consent_requirement_mismatch`)이므로 선택 기본값으로 보인다.
+   */
+  const siblingConsentRequirement = useMemo((): LegalConsentRequirement | null => {
+    const v = version.trim();
+    if (!v || (kind !== "terms" && kind !== "privacy")) return null;
+    const sib = allDocs.find(
+      (d) =>
+        d.kind === kind &&
+        d.version === v &&
+        d.locale !== locale &&
+        Boolean(d.published_at) &&
+        (d.consent_requirement === "reconsent" || d.consent_requirement === "notice"),
+    );
+    return sib?.consent_requirement === "reconsent" || sib?.consent_requirement === "notice" ? sib.consent_requirement : null;
+  }, [allDocs, kind, version, locale]);
+  useEffect(() => {
+    if (needsRequirement && siblingConsentRequirement) setConsentRequirement(siblingConsentRequirement);
+  }, [needsRequirement, siblingConsentRequirement]);
+  /** 재동의 판정은 언어 무관 버전 번호 기준(R3) — 게시 확인 문구의 「현재 적용 버전」은 이 판. */
+  const currentConsentEdition = useMemo(() => {
+    if (kind !== "terms" && kind !== "privacy") return null;
+    return resolveConsentVersionBasis(allDocs)[kind];
+  }, [allDocs, kind]);
 
   const send = useCallback(
     async (payload: Record<string, unknown>): Promise<SaveResponse | null> => {
@@ -216,17 +242,15 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
         ? t("admin_app_optional_consent_signup_and_my_info")
         : kind === "store_partner_terms"
         ? t("admin_app_store_partner_terms_publish_line")
-        : locale === "ko"
-        ? reconsent
-          ? t("admin_app_reconsent_required_line", {
-              version: version || "-",
-              current: currentPublished?.version ?? t("admin_app_none"),
-            })
-          : t("admin_app_notice_only_line", {
-              version: version || "-",
-              current: currentPublished?.version ?? t("admin_app_none"),
-            })
-        : t("admin_app_english_text_is_display_only_consent");
+        : reconsent
+        ? t("admin_app_reconsent_required_line", {
+            version: version || "-",
+            current: currentConsentEdition?.currentVersion ?? t("admin_app_none"),
+          })
+        : t("admin_app_notice_only_line", {
+            version: version || "-",
+            current: currentConsentEdition?.currentVersion ?? t("admin_app_none"),
+          });
     // 게시 = save(L1) — 기존 확인 1회 유지.
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
@@ -258,7 +282,7 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
     kind,
     locale,
     version,
-    currentPublished,
+    currentConsentEdition,
     ko,
     send,
     draftPayload,

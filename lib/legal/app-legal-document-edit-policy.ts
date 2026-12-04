@@ -2,9 +2,10 @@
  * Admin Legal CMS — write rules (DIBAY FIRST ENTRY + ADMIN LEGAL CMS).
  *
  * CONTRACT (lib/legal/resolve-required-consent-versions.ts, docs/legal-consent-revision-policy.md):
- * - A revision of terms/privacy is a NEW version. Publishing a new ko version requires the Admin to
- *   choose its revision type: 'reconsent' (every member agrees again) or 'notice' (earlier consents
- *   back to the latest 'reconsent' version stay valid).
+ * - A revision of terms/privacy is a NEW version. Publishing a new version in ANY language requires the
+ *   Admin to choose its revision type: 'reconsent' (every member agrees again) or 'notice' (earlier
+ *   consents back to the latest 'reconsent' version stay valid). The consent gate judges by version
+ *   number regardless of language (R3 · lib/legal/consent-version-basis.ts) — same number = same edition.
  * Rules enforced here so the member-facing record stays truthful:
  * - Draft rows never published: free edit; save keeps draft; publish requires explicit confirmation.
  * - terms/privacy rows once published (published or unpublished later): kind / locale / version /
@@ -38,7 +39,7 @@ export type LegalDocPatchInput = {
   confirm?: boolean;
   /** Published same-version text edit acknowledged as "no re-consent" (marketing only). */
   confirmNoReconsent?: boolean;
-  /** Revision type of a new terms/privacy ko version — required on its first publish. */
+  /** Revision type of a new terms/privacy version (any language) — required on its first publish. */
   consentRequirement?: string;
 };
 
@@ -61,9 +62,38 @@ export function isPublishedTextFixedLegalKind(kind: string | null | undefined): 
   return isRequiredConsentLegalKind(kind) || kind === "store_partner_terms";
 }
 
-/** The consent gate follows ko versions only — ko terms/privacy publishes choose a revision type. */
-export function legalPublishNeedsConsentRequirement(kind: string | null | undefined, locale: string | null | undefined): boolean {
-  return isRequiredConsentLegalKind(kind) && locale === "ko";
+/**
+ * The consent gate judges terms/privacy by version number regardless of language (R3 · 결정 14) —
+ * every terms/privacy publish, ko or en, chooses a revision type. Without it an en publish would
+ * fall to the DB default 'reconsent' and ask every member again.
+ */
+export function legalPublishNeedsConsentRequirement(kind: string | null | undefined): boolean {
+  return isRequiredConsentLegalKind(kind);
+}
+
+/** A document in another language with the same kind and version (same edition). */
+export type LegalConsentSibling = {
+  locale?: string | null;
+  consent_requirement?: string | null;
+  published_at?: string | null;
+};
+
+/**
+ * Same number = same edition across languages (R3). A publish whose revision type differs from an
+ * already published (or once published) sibling would split the edition — returns the sibling's type
+ * (→ API 409 `consent_requirement_mismatch`), or null when there is no conflict.
+ */
+export function findLegalConsentRequirementMismatch(
+  siblings: readonly LegalConsentSibling[],
+  requested: LegalConsentRequirement,
+): LegalConsentRequirement | null {
+  for (const s of siblings) {
+    if (!s.published_at) continue;
+    if (isLegalConsentRequirement(s.consent_requirement) && s.consent_requirement !== requested) {
+      return s.consent_requirement;
+    }
+  }
+  return null;
 }
 
 /** Postgres / PostgREST error when `consent_requirement` is not applied yet (migration 20271106120000). */
@@ -208,8 +238,7 @@ export function evaluateLegalDocumentPatch(
     const version = (patch.version as string | undefined) ?? current.version;
     if (!title || !body || !version) return deny(400, "invalid_input", "제목·본문·버전을 입력해 주세요.");
     const kind = (patch.kind as string | undefined) ?? current.kind;
-    const locale = (patch.locale as string | undefined) ?? current.locale;
-    if (legalPublishNeedsConsentRequirement(kind, locale)) {
+    if (legalPublishNeedsConsentRequirement(kind)) {
       if (!isLegalConsentRequirement(input.consentRequirement)) {
         return deny(
           400,

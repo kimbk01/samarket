@@ -12,7 +12,6 @@ import { platformPopupInternalPathEntity, validatePlatformPopupCta } from "@/lib
 import { popupCtaInputEntityKey } from "@/lib/platform-popup/popup-event-destination-availability";
 import { resolveDibaySurface } from "@/lib/platform-popup/resolve-dibay-surface";
 import { isPlatformPopupAdvertisingSurface } from "@/lib/platform-popup/resolve-dibay-surface";
-import { adminBulkDeletePlatformPopupDraftCampaigns } from "@/lib/platform-popup/admin-campaign-delete-draft";
 import { waitPlatformPopupImageReady } from "@/lib/platform-popup/popup-image-ready";
 import { compareMyPageBannersForCustomer, myPageBannerLiveQuerySpec } from "@/lib/my/mypage-tables-select";
 import { filterMyPageBannersWithLiveDestination, validateMyPageBannerLinkForSave } from "@/lib/my/my-page-banner-destination";
@@ -103,32 +102,7 @@ describe("D-27 이미지 준비 대기", () => {
   });
 });
 
-describe("AL-20 일괄 삭제 — 1건씩 + 실패 목록", () => {
-  it("중간 실패해도 나머지를 지우고 지운 id·실패 목록을 돌려준다", async () => {
-    const table = [
-      { id: "a", status: "draft", owner_store_id: null, owner_request_id: null },
-      { id: "b", status: "draft", owner_store_id: null, owner_request_id: null },
-      { id: "c", status: "draft", owner_store_id: null, owner_request_id: null },
-    ];
-    const sb = {
-      from(name: string) {
-        if (name === "platform_popup_campaign_events") {
-          return { select: () => ({ eq: async () => ({ count: 0, error: null }) }) };
-        }
-        return {
-          select: () => ({
-            eq: (_c: string, id: string) => ({ maybeSingle: async () => ({ data: table.find((r) => r.id === id) ?? null, error: null }) }),
-            in: async () => ({ data: table, error: null }),
-          }),
-          delete: () => ({ eq: async (_c: string, id: string) => ({ error: id === "b" ? { message: "fk secret" } : null }) }),
-        };
-      },
-    };
-    const r = await adminBulkDeletePlatformPopupDraftCampaigns(sb as never, { campaignIds: ["a", "b", "c"], adminUserId: "x" });
-    expect(r).toMatchObject({ ok: false, error: "partial_delete_failed", deletedIds: ["a", "c"], failed: [{ id: "b", error: "delete_failed" }] });
-    expect(JSON.stringify(r)).not.toContain("fk secret");
-  });
-});
+// 마무리 R1: AL-20 일괄 삭제 함수는 지운 route 만 써서 삭제 — 그 시험 삭제
 
 describe("마이 배너 MB-C04 · MB-A03 · DS-7", () => {
   it("MB-C04 정렬 = priority → sort_order → created_at 최신", () => {

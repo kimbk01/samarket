@@ -114,9 +114,8 @@ describe("Delivery Ads design board UI contract", () => {
   it("DB-A1 — admin hub today summary + action queue design board", () => {
     expect(DELIVERY_AD_ADMIN_HUB_CONTRACT.todaySummaryBuckets).toHaveLength(8);
     // 어드민 감사 9단계 L4: 붙은 화면이 없던 옛 배달 광고 관제(AdminDeliveryAdsControlPlane)·처리 대기 패널 부품 삭제 — 요약 부품만 본다
-    const today = read("components/stores/advertising/DeliveryAdAdminTodaySummary.tsx");
-    expect(today).toContain("DELIVERY_AD_ADMIN_HUB_CONTRACT.todaySummaryKey");
-    expect(today).toContain('data-admin-delivery-ads-today-summary="design-board"');
+    // 마무리 R1: 요약 부품(DeliveryAdAdminTodaySummary)도 9단계에서 지운 관제 화면만 써서 삭제
+    expect(() => read("components/stores/advertising/DeliveryAdAdminTodaySummary.tsx")).toThrow();
   });
 
   it("DB-A4 — admin partner table + first-party single-page", () => {

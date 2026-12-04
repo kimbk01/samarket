@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   writeSidebarExpanded,
   readAlarmMuted,
+  subscribeAlarmMuted,
   writeAlarmMuted,
 } from "@/lib/admin-ui-prefs";
 
@@ -46,7 +47,11 @@ function IconSidebarClose() {
   );
 }
 
-function IconBellOn() {
+/**
+ * 알림음 켜짐 = 스피커 + 음파 · 꺼짐 = 스피커 + X (어드민 감사 마무리 R1 — Owner 지적: 처리 대기 종과 같은 종 모양이라 구분 안 됨).
+ * 헤더 아이콘 셋: 알림음(스피커) · 받은 알림(받은 편지함) · 처리 대기(종) — 모양이 모두 다르다.
+ */
+function IconSpeakerOn() {
   return (
     <svg
       className="h-5 w-5"
@@ -57,14 +62,16 @@ function IconBellOn() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      data-admin-sound-icon="speaker-on"
     >
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
     </svg>
   );
 }
 
-function IconBellOff() {
+function IconSpeakerOff() {
   return (
     <svg
       className="h-5 w-5"
@@ -75,16 +82,20 @@ function IconBellOff() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      data-admin-sound-icon="speaker-off"
     >
-      <path d="M8.7 3a6 6 0 0 1 9.1 6.5c0 3.4.9 5.4 1.9 6.5H3" />
-      <path d="M10.3 21h3.4a1.94 1.94 0 0 0 1.75-1.1" />
-      <line x1="2" y1="2" x2="22" y2="22" />
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
     </svg>
   );
 }
 
 const iconBtnClass =
   "inline-flex h-9 w-9 shrink-0 items-center justify-center border border-sam-border bg-sam-surface text-sam-fg hover:bg-sam-app hover:text-sam-fg";
+/** 알림음이 꺼진 동안 — 꺼짐이 한눈에 보이게 경고색 (긴급 배달 경고도 울리지 않음) */
+const iconBtnMutedClass =
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center border border-sam-warning bg-sam-warning-soft text-sam-warning hover:bg-sam-app";
 
 export function AdminShellToolbar({
   sidebarExpanded,
@@ -98,6 +109,8 @@ export function AdminShellToolbar({
 
   useEffect(() => {
     setAlarmMuted(readAlarmMuted());
+    /** 다른 탭에서 끄고 켠 값도 바로 표시 (같은 저장값을 소리 판정이 읽는다) */
+    return subscribeAlarmMuted(setAlarmMuted);
   }, []);
 
   const toggleSidebar = () => {
@@ -116,6 +129,9 @@ export function AdminShellToolbar({
     ? t("admin_shell_sidebar_collapse")
     : t("admin_shell_sidebar_expand");
 
+  /** 누르면 일어나는 일 = 이름 (꺼져 있으면 「알림음 켜기」, 켜져 있으면 「알림음 끄기」) */
+  const alarmLabel = alarmMuted ? t("admin_shell_alarm_unmute") : t("admin_shell_alarm_mute");
+
   return (
     <div className="flex items-center gap-0.5 sm:gap-1">
       <button
@@ -132,13 +148,13 @@ export function AdminShellToolbar({
         type="button"
         onClick={toggleAlarm}
         aria-pressed={alarmMuted}
-        aria-label={alarmMuted ? t("admin_shell_alarm_unmute") : t("admin_shell_alarm_mute")}
-        className={iconBtnClass}
-        title={
-          alarmMuted ? t("admin_shell_alarm_unmute") : t("admin_shell_alarm_mute_detail")
-        }
+        aria-label={alarmLabel}
+        className={alarmMuted ? iconBtnMutedClass : iconBtnClass}
+        title={alarmMuted ? t("admin_shell_alarm_muted_title") : alarmLabel}
+        data-admin-alarm-toggle="1"
+        data-admin-alarm-muted={alarmMuted ? "1" : "0"}
       >
-        {alarmMuted ? <IconBellOff /> : <IconBellOn />}
+        {alarmMuted ? <IconSpeakerOff /> : <IconSpeakerOn />}
       </button>
     </div>
   );

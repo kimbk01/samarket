@@ -67,15 +67,7 @@ describe("CUT B Admin consumers", () => {
     ).toBe("ended");
   });
 
-  it("Trade overview promoActive count uses live window (홍보중 = current-live)", () => {
-    const src = read("lib/admin-products/admin-trade-overview-counts.ts");
-    expect(src).toContain('.eq("order_status", "active")');
-    expect(src).toContain(".lte(\"start_at\", nowIso)");
-    expect(src).toContain(".gte(\"end_at\", nowIso)");
-    const list = read("lib/admin-products/admin-posts-management-data.ts");
-    expect(list).toContain(".lte(\"start_at\", nowIso)");
-    expect(list).toContain(".gte(\"end_at\", nowIso)");
-  });
+  // 마무리 R1: 거래 개요 숫자(admin-trade-overview-counts)·옛 게시물 목록 로더는 쓰는 화면이 없어 삭제 — 그 확인 삭제
 
   it("customer loader eligibility files unchanged in meaning (regression anchors)", () => {
     const feed = read("lib/ads/feed-ad-placement.ts");

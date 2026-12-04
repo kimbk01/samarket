@@ -123,7 +123,7 @@ describe("M-3 · 대시보드 최근 활동에 수수료 정책·감면·정산 
     expect(items[1]).toMatchObject({ title: "오픈 무료", href: "/admin/store-fee-reliefs" });
     expect(items[1].metaKo).toContain("수수료 감면 중지");
     expect(items[2].href).toBe("/admin/store-settlements");
-    expect(items[2].metaKo).toContain("캐시 부족 시 주문 막기 설정 변경");
+    expect(items[2].metaKo).toContain("Cash 부족 시 주문 막기 설정 변경");
     expect(items[3].metaKo).toContain("기타 기록");
   });
 });

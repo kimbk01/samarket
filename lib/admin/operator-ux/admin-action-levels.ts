@@ -88,6 +88,11 @@ export const ADMIN_ACTION_LEVELS = {
    * 공통 포인트 정책 화면(`pointPolicySave` · L2)은 그대로 둔다.
    */
   communityPointPolicySave: "L3",
+  /**
+   * 고객센터 이의제기 「받아들임 / 거절」 (어드민 감사 마무리 R2 · G7) — 판정은 되돌릴 수 없다(다시 판정 = 409).
+   * 받아들이면 거래 제한·계정 조치·모임 제재가 실제로 풀린다 → 사유 + 문의 번호 재입력.
+   */
+  supportAppealDecide: "L3",
 } as const satisfies Record<string, AdminConfirmLevel>;
 
 export type AdminActionKind = keyof typeof ADMIN_ACTION_LEVELS;

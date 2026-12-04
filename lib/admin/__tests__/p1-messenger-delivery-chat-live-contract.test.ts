@@ -56,9 +56,10 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
 
   it("store_order identity key is store_order:{orderId}", () => {
     expect(storeOrderRoomIdentity("abc-123").identityKey).toBe("store_order:abc-123");
+    // 마무리 R1: 옛 목록 함수 삭제 — 주문 한 건 방 조회는 주문 FK(community_messenger_room_id) → 주문 키 조회만
     const service = read("lib/admin-delivery-orders/list-admin-store-order-chats.ts");
-    expect(service).toContain("storeOrderRoomIdentity");
     expect(service).toContain("community_messenger_room_id");
+    expect(service).toContain("lookupStoreOrderMessengerRoomReadOnly");
     expect(service).not.toContain("ensureStoreOrderMessengerRoom");
   });
 
@@ -85,7 +86,8 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
   it("menu IA: general + group done; business alias on delivery-order-chats", () => {
     const general = findAdminMenuByKey(adminMenu, "chat-general");
     expect(general?.path).toBe("/admin/chats?type=general_direct");
-    expect(general?.matchPaths).toEqual(["/admin/chats/general", "/admin/chats/community"]);
+    // 마무리 R1: `/admin/chats/community` 는 next.config 가 넘기는 옛 주소라 강조 주소에서 뺌
+    expect(general?.matchPaths).toEqual(["/admin/chats/general"]);
     expect(general?.status).toBe("done");
     const group = findAdminMenuByKey(adminMenu, "chat-group");
     expect(group?.path).toBe("/admin/chats?type=group");
@@ -95,7 +97,8 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
     // 어드민 감사 4단계 G9: 주문 채팅 = 채팅방 목록 배달 주문 거름 한 곳 (옛 주소는 이동 · 강조는 matchPaths)
     const orderChats = findAdminMenuByKey(adminMenu, "delivery-order-chats");
     expect(orderChats?.path).toBe("/admin/chats?type=store_order");
-    expect(orderChats?.matchPaths).toEqual(["/admin/order-chats", "/admin/chats/business", "/admin/order-chats?from=messenger"]);
+    // 마무리 R1: `/admin/chats/business` 는 next.config 가 넘기는 옛 주소라 강조 주소에서 뺌 (`/admin/order-chats` 는 page 이동이라 유지)
+    expect(orderChats?.matchPaths).toEqual(["/admin/order-chats", "/admin/order-chats?from=messenger"]);
     expect(orderChats?.status).toBe("done");
     expect(memberOrderRoomAdminHref()).toBe("/admin/chats?type=store_order");
   });

@@ -2,10 +2,6 @@ import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ADS_CANONICAL_PRODUCTS } from "@/lib/ads/ads-canonical-product-ssot";
-import {
-  formatAdsBusinessCashPackagePrice,
-  formatAdsPointPrice,
-} from "@/lib/admin/ads-commercial/products-control-model";
 import { OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED } from "@/lib/platform-popup/owner-popup-new-sales-gate";
 import { listActiveMemberPromotionProducts } from "@/lib/points/promotion-products";
 
@@ -41,36 +37,9 @@ describe("CUT R6 products / pricing commercial control", () => {
     const trade = listActiveMemberPromotionProducts("trade");
     expect(community.length).toBeGreaterThan(0);
     expect(trade.length).toBeGreaterThan(0);
-    expect(formatAdsPointPrice(10000, 3, true)).toContain("Point");
-    expect(formatAdsPointPrice(10000, 3, true)).toContain("3일");
-    expect(formatAdsPointPrice(500, 7, false)).toContain("7 days");
   });
 
-  it("Business Cash package formatter does not invent /일 without duration package", () => {
-    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).toContain("Cash");
-    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).not.toContain("Business Cash");
-    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).toContain("7일");
-    expect(formatAdsBusinessCashPackagePrice(null, 7, true)).toMatch(/미설정|not configured/i);
-  });
-
-  // 어드민 감사 9단계 L4: 옛 상품·가격 화면 부품(AdminAdsProductsCommercialView)은 쓰는 화면이 없어 삭제 — 모델 계약만 본다
-  it("model: 7 cards, R5/R2 routes, legacy duplicates hidden", () => {
-    const model = read("lib/admin/ads-commercial/products-control-model.ts");
-    expect(model).toContain("/admin/advertising/placements");
-    expect(model).toContain('productKey: "community_boost"');
-    expect(model).toContain('productKey: "popup"');
-    expect(model).toContain("/admin/advertising/direct/community");
-    expect(model).toContain("/admin/advertising/direct/trade");
-    expect(model).toContain("/admin/advertising/direct/delivery");
-    expect(model).toContain("/admin/advertising/direct/popup");
-    expect(model).toContain("editPriceHref: null"); // boost/popup readonly
-    expect(model).toContain("/admin/delivery-ads/commercial-settings");
-    expect(model).toContain("/admin/feed-ad-products");
-    expect(model).toContain("OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED");
-    expect(model).toContain("STORES_SEARCH_TOP");
-    expect(model).toContain("STORES_HOME_INLINE_1");
-  });
-
+  // 마무리 R1: 옛 상품 화면 모델(products-control-model)은 9단계에서 지운 route 만 써서 삭제 — 가격 표기·모델 시험 삭제
   it("Delivery commercial admin writer exists; Boost price writer does not", () => {
     const deliveryWriter = read(
       "lib/stores/advertising/delivery-ad-commercial-admin-writer.ts"
