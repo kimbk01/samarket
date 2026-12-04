@@ -124,6 +124,8 @@ export type CreateAdminNotificationInput = {
   requiredPermission?: AdminPermissionKey | null;
   /** Never notify these admins (e.g. the actor themself — 고객 문의 재감사 D10). */
   excludeRecipientIds?: readonly string[];
+  /** 최고관리자에게만 (최고관리자 전용 화면으로 가는 알림 — 어드민 감사 8단계 R3 백업 기한·삭제 요청). */
+  superAdminOnly?: boolean;
   kind: string;
   severity?: AdminNotificationSeverity;
   title: string;
@@ -473,6 +475,7 @@ export async function createAdminNotification(
         authorityErrors += 1;
         continue;
       }
+      if (input.superAdminOnly && !(r.authority.active && r.authority.isSuperAdmin)) continue;
       if (authorityAllows(r.authority, gatePermission)) recipients.push(r.uid);
       else if (authorityConfirmedLoss(r.authority, gatePermission)) revokedRecipients += 1;
     }
@@ -579,7 +582,8 @@ async function releaseUnreachableSupportAssignees(
 export type OutboxRow = { id: string; claim_token: string; source_key: string; payload: unknown };
 export type PushDeliveryRow = { notification_id: string; claim_token: string };
 
-function parseOutboxPayload(payload: unknown): CreateAdminNotificationInput | null {
+/** outbox 행 → 알림 입력 (재전송 때 원래 입력과 같게 — superAdminOnly 포함 · 어드민 감사 8단계 재감사 4). 시험용 export. */
+export function parseOutboxPayload(payload: unknown): CreateAdminNotificationInput | null {
   if (!payload || typeof payload !== "object") return null;
   const p = payload as Record<string, unknown>;
   if (typeof p.kind !== "string" || typeof p.title !== "string" || typeof p.dedupeKey !== "string") return null;
@@ -590,6 +594,7 @@ function parseOutboxPayload(payload: unknown): CreateAdminNotificationInput | nu
     broadcastPermission: (p.broadcastPermission ?? undefined) as AdminPermissionKey | null | undefined,
     requiredPermission: (p.requiredPermission ?? null) as AdminPermissionKey | null,
     excludeRecipientIds: Array.isArray(p.excludeRecipientIds) ? p.excludeRecipientIds.map(String) : undefined,
+    superAdminOnly: p.superAdminOnly === true,
     kind: p.kind,
     severity: (p.severity as AdminNotificationSeverity | undefined) ?? "info",
     title: p.title,

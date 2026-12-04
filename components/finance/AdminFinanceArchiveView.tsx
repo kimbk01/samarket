@@ -6,6 +6,9 @@ import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
@@ -58,6 +61,8 @@ function kb(n: number): string {
 export function AdminFinanceArchiveView() {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  const toast = useAdminToast();
+  const [requesting, setRequesting] = useState(false);
   const [items, setItems] = useState<ArchiveBackupItem[] | null>(null);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [label, setLabel] = useState<string | null>(null);
@@ -121,6 +126,39 @@ export function AdminFinanceArchiveView() {
 
   // SY6: 묶음 기한 = 항목 중 가장 이른 값, 기한 순 정렬 (예전: 첫 항목 값·받은 순서)
   const groups = useMemo<ArchiveGroupView[]>(() => buildArchiveGroups(items ?? []), [items]);
+
+  /** 어드민 감사 8단계 R3 — 기한 지난 묶음 「삭제 요청」: 감사 기록 + 관리자 알림만, 실제 삭제 없음(승인 유지) */
+  const requestDelete = useCallback(
+    async (groupLabel: string) => {
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("dataBackupDeleteRequest"),
+        ko,
+        title: t("admin_finance_archive_delete_request_title"),
+        description: t("admin_finance_archive_delete_request_desc"),
+        confirmLabel: t("admin_finance_archive_delete_request"),
+        destructive: true,
+      });
+      if (!confirmed.ok || !confirmed.reason) return;
+      const reason = confirmed.reason;
+      setRequesting(true);
+      try {
+        const res = await fetch("/api/admin/finance/archive/delete-request", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ label: groupLabel, reason }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
+        if (res.ok && json.ok) toast.success(t("admin_finance_archive_delete_request_done"));
+        else toast.error(t("admin_finance_archive_delete_request_failed"));
+      } catch {
+        toast.error(t("admin_finance_archive_delete_request_failed"));
+      } finally {
+        setRequesting(false);
+      }
+    },
+    [ko, t, toast]
+  );
 
   const totalRows = groups.reduce((a, g) => a + g.rows, 0);
   const openGroup = groups.find((g) => g.label === label) ?? null;
@@ -292,7 +330,20 @@ export function AdminFinanceArchiveView() {
           </div>
           {openGroup ? (
             <section className="space-y-2">
-              <h2 className="text-base font-semibold text-sam-fg">{openGroup.label}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-sam-fg">{openGroup.label}</h2>
+                {openGroup.expired ? (
+                  <AdminActionButton
+                    variant="danger"
+                    size="sm"
+                    disabled={requesting}
+                    onClick={() => void requestDelete(openGroup.label)}
+                    data-archive-delete-request="1"
+                  >
+                    {t("admin_finance_archive_delete_request")}
+                  </AdminActionButton>
+                ) : null}
+              </div>
               <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
                 <table className="w-full border-collapse text-sm">
                   <thead>

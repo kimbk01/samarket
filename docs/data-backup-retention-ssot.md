@@ -59,4 +59,6 @@ select * from jsonb_populate_recordset(null::<schema>.<table>,
 
 ## 7. 남은 일
 - 기한이 돼도 자동으로 지우지 않는다. 기한이 된 항목은 작업자가 목록에서 찾아 Owner 승인을 받고 지운다(자동 정리는 별도 승인 필요).
+- (어드민 감사 8단계, 2026-12-04) 기한이 지나면 예약 작업 `/api/cron/data-retention` 이 묶음+기한마다 최고관리자에게 관리자 알림 1건(`data_backup_overdue`)을 보낸다. 보관 기록 화면의 기한 지난 묶음에는 「삭제 요청」 버튼이 있다 — 감사 기록(`data_backup.delete_requested`)과 관리자 알림만 남고 **지우지 않는다**(승인 유지).
+- 백업이 아닌 운영 기록 표(통화 신호·알림 발송 기록 등)의 보관 기간은 `lib/data-retention/retention-policy.ts` 가 단일 정의다(화면: 시스템 › 자료 › 보관 기간). 실제 삭제는 운영 환경변수 `DATA_RETENTION_DELETE_ENABLED=1` 일 때만.
 - Supabase 자체 자동 백업(일일·시점 복구)의 보관 일수는 대시보드에서 확인해야 한다(미확인).

@@ -137,6 +137,14 @@
     {
       "path": "/api/cron/request-budget-watch",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/data-retention",
+      "schedule": "40 20 * * *"
+    },
+    {
+      "path": "/api/cron/point-expire",
+      "schedule": "10 0 * * *"
     }
   ]
 }

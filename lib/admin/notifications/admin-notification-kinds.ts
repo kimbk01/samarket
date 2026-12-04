@@ -21,6 +21,10 @@ export const ADMIN_RECIPIENT_NOTIFICATION_TYPES = [
   "store_application_submitted",
   /** 요청 예산 운영 감시 (docs/request-budget-ssot.md) — Supabase 호출 예산 초과 시 하루 1건. */
   "request_budget_alert",
+  /** 어드민 감사 8단계 R3 — 작업 백업 기한 지남 (묶음+기한마다 1건 · 최고관리자만). */
+  "data_backup_overdue",
+  /** 어드민 감사 8단계 R3 — 백업 「삭제 요청」 버튼 (실제 삭제 없음 · 최고관리자만). */
+  "data_backup_delete_requested",
 ] as const;
 
 /**

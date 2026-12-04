@@ -152,6 +152,8 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "app-meta": "components/admin/app/AdminAppMetaPage.tsx",
   // 어드민 감사 4단계: 시스템 › 자료 › 보관 기록 (← 재무 탭) · 시스템 › 출시 점검 (← 배달·매장)
   "system-data-archive": "app/admin/finance/archive/page.tsx",
+  // 어드민 감사 8단계 R1: 시스템 › 자료 › 보관 기간
+  "system-data-retention": "components/admin/system/AdminDataRetentionPage.tsx",
   "delivery-release-gate": "components/admin/system/AdminDeliveryReleaseGatePage.tsx",
 };
 

@@ -231,9 +231,11 @@ async function loadLedgerEntriesForExpire(sb: SupabaseClient): Promise<PointLedg
 
 export async function simulatePointExpireDb(
   sb: SupabaseClient,
-  asOfDate: string
+  asOfDate: string,
+  /** 이미 읽은 활성 정책 — 주면 다시 읽지 않는다(예약 작업 호출 수 · 어드민 감사 8단계 재감사 2) */
+  knownPolicy?: PointExpirePolicy
 ): Promise<ExpireSimulationResult | null> {
-  const policy = await getActivePointExpirePolicyDb(sb);
+  const policy = knownPolicy ?? (await getActivePointExpirePolicyDb(sb));
   if (!policy) return null;
   const entries = await loadLedgerEntriesForExpire(sb);
   const runTime = new Date(asOfDate).getTime();
@@ -277,7 +279,8 @@ export type RunPointExpireOutcome =
 export async function runPointExpireDb(
   sb: SupabaseClient,
   asOfDate: string,
-  actor: { id: string; nickname: string }
+  /** id null = 시스템 실행(예약 작업 `/api/cron/point-expire` · DB 함수가 actor_type 'system' 으로 기록) */
+  actor: { id: string | null; nickname: string }
 ): Promise<RunPointExpireOutcome> {
   const { data, error } = await sb.rpc("admin_run_point_expire", {
     p_as_of_date: asOfDate,

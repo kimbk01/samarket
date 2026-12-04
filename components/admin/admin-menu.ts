@@ -190,6 +190,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "system-section-data": "admin_menu_system_section_data",
   "system-section-app-settings": "admin_menu_app_config",
   "system-data-archive": "admin_menu_system_data_archive",
+  "system-data-retention": "admin_menu_system_data_retention",
   // 재감사 (2026-10-30): 광고·배너 섹션·별칭 진입점(라벨 = 원래 메뉴 라벨), 리뷰·분류 중앙 진입
   "ads-section-operations": "admin_menu_ads_section_operations",
   "ads-section-popups": "admin_menu_ads_section_popups",
@@ -922,6 +923,14 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "system-data-archive",
             title: "",
             path: "/admin/finance/archive",
+            roles: ["master"],
+            status: "done",
+          },
+          // 어드민 감사 8단계 R1 — 운영 기록 표 보관 기간·자동 정리 결과 (최고관리자, API requireSuperAdmin)
+          {
+            key: "system-data-retention",
+            title: "",
+            path: "/admin/system/data-retention",
             roles: ["master"],
             status: "done",
           },
