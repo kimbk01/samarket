@@ -325,6 +325,7 @@
     "manner-battery:apply": "node scripts/apply-manner-battery-ssot-migrations.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@capacitor/app": "^8.1.0",
     "@capacitor/browser": "^8.0.3",
     "@capacitor/haptics": "^8.0.2",

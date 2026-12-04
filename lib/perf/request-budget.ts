@@ -107,6 +107,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/telemetry/install-referral/link": 2.0,
   /** 2026-12-04 설치 단계 기록(docs/marketing/install-funnel-measurement-design-2026-12-04.md) — 설치당 단계마다 평생 1회(최대 5), 코드 계산 1(갱신, 인증 없음), 운영 측정 전 */
   "/api/telemetry/install-referral/step": 1.0,
+  /** 2026-12-04 게시물 「번역 보기」(docs/audit/post-auto-translation-design-2026-12-04.md) — 회원이 버튼을 누를 때만.
+   *  코드 계산: 정보 공유 글 = 글 행 0~1(공유 캐시) · 차단 1 · 작성자 프로필 1 · 출처/블록 0~1 · 저장본 1 · 새 번역이면 저장 1 → 최대 6
+   *  (보는 사람 상태 6회는 skipViewerState 로 뺌) · 마켓 글 = 글 행 0~2 · 차단 1 · 작성자 이름 0~1 · 저장본 1 · 저장 1 → 최대 6.
+   *  인증은 getClaims 로컬 검증(0~1). 한도는 Redis 라 DB 호출 없음. 운영 측정 전 */
+  "/api/post-translations": 7.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,

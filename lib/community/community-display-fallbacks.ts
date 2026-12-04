@@ -59,6 +59,20 @@ export function localizeImportedPostBody(
     .join("\n");
 }
 
+/**
+ * 저장 형식의 고정 안내 줄(옛 출처 줄·「원문 링크만」 안내)인가 — 화면 언어로 바꿔 그리는 줄이라
+ * 게시물 번역에서 건드리지 않는다(번역하면 위 바꾸기가 더는 맞지 않음).
+ */
+export function isLegacyImportedSystemLine(line: string): boolean {
+  const trimmed = line.trim();
+  return LEGACY_SOURCE_LINE_RE.test(trimmed) || LEGACY_LINK_ONLY_RE.test(trimmed);
+}
+
+/** 가져온 글 서식 본문의 옛 출처 링크 글자인가 — 게시물 번역에서 건드리지 않는다 */
+export function isLegacyImportedSourceLinkText(text: string): boolean {
+  return LEGACY_SOURCE_LINK_RE.test(text.trim());
+}
+
 /** 가져온 글 서식 본문 링크 글자 — 옛 `출처: {이름}` 을 화면 언어로 */
 export function localizeImportedLinkText(text: string, t: ApiErrorTranslate): string {
   const m = LEGACY_SOURCE_LINK_RE.exec(text.trim());
