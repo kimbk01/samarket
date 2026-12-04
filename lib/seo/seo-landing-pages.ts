@@ -5,7 +5,7 @@
  *   검색 로봇(영어)은 한국어 화면을 볼 수 없다. 키워드 화면만 주소로 언어를 정하고 서로 hreflang 으로 잇는다.
  * - 화면 문구는 카탈로그 키(`lib/i18n/catalog/seo-landing.ts`)만 쓴다.
  * - 구인구직 화면은 실제 글이 생긴 뒤 추가한다(설계 §2 2단계 표).
- * - 키워드 = 구글 키워드 플래너 2026-12-03 조회(필리핀·대한민국).
+ * - 키워드 = 구글 키워드 플래너 2026-12-04 조회(2025-11~2026-10, 필리핀·대한민국 따로) — `docs/marketing/seo-keyword-data-2026-12-04.md`.
  */
 
 export const SEO_LANDING_LANGUAGES = ["ko", "en"] as const;
@@ -37,6 +37,8 @@ export type SeoLandingDefinition = {
   feed: SeoLandingFeed;
   /** 「웹에서 보기」 이동 주소 (공개 화면) */
   webPath: string;
+  /** 기본 정보 줄 수 — 카탈로그 `${keyPrefix}_fact1` ~ `_factN` (바뀌지 않는 공식 사실만) */
+  facts?: number;
 };
 
 /**
@@ -56,6 +58,8 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
     keyPrefix: "seo_info",
     feed: { kind: "lounge_topics", topicSlugs: SEO_INFO_TOPIC_SLUGS },
     webPath: "/philife",
+    /** 키워드 플래너 2026-12-04 대한민국: 필리핀 환율·페소 환율·날씨·시차·이트래블·태풍 1천~1만, 비자·입국·유심·이심·전압·그랩 100~1천 */
+    facts: 8,
   },
   "philippines-messenger": {
     slug: "philippines-messenger",
@@ -69,28 +73,31 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
     feed: { kind: "market_latest" },
     webPath: "/market",
   },
-  /** 키워드 플래너 2026-12-03: 세부 여행·앙헬레스 한국 1천~1만, 마닐라·보라카이·클락 여행·세부 스쿠버다이빙 100~1천 */
+  /** 2026-12-04 대한민국: 세부 1만~10만 · 필리핀 여행·세부 여행·세부 정보·보홀 여행 1천~1만 · 마닐라 여행·가볼만한 곳·바기오 100~1천 */
   "philippines-travel": {
     slug: "philippines-travel",
     keyPrefix: "seo_travel",
     feed: { kind: "lounge_topics", topicSlugs: ["travel"] },
     webPath: "/philife",
   },
-  /** 필리핀·마닐라·클락 골프 한국 100~1천 */
+  /** 2026-12-04 대한민국: 필리핀·마닐라·클락·세부 골프·골프 여행 100~1천 · 필리핀: golf course pampanga 100~1천 */
   "philippines-golf": {
     slug: "philippines-golf",
     keyPrefix: "seo_golf",
     feed: { kind: "lounge_topics", topicSlugs: ["golf"] },
     webPath: "/philife",
   },
-  /** 필리핀·마닐라 한국식당·필리핀 배달 10~100 (필리핀·한국) */
+  /**
+   * 2026-12-04: 마닐라·세부·앙헬레스·클락 맛집 100~1천(양국) · 필리핀 samgyupsal near me 10만~100만·korean restaurant 1만~10만.
+   * 「배달 매장 보기」(/stores) 없음 — 운영 DB 2026-12-04 실제 매장 0곳(보이는 105곳 전부 샘플). 맛집 글만 약속.
+   */
   "philippines-korean-food": {
     slug: "philippines-korean-food",
     keyPrefix: "seo_food",
     feed: { kind: "lounge_topics", topicSlugs: ["food"] },
-    webPath: "/stores",
+    webPath: "/philife",
   },
-  /** 키워드 플래너 2026-12-03 필리핀: angeles city·clark pampanga 1만~10만, angeles city news·things to do·room/house for rent angeles 100~1천 · 한국 「앙헬레스」 1천~1만 */
+  /** 2026-12-04 필리핀: angeles city·clark pampanga 1만~10만 · things to do·house/room for rent angeles 100~1천 · 대한민국 앙헬레스·클락 1천~1만, 앙헬레스·클락 맛집 100~1천 */
   "angeles-clark": {
     slug: "angeles-clark",
     keyPrefix: "seo_angeles",

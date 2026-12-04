@@ -2,6 +2,7 @@ import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { APP_PRODUCT_DISPLAY_NAME } from "@/lib/brand/app-display-name";
 import { DIBAY_APP_ICON_512_PATH, dibayBrandAssetUrl } from "@/lib/brand/brand-asset-paths";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -102,14 +103,39 @@ function buildJsonLd(lang: SeoLandingLanguage, def: SeoLandingDefinition, origin
  */
 const SEO_LANDING_INSTALL_HREF = `${DIBAY_APP_LANDING_PATH}?${DIBAY_APP_STORE_GO_QUERY}=1`;
 
+/**
+ * 실제 글 목록 — 자기 경계 안에서만 기다린다. 제목·소개·기본 정보·다른 화면 링크는 첫 HTML 에 바로 나간다
+ * (2026-12-04 감사: 화면 전체가 글 조회를 기다려 첫 HTML 본문이 숨은 상자 `<div hidden id="S:0">` 안에만 있었다 —
+ * 자바스크립트를 덜 돌리는 로봇(네이버·빙·SNS 미리보기)은 빈 화면으로 봤다).
+ */
+async function SeoLandingPostList({ def, lang }: { def: SeoLandingDefinition; lang: SeoLandingLanguage }) {
+  const posts = await loadSeoLandingPosts(def.feed, lang);
+  const t = (key: MessageKey) => safeTranslate(lang, key);
+  if (posts.length === 0) {
+    return <p className="mt-3 text-[14px] text-sam-muted">{t("seo_landing_posts_empty")}</p>;
+  }
+  return (
+    <ul className="mt-3 divide-y divide-sam-border rounded-ui-rect border border-sam-border bg-sam-surface">
+      {posts.map((p) => (
+        <li key={p.id}>
+          <Link href={p.href} className="block px-4 py-3">
+            {p.label ? <span className="mr-2 text-[12px] text-sam-muted">{p.label}</span> : null}
+            <span className="text-[15px]">{p.title}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguage; params: SeoLandingRouteParams }) {
   const def = await resolveDefinition(params);
   if (!def) notFound();
   const origin = DIBAY_PUBLIC_WEB_ORIGIN;
   const t = (key: MessageKey) => safeTranslate(lang, key);
-  const posts = await loadSeoLandingPosts(def.feed, lang);
   const otherLang: SeoLandingLanguage = lang === "ko" ? "en" : "ko";
   const related = SEO_LANDING_SLUGS.filter((s) => s !== def.slug);
+  const factKeys = Array.from({ length: def.facts ?? 0 }, (_, i) => seoLandingKey(def, `fact${i + 1}`));
 
   return (
     /** 서버 본문 표시 — 조각 일부를 못 받아도 덮개·새로고침 없이 본문 유지(구글 렌더 증거 설계 F2) */
@@ -152,23 +178,25 @@ export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguag
           </Link>
         </div>
 
+        {factKeys.length > 0 ? (
+          <section className="mt-10">
+            <h2 className="text-[18px] font-bold">{t("seo_landing_facts_heading")}</h2>
+            <ul className="mt-3 divide-y divide-sam-border rounded-ui-rect border border-sam-border bg-sam-surface">
+              {factKeys.map((key) => (
+                <li key={key} className="px-4 py-3 text-[14px] leading-relaxed">
+                  {t(key)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {def.feed.kind !== "none" ? (
           <section className="mt-10">
             <h2 className="text-[18px] font-bold">{t("seo_landing_posts_heading")}</h2>
-            {posts.length === 0 ? (
-              <p className="mt-3 text-[14px] text-sam-muted">{t("seo_landing_posts_empty")}</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-sam-border rounded-ui-rect border border-sam-border bg-sam-surface">
-                {posts.map((p) => (
-                  <li key={p.id}>
-                    <Link href={p.href} className="block px-4 py-3">
-                      {p.label ? <span className="mr-2 text-[12px] text-sam-muted">{p.label}</span> : null}
-                      <span className="text-[15px]">{p.title}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Suspense fallback={null}>
+              <SeoLandingPostList def={def} lang={lang} />
+            </Suspense>
           </section>
         ) : null}
 

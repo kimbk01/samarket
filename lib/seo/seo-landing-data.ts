@@ -5,6 +5,7 @@ import { listNeighborhoodFeed } from "@/lib/neighborhood/queries";
 import { loadPhilifeHiddenTopicSlugsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
 import { resolveDefaultTradeHomePostsSeedForServerComponent } from "@/lib/posts/home-posts-route-core";
 import type { SeoLandingFeed, SeoLandingLanguage } from "@/lib/seo/seo-landing-pages";
+import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
 
 /**
  * 키워드 안내 화면·사이트맵이 보여 줄 실제 공개 글 (설계 `docs/marketing/google-seo-plan-2026-12-03.md` §2).
@@ -93,18 +94,24 @@ async function loadLoungeTopics(lang: SeoLandingLanguage, requestedSlugs: readon
   return merged.slice(0, SEO_LANDING_ITEM_LIMIT).map((r) => loungeItem(r, lang));
 }
 
-async function loadMarketLatest(): Promise<SeoLandingPostItem[]> {
+/**
+ * 마켓 비회원 기본 목록(서버 메모리 캐시) — `limit` 없으면 시드 전체(사이트맵).
+ * 라벨 = 목록 화면과 같은 동네 줄(2026-12-04: 원본 `city`·`region` 코드 「q1」「m2」가 그대로 보였다).
+ */
+async function loadMarketLatest(limit?: number): Promise<SeoLandingPostItem[]> {
   const seed = await resolveDefaultTradeHomePostsSeedForServerComponent({ precomputedViewerUserId: null });
-  return seed.posts
-    .filter((p) => p.title?.trim())
-    .slice(0, SEO_LANDING_ITEM_LIMIT)
-    .map((p) => ({
+  const posts = seed.posts.filter((p) => p.title?.trim());
+  return (limit == null ? posts : posts.slice(0, limit)).map((p) => {
+    const meta =
+      p.meta && typeof p.meta === "object" && !Array.isArray(p.meta) ? (p.meta as Record<string, unknown>) : null;
+    return {
       id: p.id,
       title: p.title.trim(),
-      label: (p.city ?? p.region ?? "").trim(),
+      label: (resolveTradePostListingLocationLine(meta, p.region, p.city, p.trade_lgu_id) || "").trim(),
       href: `/post/${p.id}`,
       updatedAt: p.updated_at ?? p.created_at ?? null,
-    }));
+    };
+  });
 }
 
 /** 키워드 화면 본문 글 목록 — 실패하면 빈 목록(화면 소개·다운로드 안내는 그대로 나간다) */
@@ -116,7 +123,7 @@ export async function loadSeoLandingPosts(feed: SeoLandingFeed, lang: SeoLanding
       case "lounge_topics":
         return await loadLoungeTopics(lang, feed.topicSlugs);
       case "market_latest":
-        return await loadMarketLatest();
+        return await loadMarketLatest(SEO_LANDING_ITEM_LIMIT);
       case "none":
         return [];
     }
@@ -143,7 +150,7 @@ export async function loadSeoSitemapLoungePosts(): Promise<SeoLandingPostItem[]>
   return out;
 }
 
-/** 사이트맵용 마켓 최신 공개 글 */
+/** 사이트맵용 마켓 공개 글 — 비회원 기본 목록 전체(12개 상한 없음) */
 export async function loadSeoSitemapMarketPosts(): Promise<SeoLandingPostItem[]> {
   try {
     return await loadMarketLatest();
