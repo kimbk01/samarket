@@ -91,6 +91,21 @@ function mapStaffRow(
   };
 }
 
+async function loadAdminLastSignInMap(
+  sb: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> },
+  userIds: string[]
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (userIds.length === 0) return out;
+  const { data, error } = await sb.rpc("admin_auth_last_sign_in", { p_user_ids: userIds });
+  if (error || !Array.isArray(data)) return out;
+  for (const row of data as Array<{ user_id?: string | null; last_sign_in_at?: string | null }>) {
+    const id = String(row.user_id ?? "").trim();
+    if (id) out.set(id, row.last_sign_in_at ?? null);
+  }
+  return out;
+}
+
 export async function GET() {
   /** 어드민 감사 2단계 PM11 (2026-12-03) — 관리자 목록(이메일·권한)은 최고관리자만(화면 /admin/staff 와 같은 규칙) */
   const gate = await requireSuperAdmin();
@@ -144,12 +159,10 @@ export async function GET() {
   const permMap = await loadStaffPermissionsMap(sb, adminIds).catch(
     () => new Map<string, AdminPermissionKey[]>()
   );
-  const lastLoginByUser = new Map<string, string | null>();
-  await Promise.all(
-    rows.map(async (row) => {
-      const { data } = await sb.auth.admin.getUserById(row.id);
-      lastLoginByUser.set(row.id, data.user?.last_sign_in_at ?? null);
-    })
+  /** 재감사 v2 §5-5: 마지막 로그인 = auth.users.last_sign_in_at 을 한 번에 (예전 관리자마다 getUserById — N+1) */
+  const lastLoginByUser = await loadAdminLastSignInMap(
+    sb,
+    rows.map((row) => row.id)
   );
   const staff = rows.map((row) => {
     const m = membershipByUser.get(row.id);

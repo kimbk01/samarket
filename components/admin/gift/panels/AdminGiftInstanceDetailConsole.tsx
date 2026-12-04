@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -213,7 +214,8 @@ export function AdminGiftInstanceDetailConsole({
   const runCorrective = async (action: "suspend" | "resume" | "adjust_validity") => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
     if (!moneyGuard.allowed) return;
-    if (actionBusy || !reason.trim()) {
+    // 재감사 v2 §4-1: 서버 돈 가드와 같은 사유 기준(2자 이상)
+    if (actionBusy || parseAdminReason(reason) == null) {
       toast.error(
         safeT("gift_ops_corrective_reason_required")
       );

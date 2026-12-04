@@ -275,7 +275,14 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
   /** 단건 조치 (일시중지·재개·종료) — 확인창(사유) → 통합 조치 API */
   const runRowAction = useCallback(
     async (row: Row, action: "pause" | "resume" | "end", extra?: { endReason?: string; summary?: string }) => {
-      if (!writeGuard.allowed(row.kind)) return;
+      if (!writeGuard.allowed(row.kind, action, extra?.endReason)) {
+        setResult({
+          ok: false,
+          code: "forbidden",
+          message: writeGuard.reason(row.kind, action, extra?.endReason) ?? t("admin_access_no_permission_for_action"),
+        });
+        return;
+      }
       const label = t(adsConsoleActionKey(action));
       const confirmed = await confirmAdminAction({
         ko,
@@ -365,9 +372,9 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setResult({ ok: false, code: "too_many", message: t(k("ads_v4_a_bulk_too_many"), { n: ADS_CONSOLE_BULK_MAX }) });
         return;
       }
-      const denied = eligible.find((r) => !writeGuard.allowed(r.kind));
+      const denied = eligible.find((r) => !writeGuard.allowed(r.kind, action, fault));
       if (denied) {
-        setResult({ ok: false, code: "forbidden", message: writeGuard.reason(denied.kind) ?? t("admin_access_no_permission_for_action") });
+        setResult({ ok: false, code: "forbidden", message: writeGuard.reason(denied.kind, action, fault) ?? t("admin_access_no_permission_for_action") });
         return;
       }
       const needsFault = eligible.some((r) => adsConsoleBulkNeedsFault(r, action));
@@ -762,7 +769,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
                                       data-ads-console-menu-action={b.action}
                                       onClick={() => {
                                         setOpenMenu(null);
-                                        if (!writeGuard.allowed(r.kind)) return;
+                                        if (!writeGuard.allowed(r.kind, b.action)) return;
                                         if (b.action === "end") void startEnd(r);
                                         else if (b.action === "delete") void deleteFlow.startDelete(r);
                                         else if (b.action === "undelete") void deleteFlow.startUndelete(r);

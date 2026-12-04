@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import {
+  requireAdminMoneyAction,
+  type AdminMoneyAction,
+  type AdminMoneyGateOk,
+} from "@/lib/admin/access/admin-money-actions";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { persistAdvertisingAdminMemo } from "@/lib/ads/advertising-admin-memo";
@@ -153,6 +158,21 @@ export async function POST(req: NextRequest) {
     });
   };
 
+  /**
+   * 재감사 v2 §4-1 결정 1: 돈이 움직이는 조치(배달 광고 반려 · 운영 귀책 진행 중 종료 = 남은 기간 환불·환급)는
+   * 계열 가드에 더해 돈 처리 단일 가드(재무 키 + 사유 2자 + 감사)를 통과해야 한다.
+   * 종료 환불은 DB 함수가 운영 귀책(fault=operator)일 때만 낸다 — 회원·사장님 귀책 종료와 미리보기(쓰기 없음)는 계열 가드만.
+   */
+  const endMovesMoney = body.preview !== true && body.fault === "operator";
+  const moneyGate = async (moneyAction: AdminMoneyAction, auditedBy?: string) =>
+    requireAdminMoneyAction(moneyAction, req, { reason: body.reason, preview: body.preview === true, auditedBy });
+  const auditMoney = async (
+    money: AdminMoneyGateOk | null,
+    input: { targetType: string; after?: Record<string, unknown> }
+  ) => {
+    if (money && body.preview !== true) await money.audit({ targetId: entityId, ...input });
+  };
+
   if (family === "boost_trade") {
     // 거래 홍보는 거래 Admin 과 같은 처리 (설계 v2 §G-0): 조치 1건 = DB 함수 1번 (상태·포인트·환급·감사 한 트랜잭션).
     const gate = await requireTradeAdmin();
@@ -160,6 +180,12 @@ export async function POST(req: NextRequest) {
     if (!(TRADE_PROMOTION_ACTIONS as readonly string[]).includes(action)) {
       return NextResponse.json({ ok: false, error: "invalid_action" }, { status: 400 });
     }
+    // 감사 = DB 함수가 같은 트랜잭션에서 trade_promotion_audit (사유·귀책·환급) — TS 감사 줄 없음
+    const tradeMoney =
+      action === "end" && endMovesMoney
+        ? await moneyGate("promotionEndRefund", "admin_trade_promotion_* → trade_promotion_audit")
+        : null;
+    if (tradeMoney && !tradeMoney.ok) return tradeMoney.response;
     const res = await runTradePromotionAction(gate.sb, {
       orderId: entityId,
       actorId: gate.userId,
@@ -183,6 +209,12 @@ export async function POST(req: NextRequest) {
     // 커뮤니티 상위노출 조치 단일 구현 `runCommunityPromotionOrderAction` (옛 도메인 PATCH route 는 재감사 v2 §7 에서 삭제).
     const gate = await requireCommunityAdmin("promotion");
     if (!gate.ok) return gate.response;
+    // 감사 = runCommunityPromotionOrderAction 이 사유·귀책·환급 포인트를 담아 남긴다 — TS 감사 줄 2개 방지
+    const communityMoney =
+      action === "end" && endMovesMoney
+        ? await moneyGate("promotionEndRefund", "runCommunityPromotionOrderAction → community_promotion_order.end")
+        : null;
+    if (communityMoney && !communityMoney.ok) return communityMoney.response;
     const out = await runCommunityPromotionOrderAction(sb, req, {
       orderId: entityId,
       actorId: admin.userId,
@@ -247,6 +279,12 @@ export async function POST(req: NextRequest) {
      * 설계 §6 · FB-A05/A06/A07 · AL-09 · AL-10 · D-5 · D-6: 도메인 화면과 같은 단일 구현.
      * 회원 신청 id · 운영자 등록 캠페인 id 둘 다 받는다(신청이 없으면 캠페인으로 보고 감사 대상 = feed_ad_campaign).
      */
+    // D-14: 종료 감사는 DB 함수 1행 — TS 감사 줄 없음
+    const feedMoney =
+      feedAction === "end" && endMovesMoney
+        ? await moneyGate("promotionEndRefund", "admin_feed_ad_end → audit_logs (D-14)")
+        : null;
+    if (feedMoney && !feedMoney.ok) return feedMoney.response;
     const out = await runFeedAdAdminAction(sb, req, {
       entityId,
       action: feedAction,
@@ -393,6 +431,8 @@ export async function POST(req: NextRequest) {
       if (String(curRow.updated_at ?? "") !== expectedUpdatedAt) {
         return NextResponse.json({ ok: false, error: "stale_updated_at" }, { status: 409 });
       }
+      const endMoney = endMovesMoney ? await moneyGate("deliveryAdEndRefund") : null;
+      if (endMoney && !endMoney.ok) return endMoney.response;
       const ended = await adminEndDeliveryAdWithRefund(sb, {
         campaignId: entityId,
         adminUserId: admin.userId,
@@ -406,7 +446,13 @@ export async function POST(req: NextRequest) {
           { status: ended.httpStatus }
         );
       }
-      if (!ended.preview) await persistInternalReason();
+      if (!ended.preview) {
+        await auditMoney(endMoney, {
+          targetType: `delivery_ad_${productKind}`,
+          after: { fault: body.fault, refundAmount: ended.refundAmount },
+        });
+        await persistInternalReason();
+      }
       return NextResponse.json({
         ok: true,
         preview: ended.preview ? { refundAmount: ended.refundAmount, paidAmount: ended.paidAmount } : null,
@@ -420,6 +466,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "preview_not_supported" }, { status: 400 });
     }
 
+    const rejectMoney = deliveryAction === "reject" ? await moneyGate("deliveryAdRejectRefund") : null;
+    if (rejectMoney && !rejectMoney.ok) return rejectMoney.response;
     const result = await adminTransitionDeliveryAdCampaign(sb, {
       adminUserId: admin.userId,
       productKind,
@@ -442,6 +490,7 @@ export async function POST(req: NextRequest) {
               ? clientSafeErrorDetail(result.error, result.detail, 400, "[ads-workspace delivery]") ?? null
               : null } });
     }
+    await auditMoney(rejectMoney, { targetType: `delivery_ad_${productKind}` });
     await persistInternalReason();
     if (publicMsg && (action === "reject" || action === "request_changes")) {
       await persistAdvertisingAdminMemo(sb, {

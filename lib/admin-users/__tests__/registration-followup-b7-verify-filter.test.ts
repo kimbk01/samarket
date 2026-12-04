@@ -213,11 +213,14 @@ describe("B7 인증 배지 == 인증 필터", () => {
 });
 
 describe("B15 요약 칩 — 모든 개수가 같은 가입일 범위", () => {
-  it("runStatusCount 도 joinedRangeOps 를 적용한다", () => {
+  it("칩 숫자(DB 함수 1회)도 목록과 같은 가입일 범위(joinedRangeOps)를 쓴다", () => {
     const src = readFileSync(join(process.cwd(), "app/api/admin/users/route.ts"), "utf8");
-    const runStatusCount = src.slice(src.indexOf("const runStatusCount"), src.indexOf("const [\n      warnedUserIds"));
-    expect(runStatusCount).toContain("...joinedRangeOps");
-    const runCount = src.slice(src.indexOf("const runCount"), src.indexOf("let includeAuthLoginEmail"));
-    expect(runCount).toContain("...joinedRangeOps");
+    // 재감사 v2 §5-5: runCount·runStatusCount(count exact 7회) → admin_member_list_counts 1회
+    expect(src).not.toContain("const runStatusCount");
+    expect(src).toContain('joinedRangeOps.find((op) => op.type === "gte")');
+    expect(src).toContain('joinedRangeOps.find((op) => op.type === "lt")');
+    const call = src.slice(src.indexOf('.rpc("admin_member_list_counts"'));
+    expect(call.slice(0, 400)).toContain("p_joined_from: joinedFromIso");
+    expect(call.slice(0, 400)).toContain("p_joined_to: joinedToIso");
   });
 });

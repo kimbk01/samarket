@@ -2,12 +2,11 @@ import { safeNotifyOwnerCoinWithdrawalOutcome } from "@/lib/currency/coin-withdr
 import { after, NextRequest, NextResponse } from "next/server";
 import { adminActorLabel, loadAdminActorNames } from "@/lib/admin/load-admin-actor-names";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
-import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import {
   memberOpsListRange,
   parseMemberOpsListPageIfRequested,
 } from "@/lib/admin/member-ops-list/member-ops-list-page";
-import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import {
   COIN_WITHDRAWAL_REQUESTS_TABLE,
   markCoinWithdrawalPaid,
@@ -154,9 +153,15 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, requests: await attachStoreNames(gate.sb, (data ?? []) as WithdrawalListRow[]) });
 }
 
-/** POST /api/admin/coin-withdrawals — reject | mark_paid */
+/**
+ * POST /api/admin/coin-withdrawals — reject | mark_paid
+ * 재감사 v2 §4-1·1-4 (결정 1): 지급·반려 = 돈 처리 → 재무 키 + 사유 2자 + 감사 (`requireAdminMoneyAction`). 예전 business 키 아님.
+ */
 export async function POST(req: NextRequest) {
-  const gate = await requireAdminPermission("business");
+  const raw = (await req.clone().json().catch(() => null)) as { action?: unknown } | null;
+  const moneyAction =
+    String(raw?.action ?? "").trim().toLowerCase() === "mark_paid" ? "coinWithdrawalPay" : "coinWithdrawalReject";
+  const gate = await requireAdminMoneyAction(moneyAction, req);
   if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
@@ -170,24 +175,17 @@ export async function POST(req: NextRequest) {
   const requestId = String(body.requestId ?? body.request_id ?? "").trim();
   if (!requestId) return NextResponse.json({ ok: false, error: "missing_request_id" }, { status: 400 });
 
-  /** R2 — 반려(reject)·지급 완료(payout) 모두 L2: 확인창 사유 필수 → 감사 `after.reason`. */
-  const reason = parseAdminReason(body.reason);
+  /** R2 — 반려(reject)·지급 완료(payout) 모두 L2: 사유는 가드가 2자 이상으로 확인했다 → 감사 `after.reason`. */
+  const reason = gate.reason ?? "";
 
   if (action === "reject") {
-    if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
     const result = await rejectCoinWithdrawal(gate.sb, {
       adminUserId: gate.actor.userId,
       requestId,
       reason,
     });
     if (!result.ok) return adminErrorResponse(result.error, 400);
-    await appendAdminRouteAudit(gate.sb, req, {
-      actorId: gate.actor.userId,
-      targetType: "coin_withdrawal_request",
-      targetId: requestId,
-      action: "coin_withdrawal.reject",
-      after: { reason },
-    });
+    await gate.audit({ targetType: "coin_withdrawal_request", targetId: requestId });
     // R1 — 사장님에게 반려 알림(사유 포함). 같은 결정 재처리는 dedupe 키로 1회.
     // 재감사 E-2 — 알림 작성은 응답 뒤에(처리 결과는 이미 저장됨 · 알림 실패는 함수 안에서 기록만)
     after(() => safeNotifyOwnerCoinWithdrawalOutcome(gate.sb, { requestId, outcome: "rejected", reason }));
@@ -200,7 +198,6 @@ export async function POST(req: NextRequest) {
     if (!payoutReference || !payoutMethod) {
       return NextResponse.json({ ok: false, error: "payout_reference_required" }, { status: 400 });
     }
-    if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
     const result = await markCoinWithdrawalPaid(gate.sb, {
       adminUserId: gate.actor.userId,
       requestId,
@@ -212,16 +209,13 @@ export async function POST(req: NextRequest) {
       /* RPC: payout_reference_required (blank ref) 등 — 코드 그대로 400 */
       return adminErrorResponse(result.error ?? "mark_paid_failed", 400);
     }
-    await appendAdminRouteAudit(gate.sb, req, {
-      actorId: gate.actor.userId,
+    await gate.audit({
       targetType: "coin_withdrawal_request",
       targetId: requestId,
-      action: "coin_withdrawal.mark_paid",
       after: {
         payoutMethod,
         payoutReference,
         payoutNote: String(body.payoutNote ?? body.payout_note ?? "").slice(0, 500),
-        reason,
       },
     });
     // R1 — 사장님에게 지급 완료 알림

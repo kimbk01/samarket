@@ -3,7 +3,7 @@
  * Body: { action, reason } (`note` 호환 별칭) — R1-A: 권한 `chats` + 사유 2자 이상 + 상태 조건(409) + audit_logs
  */
 import { NextRequest, NextResponse } from "next/server";
-import { chatAdminReasonRequired, chatAdminStaleState, requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
+import { chatAdminReasonRequired, chatAdminStaleState, requireTradeChatRoomAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
   CHAT_ADMIN_ACTION_REASON_MIN_LENGTH,
@@ -55,7 +55,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const admin = await requireTradeChatAdmin();
+  const { id: paramId } = await params;
+  // 재감사 v2 §4-4: O-2(관리자 전원)는 거래 방만 — 거래가 아닌 옛 방 조치는 chats 키
+  const admin = await requireTradeChatRoomAdmin(paramId);
   if (!admin.ok) return admin.response;
 
   let sb: ReturnType<typeof getSupabaseServer>;
@@ -64,7 +66,6 @@ export async function POST(
   } catch {
     return NextResponse.json({ ok: false, error: await adminServerText("admin_api_server_config_required") }, { status: 500 });
   }
-  const { id: paramId } = await params;
   if (!paramId?.trim()) {
     return NextResponse.json({ ok: false, error: await adminServerText("admin_api_room_id_required") }, { status: 400 });
   }

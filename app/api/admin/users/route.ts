@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadMasterPublicCityLabelsByUserIds } from "@/lib/addresses/master-public-city-labels.server";
+import { loadMasterPublicCityLabelsWithPresence } from "@/lib/addresses/master-public-city-labels.server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { loadWarnedUserIdSet } from "@/lib/admin/admin-user-server";
@@ -399,8 +399,13 @@ export async function GET(req: NextRequest) {
   };
 
   try {
+    /**
+     * 재감사 v2 §5-5: 매장 전체 소유자 목록은 「매장 있음/없음」 거름을 쓸 때만 읽는다 (칩 숫자는 아래 DB 함수가 센다).
+     */
     const [storeOwnerResult, adminIdResult, storeNameResult, storeIdResult] = await Promise.all([
-      supabase.from("stores").select("owner_user_id"),
+      storeFilter
+        ? supabase.from("stores").select("owner_user_id")
+        : Promise.resolve({ data: [] as Array<{ owner_user_id?: string }>, error: null }),
       supabase.from("admin_memberships").select("user_id, role").eq("status", "active"),
       search && !uuidSearch
         ? supabase
@@ -519,28 +524,6 @@ export async function GET(req: NextRequest) {
       return query.range(from, to);
     };
 
-    const runCount = async (
-      includeAuthLoginEmail: boolean,
-      opts?: {
-        store?: AdminMemberStoreFilter | null;
-        privilege?: AdminMemberPrivilegeFilter | null;
-        status?: typeof statusFilter;
-        verify?: typeof verifyFilter;
-        origin?: typeof originFilter;
-      },
-    ) => {
-      const planned = listOps(includeAuthLoginEmail, opts);
-      if (planned.empty) return { count: 0 as number | null, error: null as string | null };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Postgrest filter chain
-      const countQuery: any = applyProfileFilterOps(
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        [...planned.ops, ...joinedRangeOps],
-      );
-      const resolved = await countQuery;
-      if (resolved.error) return { count: null, error: resolved.error.message ?? "count_failed" };
-      return { count: resolved.count ?? 0, error: null };
-    };
-
     let includeAuthLoginEmail = true;
     let pageResult = await runPage(profileSelect, true);
     if (pageResult.error && isMissingProfileColumn(String(pageResult.error.message ?? ""))) {
@@ -567,60 +550,65 @@ export async function GET(req: NextRequest) {
 
     const profileRows = (rows ?? []) as ProfileRow[];
     const profileIds = profileRows.map((row) => row.id).filter(Boolean);
-    const linkedIdentitiesMap = await loadLinkedIdentitiesMapChunked(supabase, profileIds).catch(
-      () => new Map<string, AdminLinkedIdentity[]>(),
-    );
-    /** 회원 지역 = 대표 주소 시/군 (주소 SSOT · profiles.region_name 미사용, 2026-11-09) */
-    const masterCityByUser = await loadMasterPublicCityLabelsByUserIds(supabase, profileIds).catch(
-      () => new Map<string, string | null>(),
-    );
+    const profileIdSet = new Set(profileIds);
 
-    const runStatusCount = async (
-      includeAuthLoginEmail: boolean,
-      status: NonNullable<typeof statusFilter>,
-    ) => {
-      const ops = [
-        ...adminMemberSearchFilterOps(search, {
-          includeAuthLoginEmail,
-          extraIds: storeSearchOwnerIds,
-        }),
-        ...adminMemberStatusFilterOps(status),
-        /** 모든 요약 칩이 같은 가입일 범위를 쓴다 (등록 감사 B15 — runCount 와 같음) */
-        ...joinedRangeOps,
-      ] as ProfileFilterOp[];
-      const resolved = await applyProfileFilterOps(
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        ops,
-      );
-      const { count, error } = await resolved;
-      return { count: count as number | null, error: error?.message ?? null };
+    /**
+     * 재감사 v2 §5-5 (요청당 17.7회 → 8회): 목록 뒤 조회는 한 단계로 병렬.
+     * - 칩 숫자 7개(count exact) → DB 함수 `admin_member_list_counts` 1회 (같은 검색·가입일 조건).
+     * - 관리자 역할 = 위에서 읽은 활성 관리자 목록에서 이 쪽 회원만 고른다(같은 조건 두 번째 읽기 제거).
+     * - 대표 주소 = 지역 라벨 조회 1회가 「있음」 집합도 돌려준다(같은 조건 두 번째 읽기 제거).
+     */
+    const joinedFromIso = joinedRangeOps.find((op) => op.type === "gte")?.value ?? null;
+    const joinedToIso = joinedRangeOps.find((op) => op.type === "lt")?.value ?? null;
+    const [linkedIdentitiesMap, masterAddress, warnedUserIds, chipCounts, storeRowsResult, requiredConsent] =
+      await Promise.all([
+        loadLinkedIdentitiesMapChunked(supabase, profileIds).catch(() => new Map<string, AdminLinkedIdentity[]>()),
+        /** 회원 지역 = 대표 주소 시/군 (주소 SSOT · profiles.region_name 미사용, 2026-11-09) */
+        loadMasterPublicCityLabelsWithPresence(supabase, profileIds).catch(() => ({
+          labels: new Map<string, string | null>(),
+          present: null as Set<string> | null,
+        })),
+        loadWarnedUserIdSet(supabase, profileIds).catch(() => new Set<string>()),
+        supabase
+          .rpc("admin_member_list_counts", {
+            p_search: search,
+            p_search_uuid: uuidSearch ? search : null,
+            p_extra_ids: storeSearchOwnerIds,
+            p_include_auth_login_email: includeAuthLoginEmail,
+            p_joined_from: joinedFromIso,
+            p_joined_to: joinedToIso,
+          })
+          .then(
+            ({ data, error: rpcError }) => (rpcError || !data ? null : (data as Record<string, unknown>)),
+            () => null,
+          ),
+        profileIds.length === 0
+          ? Promise.resolve({ data: [] as unknown[], error: null })
+          : supabase
+              .from("stores")
+              .select("id, owner_user_id, store_name, slug, approval_status, is_visible, created_at")
+              .in("owner_user_id", profileIds),
+        resolveRequiredConsentVersions().catch(() => null),
+      ]);
+    const masterCityByUser = masterAddress.labels;
+    /** 가입 단계 표시용 — 이 쪽 회원의 대표 주소 (재감사2 #5) */
+    const defaultMasterIds = masterAddress.present;
+    const chipCount = (key: string): number | null => {
+      const v = chipCounts?.[key];
+      return typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : null;
     };
-
-    const [
-      warnedUserIds,
-      plainCount,
-      storeOwnerCount,
-      adminRelationCount,
-      allCount,
-      activeStatusCount,
-      needsReviewStatusCount,
-      suspendedStatusCount,
-      blockedStatusCount,
-    ] = await Promise.all([
-      loadWarnedUserIdSet(supabase, profileIds).catch(() => new Set<string>()),
-      runCount(includeAuthLoginEmail, { store: "no_store", privilege: "member", status: null, verify: null, origin: null }),
-      runCount(includeAuthLoginEmail, { store: "has_store", privilege: null, status: null, verify: null, origin: null }),
-      runCount(includeAuthLoginEmail, { privilege: "admin", store: null, status: null, verify: null, origin: null }),
-      runCount(includeAuthLoginEmail, { store: null, privilege: null, status: null, verify: null, origin: null }),
-      runStatusCount(includeAuthLoginEmail, "active"),
-      /**
-       * 「확인 필요」 칸은 화면 칩·필터에 없고, 운영 DB 제약상 `member_status=review` 값도 저장될 수 없다 — 세지 않는다
-       * (전체 감사 A8: 목록 열 때마다 쓸모없는 개수 조회 1회). 가입 단계는 행마다 `registrationNextStep` 으로 표시.
-       */
-      Promise.resolve({ count: 0 as number | null, error: null as string | null }),
-      runStatusCount(includeAuthLoginEmail, "suspended"),
-      runStatusCount(includeAuthLoginEmail, "blocked"),
-    ]);
+    const plainCount = chipCount("member");
+    const storeOwnerCount = chipCount("store_manager");
+    const adminRelationCount = chipCount("admin");
+    const allCount = chipCount("all");
+    const activeStatusCount = chipCount("active");
+    /**
+     * 「확인 필요」 칸은 화면 칩·필터에 없고, 운영 DB 제약상 `member_status=review` 값도 저장될 수 없다 — 세지 않는다
+     * (전체 감사 A8). 가입 단계는 행마다 `registrationNextStep` 으로 표시.
+     */
+    const needsReviewStatusCount = 0;
+    const suspendedStatusCount = chipCount("suspended");
+    const blockedStatusCount = chipCount("blocked");
 
     const storeAgg = new Map<
       string,
@@ -639,11 +627,8 @@ export async function GET(req: NextRequest) {
     >();
     const adminMemberIds = new Set<string>();
     const adminMembershipRoleByUser = new Map<string, "admin" | "super_admin">();
-    if (profileIds.length > 0) {
-      const { data: storeRows, error: storeErr } = await supabase
-        .from("stores")
-        .select("id, owner_user_id, store_name, slug, approval_status, is_visible, created_at")
-        .in("owner_user_id", profileIds);
+    {
+      const { data: storeRows, error: storeErr } = storeRowsResult;
       if (!storeErr && Array.isArray(storeRows)) {
         for (const s of storeRows) {
           const oid = String((s as { owner_user_id?: string }).owner_user_id ?? "").trim();
@@ -672,39 +657,15 @@ export async function GET(req: NextRequest) {
           storeAgg.set(oid, prev);
         }
       }
-      const { data: membershipRows, error: memErr } = await supabase
-        .from("admin_memberships")
-        .select("user_id, role")
-        .in("user_id", profileIds)
-        .eq("status", "active");
-      if (!memErr && Array.isArray(membershipRows)) {
-        for (const m of membershipRows) {
-          const uid = String((m as { user_id?: string }).user_id ?? "").trim();
-          const membershipRole = adminMembershipRoleFromRow(
-            (m as { role?: string }).role,
-          );
-          if (!uid || !membershipRole) continue;
-          adminMemberIds.add(uid);
-          adminMembershipRoleByUser.set(uid, membershipRole);
-        }
+      for (const m of adminIdResult.data ?? []) {
+        const uid = String((m as { user_id?: string }).user_id ?? "").trim();
+        if (!uid || !profileIdSet.has(uid)) continue;
+        const membershipRole = adminMembershipRoleFromRow((m as { role?: string }).role);
+        if (!membershipRole) continue;
+        adminMemberIds.add(uid);
+        adminMembershipRoleByUser.set(uid, membershipRole);
       }
     }
-
-    /** 가입 단계 표시용 — 이 쪽 회원의 대표 주소 1회 조회 + 필수 동의 버전(재감사2 #5) */
-    const [defaultMasterIds, requiredConsent] = await Promise.all([
-      profileIds.length === 0
-        ? Promise.resolve(new Set<string>())
-        : supabase
-            .from("user_addresses")
-            .select("user_id")
-            .in("user_id", profileIds)
-            .eq("is_active", true)
-            .eq("is_default_master", true)
-            .then(({ data, error }) =>
-              error ? null : new Set((data ?? []).map((row) => String((row as { user_id?: string }).user_id ?? ""))),
-            ),
-      resolveRequiredConsentVersions().catch(() => null),
-    ]);
 
     const list: AdminUserListItem[] = profileRows.map((r) => {
       const store = storeAgg.get(r.id) ?? { count: 0, hasApproved: false, stores: [] };
@@ -733,24 +694,23 @@ export async function GET(req: NextRequest) {
     }
 
     const countsOk =
-      plainCount.error == null
-      && storeOwnerCount.error == null
-      && adminRelationCount.error == null
-      && allCount.error == null
-      && activeStatusCount.error == null
-      && needsReviewStatusCount.error == null
-      && suspendedStatusCount.error == null
-      && blockedStatusCount.error == null;
+      plainCount != null
+      && storeOwnerCount != null
+      && adminRelationCount != null
+      && allCount != null
+      && activeStatusCount != null
+      && suspendedStatusCount != null
+      && blockedStatusCount != null;
     const accountCategoryCounts: Record<AdminAccountCategory, number | null> = {
-      member: countsOk ? plainCount.count : null,
-      store_manager: countsOk ? storeOwnerCount.count : null,
-      admin: countsOk ? adminRelationCount.count : null,
+      member: countsOk ? plainCount : null,
+      store_manager: countsOk ? storeOwnerCount : null,
+      admin: countsOk ? adminRelationCount : null,
     };
     const statusCategoryCounts: Record<AdminUserStatusCategory, number | null> = {
-      active: countsOk ? activeStatusCount.count : null,
-      needs_review: countsOk ? needsReviewStatusCount.count : null,
-      suspended: countsOk ? suspendedStatusCount.count : null,
-      blocked: countsOk ? blockedStatusCount.count : null,
+      active: countsOk ? activeStatusCount : null,
+      needs_review: countsOk ? needsReviewStatusCount : null,
+      suspended: countsOk ? suspendedStatusCount : null,
+      blocked: countsOk ? blockedStatusCount : null,
       deleted: null,
     };
     const totalRows = count ?? pageUsers.length;
@@ -782,7 +742,7 @@ export async function GET(req: NextRequest) {
         profilesFetchOk: true,
         profilesRowCount: profileRows.length,
         dedupedCount: pageUsers.length,
-        totalProfiles: allCount.count,
+        totalProfiles: allCount,
         search,
         statusFilter,
         verifyFilter,

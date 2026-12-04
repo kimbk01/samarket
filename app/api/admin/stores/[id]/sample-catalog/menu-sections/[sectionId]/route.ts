@@ -17,6 +17,9 @@ type Ctx = { params: Promise<{ id: string; sectionId: string }> };
 
 export async function PATCH(req: NextRequest, context: Ctx) {
   const { id, sectionId } = await context.params;
+  // 재감사 v2 §4-8: 권한·매장 확인을 주소·본문 검사보다 먼저
+  const g = await requireAdminSampleCatalogStore(id);
+  if (!g.ok) return g.response;
   const secId = typeof sectionId === "string" ? sectionId.trim() : "";
   if (!secId) return NextResponse.json({ ok: false, error: "missing_param" }, { status: 400 });
   let body: PatchMenuSectionBody;
@@ -25,8 +28,6 @@ export async function PATCH(req: NextRequest, context: Ctx) {
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
-  const g = await requireAdminSampleCatalogStore(id);
-  if (!g.ok) return g.response;
   const res = await patchMenuSectionCore(g.sb, g.store.id, secId, body);
   if (res.ok) {
     await appendAdminSampleCatalogAudit({
@@ -43,10 +44,11 @@ export async function PATCH(req: NextRequest, context: Ctx) {
 
 export async function DELETE(req: NextRequest, context: Ctx) {
   const { id, sectionId } = await context.params;
-  const secId = typeof sectionId === "string" ? sectionId.trim() : "";
-  if (!secId) return NextResponse.json({ ok: false, error: "missing_param" }, { status: 400 });
+  // 재감사 v2 §4-8: 권한·매장 확인을 주소·본문 검사보다 먼저
   const g = await requireAdminSampleCatalogStore(id);
   if (!g.ok) return g.response;
+  const secId = typeof sectionId === "string" ? sectionId.trim() : "";
+  if (!secId) return NextResponse.json({ ok: false, error: "missing_param" }, { status: 400 });
   const moveTo = readMenuSectionMoveTo(req.url);
   const res = await deleteMenuSectionCore(g.sb, g.store.id, secId, moveTo);
   if (res.ok) {

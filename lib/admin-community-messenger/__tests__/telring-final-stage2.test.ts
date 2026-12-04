@@ -54,7 +54,8 @@ describe("B4·B5·B11 실시간·늦은 응답", () => {
   it("방 상세: 이벤트 오지 않는 구독(audit_logs·reports) 제거, 2초에 1번으로 묶기", () => {
     expect(page).not.toContain('table: "audit_logs"');
     expect(page).not.toContain('table: "community_messenger_reports"');
-    expect(page).toMatch(/if \(refreshTimeoutRef\.current\) return;[\s\S]{0,200}}, 2000\);/);
+    // 재감사 v2 §5-4: 2초 묶기 = 공통 훅(숨김 중 건너뛰고 보일 때 1번) — 동작 시험은 admin-hidden-aware-refresh.test.tsx
+    expect(page).toMatch(/useHiddenAwareRefreshTrigger\([\s\S]{0,200}\s2000\s*\);/);
   });
   it("방 상세: 마지막 요청 번호만 반영", () => {
     expect(page).toContain("if (seq !== refreshSeqRef.current) return;");

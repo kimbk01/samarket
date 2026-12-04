@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import {
   GIFT_RAIL_PAYOUTS_TABLE,
   isGiftRailPayoutMethod,
@@ -74,8 +75,8 @@ type PostBody = {
 
 /** POST — pay a store's available gift rail revenue (SQL re-checks admin, amount, reference, key). */
 export async function POST(req: NextRequest) {
-  /** 어드민 감사 2단계 PM1 상품권 정산 지급 (2026-12-03) — 재무(예전 point 키도 인정) */
-  const gate = await requireAdminPermission("finance");
+  /** 재감사 v2 §4-1·4-2: 상품권 매장 지급 = 돈 처리 단일 가드 (재무 키 + 사유 2자 필수 + 감사) */
+  const gate = await requireAdminMoneyAction("giftPayout", req);
   if (!gate.ok) return gate.response;
 
   let body: PostBody;
@@ -112,5 +113,10 @@ export async function POST(req: NextRequest) {
       { status: result.status }
     );
   }
+  await gate.audit({
+    targetType: "store",
+    targetId: storeId,
+    after: { amountPhp, payoutMethod, payoutReference, idempotencyKey },
+  });
   return NextResponse.json({ ...result });
 }

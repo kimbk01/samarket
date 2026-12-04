@@ -14,21 +14,34 @@ export async function loadMasterPublicCityLabelsByUserIds(
   sb: SupabaseClient<any>,
   userIds: Iterable<string>,
 ): Promise<Map<string, string | null>> {
+  return (await loadMasterPublicCityLabelsWithPresence(sb, userIds)).labels;
+}
+
+/**
+ * 같은 조회 1회로 지역 라벨 + 「대표 주소 있음」 회원 집합을 함께 돌려준다 (재감사 v2 §5-5 — 회원 목록이 같은 조건으로 2번 읽던 것 제거).
+ * `present = null` = 읽지 못함(호출처는 「모름」으로 처리).
+ */
+export async function loadMasterPublicCityLabelsWithPresence(
+  sb: SupabaseClient<any>,
+  userIds: Iterable<string>,
+): Promise<{ labels: Map<string, string | null>; present: Set<string> | null }> {
   const ids = [...new Set([...userIds].map((x) => String(x ?? "").trim()).filter(Boolean))];
   const out = new Map<string, string | null>();
-  if (ids.length === 0) return out;
+  if (ids.length === 0) return { labels: out, present: new Set() };
   const { data, error } = await sb
     .from("user_addresses")
     .select(MASTER_LOCATION_SEL)
     .in("user_id", ids)
     .eq("is_active", true)
     .eq("is_default_master", true);
-  if (error || !Array.isArray(data)) return out;
+  if (error || !Array.isArray(data)) return { labels: out, present: null };
+  const present = new Set<string>();
   for (const row of data as Record<string, unknown>[]) {
     const uid = String(row.user_id ?? "").trim();
     if (!uid) continue;
+    present.add(uid);
     const dto = withDerivedAddressLocation(rowToUserAddressDTO(row));
     out.set(uid, formatPublicAddress(dto)?.trim() || null);
   }
-  return out;
+  return { labels: out, present };
 }

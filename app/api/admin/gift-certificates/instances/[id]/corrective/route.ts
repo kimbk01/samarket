@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
-import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { requireAdminMoneyAction } from "@/lib/admin/access/admin-money-actions";
 import { GIFT_RPCS } from "@/lib/gift-certificate/gift-certificate-schema";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
@@ -15,8 +14,8 @@ function s(v: unknown): string {
 
 /** POST /api/admin/gift-certificates/instances/[id]/corrective — dedicated Instance admin actions. */
 export async function POST(req: NextRequest, ctx: Ctx) {
-  /** 어드민 감사 2단계 PM1 상품권 정정 (2026-12-03) — 재무(예전 point 키도 인정) */
-  const gate = await requireAdminPermission("finance");
+  /** 재감사 v2 §4-1: 상품권 회수(정지)·되살림·유효기간 보정 = 돈 처리 단일 가드 (재무 키 + 사유 2자 + 감사) */
+  const gate = await requireAdminMoneyAction("giftInstanceCorrective", req);
   if (!gate.ok) return gate.response;
 
   const id = s((await ctx.params).id);
@@ -30,10 +29,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   }
 
   const action = s(body.action).toLowerCase();
-  const reason = s(body.reason);
-  if (!reason) {
-    return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
-  }
+  const reason = gate.reason ?? "";
 
   let rpcName: string | null = null;
   let args: Record<string, unknown> = {
@@ -68,13 +64,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (result && result.ok === false) {
     return NextResponse.json({ ok: false, error: result.error || "rpc_failed" }, { status: 400 });
   }
-  await appendAdminRouteAudit(gate.sb, req, {
-    actorId: gate.actor.userId,
+  await gate.audit({
     targetType: "gift_certificate_instance",
     targetId: id,
     action: `gift_certificate_instance.${action}`,
     after: {
-      reason,
       ...(action === "adjust_validity" ? { validUntil: args.p_valid_until ?? null } : {}),
     },
   });

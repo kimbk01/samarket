@@ -619,6 +619,8 @@ export function AdminBusinessCcFeeOverrideEditor({
     String(fee.storeOverrideFeePercent ?? fee.feePercent ?? 10)
   );
   const [busy, setBusy] = useState(false);
+  // 재감사 v2 §1-5: 수수료 개별 설정 저장·해제 API = 최고관리자 전용(store-fee-policies) — 화면 판정도 같은 표 줄로 막고 이유를 보인다
+  const feeWriteGuard = useAdminWriteGuard("/admin/store-fee-policies");
 
   useEffect(() => {
     setPercent(String(fee.storeOverrideFeePercent ?? fee.feePercent ?? 10));
@@ -636,6 +638,7 @@ export function AdminBusinessCcFeeOverrideEditor({
   };
 
   const saveOverride = async () => {
+    if (!feeWriteGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
@@ -705,6 +708,7 @@ export function AdminBusinessCcFeeOverrideEditor({
 
   const clearOverride = async () => {
     if (!fee.storeOverridePolicyId) return;
+    if (!feeWriteGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("disable"),
       ko,
@@ -741,23 +745,38 @@ export function AdminBusinessCcFeeOverrideEditor({
   return (
     <div className="mt-3 space-y-2 border-t border-sam-border-soft pt-3">
       <p className="sam-text-helper font-medium text-sam-fg">{t("admin_biz_manage_fee_override")}</p>
+      {feeWriteGuard.buttonProps["data-admin-permission-denied"] && feeWriteGuard.reason ? (
+        <p className="sam-text-helper text-sam-muted" data-admin-fee-override-denied="1">
+          {feeWriteGuard.reason}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-end gap-2">
         <label className="block space-y-1">
           <span className="sam-text-helper text-sam-muted">{t("admin_biz_label_fee_percent")}</span>
           <input
             className={`${inputClass} w-28`}
             value={percent}
-            disabled={busy}
+            disabled={busy || feeWriteGuard.buttonProps.disabled}
             onChange={(e) => setPercent(e.target.value)}
           />
         </label>
-        <AdminActionButton variant="secondary" disabled={busy} onClick={() => void saveOverride()}>
+        <AdminActionButton
+          variant="secondary"
+          {...feeWriteGuard.buttonProps}
+          disabled={busy || feeWriteGuard.buttonProps.disabled}
+          onClick={() => void saveOverride()}
+        >
           {fee.storeOverridePolicyId
             ? t("admin_biz_fee_update_override")
             : t("admin_biz_fee_create_override")}
         </AdminActionButton>
         {fee.storeOverridePolicyId ? (
-          <AdminActionButton variant="secondary" disabled={busy} onClick={() => void clearOverride()}>
+          <AdminActionButton
+            variant="secondary"
+            {...feeWriteGuard.buttonProps}
+            disabled={busy || feeWriteGuard.buttonProps.disabled}
+            onClick={() => void clearOverride()}
+          >
             {t("admin_biz_fee_clear_override")}
           </AdminActionButton>
         ) : null}

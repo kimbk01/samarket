@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
-  handleAdminPointsAdjustPost,
   handleAdminPointsBalanceGet,
+  handleAdminUserPointsAdjust,
   parseAdminPointAdjustServiceDomain,
-} from "@/lib/admin/shared-handlers/admin-points-adjust";
-
+} from "@/lib/admin/points/admin-user-points-adjust";
 import {
   communityMemberCheckRequired,
   guardCommunityScopeMemberTarget,
@@ -15,22 +14,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 정보 공유 5단계 D7: 정보 공유 화면 지급·회수(`serviceDomain: "community"`)만 `community`(정보 공유 운영) 키도 인정.
- * 처리기가 같은 값(`parseAdminPointAdjustServiceDomain(body.serviceDomain)`)으로 원장 `service_domain = 'community'` 를 남긴다.
+ * 회원 포인트 지급·회수 — 재감사 v2 §4-1 결정 1: 돈 처리 = 재무 키 하나 + 사유 2자 + 감사 (`requireAdminMoneyAction`).
+ * 정보 공유 화면이 보내는 `serviceDomain: "community"` 는 원장 표시만 남기고 권한을 넓히지 않는다 (예전 D7 의 community 키 인정 폐지).
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const raw = (await req.clone().json().catch(() => null)) as { serviceDomain?: unknown; userId?: unknown } | null;
-  const gate = await requireAdminPermissionInScope("point", parseAdminPointAdjustServiceDomain(raw?.serviceDomain));
-  if (!gate.ok) return gate.response;
-  // D7 재감사 3: `community` 키로만 통과했으면 지급·회수 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부) — 처리기와 같은 값(userId)
-  if (communityMemberCheckRequired(gate)) {
-    const denied = await guardCommunityScopeMemberTarget(gate.sb, String(raw?.userId ?? "").trim());
-    if (denied) return denied;
-  }
-  return handleAdminPointsAdjustPost(gate, req);
+  return handleAdminUserPointsAdjust(req, { source: "central" });
 }
 
-/** 잔액 조회 — 정보 공유 화면은 `?serviceDomain=community` 를 붙여 같은 범위 권한으로 읽는다 (조회만) */
+/** 잔액 조회(읽기만) — 정보 공유 화면은 `?serviceDomain=community` 를 붙여 같은 범위 권한으로 읽는다 */
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const scope = parseAdminPointAdjustServiceDomain(req.nextUrl.searchParams.get("serviceDomain"));
   const gate = await requireAdminPermissionInScope("point", scope);

@@ -80,11 +80,15 @@ export function createFakeSupabase(respond: (call: FakeCall) => FakeResponse | u
     return chain;
   }
 
+  const rpcCalls: string[] = [];
   const svc = {
     from: (table: string) => builder(table),
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (name: string) => {
+      rpcCalls.push(name);
+      return { data: null, error: null };
+    },
   };
-  return { svc, calls };
+  return { svc, calls, rpcCalls };
 }
 
 export function hasFilter(call: FakeCall, kind: string, col: string, value?: unknown): boolean {

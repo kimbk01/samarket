@@ -147,7 +147,8 @@ describe("글 상세 공유 캐시 — 쓰기 지점마다 지우기", () => {
     const writers = writersOf([
       /from\(\s*"point_promotion_orders"\s*\)\s*\.(update|insert|delete|upsert)\(/,
       new RegExp(`"(${PROMOTION_WRITE_RPCS.join("|")})"`),
-    ]);
+      // 돈 처리 함수 「이름 목록」(재감사 v2 §4-1 돈 가드 정적 검사용)은 쓰기가 아니다 — 함수를 부르지 않는다
+    ]).filter((f) => f !== "lib/admin/access/admin-money-action-list.ts");
     expect(writers.length).toBeGreaterThanOrEqual(9);
     const missing = writers.filter((f) => !/invalidatePromotionLiveSharedCache\(\)/.test(readFileSync(f, "utf8")));
     expect(missing).toEqual([]);

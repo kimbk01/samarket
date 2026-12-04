@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import type { AdsConsoleActionPayload } from "@/lib/admin/ads-console/server/dispatch-ads-console-action";
@@ -23,6 +22,9 @@ const ID_RE = /^[0-9A-Za-z_-]{1,80}$/;
  * (삭제 미리보기는 쓰기가 없어 남기지 않는다).
  */
 export async function POST(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   const body = (await req.clone().json().catch(() => null)) as {
     kind?: unknown;
     id?: unknown;
@@ -42,13 +44,11 @@ export async function POST(req: NextRequest) {
   if (adsConsoleNeedsAdsGate(kind)) {
     // 정보 공유 5단계 D7: 범위판(scope=community)이면 `community` 키도 인정 — 같은 scope 로 아래 `runAdsConsoleAction` 이
     // 원장 행 도메인을 먼저 대조(범위 밖 = 403 out_of_scope)한 뒤에만 기존 처리기를 부른다.
-    const gate = await requireAdminPermissionInScope("ads", scope.scope);
+    const gate = await gateAdminActorPermissionInScope(base, "ads", scope.scope);
     if (!gate.ok) return gate.response;
     adminUserId = gate.actor.userId;
   } else {
-    const gate = await requireAdminApiUser();
-    if (!gate.ok) return gate.response;
-    adminUserId = gate.userId;
+    adminUserId = base.actor.userId;
   }
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });

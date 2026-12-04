@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { resolveAdminApiErrorMessage } from "@/lib/admin/admin-api-error-i18n";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -348,6 +350,8 @@ function MemberDetail({
   const name = data?.member?.name || t("admin_fin_settle_unknown_name");
   const tot = data?.totals;
 
+  // 재감사 v2 §1-6: 포인트 조정 = 돈 처리(재무 키 단일 가드) — 권한 없으면 버튼을 막고 이유를 보인다 (예전: 열리고 저장 403)
+  const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
   return (
     <div className="space-y-3" data-settlement-member-detail={userId}>
       <div className="flex flex-wrap items-center gap-2">
@@ -365,9 +369,13 @@ function MemberDetail({
           <AdminActionButton
             variant="primary"
             size="sm"
-            disabled={!fresh || src.archive}
-            title={src.archive ? t("admin_fin_settle_archive_no_adjust") : undefined}
-            onClick={() => onOpenAdjust({ name, balance: num(fresh?.balance) })}
+            {...moneyGuard.buttonProps}
+            disabled={!fresh || src.archive || moneyGuard.buttonProps.disabled}
+            title={src.archive ? t("admin_fin_settle_archive_no_adjust") : moneyGuard.buttonProps.title}
+            onClick={() => {
+              if (!moneyGuard.allowed) return;
+              onOpenAdjust({ name, balance: num(fresh?.balance) });
+            }}
             data-settlement-member-adjust="1"
           >
             {t("admin_fin_settle_adjust_points")}

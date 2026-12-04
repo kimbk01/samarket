@@ -16,6 +16,7 @@ import {
   previousHourWindow,
 } from "@/lib/perf/hourly-anomaly-watch";
 import { loadHotResourceRows, runHourlyAnomalyWatch } from "@/lib/perf/hourly-anomaly-watch.server";
+import { makeMemorySupabase } from "@/lib/admin/__tests__/helpers/postgrest-memory-fake";
 
 const rt = (platform: string, retries: number, ok: number) => [
   { platform, metric: "channel_subscribe.notifications.timed_out.retry", event_count: Math.ceil(retries / 2) },
@@ -167,47 +168,31 @@ describe("Vercel 한 방 조회", () => {
   });
 });
 
+/** 재감사 v2 §5-8 — 집계 표 읽기 1번(실시간 + 관리자 라우트를 한 쿼리로). 같은 시간대 다른 분류·다른 라우트 행은 걸러야 한다. */
+function memRollup(rows: Array<Record<string, unknown>>) {
+  return makeMemorySupabase({ tables: { cm_monitoring_rollup_hourly: rows } });
+}
+const at = (bucket: string, category: string, rows: Array<Record<string, unknown>>) =>
+  rows.map((r) => ({ bucket_hour: bucket, category, platform: null, value_count: 0, ...r }));
+
 describe("runHourlyAnomalyWatch", () => {
-  function fakeSb(rows: unknown[], adminRows: unknown[] = []) {
-    const calls: Array<[string, unknown[]]> = [];
-    const make = () => {
-      const chain: Record<string, unknown> = {};
-      let category = "";
-      for (const m of ["select", "eq", "in"]) {
-        chain[m] = (...a: unknown[]) => {
-          calls.push([m, a]);
-          if (m === "eq" && a[0] === "category") category = String(a[1]);
-          return chain;
-        };
-      }
-      chain.limit = () =>
-        Promise.resolve({ data: category === "server.supabase_route" ? adminRows : rows, error: null });
-      return chain;
-    };
-    return { sb: { from: (t: string) => (calls.push(["from", [t]]), make()) } as never, calls };
-  }
-  it("이상 없음 → 읽기 2번(실시간 집계·관리자 라우트 계수기), 알림 0", async () => {
-    const { sb, calls } = fakeSb(rt("ios", 50, 40));
+  it("이상 없음 → 집계 읽기 1번, 알림 0", async () => {
+    const m = memRollup(at("2026-11-26T01:00:00.000Z", "realtime.subscription", rt("ios", 50, 40)));
     const notify = vi.fn();
-    const r = await runHourlyAnomalyWatch(sb, Date.parse("2026-11-26T02:07:00Z"), {
+    const r = await runHourlyAnomalyWatch(m.sb as never, Date.parse("2026-11-26T02:07:00Z"), {
       loadHot: async () => ({ check: "no_token", rows: [] }),
       notify: notify as never,
     });
     expect(r.anomalies).toEqual([]);
     expect(r.hotResourceCheck).toBe("no_token");
     expect(notify).not.toHaveBeenCalled();
-    expect(calls.filter(([m]) => m === "from")).toEqual([
-      ["from", ["cm_monitoring_rollup_hourly"]],
-      ["from", ["cm_monitoring_rollup_hourly"]],
-    ]);
-    expect(calls).toContainEqual(["eq", ["bucket_hour", "2026-11-26T01:00:00.000Z"]]);
-    expect(calls).toContainEqual(["eq", ["category", "server.supabase_route"]]);
-    expect(calls).toContainEqual(["in", ["metric", ["api.admin.dashboard.overview", "api.admin.admin-bell"]]]);
+    expect(m.calls).toHaveLength(1);
+    expect(m.calls[0]).toMatchObject({ kind: "from", name: "cm_monitoring_rollup_hourly" });
   });
   it("11-26 재현 → 알림 2건(실시간 폭주 + 한 방 몰림), 각자 다른 dedupe", async () => {
-    const { sb } = fakeSb(rt("ios", 681, 0));
+    const m = memRollup(at("2026-11-26T02:00:00.000Z", "realtime.subscription", rt("ios", 681, 0)));
     const notify = vi.fn(async () => ({ ok: true }));
-    const r = await runHourlyAnomalyWatch(sb, Date.parse("2026-11-26T03:07:00Z"), {
+    const r = await runHourlyAnomalyWatch(m.sb as never, Date.parse("2026-11-26T03:07:00Z"), {
       loadHot: async () => ({ check: "ok", rows: [{ path: "/api/community-messenger/rooms/0bbd/messages", requests: 326 }] }),
       notify: notify as never,
     });
@@ -215,26 +200,32 @@ describe("runHourlyAnomalyWatch", () => {
     const keys = notify.mock.calls.map((c) => (c as unknown as [unknown, { dedupeKey: string }])[1].dedupeKey);
     expect(new Set(keys).size).toBe(2);
   });
+  it("다른 시간대·다른 분류·감시 대상 아닌 라우트 행은 판정에 안 들어간다", async () => {
+    const m = memRollup([
+      ...at("2026-11-26T00:00:00.000Z", "realtime.subscription", rt("ios", 681, 0)),
+      ...at("2026-11-26T01:00:00.000Z", "client.other", rt("ios", 681, 0)),
+      ...at("2026-11-26T01:00:00.000Z", "server.supabase_route", [adminRow("api.admin.users", 900, 90000)]),
+    ]);
+    const r = await runHourlyAnomalyWatch(m.sb as never, Date.parse("2026-11-26T02:07:00Z"), {
+      loadHot: async () => ({ check: "no_token", rows: [] }),
+      notify: vi.fn() as never,
+    });
+    expect(r.anomalies).toEqual([]);
+  });
 });
 
 describe("runHourlyAnomalyWatch — 관리자 화면 반복", () => {
   it("11-29 대시보드 급증 재현 → 알림 1건, 문구에 라우트·요청·호출", async () => {
-    const chain = (rows: unknown[]) => {
-      const c: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "in"]) c[m] = () => c;
-      c.limit = () => Promise.resolve({ data: rows, error: null });
-      return c;
-    };
-    let n = 0;
-    const sb = {
-      from: () => (n++ === 0 ? chain([]) : chain([adminRow("api.admin.dashboard.overview", 75, 4325)])),
-    } as never;
+    const m = memRollup(
+      at("2026-11-29T03:00:00.000Z", "server.supabase_route", [adminRow("api.admin.dashboard.overview", 75, 4325)])
+    );
     const notify = vi.fn(async () => ({ ok: true }));
-    const r = await runHourlyAnomalyWatch(sb, Date.parse("2026-11-29T04:07:00Z"), {
+    const r = await runHourlyAnomalyWatch(m.sb as never, Date.parse("2026-11-29T04:07:00Z"), {
       loadHot: async () => ({ check: "no_token", rows: [] }),
       notify: notify as never,
     });
     expect(r.notified).toBe(1);
+    expect(m.calls).toHaveLength(1);
     const arg = (notify.mock.calls[0] as unknown as [unknown, { title: string; body: string; dedupeKey: string }])[1];
     expect(arg.dedupeKey).toBe("hourly_anomaly:admin_route:api.admin.dashboard.overview:2026-11-29");
     expect(arg.title).toBe("관리자 화면 반복 조회 많음");

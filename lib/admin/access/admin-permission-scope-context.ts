@@ -21,3 +21,11 @@ export function runWithAdminPermissionScope<T>(scope: AdminPermissionScope | str
 export function currentAdminPermissionScope(): AdminPermissionScope | null {
   return store.getStore()?.scope ?? null;
 }
+
+/**
+ * 범위 문맥 밖에서 실행 (어드민 재감사 v2 결정 1 「돈 = 재무 권한 하나」) — 돈 처리 가드는 바깥 route 가 범위판이어도
+ * `community` 키를 인정하지 않는다. 이 콜백 안의 `requireAdminPermission` 은 원래 키만 본다.
+ */
+export function runWithoutAdminPermissionScope<T>(fn: () => T): T {
+  return store.getStore() ? store.exit(fn) : fn();
+}

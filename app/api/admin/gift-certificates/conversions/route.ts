@@ -5,6 +5,7 @@ import {
   loadAdminGiftProfileMap,
 } from "@/lib/gift-certificate/admin-gift-ops-profile";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { loadGiftStoreRevenueAvailableMap } from "@/lib/gift-certificate/admin-gift-revenue-available";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
@@ -81,17 +82,8 @@ export async function GET(req: NextRequest) {
           Math.max(0, Math.trunc(Number((o as { amount_remaining?: number }).amount_remaining) || 0))
       );
     }
-    await Promise.all(
-      storeIds.map(async (sid) => {
-        const { data: avail } = await sb.rpc("gift_certificate_store_revenue_available", {
-          p_store_id: sid,
-        });
-        availByStore.set(
-          sid,
-          typeof avail === "number" ? Math.trunc(avail) : Math.trunc(Number(avail) || 0)
-        );
-      })
-    );
+    /** 재감사 v2 §5-6: 매장마다 RPC → 배열 RPC 1회 */
+    for (const [sid, avail] of await loadGiftStoreRevenueAvailableMap(sb, storeIds)) availByStore.set(sid, avail);
   }
 
   const conversions = rows.map((raw) => {

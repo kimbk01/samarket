@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAdminSetPassword, mapSupabaseWeakPasswordError } from "@/lib/auth/admin-set-password-policy";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
+import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { ensureManualLoginEmailAligned } from "@/lib/auth/manual-member-login-credential";
 import {
   isSuperAdminRole,
@@ -44,11 +45,17 @@ export async function PATCH(
     permissions?: AdminPermissionKey[];
     disabled?: boolean;
     password?: string;
+    /** 운영자 해제 사유 (재감사 v2 §4-7 — 고정 문자열 대신 입력 사유) */
+    reason?: string;
   };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  const disableReason = body.disabled === true ? parseAdminReason(body.reason) : null;
+  if (body.disabled === true && !disableReason) {
+    return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   }
 
   const { sb, actor } = gate;
@@ -106,7 +113,7 @@ export async function PATCH(
       const revoked = await revokeActiveAdminMembership(sb, {
         userId: staffId,
         revokedBy: actor.userId,
-        reason: "staff_disabled",
+        reason: disableReason ?? "",
       });
       if (!revoked.ok && revoked.error !== "not_admin") {
         return adminErrorResponse(revoked.error, 400);
@@ -123,6 +130,7 @@ export async function PATCH(
           axis: "staff_privilege",
           lifecycle_unchanged: true,
           via: "staff_patch_disabled",
+          reason: disableReason,
         },
       });
     }
@@ -212,11 +220,17 @@ export async function PATCH(
  * Preserves profiles.status / deleted_at / auth.users / member-owned data.
  */
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const gate = await requireSuperAdmin();
   if (!gate.ok) return gate.response;
+  // 재감사 v2 §4-7: 권한 제거 사유 = 입력 필수 (예전 고정 문자열 "staff_privilege_removed")
+  const deleteBody = (await req.json().catch(() => null)) as { reason?: unknown } | null;
+  const removeReason = parseAdminReason(deleteBody?.reason);
+  if (!removeReason) {
+    return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  }
 
   const { id } = await context.params;
   const staffId = id?.trim();
@@ -241,7 +255,7 @@ export async function DELETE(
   const revoked = await revokeActiveAdminMembership(sb, {
     userId: staffId,
     revokedBy: actor.userId,
-    reason: "staff_privilege_removed",
+    reason: removeReason,
   });
   if (!revoked.ok && revoked.error === "last_super_admin") {
     return adminErrorResponse(revoked.error, 400);
@@ -264,6 +278,7 @@ export async function DELETE(
       axis: "staff_privilege",
       lifecycle_unchanged: true,
       via: "staff_delete",
+      reason: removeReason,
     },
   });
 

@@ -282,6 +282,13 @@ import { loadMessengerDomainDashboard } from "@/lib/admin/domain-dashboard/load-
 const NOW = new Date("2026-10-20T09:27:00Z"); // 17:27 PHT
 const ORDER_RPC = {
   admin_store_order_ops_page: { total: 11, rows: [], tab_counts: { all: 11, in_progress: 6, completed: 4, cancel: 1, refund: 0 } },
+  /** 방 칸 = DB 함수 1회 (재감사 v2 §5-5) — 다른 count 와 같은 값 7 */
+  admin_messenger_room_counts: Object.fromEntries(
+    ["general_direct", "group", "trade", "store_order"].map((d) => [
+      d,
+      { active_7d: 7, archived: 7, blocked: 7, idle_90d: 7, total: 7, deleted: 7 },
+    ])
+  ),
 };
 
 /** 계약을 확인한 지표 id — 마지막 테스트가 레지스트리 전체와 같은지 본다. */

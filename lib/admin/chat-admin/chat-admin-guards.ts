@@ -61,6 +61,46 @@ export async function requireTradeChatAdmin(): Promise<ChatAdminGate> {
   return blocked ?? base;
 }
 
+/** 옛 거래 방 종류 — 이 값만 O-2(활성 관리자 전원) 대상 */
+export const TRADE_LEGACY_ROOM_TYPE = "item_trade";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 거래 채팅 방 단위 게이트 (어드민 재감사 v2 §4-4) — O-2 는 **거래 방만**.
+ * 옛 방(`chat_rooms`)이면 `room_type = item_trade` 만 활성 관리자 전원, 그 밖(community·general_chat 등)은 `chats` 키.
+ * 옛 방이 아니면 메신저 방(`community_messenger_rooms`)의 도메인으로 판정한다(거래 방 = O-2, 그 밖 = 도메인 키).
+ * 어느 방도 없으면 통과시켜 route 의 기존 404 응답을 그대로 쓴다.
+ */
+export async function requireTradeChatRoomAdmin(roomId: string): Promise<ChatAdminGate> {
+  const base = await requireTradeChatAdmin();
+  if (!base.ok) return base;
+  const id = String(roomId ?? "").trim();
+  if (!UUID_RE.test(id)) return base;
+  const { data, error } = await base.sb.from("chat_rooms").select("room_type").eq("id", id).maybeSingle();
+  if (error) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 }) };
+  }
+  if (data) {
+    const roomType = String((data as { room_type?: string | null }).room_type ?? "");
+    if (roomType === TRADE_LEGACY_ROOM_TYPE || actorHasChatAdmin(base.actor)) return base;
+    return {
+      ok: false,
+      response: NextResponse.json({ ok: false, error: "forbidden_permission", permission: "chats" }, { status: 403 }),
+    };
+  }
+  const cm = await chatRoomAdminFromBase(base, id);
+  if (cm.ok) return base;
+  return cm.response.status === 404 ? base : cm;
+}
+
+/** 거래 채팅 목록 방 종류 — 거래 방이 아니면 `chats` 키가 있어야 한다 (§4-4). 통과면 null. */
+export function tradeChatRoomTypeForbidden(actor: AdminApiActor, roomType: string | null | undefined): NextResponse | null {
+  const t = String(roomType ?? "").trim();
+  if (!t || t === TRADE_LEGACY_ROOM_TYPE || actorHasChatAdmin(actor)) return null;
+  return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "chats" }, { status: 403 });
+}
+
 /** O-2: 정지된 관리자 계정 차단 (requireTradeAdmin 과 같은 규칙) */
 function tradeChatSuspendedAdminBlock(actor: AdminApiActor): { ok: false; response: NextResponse } | null {
   if (actor.isSuperAdmin || !isSuspendedMemberAccount(actor.profile)) return null;

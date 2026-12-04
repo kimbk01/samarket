@@ -7,15 +7,14 @@ function read(rel: string): string {
 }
 
 describe("Admin Point adjust — ledger money authority (Admin Trace A)", () => {
-  // 거래 Admin 설계 v2: 본문은 공용 처리로 이동 — 라우트는 권한 키 `point` 확인 후 위임만 한다.
-  const src = () => read("lib/admin/shared-handlers/admin-points-adjust.ts");
+  // 재감사 v2 §7: 회원 상세·중앙·마켓 지급·회수 = 한 처리기. 권한은 돈 가드(재무 키 + 사유 + 감사)가 처리기 안에서 먼저 확인한다.
+  const src = () => read("lib/admin/points/admin-user-points-adjust.ts");
 
-  it("route wrapper keeps `point` permission and delegates to shared handler", () => {
+  it("route wrapper delegates to the unified handler (money guard inside)", () => {
     const route = read("app/api/admin/points/adjust/route.ts");
-    // 정보 공유 5단계 D7: 같은 point 키의 범위 권한 가드 (정보 공유 지급·회수만 `community` 키도 인정)
-    expect(route).toMatch(/requireAdminPermission(?:InScope)?\("point"/);
-    expect(route).toContain("handleAdminPointsAdjustPost");
+    expect(route).toContain("handleAdminUserPointsAdjust");
     expect(route).toContain("handleAdminPointsBalanceGet");
+    expect(src()).toContain('requireAdminMoneyAction("pointAdjust"');
   });
 
   it("T1 — GET preview derives balance from ledger SUM", () => {
@@ -31,8 +30,8 @@ describe("Admin Point adjust — ledger money authority (Admin Trace A)", () => 
   it("T2 — debit sufficiency gate derives balance from ledger SUM", () => {
     const route = src();
     const postBlock = route.slice(
-      route.indexOf("export async function handleAdminPointsAdjustPost"),
-      route.indexOf("export async function handleAdminPointsBalanceGet")
+      route.indexOf("export async function adjustAdminUserPoints"),
+      route.indexOf("export async function handleAdminUserPointsAdjust")
     );
     expect(postBlock).toContain("readCanonicalAdminPointBalance");
     expect(postBlock).toContain("insufficient_balance");
@@ -61,7 +60,7 @@ describe("Admin Point adjust — ledger money authority (Admin Trace A)", () => 
     const route = src();
     const helper = route.slice(
       route.indexOf("async function readCanonicalAdminPointBalance"),
-      route.indexOf("export async function handleAdminPointsAdjustPost")
+      route.indexOf("export function parseAdminUserPointsAdjustBody")
     );
     expect(helper).toContain("sumUserPointLedger");
     expect(helper).not.toContain("profiles");

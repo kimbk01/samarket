@@ -144,7 +144,7 @@ vi.mock("@/lib/admin/ads-console/server/update-dispatch", () => ({
 }));
 
 // 회원 계정 조치·포인트 처리기 가짜 (권한·대상 검사만 본다)
-const handlerCalls = vi.hoisted(() => ({ moderation: 0, adjust: 0, balance: 0 }));
+const handlerCalls = vi.hoisted(() => ({ moderation: 0, balance: 0 }));
 vi.mock("@/lib/admin/shared-handlers/admin-member-moderation", () => ({
   handleAdminMemberModerationGet: async () => NextResponse.json({ ok: true }),
   handleAdminMemberModerationPost: async () => {
@@ -152,14 +152,10 @@ vi.mock("@/lib/admin/shared-handlers/admin-member-moderation", () => ({
     return NextResponse.json({ ok: true });
   },
 }));
-vi.mock("@/lib/admin/shared-handlers/admin-points-adjust", async (orig) => {
-  const real = await orig<typeof import("@/lib/admin/shared-handlers/admin-points-adjust")>();
+vi.mock("@/lib/admin/points/admin-user-points-adjust", async (orig) => {
+  const real = await orig<typeof import("@/lib/admin/points/admin-user-points-adjust")>();
   return {
     ...real,
-    handleAdminPointsAdjustPost: async () => {
-      handlerCalls.adjust += 1;
-      return NextResponse.json({ ok: true });
-    },
     handleAdminPointsBalanceGet: async () => {
       handlerCalls.balance += 1;
       return NextResponse.json({ ok: true, balance: 0 });
@@ -196,7 +192,6 @@ beforeEach(() => {
   adsEdit.dispatched = 0;
   adsEdit.before = ["COMMUNITY"];
   handlerCalls.moderation = 0;
-  handlerCalls.adjust = 0;
   handlerCalls.balance = 0;
 });
 
@@ -500,19 +495,21 @@ describe("재감사 3 — community 키 회원 대상 = 정보 공유 회원만"
     expect((await call("55555555-5555-4555-8555-555555555555")).status).toBe(200);
   });
 
-  it("포인트 지급·회수·잔액: 정보 공유 회원만", async () => {
+  it("포인트 지급·회수 = 재무 키만 (재감사 v2 결정 1 · community 키는 회원이어도 403) · 잔액 조회는 정보 공유 회원만", async () => {
     actorState.permissions = ["community"];
     const { POST, GET } = await import("@/app/api/admin/points/adjust/route");
-    const stranger = await POST(
-      json("http://localhost/api/admin/points/adjust", { op: "credit", userId: "55555555-5555-4555-8555-555555555555", amount: 10, serviceDomain: "community" })
-    );
-    expect(stranger.status).toBe(403);
-    expect((await POST(json("http://localhost/api/admin/points/adjust", { op: "credit", userId: MEMBER, amount: 10, serviceDomain: "community" }))).status).toBe(200);
+    for (const userId of ["55555555-5555-4555-8555-555555555555", MEMBER]) {
+      const res = await POST(
+        json("http://localhost/api/admin/points/adjust", { op: "credit", userId, amount: 10, reason: "보상 지급", idempotencyKey: "adjust:abcdefgh", serviceDomain: "community" })
+      );
+      expect(res.status).toBe(403);
+    }
+    expect(db.rpcCalls).not.toContain("admin_adjust_user_points");
     expect(
       (await GET(new NextRequest(`http://localhost/api/admin/points/adjust?userId=55555555-5555-4555-8555-555555555555&serviceDomain=community`))).status
     ).toBe(403);
     expect((await GET(new NextRequest(`http://localhost/api/admin/points/adjust?userId=${MEMBER}&serviceDomain=community`))).status).toBe(200);
-    expect(handlerCalls).toMatchObject({ adjust: 1, balance: 1 });
+    expect(handlerCalls).toMatchObject({ balance: 1 });
   });
 
   it("기기·알림 이력: 정보 공유 회원만", async () => {

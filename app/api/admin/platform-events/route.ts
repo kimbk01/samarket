@@ -1,4 +1,4 @@
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
@@ -186,6 +186,9 @@ export async function GET(req: NextRequest) {
 
 /** POST /api/admin/platform-events — create */
 export async function POST(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const adminBase = await requireAdminFirst();
+  if (!adminBase.ok) return adminBase.response;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const scopeRead = readAdsScopeFromRequest(req, body);
   if (!scopeRead.ok) return scopeRead.response;
@@ -193,7 +196,7 @@ export async function POST(req: NextRequest) {
   // 정보 공유 5단계 D7: 범위판(scope=community)이면 `community` 키도 인정 — 그 키로 만든 이벤트는 초안으로만 만든다.
   //   새 이벤트는 아직 노출 신호가 없어(= 전체 노출) 바로 게시되면 모든 화면에 뜨므로, 게시는 범위 노출 설정 저장 뒤
   //   범위 검사가 있는 PATCH(`scope_distribution_required`)로만 한다.
-  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const gate = await gateAdminActorPermissionInScope(adminBase, "ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const draftOnly = gate.via === "community_scope";
   const admin = { userId: gate.actor.userId };

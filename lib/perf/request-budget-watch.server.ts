@@ -51,7 +51,10 @@ export async function readRollupRows(sb: SupabaseClient, sinceIso: string): Prom
 
 export function aggregateRollupForWatch(rows: RollupRow[], nowMs: number) {
   const last24hStart = nowMs - DAY_MS;
+  const last7dStart = nowMs - 7 * DAY_MS;
   const byMetric = new Map<string, RouteUsage>();
+  /** §5-9 저빈도 라우트 판정용 7일 라우트 합계 (실사용 category 만) */
+  const byMetric7d = new Map<string, RouteUsage>();
   const dayTotals = new Array<number>(DAILY_TOTAL_BASELINE_DAYS).fill(0);
   let testCalls24h = 0;
   for (const r of rows) {
@@ -68,6 +71,12 @@ export function aggregateRollupForWatch(rows: RollupRow[], nowMs: number) {
       }
       continue;
     }
+    if (t >= last7dStart && r.category === SUPABASE_ROUTE_CATEGORY) {
+      const w = byMetric7d.get(r.metric) ?? { metric: r.metric, calls: 0, requests: 0 };
+      w.calls += calls;
+      w.requests += requests;
+      byMetric7d.set(r.metric, w);
+    }
     if (t >= last24hStart) {
       if (r.category === SUPABASE_ROUTE_TEST_CATEGORY) {
         testCalls24h += calls;
@@ -83,7 +92,7 @@ export function aggregateRollupForWatch(rows: RollupRow[], nowMs: number) {
     const dayIndex = Math.floor((last24hStart - t - 1) / DAY_MS);
     if (dayIndex >= 0 && dayIndex < DAILY_TOTAL_BASELINE_DAYS) dayTotals[dayIndex]! += calls;
   }
-  return { last24h: [...byMetric.values()], previousDailyTotals: dayTotals, testCalls24h };
+  return { last24h: [...byMetric.values()], last7d: [...byMetric7d.values()], previousDailyTotals: dayTotals, testCalls24h };
 }
 
 export async function runRequestBudgetWatch(
@@ -97,7 +106,13 @@ export async function runRequestBudgetWatch(
   const source: RequestBudgetWatchSource = vercel ? "vercel" : "counter";
   const result = evaluateRequestBudget(
     vercel
-      ? { last24h: vercel.last24h, previousDailyTotals: vercel.previousDailyTotals, testCalls24h: counterInput.testCalls24h }
+      ? {
+          last24h: vercel.last24h,
+          /** 저빈도 7일 판정은 계수기 값(Vercel 관측은 24시간 창만) */
+          last7d: counterInput.last7d,
+          previousDailyTotals: vercel.previousDailyTotals,
+          testCalls24h: counterInput.testCalls24h,
+        }
       : counterInput,
   );
   console.info("[request-budget-watch] judged", {

@@ -11,6 +11,8 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
 import type { AdminAdDeleteFault } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
 import {
   ADS_CONSOLE_ACTION_URL,
@@ -67,6 +69,8 @@ export function useAdsConsoleDelete({
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [faultStep, setFaultStep] = useState<FaultStep | null>(null);
   const seq = useRef(0);
+  /** 재감사 v2 §4-1: 운영 귀책 종료·삭제 = 남은 기간 환급(돈 처리) → 재무 키 (서버 `requireAdminMoneyAction("adDeleteRefund")` 와 같은 판정) */
+  const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
 
   const titleOf = useCallback(
     (action: "delete" | "undelete", target: AdsConsoleDeleteTarget) =>
@@ -97,6 +101,11 @@ export function useAdsConsoleDelete({
   /** 확인창 → 실행 */
   const confirmAndRun = useCallback(
     async (target: AdsConsoleDeleteTarget, plan: AdsConsoleDeletePlan, fault: AdminAdDeleteFault | null) => {
+      // 운영 귀책 삭제 = 환급(돈 처리) → 재무 키. 귀책은 확인 단계에서 고르므로 버튼이 아니라 여기서 이유를 보인다.
+      if (fault === "operator" && !moneyGuard.allowed) {
+        onResult({ ok: false, code: "forbidden", message: moneyGuard.reason ?? t("admin_access_no_permission_for_action") });
+        return;
+      }
       const confirmed = await confirmAdminAction({
         ko,
         action: "adDelete",
@@ -124,7 +133,7 @@ export function useAdsConsoleDelete({
         setPendingKey(null);
       }
     },
-    [ko, titleOf, t, lang, fail, onResult, onDone, scope]
+    [ko, titleOf, t, lang, fail, onResult, onDone, scope, moneyGuard]
   );
 
   const startDelete = useCallback(

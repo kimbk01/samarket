@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { guardPlatformEventScope, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
-import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { gateAdminActorPermissionInScope, requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { listDistributionsForEvent } from "@/lib/platform-promotion-distribution/repository";
 import { assertExplicitPushSendAllowed } from "@/lib/platform-promotion-distribution/save-event-distribution";
@@ -17,12 +17,15 @@ type Ctx = { params: Promise<{ eventId: string }> };
  * Does not run on Event publish or distribution save.
  */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
+  // 재감사 v2 §4-8: 관리자 확인 먼저 — 본문·범위 검사 결과를 관리자가 아닌 요청에 돌려주지 않는다
+  const base = await requireAdminFirst();
+  if (!base.ok) return base.response;
   // 범위판(정보 공유) — 주소 `?scope=` · 이벤트가 범위 밖·판정 실패면 403 (5단계 D1)
   const scopeRead = readAdsScopeFromRequest(req, null);
   if (!scopeRead.ok) return scopeRead.response;
   // 플랫폼 감사 v3 §3-1: 노출 설정 저장(distribution PUT)과 같은 ads 키 — 실제 발송은 알림 캠페인 send 의 manage 가드 그대로
   // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래 이벤트 범위를 검사한다
-  const permGate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  const permGate = await gateAdminActorPermissionInScope(base, "ads", scopeRead.scope);
   if (!permGate.ok) return permGate.response;
   const admin = { userId: permGate.actor.userId };
   const { eventId } = await ctx.params;

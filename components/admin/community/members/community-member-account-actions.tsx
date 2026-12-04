@@ -139,7 +139,7 @@ export function useCommunityAccountActions(userId: string, account: CommunityMem
         operator: {
           canModerate: can,
           canEditProfile: can,
-          canResetPassword: can,
+          canResetPassword: /* 재감사 v2 결정 3: 임시 비밀번호 = 최고관리자만 */ operatorRole === "super_admin",
           canManagePrivilege: operatorRole === "super_admin",
           canWithdraw: can,
           canPurge: /* 어드민 감사 2단계 PM3: purge = 최고관리자만 (API 와 같은 판정) */ operatorRole === "super_admin",

@@ -122,8 +122,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/cron/store-orders-accept-timeout": 1.0,
   /** 고정 바닥 1단계(2026-11-26) — 자동 취소·독촉 예약 실행을 합침. 대기 주문 없으면 확인 읽기 1번 */
   "/api/cron/store-orders-minute-tick": 1.0,
-  /** D4 매시 이상 감시(2026-11-26) — 집계 읽기 1번, 이상 시 알림 쓰기 */
-  "/api/cron/hourly-anomaly-watch": 2.0,
+  /** D4 매시 이상 감시(2026-11-26) — 집계 읽기 1번(재감사 v2 §5-8: 실시간·관리자 라우트 두 읽기를 한 쿼리로, 예전 2번), 이상 시 알림 쓰기. 운영 7일 2.22 중 알림분 ≈0.22 → 1.22 */
+  "/api/cron/hourly-anomaly-watch": 1.5,
   "/api/me/notifications": 1.5,
   "/api/philife/neighborhood-topic-options": 1.5,
   /** 2026-12-04 홈 선반 직렬 사슬 설계 §5-4 — 앱 홈이 더 부르지 않음(옛 화면 호환 1주기). 7일 호출 0 확인 뒤 라우트와 함께 삭제 */
@@ -393,6 +393,138 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * 회원 확인 0~1 + 가입 확인(추가만, 쓰기 게이트 스냅샷 1~2) + RPC 1 = 최대 4. 7일 뒤 Vercel 값으로 내린다.
    */
   "/api/community/neighbor-relations": 4.0,
+  /**
+   * 재감사 v2 §5-8 (2026-12-04) — 요청당 5회 넘는데 예산이 없던 어드민·cron 라우트 등록(감사 P16: 하루 1,000호출 미만이면 감시에 안 잡혔다).
+   * 값 = 운영 계수기 7일(2026-11-27 11시~12-04 11시 UTC, `lib/perf/fixtures/supabase-route-rollup-7d-2026-12-04.json`) 요청당 평균을 올림한 현재값.
+   * 설계값이 아니라 기준선 — 줄이는 PR 에서 낮춘다. 이번에 줄인 라우트는 줄인 값(주석). 검사: `request-budget-registry-coverage.test.ts`.
+   * 요청 수가 적은(30 미만) 라우트는 7일 평균으로 판정(§5-9 `ROUTE_BUDGET_LOW_SAMPLE_MIN_REQUESTS_7D`).
+   */
+  /** 7일 684/27 = 25.33 */
+  "/admin/community": 26.0,
+  /** 7일 17/3 = 5.67 */
+  "/admin/community/sections": 6.0,
+  /** 7일 42/5 = 8.40 */
+  "/admin/community/topics": 9.0,
+  /** 7일 368/16 = 23.00 */
+  "/admin/delivery": 23.0,
+  /** §5-5 방 상태 칸 count 21 → DB 함수 `admin_messenger_room_counts` 1 (예전 운영 37.2) */
+  "/admin/messenger": 18.0,
+  /** 7일 103/10 = 10.30 */
+  "/api/admin/ads-console/action": 11.0,
+  /** 7일 21/3 = 7.00 */
+  "/api/admin/ads-console/payments": 7.0,
+  /** 7일 304/19 = 16.00 */
+  "/api/admin/ads-console/placements": 16.0,
+  /** 7일 134/7 = 19.14 */
+  "/api/admin/ads-console/update": 20.0,
+  /** 7일 286/29 = 9.86 */
+  "/api/admin/ads-control-plane": 10.0,
+  /** 7일 68/13 = 5.23 */
+  "/api/admin/advertising/other-surfaces": 6.0,
+  /** 7일 93/9 = 10.33 */
+  "/api/admin/advertising/placement-inventory": 11.0,
+  /** 7일 68/4 = 17.00 */
+  "/api/admin/app-entry/overview": 17.0,
+  /** 7일 68/1 = 68.00 */
+  "/api/admin/chat/report-queue/action": 68.0,
+  /** 7일 14/2 = 7.00 */
+  "/api/admin/chat/rooms": 7.0,
+  /** 7일 15/1 = 15.00 */
+  "/api/admin/chat/rooms/[id]": 15.0,
+  /** 7일 50/2 = 25.00 */
+  "/api/admin/chats": 25.0,
+  /** 7일 35/5 = 7.00 */
+  "/api/admin/chats/trade-legacy": 7.0,
+  /** 7일 132/23 = 5.74 */
+  "/api/admin/community-messenger/rooms": 6.0,
+  /** 7일 445/27 = 16.48 */
+  "/api/admin/community-messenger/rooms/[id]": 17.0,
+  /** 7일 40/2 = 20.00 */
+  "/api/admin/community-messenger/rooms/[id]/action": 20.0,
+  /** 7일 1095/157 = 6.97 */
+  "/api/admin/community-reports": 7.0,
+  /** 7일 175/17 = 10.29 */
+  "/api/admin/community/engine/posts/[postId]": 11.0,
+  /** 7일 11/2 = 5.50 */
+  "/api/admin/community/sections/[id]": 6.0,
+  /** 7일 16/2 = 8.00 */
+  "/api/admin/delivery-ads/commercial": 8.0,
+  /** 7일 11/1 = 11.00 */
+  "/api/admin/delivery-launch": 11.0,
+  /** 7일 299/23 = 13.00 */
+  "/api/admin/finance-control-plane": 13.0,
+  /** 7일 32/4 = 8.00 */
+  "/api/admin/gift-certificates/ops-summary": 8.0,
+  /** 7일 19/3 = 6.33 */
+  "/api/admin/home-layout": 7.0,
+  /** 7일 64/11 = 5.82 */
+  "/api/admin/launch-intro/pool": 6.0,
+  /** 7일 11/2 = 5.50 */
+  "/api/admin/launch-intro/pool/[creativeId]": 6.0,
+  /** 7일 738/144 = 5.12 */
+  "/api/admin/member-notes": 6.0,
+  /** 7일 40/3 = 13.33 */
+  "/api/admin/messenger/contacts-settings": 14.0,
+  /** 7일 60/10 = 6.00 */
+  "/api/admin/messenger/contacts/users/[userId]": 6.0,
+  /** 7일 94/13 = 7.23 */
+  "/api/admin/moim/moims/[moimId]": 8.0,
+  /** 7일 42/2 = 21.00 */
+  "/api/admin/moim/moims/[moimId]/lifecycle": 21.0,
+  /** 7일 21/1 = 21.00 */
+  "/api/admin/moim/moims/[moimId]/sanctions": 21.0,
+  /** 7일 10/1 = 10.00 */
+  "/api/admin/moim/reports/[reportId]": 10.0,
+  /** §5-5 분류 숫자 5 + 탭 숫자 4(count 9) → DB 함수 `admin_notification_campaign_list_counts` 1 (예전 운영 14.6) */
+  "/api/admin/notification-campaigns": 7.0,
+  /** 12-03 수정 뒤 운영 4.33/요청(감사 area3 §6) — 7일 평균 143 은 고치기 전 12-02 값 */
+  "/api/admin/notification-campaigns/audience-preview": 5.0,
+  /** 7일 14/2 = 7.00 */
+  "/api/admin/platform-popup-campaigns": 7.0,
+  /** 7일 73/11 = 6.64 */
+  "/api/admin/platform-popup-campaigns/[campaignId]": 7.0,
+  /** 7일 14/2 = 7.00 */
+  "/api/admin/platform-popup-campaigns/[campaignId]/creative": 7.0,
+  /** §5-5 관리자마다 auth getUserById(N+1) → DB 함수 `admin_auth_last_sign_in` 1: 권한 2 + 읽기 3 = 5 (예전 운영 9.0) */
+  "/api/admin/staff": 5.0,
+  /** 7일 20/3 = 6.67 */
+  "/api/admin/startup-config": 7.0,
+  /** 7일 44/5 = 8.80 */
+  "/api/admin/store-coupons": 9.0,
+  /** 7일 7/1 = 7.00 */
+  "/api/admin/stores-home-shelves": 7.0,
+  /** 7일 19/1 = 19.00 */
+  "/api/admin/stores/[id]/hub-summary": 19.0,
+  /** 7일 9/1 = 9.00 */
+  "/api/admin/stores/delivery-menus": 9.0,
+  /** 7일 6/1 = 6.00 */
+  "/api/admin/stores/partner-agreements": 6.0,
+  /** 7일 48/4 = 12.00 */
+  "/api/admin/system/data-reset/summary": 12.0,
+  /** 7일 29/1 = 29.00 */
+  "/api/admin/trade-flow/confirm-buyer": 29.0,
+  /** §5-5 칩 숫자 7개 → DB 함수 `admin_member_list_counts` 1 · 관리자 역할 두 번째 읽기 제거 · 독립 읽기 동시: 가짜 DB 시험 16 → 8 + 권한 2 = 10 (예전 운영 17.7) */
+  "/api/admin/users": 10.0,
+  /** 7일 148/16 = 9.25 */
+  "/api/admin/users/[id]": 10.0,
+  /** 7일 113/7 = 16.14 */
+  "/api/admin/users/[id]/delete": 17.0,
+  /** 7일 46/8 = 5.75 */
+  "/api/admin/users/[id]/ops-history": 6.0,
+  /** 7일 123/6 = 20.50 */
+  "/api/admin/users/[id]/overview": 21.0,
+  /** 7일 6/1 = 6.00 */
+  "/api/admin/users/[id]/phone-verification": 6.0,
+  /** 7일 398/20 = 19.90 */
+  "/api/cron/app-releases-sync": 20.0,
+  /** 7일 803/7 = 114.71 */
+  "/api/cron/crew-rep-daily-recompute": 115.0,
+  /** 7일 317/4 = 79.25 */
+  "/api/cron/request-budget-watch": 80.0,
+  /** 7일 150/18 = 8.33 */
+  "/api/cron/store-currency-recognition-reconcile": 9.0,
+  /** 7일 962/7 = 137.43 */
+  "/api/cron/store-product-images-orphan-gc": 138.0,
 };
 
 /**
@@ -415,8 +547,22 @@ export const DAILY_TOTAL_BASELINE_DAYS = 7;
 /** 예산이 없는 라우트가 하루 이 값 이상 Supabase 를 부르면 경보(새 라우트 등록 누락 감지) */
 export const UNBUDGETED_ROUTE_DAILY_CALL_ALERT = 1_000;
 
-/** 경보 판정에 쓸 최소 요청 수 — 요청이 너무 적은 라우트는 1회당 평균이 흔들려 제외 */
+/** 24시간 판정에 쓸 최소 요청 수 — 이보다 적으면 아래 7일 판정으로 넘긴다 */
 export const ROUTE_BUDGET_MIN_REQUESTS = 30;
+
+/**
+ * 재감사 v2 §5-9 — 저빈도 라우트(어드민·cron: 하루 요청 30회 미만) 판정.
+ * 24시간 요청이 `ROUTE_BUDGET_MIN_REQUESTS` 미만이면 7일 합계의 요청당 호출 수로 판정한다.
+ * 최소 표본 = 7일 요청 3회: 어드민 처리기는 요청마다 호출 수가 거의 고정(고정 fan-out)이라 3회 평균이 흔들리지 않고,
+ * 하루 1회 cron 도 7일이면 7회라 판정 대상이 된다. (예전: 30회 미만이면 영원히 판정 제외 → 예산 초과 3개도 경보 0)
+ */
+export const ROUTE_BUDGET_LOW_SAMPLE_MIN_REQUESTS_7D = 3;
+
+/**
+ * 예산이 없는 라우트의 요청당 호출 경보 기준 — CI 검사 「요청당 5회 초과 라우트는 예산 등록 필수」와 같은 값.
+ * 하루 1,000건 미만인 새 라우트도 요청당 이 값을 넘으면(7일 표본 기준) 경보한다.
+ */
+export const UNBUDGETED_ROUTE_PER_REQUEST_ALERT = 5;
 
 export function routeSupabaseCallBudget(route: string): number | null {
   const v = ROUTE_SUPABASE_CALL_BUDGET[route];

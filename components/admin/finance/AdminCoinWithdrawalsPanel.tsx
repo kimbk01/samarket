@@ -25,6 +25,8 @@ import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { AdminRequestPeriodSummaryLine } from "@/components/admin/finance/AdminRequestPeriodSummaryLine";
 import type { AdminRequestPeriodSummary } from "@/lib/admin/finance/admin-request-period-summary";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
 
 type WithdrawalRow = {
   id: string;
@@ -69,6 +71,8 @@ const WITHDRAWAL_STATUSES = ["REQUESTED", "PAID", "REJECTED"] as const;
  * R7: 상태 조건은 주소(`?status=`)에 남고, 서버 페이지(limit/offset + 총 건수). 예전 100건 고정 상한 제거.
  */
 export function AdminCoinWithdrawalsPanel() {
+  /** 재감사 v2 §4-1·1-4: 지급·반려 = 돈 처리 → 재무 키 (서버 `requireAdminMoneyAction` 과 같은 판정) — 없으면 버튼을 끄고 이유를 보인다 */
+  const moneyGuard = useAdminWriteGuard(ADMIN_MONEY_ACTION_ROUTE);
   const { t, safeT, language } = useI18n();
   const ko = language !== "en";
   const searchParams = useSearchParams();
@@ -379,8 +383,10 @@ export function AdminCoinWithdrawalsPanel() {
                           <AdminActionButton
                             variant="secondary"
                             size="sm"
-                            disabled={busyId === r.id}
+                            {...moneyGuard.buttonProps}
+                            disabled={busyId === r.id || moneyGuard.buttonProps.disabled}
                             onClick={() =>
+                              moneyGuard.allowed &&
                               void askReject(
                                 r.id,
                                 r.amount,
@@ -394,8 +400,10 @@ export function AdminCoinWithdrawalsPanel() {
                           <AdminActionButton
                             variant="secondary"
                             size="sm"
-                            disabled={busyId === r.id}
+                            {...moneyGuard.buttonProps}
+                            disabled={busyId === r.id || moneyGuard.buttonProps.disabled}
                             onClick={() =>
+                              moneyGuard.allowed &&
                               setPending({
                                 requestId: r.id,
                                 action: "mark_paid",

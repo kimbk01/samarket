@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermission, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { memberTempPasswordGate } from "@/lib/admin-users/member-temp-password-gate";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { isAdminMemberUuidSearch } from "@/lib/admin-users/admin-member-list-query";
 import { assertMemberPasswordChangeAllowed } from "@/lib/admin-users/member-auth-target";
@@ -135,12 +136,13 @@ export async function GET(
 /**
  * Admin password set/reset for a member Auth user.
  * Plaintext password is never readable; only replacement is supported.
+ * 재감사 v2 §4-6 · 결정 3: 최고관리자 전용 + 사유 필수 — 감사 기록(`after_json.reason`)에 남긴다.
  */
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const gate = await requireAdminPermission("users");
+  const gate = await requireSuperAdmin();
   if (!gate.ok) return gate.response;
 
   const { id } = await params;
@@ -149,12 +151,15 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }
 
-  let body: { password?: string };
+  let body: { password?: string; reason?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
+  const tempGate = memberTempPasswordGate(gate.actor, body.reason);
+  if (!tempGate.ok) return tempGate.response;
+  const reason = tempGate.reason;
 
   const password = String(body.password ?? "");
   const rule = checkAdminSetPassword(password, "member");
@@ -187,6 +192,7 @@ export async function PATCH(
         detail: "detail" in targetGuard ? targetGuard.detail ?? null : null,
         targetClass: "targetClass" in targetGuard ? targetGuard.targetClass ?? null : null,
         via: "auth_route",
+        reason,
       },
     });
     return NextResponse.json(
@@ -251,7 +257,7 @@ export async function PATCH(
       target_type: "member",
       target_id: userId,
       action: "PASSWORD_TEMP_SET_REJECTED",
-      after_json: { reasons: weak.reasons, via: "auth_route" },
+      after_json: { reasons: weak.reasons, via: "auth_route", reason },
     });
     return NextResponse.json(
       { ok: false, error: weak.error, reasons: weak.reasons, errorKey: weak.errorKey },
@@ -272,7 +278,7 @@ export async function PATCH(
     target_type: "member",
     target_id: userId,
     action: "PASSWORD_TEMP_SET",
-    after_json: { targetClass: targetGuard.targetClass, via: "auth_route" },
+    after_json: { targetClass: targetGuard.targetClass, via: "auth_route", reason },
   });
 
   return NextResponse.json({ ok: true });

@@ -12,6 +12,24 @@
 import { useMemo } from "react";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import type { AdsConsoleKind } from "@/lib/admin/ads-console/types";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
+
+/**
+ * 재감사 v2 §4-1 결정 1: 돈이 움직이는 광고 조치 — 서버 `requireAdminMoneyAction` 이 재무 키를 요구하는 것과 같은 판정.
+ * - 배달 광고 반려 = 충전금 환불 (항상)
+ * - 진행 중 종료 = 운영 귀책(`endReason`/`fault` = operator)일 때만 남은 기간 환불·환급 (배달·사장님 팝업·상위노출·피드 배너).
+ *   귀책을 아직 고르지 않은 단계(버튼 누름)·미리보기는 돈이 움직이지 않으므로 false.
+ */
+export function adsConsoleActionMovesMoney(
+  kind: AdsConsoleKind,
+  action: string | null | undefined,
+  endReason?: string | null
+): boolean {
+  if (!action) return false;
+  if ((kind === "delivery_banner" || kind === "delivery_sponsored") && action === "reject") return true;
+  // 종료·삭제(종료하고 삭제)를 운영 귀책으로 고르면 남은 기간 환급
+  return (action === "end" || action === "delete") && endReason === "operator";
+}
 
 export function adsConsoleIsBusinessKind(kind: AdsConsoleKind): boolean {
   return (
@@ -32,13 +50,17 @@ export function adsConsoleWriteGuardPath(kind: AdsConsoleKind): string {
 }
 
 export type AdsConsoleWriteGuard = {
-  /** 이 종류에 쓰기 권한이 있는가 (판정 중이면 false) */
-  allowed: (kind: AdsConsoleKind) => boolean;
+  /**
+   * 이 종류(+조치)에 쓰기 권한이 있는가 (판정 중이면 false).
+   * 돈이 움직이는 조치(`adsConsoleActionMovesMoney`)는 재무 키도 본다 — 서버 돈 가드(`requireAdminMoneyAction`)와 같은 판정.
+   */
+  allowed: (kind: AdsConsoleKind, action?: string | null, endReason?: string | null) => boolean;
   /** 막힌 이유 (권한 이름 키 문구) — 허용·판정 중이면 null */
-  reason: (kind: AdsConsoleKind) => string | null;
+  reason: (kind: AdsConsoleKind, action?: string | null, endReason?: string | null) => string | null;
 };
 
 export function useAdsConsoleWriteGuard(): AdsConsoleWriteGuard {
+  const money = useAdminRouteAction(ADMIN_MONEY_ACTION_ROUTE);
   const ads = useAdminRouteAction("/admin/advertising/ads");
   const tradeBoost = useAdminRouteAction("/admin/trade/promotions");
   const communityBoost = useAdminRouteAction("/admin/community/promotions");
@@ -54,13 +76,18 @@ export function useAdsConsoleWriteGuard(): AdsConsoleWriteGuard {
       "/admin/delivery-ads": delivery,
       "/admin/platform-popup/requests": ownerPopup,
     };
-    const stateOf = (kind: AdsConsoleKind) => byPath[adsConsoleWriteGuardPath(kind)] ?? ads;
+    const statesOf = (kind: AdsConsoleKind, action?: string | null, endReason?: string | null) => {
+      const list = [byPath[adsConsoleWriteGuardPath(kind)] ?? ads];
+      if (adsConsoleActionMovesMoney(kind, action, endReason)) list.unshift(money);
+      return list;
+    };
     return {
-      allowed: (kind) => stateOf(kind).allowed,
-      reason: (kind) => {
-        const s = stateOf(kind);
-        return s.allowed || s.loading ? null : (s.reason ?? null);
+      allowed: (kind, action, endReason) => statesOf(kind, action, endReason).every((s) => s.allowed),
+      reason: (kind, action, endReason) => {
+        const blocked = statesOf(kind, action, endReason).find((s) => !s.allowed);
+        if (!blocked || blocked.loading) return null;
+        return blocked.reason ?? null;
       },
     };
-  }, [ads, tradeBoost, communityBoost, eventBanner, delivery, ownerPopup]);
+  }, [money, ads, tradeBoost, communityBoost, eventBanner, delivery, ownerPopup]);
 }

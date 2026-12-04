@@ -117,8 +117,12 @@ describe("R2 · FN-01 거래 포인트 쓰기 = point", () => {
     );
     // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — 거래 충전 신청 [id] route (쓰기는 point-charges/[id] 하나)
     expect(handler("point-charges/[id]/route.ts", "PATCH")).toMatch(permRe("point"));
-    expect(handler("trade/points/adjust/route.ts", "POST")).toMatch(permRe("point"));
-    expect(handler("points/adjust/route.ts", "POST")).toMatch(permRe("point"));
+    // 재감사 v2 결정 1 · §7: 지급·회수 = 한 처리기 · 돈 처리 가드(재무 키 — 예전 point 보유자도 인정)
+    expect(handler("trade/points/adjust/route.ts", "POST")).toContain("handleAdminUserPointsAdjust(");
+    expect(handler("points/adjust/route.ts", "POST")).toContain("handleAdminUserPointsAdjust(");
+    expect(readFileSync(path.join(ROOT, "lib/admin/points/admin-user-points-adjust.ts"), "utf8")).toContain(
+      'requireAdminMoneyAction("pointAdjust"'
+    );
     expect(handler("trade/points/adjust/route.ts", "GET")).toContain("requireTradeAdmin(");
   });
 });

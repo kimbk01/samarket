@@ -119,10 +119,18 @@ describe("POST /api/admin/point-executions/reward (V3-07)", () => {
 });
 
 describe("PATCH /api/admin/point-executions/reclaim/[id]", () => {
+  it("requires reason ≥ 2 chars (돈 처리 단일 가드)", async () => {
+    const res = await reclaimPATCH(req({ isActive: false }, "PATCH"), { params: Promise.resolve({ id: "r1" }) });
+    expect(res.status).toBe(400);
+    expect(updatePointReclaimPolicyDb).not.toHaveBeenCalled();
+  });
+
   it("audits before/after", async () => {
     beforeRow.mockResolvedValue({ data: { id: "r1", is_active: true }, error: null });
     updatePointReclaimPolicyDb.mockResolvedValue({ id: "r1", isActive: false });
-    const res = await reclaimPATCH(req({ isActive: false }, "PATCH"), { params: Promise.resolve({ id: "r1" }) });
+    const res = await reclaimPATCH(req({ isActive: false, reason: "회수 정책 정리" }, "PATCH"), {
+      params: Promise.resolve({ id: "r1" }),
+    });
     expect(res.status).toBe(200);
     expect(appendAdminRouteAudit).toHaveBeenCalledWith(
       sb,
@@ -131,7 +139,12 @@ describe("PATCH /api/admin/point-executions/reclaim/[id]", () => {
         action: "point_reclaim_policy.update",
         targetId: "r1",
         before: { id: "r1", is_active: true },
-        after: { patch: { isActive: false }, policy: { id: "r1", isActive: false } },
+        after: expect.objectContaining({
+          patch: { isActive: false },
+          policy: { id: "r1", isActive: false },
+          reason: "회수 정책 정리",
+          money_action: "pointReclaimPolicy",
+        }),
       })
     );
   });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
+import { requireTradeChatRoomAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { resolveChatRoomId } from "@/lib/admin-chats/resolve-chat-room-id";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -13,7 +13,9 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const admin = await requireTradeChatAdmin();
+  const { id: guardRoomId } = await params;
+  // 재감사 v2 §4-4: O-2(관리자 전원)는 거래 방만 — 거래가 아닌 옛 방 메모는 chats 키
+  const admin = await requireTradeChatRoomAdmin(guardRoomId);
   if (!admin.ok) return admin.response;
 
   let sb: ReturnType<typeof getSupabaseServer>;

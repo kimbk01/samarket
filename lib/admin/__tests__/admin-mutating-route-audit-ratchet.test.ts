@@ -17,10 +17,22 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const ADMIN_API_DIR = path.join(ROOT, "app/api/admin");
 
+/**
+ * 감사 기록을 DB 함수 안(처리와 같은 트랜잭션)에서 쓰는 RPC — 함수 이름 → 그 함수를 만든 마이그레이션.
+ * 아래 시험이 마이그레이션 본문에 감사 표 insert 가 있는지 확인한다(이름만 올려 통과시키지 못하게).
+ * 재감사 v2 §5-6: 알림 일괄 보관·복원 = `admin_notification_campaigns_bulk_archive`.
+ */
+const DB_AUDITED_RPCS: Readonly<Record<string, string>> = {
+  admin_notification_campaigns_bulk_archive: "supabase/migrations/20271204225000_admin_notification_campaigns_bulk_archive.sql",
+};
+
 const AUDIT_CALL_PATTERNS: RegExp[] = [
+  new RegExp(`\\.rpc\\(\\s*["'\`](${Object.keys(DB_AUDITED_RPCS).join("|")})["'\`]`),
   /\b(appendAuditLog|appendAdminRouteAudit|appendAdminSettingsBundleAudit|appendCommunityAdminAudit|writeCampaignAuditLog|appendUserPointLedgerAudit|appendChatContentViewAudit|writeLifecycleAudit|logExplicitLogoutAudit)\s*\(/,
   /\.from\(\s*["'`][a-z_]*audit[a-z_]*["'`]\s*\)\s*\.insert\(/,
   /\.from\(\s*[A-Z_]*AUDIT[A-Z_]*\s*\)\s*\.insert\(/,
+  // 재감사 v2 §4-1: 돈 처리 가드(`requireAdminMoneyAction`)가 돌려준 감사 함수 — appendAdminRouteAudit 로 남긴다
+  /\.audit\s*\(\s*\{\s*targetType\s*:/,
 ];
 
 const MUTATING = "(POST|PATCH|PUT|DELETE)";
@@ -254,6 +266,14 @@ describe("V3-12 admin mutating route audit ratchet", () => {
     // allowlist 재생성용: PRINT_ADMIN_AUDIT_RATCHET=1 npx vitest run <this file>
     console.log(JSON.stringify(current, null, 2));
   }
+
+  it("DB 함수 안에서 감사를 쓰는 RPC 는 그 마이그레이션에 감사 표 insert 가 있다", () => {
+    for (const [fn, file] of Object.entries(DB_AUDITED_RPCS)) {
+      const sql = readFileSync(path.join(ROOT, file), "utf8");
+      expect(sql, fn).toMatch(new RegExp(`function public\\.${fn}\\(`));
+      expect(sql, fn).toMatch(/insert into public\.[a-z_]*audit[a-z_]*/);
+    }
+  });
 
   it("새 관리자 변경 route 는 감사 로그 없이 추가될 수 없다", () => {
     const allowed = new Set(UNAUDITED_ADMIN_MUTATING_ROUTES_ALLOWLIST);

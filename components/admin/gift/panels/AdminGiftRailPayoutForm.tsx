@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { ADMIN_REASON_MAX_LENGTH, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -75,6 +76,9 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
   const [method, setMethod] = useState<GiftRailPayoutMethod>("bank_transfer");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  /** 재감사 v2 §4-2: 상품권 지급 = 돈 처리 → 사유 2자 이상 필수 (서버 `requireAdminMoneyAction` 과 같은 기준) */
+  const [reason, setReason] = useState("");
+  const reasonOk = parseAdminReason(reason) != null;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useAdminToast();
@@ -123,7 +127,7 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
   const submit = async () => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
     if (!moneyGuard.allowed) return;
-    if (!check.ok || busy) return;
+    if (!check.ok || busy || !reasonOk) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/gift-certificates/payouts", {
@@ -136,6 +140,7 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
           payoutMethod: method,
           payoutReference: reference.trim(),
           payoutNote: note.trim() || null,
+          reason: reason.trim(),
           idempotencyKey: formKey,
         }),
       });
@@ -152,6 +157,7 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
       setAmount("");
       setReference("");
       setNote("");
+      setReason("");
       setConfirming(false);
       setFormKey(newFormKey());
       await load();
@@ -247,8 +253,19 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
               reference: reference.trim(),
             })}
           </p>
+          <label className="block space-y-1 text-xs">
+            <span className="text-sam-muted">{t("admin_reason_required")}</span>
+            <input
+              className={`${Sam.input.base} w-full`}
+              value={reason}
+              maxLength={ADMIN_REASON_MAX_LENGTH}
+              disabled={busy}
+              data-admin-gift-payout-reason="1"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
           <div className="flex gap-2">
-            <AdminGuardedButton guardPath="/admin/finance/money-actions" showReason type="button" variant="primary" disabled={busy || !check.ok} onClick={() => void submit()}>
+            <AdminGuardedButton guardPath="/admin/finance/money-actions" showReason type="button" variant="primary" disabled={busy || !check.ok || !reasonOk} onClick={() => void submit()}>
               {t("admin_gift_confirm_payout")}
             </AdminGuardedButton>
             <AdminActionButton type="button" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>

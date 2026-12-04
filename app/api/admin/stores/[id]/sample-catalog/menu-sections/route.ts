@@ -24,6 +24,9 @@ export async function GET(_req: NextRequest, context: Ctx) {
 
 export async function POST(req: NextRequest, context: Ctx) {
   const { id } = await context.params;
+  // 재감사 v2 §4-8: 권한·매장 확인을 주소·본문 검사보다 먼저
+  const g = await requireAdminSampleCatalogStore(id);
+  if (!g.ok) return g.response;
   let body: CreateMenuSectionBody;
   try {
     body = await req.json();
@@ -32,8 +35,6 @@ export async function POST(req: NextRequest, context: Ctx) {
   }
   const parsed = parseCreateMenuSectionBody(body);
   if (!parsed.ok) return parsed.response;
-  const g = await requireAdminSampleCatalogStore(id);
-  if (!g.ok) return g.response;
   const res = await createMenuSectionCore(g.sb, g.store.id, parsed.value);
   if (res.ok) {
     await appendAdminSampleCatalogAudit({

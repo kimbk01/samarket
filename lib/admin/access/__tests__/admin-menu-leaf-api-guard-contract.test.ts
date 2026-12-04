@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { adminMenu, collectAdminMenuPathEntries } from "@/components/admin/admin-menu";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
+import { ADMIN_READ_API_SCREENS } from "@/lib/admin/access/admin-read-api-registry";
 import {
   actorMeetsAdminRouteRequirement,
   resolveAdminRouteAccess,
@@ -92,7 +93,7 @@ function routeFileFor(apiPath: string): string | null {
 }
 
 const GUARD_CALL =
-  /\b(?:requireDeployOwner|requireSuperAdmin|requireAdminPermission|requireAdminPermissionInScope|requireCommunityAdmin|requireTradeAdmin|requireTradeChatAdmin|requireAnyAdminPermission|requireChatAdmin|requireAdminApiUser|isRouteAdmin|requireAdminApiActor)\(/;
+  /\b(?:requireDeployOwner|requireSuperAdmin|requireAdminPermission|requireAdminPermissionInScope|requireCommunityAdmin|requireTradeAdmin|requireTradeChatAdmin|requireAnyAdminPermission|requireChatAdmin|requireAdminApiUser|isRouteAdmin|requireAdminApiActor|requireAdminReadFor)\(/;
 
 function getHandlerBody(routeFile: string): string | null {
   const src = stripComments(readFileSync(path.join(ROOT, routeFile), "utf8"));
@@ -120,6 +121,15 @@ function guardRequirementOf(body: string): AdminRouteRequirement | "multi" | nul
   const found: AdminRouteRequirement[] = [];
   let m: RegExpMatchArray | null;
   if (/\brequireSuperAdmin\(/.test(body)) found.push({ kind: "super_admin" });
+  // 재감사 v2 §4-3: 읽기 가드 requireAdminReadFor(api) = 등록부의 그 API 화면들의 권한표 줄 (화면이 하나의 요구로 모일 때만 판정)
+  for (m of body.matchAll(/\brequireAdminReadFor\(\s*["']([^"']+)["']/g)) {
+    const reqs = (ADMIN_READ_API_SCREENS[m[1]] ?? []).map(
+      (sc) => resolveAdminRouteAccess(sc.replace(/\[[^\]]+\]/g, "x")).requirement
+    );
+    const uniq = [...new Set(reqs.map((r) => JSON.stringify(r)))];
+    if (uniq.length === 1) found.push(JSON.parse(uniq[0]) as AdminRouteRequirement);
+    else return "multi";
+  }
   // 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`) = 같은 키 (범위가 있을 때만 `community` 키를 더 인정)
   for (m of body.matchAll(/\brequireAdminPermission(?:InScope)?\(\s*["']([\w-]+)["']/g)) found.push({ kind: "permission", key: m[1] as never });
   for (m of body.matchAll(/\brequireCommunityAdmin\(\s*["']([\w-]+)["']/g))

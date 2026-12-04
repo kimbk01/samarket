@@ -200,12 +200,13 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
   // ── 위험 ────────────────────────────────────────────────────────────────
   // 모임 (설계 moim §8 대시보드 지표 · 권한 키 moim) — 처리 대기
   direct(
-    "community.moim.reports_received",
-    "admin_moim_metric_reports_received",
+    "community.moim.reports_open",
+    "admin_moim_metric_reports_open",
     "action",
     "moim",
-    "/admin/community/moims/reports?status=received",
-    "moim_reports status=received = /api/admin/moim/reports?status=received total"
+    // 재감사 v2 §6-b: 처리 대기 칸 `moim_reports` 와 같은 상태(MOIM_REPORT_ADMIN_ACTIONABLE)·같은 목록 주소
+    "/admin/community/moims/reports?status=open",
+    "moim_reports status ∈ MOIM_REPORT_ADMIN_ACTIONABLE (received, reviewing) = admin_action_queue.moim_reports = /api/admin/moim/reports?status=open total"
   ),
   direct(
     "community.moim.host_requests_pending",

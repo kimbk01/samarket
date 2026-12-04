@@ -32,10 +32,60 @@ import {
 } from "@/lib/admin/metrics/chat-metrics";
 import { internalErrorCode } from "@/lib/security/internal-error-code";
 
+/** 유형별 방 숫자 — DB 함수 `admin_messenger_room_counts` 1회 (재감사 v2 §5-5). 삭제된 방은 `deleted` 에만. */
+export type MessengerRoomCountRow = {
+  active_7d: number;
+  archived: number;
+  blocked: number;
+  idle_90d: number;
+  total: number;
+  deleted: number;
+};
+export type MessengerRoomCounts = Record<(typeof CHAT_DOMAINS)[number], MessengerRoomCountRow>;
+
 export type ChatMetricsSnapshot = {
   values: ReadonlyMap<ChatMetricId, ChatMetricValue>;
   sectionErrors: string[];
+  /** 방 칸을 하나라도 셌으면 그 결과(상태 표 「전체」 열·삭제 그룹 수도 같은 값), 실패 = null, 안 셌으면 undefined */
+  roomCounts?: MessengerRoomCounts | null;
 };
+
+/**
+ * 방 상태·90일 미사용·전체·삭제 수를 유형별로 한 번에 센다 (예전: 칸마다 count exact — /admin/messenger 21회).
+ * 판정은 예전 거름과 같다: 삭제 안 된 방만 · active_7d = active ∧ 마지막 메시지 ≥ 7일 창 시작 · idle_90d = 마지막 메시지 < 90일 기준.
+ */
+export async function loadMessengerRoomCounts(
+  sb: SupabaseClient,
+  now: Date = new Date()
+): Promise<MessengerRoomCounts | null> {
+  try {
+    const { data, error } = await (sb as any).rpc("admin_messenger_room_counts", {
+      p_active_from: chatActiveWindowFromIso(now),
+      p_idle_cutoff: chatIdleCutoffIso(now),
+    });
+    if (error || !data || typeof data !== "object") return null;
+    const raw = data as Record<string, Partial<Record<keyof MessengerRoomCountRow, unknown>>>;
+    const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    return Object.fromEntries(
+      CHAT_DOMAINS.map((d) => {
+        const r = raw[d] ?? {};
+        return [
+          d,
+          {
+            active_7d: n(r.active_7d),
+            archived: n(r.archived),
+            blocked: n(r.blocked),
+            idle_90d: n(r.idle_90d),
+            total: n(r.total),
+            deleted: n(r.deleted),
+          },
+        ];
+      })
+    ) as MessengerRoomCounts;
+  } catch {
+    return null;
+  }
+}
 
 export type LoadChatMetricsOptions = {
   /** 이 지표만 센다 — 없으면 전부 */
@@ -54,13 +104,11 @@ export async function loadChatMetrics(
   const skip = Promise.resolve(null);
   const sbAny = sb as any;
   const activeFrom = chatActiveWindowFromIso(now);
-  const idleCutoff = chatIdleCutoffIso(now);
   const riskFrom = chatRiskWindowFromIso(now);
   const stuckBefore = chatStuckRingingBeforeIso(now);
 
   const head = (table: string) => sbAny.from(table).select("id", { count: "exact", head: true });
   const count = (table: string, f: (q: any) => any) => adminDomainCountExact(() => f(head(table)));
-  const rooms = (f: (q: any) => any) => count("community_messenger_rooms", (q) => f(q.is("deleted_at", null)));
   const calls = (f: (q: any) => any) => count("community_messenger_call_sessions", f);
 
   const pushFailed = (group: ChatPushEventGroup) =>
@@ -70,17 +118,12 @@ export async function loadChatMetrics(
       return g.prefix ? base.like("event_type", `${g.prefix}%`) : base.in("event_type", [...g.eventTypes]);
     });
 
-  const roomState = (domain: string, state: ChatRoomStateKey) =>
-    rooms((q) => {
-      const byDomain = q.eq("chat_domain", domain);
-      return state === "active_7d"
-        ? byDomain.eq("room_status", "active").gte("last_message_at", activeFrom)
-        : byDomain.eq("room_status", state);
-    });
-
   const roomStateKeys = CHAT_DOMAINS.flatMap((d) => CHAT_ROOM_STATE_KEYS.map((s) => [d, s] as const));
 
-  const [queueRes, tradeChatReports, tradeRoomReports, push, callFailed, callStuck, roomStates, calls7d, idle] =
+  const wantsRooms =
+    roomStateKeys.some(([d, st]) => want(`chat.rooms.${d}.${st}`)) || CHAT_DOMAINS.some((d) => want(`chat.rooms_idle_90d.${d}`));
+
+  const [queueRes, tradeChatReports, tradeRoomReports, push, callFailed, callStuck, roomCounts, calls7d] =
     await Promise.all([
       defs.some((d) => d.source.kind === "queue")
         ? loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny }).catch((e: unknown) => {
@@ -101,15 +144,11 @@ export async function loadChatMetrics(
         ? calls((q) => q.like("ended_reason", `${CHAT_CALL_FAILED_REASON_PREFIX}%`).gte("created_at", riskFrom))
         : skip,
       want("chat.call_stuck_ringing") ? calls((q) => q.eq("status", "ringing").lt("created_at", stuckBefore)) : skip,
-      Promise.all(roomStateKeys.map(([d, s]) => (want(`chat.rooms.${d}.${s}`) ? roomState(d, s) : skip))),
+      /** 방 칸 16개(유형 × 상태 3 + 90일 미사용) = DB 함수 1회 */
+      wantsRooms ? loadMessengerRoomCounts(sb, now) : Promise.resolve(undefined),
       Promise.all(
         CHAT_CALL_STATUSES_7D.map((s) =>
           want(`chat.calls_7d.${s}`) ? calls((q) => q.eq("status", s).gte("created_at", activeFrom)) : skip
-        )
-      ),
-      Promise.all(
-        CHAT_DOMAINS.map((d) =>
-          want(`chat.rooms_idle_90d.${d}`) ? rooms((q) => q.eq("chat_domain", d).lt("last_message_at", idleCutoff)) : skip
         )
       ),
     ]);
@@ -123,14 +162,14 @@ export async function loadChatMetrics(
   CHAT_PUSH_EVENT_GROUP_KEYS.forEach((g, i) => {
     direct[`chat.push_failed_24h.${g}`] = push[i];
   });
-  roomStateKeys.forEach(([d, s], i) => {
-    direct[`chat.rooms.${d}.${s}`] = roomStates[i];
+  roomStateKeys.forEach(([d, st]: readonly [(typeof CHAT_DOMAINS)[number], ChatRoomStateKey]) => {
+    if (want(`chat.rooms.${d}.${st}`)) direct[`chat.rooms.${d}.${st}`] = roomCounts ? roomCounts[d][st] : null;
   });
   CHAT_CALL_STATUSES_7D.forEach((s, i) => {
     direct[`chat.calls_7d.${s}`] = calls7d[i];
   });
-  CHAT_DOMAINS.forEach((d, i) => {
-    direct[`chat.rooms_idle_90d.${d}`] = idle[i];
+  CHAT_DOMAINS.forEach((d) => {
+    if (want(`chat.rooms_idle_90d.${d}`)) direct[`chat.rooms_idle_90d.${d}`] = roomCounts ? roomCounts[d].idle_90d : null;
   });
 
   const values = new Map<ChatMetricId, ChatMetricValue>();
@@ -142,5 +181,5 @@ export async function loadChatMetrics(
     if (v.value == null && !v.forbidden) sectionErrors.push(`${def.id}:unavailable`);
     values.set(def.id, v);
   }
-  return { values, sectionErrors };
+  return { values, sectionErrors, ...(roomCounts !== undefined ? { roomCounts } : {}) };
 }

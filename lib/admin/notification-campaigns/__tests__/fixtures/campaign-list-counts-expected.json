@@ -1,0 +1,197 @@
+{
+  "(none)": {
+    "kindCounts": {
+      "all": 6,
+      "notice": 3,
+      "system": 1,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=in_progress": {
+    "kindCounts": {
+      "all": 3,
+      "notice": 1,
+      "system": 1,
+      "update": 1,
+      "benefit": 0
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=drafting": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 0,
+      "system": 0,
+      "update": 1,
+      "benefit": 0
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=archived": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 0,
+      "system": 0,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=qa": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 1,
+      "system": 0,
+      "update": 0,
+      "benefit": 0
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=completed&status=failed": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 0,
+      "system": 0,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 6,
+      "in_progress": 3,
+      "drafting": 1,
+      "archived": 1
+    }
+  },
+  "tab=completed&type=system": {
+    "kindCounts": {
+      "all": 6,
+      "notice": 3,
+      "system": 1,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 1,
+      "drafting": 0,
+      "archived": 0
+    }
+  },
+  "tab=completed&type=update": {
+    "kindCounts": {
+      "all": 6,
+      "notice": 3,
+      "system": 1,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 0,
+      "in_progress": 1,
+      "drafting": 1,
+      "archived": 0
+    }
+  },
+  "aud=region": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 1,
+      "system": 0,
+      "update": 0,
+      "benefit": 0
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 1,
+      "drafting": 0,
+      "archived": 0
+    }
+  },
+  "q=50%25": {
+    "kindCounts": {
+      "all": 6,
+      "notice": 3,
+      "system": 1,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 0,
+      "drafting": 0,
+      "archived": 0
+    }
+  },
+  "q=update": {
+    "kindCounts": {
+      "all": 6,
+      "notice": 3,
+      "system": 1,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 0,
+      "drafting": 0,
+      "archived": 0
+    }
+  },
+  "domain=community": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 1,
+      "system": 0,
+      "update": 0,
+      "benefit": 0
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 0,
+      "drafting": 0,
+      "archived": 0
+    }
+  },
+  "tab=archived&status=sent&type=benefit": {
+    "kindCounts": {
+      "all": 1,
+      "notice": 0,
+      "system": 0,
+      "update": 0,
+      "benefit": 1
+    },
+    "tabCounts": {
+      "completed": 1,
+      "in_progress": 0,
+      "drafting": 0,
+      "archived": 1
+    }
+  }
+}

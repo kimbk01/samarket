@@ -61,6 +61,7 @@ import {
   resolveAdminTradeReportHref,
 } from "@/lib/admin/admin-ops-deeplink";
 import { shouldPlayAdminOpsSound } from "@/lib/admin/admin-ops-sound-decision";
+import { ADMIN_OPS_REALTIME_COUNT_ONLY_TABLES } from "@/lib/admin/admin-ops-realtime-tables";
 import { supportAudienceLabel } from "@/lib/support/support-status-label";
 import {
   allowAdminOpsSoundAfterPreference,
@@ -1441,6 +1442,14 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           { event: "UPDATE", schema: "public", table: "stores" },
           (payload) => handleReportOpsChange("stores", payload)
         );
+
+      /**
+       * 재감사 v2 §6-a — 전용 처리가 없는 처리 대기·신고 표(모임 신고·옛 채팅 신고·메신저 신고·팝업·배달 광고 캠페인·주문 등)는
+       * 종 숫자만 다시 읽는다(소리·안내 없음). 표 목록 = 레지스트리 sources ∪ 신고 대상 등록부 (`admin-ops-realtime-tables.ts`).
+       */
+      for (const table of ADMIN_OPS_REALTIME_COUNT_ONLY_TABLES) {
+        opsChannel.on("postgres_changes", { event: "*", schema: "public", table }, () => scheduleRefresh());
+      }
 
       /**
        * 전체 수정 계약 §4 A-2: 받은 알림 숫자 신호 = 서버가 쓴 내 알림 행 그 자체(생성·읽음).

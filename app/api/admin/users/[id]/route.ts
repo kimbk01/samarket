@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { memberTempPasswordGate } from "@/lib/admin-users/member-temp-password-gate";
 import { loadMasterPublicCityLabelsByUserIds } from "@/lib/addresses/master-public-city-labels.server";
 import { checkAdminSetPassword, mapSupabaseWeakPasswordError } from "@/lib/auth/admin-set-password-policy";
 import { type SupabaseClient } from "@supabase/supabase-js";
@@ -676,6 +677,8 @@ export async function PATCH(
     phone?: string;
     email?: string;
     password?: string;
+    /** 임시 비밀번호 사유 (재감사 v2 §4-6 · 결정 3) */
+    reason?: string;
   };
   try {
     body = await req.json();
@@ -724,7 +727,12 @@ export async function PATCH(
   }
 
   let nextPassword: string | null = null;
+  let passwordReason: string | null = null;
   if (hasPassword) {
+    // 재감사 v2 §4-6 · 결정 3: 임시 비밀번호 = 최고관리자 전용 + 사유 필수 (auth route 와 같은 판정)
+    const tempGate = memberTempPasswordGate(gate.actor, body.reason);
+    if (!tempGate.ok) return tempGate.response;
+    passwordReason = tempGate.reason;
     const pwd = String(passwordRaw);
     const passwordRule = checkAdminSetPassword(pwd, "member");
     if (!passwordRule.ok) {
@@ -1076,6 +1084,7 @@ export async function PATCH(
           detail: "detail" in targetGuard ? targetGuard.detail ?? null : null,
           targetClass: "targetClass" in targetGuard ? targetGuard.targetClass ?? null : null,
           via: "users_patch",
+          reason: passwordReason,
         },
       });
       return NextResponse.json(
@@ -1123,7 +1132,7 @@ export async function PATCH(
         target_type: "member",
         target_id: userId,
         action: "PASSWORD_TEMP_SET_REJECTED",
-        after_json: { reasons: weakPassword.reasons, via: "users_patch" },
+        after_json: { reasons: weakPassword.reasons, via: "users_patch", reason: passwordReason },
       });
       return NextResponse.json(
         { ok: false, error: weakPassword.error, reasons: weakPassword.reasons, errorKey: weakPassword.errorKey },
@@ -1139,7 +1148,7 @@ export async function PATCH(
         target_id: userId,
         action: "admin_member_profile_update",
         after_json: {
-          fields: Object.keys(body).filter((k) => k !== "password"),
+          fields: Object.keys(body).filter((k) => k !== "password" && k !== "reason"),
           partial: "auth_update_failed",
           ...(phoneChangeAudit ?? {}),
         },
@@ -1161,12 +1170,12 @@ export async function PATCH(
         target_type: "member",
         target_id: userId,
         action: "PASSWORD_TEMP_SET",
-        after_json: { via: "users_patch" },
+        after_json: { via: "users_patch", reason: passwordReason },
       });
     }
   }
 
-  const changedFields = Object.keys(body).filter((k) => k !== "password");
+  const changedFields = Object.keys(body).filter((k) => k !== "password" && k !== "reason");
   void appendAuditLog(sb, {
     actor_type: "admin",
     actor_id: gate.actor.userId,

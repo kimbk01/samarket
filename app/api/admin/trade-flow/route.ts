@@ -33,24 +33,29 @@ const PARAM_KEYS = [
  * 거래 후기 목록은 이 화면에서 뺐다(F-6 — 「거래 후기」 한 곳).
  * 서비스 롤만 사용 (D-40: 익명 키 대체 조회 없음) — 게이트가 서비스 클라이언트를 준다.
  */
-async function respond(sp: URLSearchParams) {
-  const admin = await requireTradeAdmin();
-  if (!admin.ok) return admin.response;
+type TradeAdminGate = Extract<Awaited<ReturnType<typeof requireTradeAdmin>>, { ok: true }>;
+
+async function respond(admin: TradeAdminGate, sp: URLSearchParams) {
   const result = await listTradeDeals(admin.sb, parseTradeDealListParams(sp));
   if (!result.ok) return adminErrorResponse(result.error, 500);
   return NextResponse.json(result);
 }
 
 export async function GET(req: NextRequest) {
-  return respond(req.nextUrl.searchParams);
+  const admin = await requireTradeAdmin();
+  if (!admin.ok) return admin.response;
+  return respond(admin, req.nextUrl.searchParams);
 }
 
 export async function POST(req: NextRequest) {
+  // 재감사 v2 §4-8: 관리자 확인 먼저, 본문은 그 뒤
+  const admin = await requireTradeAdmin();
+  if (!admin.ok) return admin.response;
   const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const sp = new URLSearchParams();
   for (const k of PARAM_KEYS) {
     const v = body[k];
     if (typeof v === "string" || typeof v === "number") sp.set(k, String(v));
   }
-  return respond(sp);
+  return respond(admin, sp);
 }

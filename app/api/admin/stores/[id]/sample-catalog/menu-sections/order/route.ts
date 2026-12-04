@@ -11,6 +11,9 @@ export const dynamic = "force-dynamic";
 
 export async function PUT(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  // 재감사 v2 §4-8: 권한·매장 확인을 주소·본문 검사보다 먼저
+  const g = await requireAdminSampleCatalogStore(id);
+  if (!g.ok) return g.response;
   let body: { section_ids?: unknown };
   try {
     body = await req.json();
@@ -19,8 +22,6 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
   }
   const ids = parseMenuSectionOrderIds(body.section_ids);
   if (!ids.ok) return NextResponse.json({ ok: false, error: ids.error }, { status: 400 });
-  const g = await requireAdminSampleCatalogStore(id);
-  if (!g.ok) return g.response;
   const res = await reorderMenuSectionsCore(g.sb, g.store.id, ids.value);
   if (res.ok) {
     await appendAdminSampleCatalogAudit({
