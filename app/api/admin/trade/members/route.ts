@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin-community/member-identity";
 import { TRADE_ADMIN_OPEN_REPORT_STATUSES } from "@/lib/admin/trade-admin/trade-posts-query";
 import { isMissingRpcError } from "@/lib/admin/community-admin/community-admin-read-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest) {
     if (isMissingRpcError(error)) {
       return NextResponse.json({ ok: false, error: "rpc_missing", rpc: "admin_trade_members" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/trade/members GET]", error);
   }
   const res = (data ?? {}) as TradeMembersRpc;
   if (res.ok !== true) return NextResponse.json({ ok: false, error: res.error ?? "members_failed" }, { status: 500 });

@@ -21,6 +21,7 @@ import {
   normalizeAppLegalDocumentRow,
 } from "@/lib/legal/app-legal-documents";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function GET(
     if (isMissingAppLegalDocumentsTableError(error.message ?? "")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/app-legal-documents/[id] GET]", error);
   }
   if (!data) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -95,7 +96,7 @@ export async function PATCH(
     if (isMissingAppLegalDocumentsTableError(readError.message ?? "")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: readError.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-legal-documents/[id] PATCH]", readError);
   }
   const current = currentRaw ? normalizeAppLegalDocumentRow(currentRaw as Record<string, unknown>) : null;
   if (!current) {
@@ -140,7 +141,7 @@ export async function PATCH(
         { status: 503 },
       );
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-legal-documents/[id] PATCH]", error);
   }
   if (!data) {
     // updated_at compare-and-set lost: someone else changed the document meanwhile.

@@ -5,6 +5,7 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { requireSupabaseEnv } from "@/lib/env/runtime";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     .neq("role", "admin");
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/users/cleanup POST]", error);
   }
 
   await appendAdminRouteAudit(supabase, req, {

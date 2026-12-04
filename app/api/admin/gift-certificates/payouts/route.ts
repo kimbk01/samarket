@@ -7,6 +7,7 @@ import {
   payGiftRailToStore,
 } from "@/lib/gift-certificate/gift-rail-payout";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
   if (page.q) listQuery = listQuery.ilike("payout_reference", adminGiftIlikePattern(page.q));
   const [summary, { data: rows, error, count }] = await Promise.all([loadGiftRailPayoutSummary(gate.sb, storeId), listQuery]);
   if (!summary) return NextResponse.json({ ok: false, error: "rpc_missing" }, { status: 503 });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/payouts GET]", error);
 
   return NextResponse.json({
     ok: true,

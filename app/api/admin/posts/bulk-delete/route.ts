@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin-posts/trade-post-hard-delete-eligibility";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 const MAX_BATCH = 50;
 
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
     .in("id", ids);
 
   if (loadErr) {
-    return NextResponse.json({ ok: false, error: loadErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/posts/bulk-delete POST]", loadErr);
   }
 
   type Row = {
@@ -189,7 +190,7 @@ export async function POST(req: NextRequest) {
     .in("id", eligibleIds)
     .select("id");
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/posts/bulk-delete POST]", error);
   }
 
   const deleted = (data ?? []).map((r: { id: string }) => r.id);

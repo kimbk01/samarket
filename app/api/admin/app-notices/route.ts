@@ -34,6 +34,7 @@ import {
   parsePlatformAdminListPage,
   platformAdminListRange,
 } from "@/lib/admin/platform-list/admin-platform-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
         ...(page ? { total: 0, limit: page.limit, offset: page.offset } : {}),
       });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/app-notices GET]", error);
   }
 
   if (page) {
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
     if (isMissingAppNoticesTableError(error.message ?? "")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-notices POST]", error);
   }
 
   const id = String(data.id);

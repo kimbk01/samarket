@@ -3,7 +3,6 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
-import { clientSafeInternalErrorMessage } from "@/lib/http/api-route";
 import {
   APP_RELEASE_ADMIN_SCREEN_OUTDATED,
   appReleaseConfirmText,
@@ -23,8 +22,8 @@ function notFoundOr500(err: unknown, tag: string) {
   if (msg === "app_release_not_found") {
     return NextResponse.json({ ok: false, error: msg }, { status: 404 });
   }
-  console.error(tag, err);
-  return NextResponse.json({ ok: false, error: clientSafeInternalErrorMessage(msg) }, { status: 500 });
+  console.error(tag, err, msg);
+  return NextResponse.json({ ok: false, error: "temporarily_unavailable" }, { status: 500 });
 }
 
 /**

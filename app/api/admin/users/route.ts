@@ -556,7 +556,7 @@ export async function GET(req: NextRequest) {
       console.warn("[admin-users] profiles fetch failed", { message: error.message });
       return NextResponse.json(
         {
-          error: error.message,
+          error: "load_failed",
           summary: {
             profilesFetchOk: false,
             profilesRowCount: 0,

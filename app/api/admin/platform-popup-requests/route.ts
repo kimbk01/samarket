@@ -7,6 +7,7 @@ import {
 import { enrichPlatformPopupOwnerRequestsForAdmin } from "@/lib/platform-popup/enrich-admin-request-presentation";
 import { listPlatformPopupOwnerRequestsForAdmin } from "@/lib/platform-popup/owner-request-loader";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +42,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const items = await enrichPlatformPopupOwnerRequestsForAdmin(sb, result.items);
     return NextResponse.json({ ok: true, items });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "enrich_failed" }, { status: 500 });
+    return serviceErrorResponse(e instanceof Error ? e.message : "enrich_failed", 500, "enrich_failed", "[/api/admin/platform-popup-requests GET]");
   }
 }

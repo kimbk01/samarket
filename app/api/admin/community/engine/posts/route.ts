@@ -12,6 +12,7 @@ import {
   planCommunityPostTabCounts,
   type CommunityPostListTab,
 } from "@/lib/admin/community-admin/community-post-list-filter";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,7 +98,7 @@ export async function GET(req: NextRequest) {
     count = legacy.count;
   }
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/community/engine/posts GET]", error);
   }
 
   const raw = (data ?? []) as unknown as Array<Record<string, unknown>>;

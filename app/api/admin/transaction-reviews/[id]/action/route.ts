@@ -3,6 +3,7 @@ import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import type { ReviewModerationActionType } from "@/lib/types/admin-review";
 import { decideTradeRatingDispute } from "@/lib/trade/trade-rating";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +58,7 @@ export async function POST(
     .maybeSingle();
 
   if (fetchErr) {
-    return NextResponse.json({ ok: false, error: fetchErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/transaction-reviews/[id]/action POST]", fetchErr);
   }
   if (!row) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -86,7 +87,7 @@ export async function POST(
       .eq("id", reviewId)
       .select("id");
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/transaction-reviews/[id]/action POST]", error);
     }
     if (!Array.isArray(updated) || updated.length === 0) {
       return NextResponse.json({ ok: false, error: "not_updated" }, { status: 409 });

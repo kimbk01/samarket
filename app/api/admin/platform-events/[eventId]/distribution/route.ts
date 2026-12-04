@@ -16,6 +16,7 @@ import {
 } from "@/lib/platform-promotion-distribution/repository";
 import { saveEventDistribution } from "@/lib/platform-promotion-distribution/save-event-distribution";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,10 +44,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<NextResponse> {
       rows,
     });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "failed", 500, "failed", "[/api/admin/platform-events/[eventId]/distribution GET]");
   }
 }
 
@@ -106,7 +104,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     .eq("id", id)
     .maybeSingle();
   if (eventErr) {
-    return NextResponse.json({ ok: false, error: eventErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/platform-events/[eventId]/distribution PUT]", eventErr);
   }
   if (!eventRow?.id) {
     return NextResponse.json({ ok: false, error: "event_not_found" }, { status: 404 });

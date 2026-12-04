@@ -7,6 +7,7 @@ import {
   loadAdminUnifiedReportsPage,
   parseAdminReportsPageQuery,
 } from "@/lib/admin-reports/admin-reports-unified-page.server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,9 +39,6 @@ export async function GET(req: NextRequest) {
     const reports = await loadAdminReportsList(admin.sb);
     return NextResponse.json({ ok: true, reports });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "reports_load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "reports_load_failed", 500, "reports_load_failed", "[/api/admin/reports GET]");
   }
 }

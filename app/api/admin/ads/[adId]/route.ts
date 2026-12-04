@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -100,8 +101,9 @@ export async function PATCH(
       .select("id")
       .maybeSingle();
 
-    if (error || !data) {
-      return NextResponse.json({ ok: false, error: error?.message ?? "not_found" }, { status: 404 });
+    if (error) return internalErrorResponse("save_failed", "[/api/admin/ads/[adId] PATCH]", error);
+    if (!data) {
+      return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }
     await appendAdminRouteAudit(svc, req, {
       actorId: adminId,

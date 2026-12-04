@@ -25,6 +25,7 @@ import {
 import { adminServerLanguage, adminServerText } from "@/lib/i18n/admin-server-language";
 import { checkPopupCreativeSourceSize } from "@/lib/platform-popup/creative-size-spec";
 import { parsePlatformPopupCropRectFields } from "@/lib/platform-popup/creative-pipeline-geometry";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -252,7 +253,7 @@ export async function POST(
     if (/bucket not found/i.test(raw)) {
       return NextResponse.json({ ok: false, error: "storage_bucket_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: upErr.message || "upload_failed" }, { status: 500 });
+    return internalErrorResponse("upload_failed", "[/api/admin/platform-popup-campaigns/[campaignId]/creative POST]", upErr);
   }
 
   const {

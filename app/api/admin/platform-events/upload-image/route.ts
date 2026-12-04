@@ -12,6 +12,7 @@ import {
   PLATFORM_EVENT_MEDIA_BUCKET,
   PLATFORM_EVENT_MEDIA_MAX_BYTES,
 } from "@/lib/platform-events/media";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "storage_bucket_missing" }, { status: 503 });
     }
     // Replace failure: do not mutate Event row here — upload is additive only.
-    return NextResponse.json({ ok: false, error: upErr.message || "upload_failed" }, { status: 500 });
+    return internalErrorResponse("upload_failed", "[/api/admin/platform-events/upload-image POST]", upErr);
   }
 
   const {

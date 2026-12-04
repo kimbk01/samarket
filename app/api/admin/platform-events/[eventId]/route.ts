@@ -30,6 +30,7 @@ import {
   selectPlatformEventsWithBoardFallback,
   writePlatformEventWithBoardFallback,
 } from "@/lib/platform-events/board-columns-fallback";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     sb.from("platform_events").select(select).eq("id", eventId).maybeSingle()
   );
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/platform-events/[eventId] GET]", error);
   }
   if (!data) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -229,7 +230,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return q.select(select).maybeSingle();
   });
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/platform-events/[eventId] PATCH]", error);
   }
   if (!data) {
     // 0행 — 없음(404) / 상태가 다름(400, action 으로) / 다른 관리자가 먼저 저장(409). 실패 때만 1회 다시 읽는다.
@@ -297,7 +298,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     .select("id, title, status, published_at, source_owner_request_id")
     .eq("id", id)
     .maybeSingle();
-  if (readErr) return NextResponse.json({ ok: false, error: readErr.message }, { status: 500 });
+  if (readErr) return internalErrorResponse("save_failed", "[/api/admin/platform-events/[eventId] DELETE]", readErr);
   if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const ev = row as {
     id: string;
@@ -317,13 +318,13 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
     distRows = await listDistributionsForEvent(sb, id);
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "distribution_read_failed" }, { status: 500 });
+    return serviceErrorResponse(e instanceof Error ? e.message : "distribution_read_failed", 500, "distribution_read_failed", "[/api/admin/platform-events/[eventId] DELETE]");
   }
   if (distRows.some((r) => Boolean(r.channelRefId))) {
     return NextResponse.json({ ok: false, error: "event_delete_has_linked_channels" }, { status: 409 });
   }
   const { error: delErr } = await sb.from("platform_events").delete().eq("id", id).eq("status", "draft");
-  if (delErr) return NextResponse.json({ ok: false, error: delErr.message }, { status: 500 });
+  if (delErr) return internalErrorResponse("save_failed", "[/api/admin/platform-events/[eventId] DELETE]", delErr);
   await appendAdminRouteAudit(sb, req, {
     actorId: gate.actor.userId,
     targetType: "platform_event",

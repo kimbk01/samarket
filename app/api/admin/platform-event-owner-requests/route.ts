@@ -5,6 +5,7 @@ import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-serv
 import { parsePlatformAdminListPage } from "@/lib/admin/platform-list/admin-platform-list-page";
 import { normalizeAdminListSearch } from "@/lib/admin/list-query/admin-list-query";
 import { manilaDateRangeToUtc } from "@/lib/admin/metrics/manila-period";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,9 +36,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ ok: true, items, total, limit: page.limit, offset: page.offset });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "failed", 500, "failed", "[/api/admin/platform-event-owner-requests GET]");
   }
 }

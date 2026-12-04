@@ -47,7 +47,8 @@ export async function GET(
   }
 
   if (profileError) {
-    return NextResponse.json({ ok: false, error: profileError.message, code: "profile_load_failed" }, { status: 500 });
+    console.error("[/api/admin/users/[id]/auth GET]", "profile_load_failed", profileError.message);
+    return NextResponse.json({ ok: false, error: "profile_load_failed", code: "profile_load_failed" }, { status: 500 });
   }
 
   const authUser = authRes.data?.user ?? null;
@@ -254,10 +255,8 @@ export async function PATCH(
     );
   }
   if (updateErr) {
-    return NextResponse.json(
-      { ok: false, error: "password_update_failed", message: updateErr.message },
-      { status: 500 }
-    );
+    console.error("[/api/admin/users/[id]/auth PATCH]", "password_update_failed", updateErr.message);
+    return NextResponse.json({ ok: false, error: "password_update_failed" }, { status: 500 });
   }
 
   // Heal contact/login diverge so username login keeps working after temp password set.

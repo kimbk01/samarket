@@ -6,6 +6,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,6 @@ export async function GET() {
     const reports = mapCommunityReportsToReports(rows, nicknameById);
     return NextResponse.json({ ok: true, reports });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "load_failed", "[/api/admin/community-reports GET]");
   }
 }
