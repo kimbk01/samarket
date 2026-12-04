@@ -82,9 +82,18 @@ export async function notifyCommunityKeywordAlertsForNewPost(
   /** 차단 조회 실패면 보내지 않는다 — 차단한 사람에게 알림이 가는 것보다 안전 */
   if (blocked === null) return { sent: 0 };
   const title = (args.title ?? "").trim().slice(0, 80);
+  const targets = matches.filter((m) => !blocked.has(m.user_id));
   let sent = 0;
-  for (const m of matches) {
-    if (blocked.has(m.user_id)) continue;
+  /** 받는 사람이 많아도 함수 시간 안에 끝나게 20명씩 함께 보낸다 */
+  for (let i = 0; i < targets.length; i += 20) {
+    const results = await Promise.allSettled(targets.slice(i, i + 20).map((m) => sendOne(m)));
+    sent += results.filter((r) => r.status === "fulfilled").length;
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed) console.warn("[community keyword alert] send failed", { postId: args.postId, failed });
+  }
+  return { sent };
+
+  async function sendOne(m: { user_id: string; keyword: string }): Promise<void> {
     const lang = await loadNotificationUserLanguage(sb, m.user_id);
     const vars = { keyword: m.keyword, title };
     await appendUserNotification(sb, {
@@ -108,7 +117,5 @@ export async function notifyCommunityKeywordAlertsForNewPost(
         }),
       },
     });
-    sent += 1;
   }
-  return { sent };
 }

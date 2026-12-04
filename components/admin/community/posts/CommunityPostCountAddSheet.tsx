@@ -5,7 +5,7 @@
  * 숫자를 직접 정하지 않는다 — 고른 글마다 랜덤(최소~최대) 또는 같은 수를 기존 수에 더한다.
  * 미리보기 표(지금 → 바뀐 뒤 (+N)) · [다시 뽑기] · 적용은 미리보기 숫자 그대로 서버 1회.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -56,6 +56,10 @@ export function CommunityPostCountAddSheet({
   const [max, setMax] = useState(50);
   const [seed, setSeed] = useState(0);
 
+  /** 부모가 다시 그려도(새 배열) 미리보기가 다시 뽑히지 않게 — 글 id·숫자가 같으면 같은 입력 */
+  const inputsKey = rows
+    .map((r) => `${r.id}:${num(r.view_count)}:${num(r.view_count_added)}:${num(r.like_count)}:${num(r.like_count_added)}`)
+    .join("|");
   const inputs: CountAddPostInput[] = useMemo(
     () =>
       rows.map((r) => ({
@@ -65,14 +69,16 @@ export function CommunityPostCountAddSheet({
         likeActual: num(r.like_count),
         likeAdded: num(r.like_count_added),
       })),
-    [rows]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inputsKey 가 rows 의 값 전부
+    [inputsKey]
   );
 
-  const [preview, setPreview] = useState(() => buildCountAddPreview(inputs, { target, mode, min, max }));
-  useEffect(() => {
-    setPreview(buildCountAddPreview(inputs, { target, mode, min, max }));
-    // seed = 「다시 뽑기」
-  }, [inputs, target, mode, min, max, seed]);
+  /** 미리보기는 조건·「다시 뽑기」 때만 새로 뽑는다 */
+  const preview = useMemo(
+    () => buildCountAddPreview(inputs, { target, mode, min, max }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed = 「다시 뽑기」
+    [inputs, target, mode, min, max, seed]
+  );
 
   const titleOf = useCallback(
     (id: string) => String(rows.find((r) => r.id === id)?.title ?? "").trim().slice(0, 30) || t("admin_community_posts_untitled"),

@@ -8,13 +8,15 @@
 export const COMMUNITY_KEYWORD_ALERT_MAX_PER_USER = 30;
 /** 키워드 1개 글자 수 (DB check 와 같은 값) */
 export const COMMUNITY_KEYWORD_ALERT_MAX_LENGTH = 30;
+/** 키워드 최소 글자 수 — 1글자는 거의 모든 글에 걸린다 (DB check 와 같은 값) */
+export const COMMUNITY_KEYWORD_ALERT_MIN_LENGTH = 2;
 
 /** 화면·API 입력 → 저장 값. 앞 `#`·앞뒤 공백 제거, 연속 공백 1칸. 비거나 너무 길면 null. */
 export function normalizeCommunityKeywordAlertInput(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const v = raw.replace(/^#+/, "").replace(/\s+/g, " ").trim();
-  if (!v) return null;
-  if (Array.from(v).length > COMMUNITY_KEYWORD_ALERT_MAX_LENGTH) return null;
+  const len = Array.from(v).length;
+  if (len < COMMUNITY_KEYWORD_ALERT_MIN_LENGTH || len > COMMUNITY_KEYWORD_ALERT_MAX_LENGTH) return null;
   return v;
 }
 

@@ -84,10 +84,9 @@ export function CommunityRelatedAlertTags({ tags, initialKeywords, onToast }: Pr
     })
       .then(async (res) => {
         const j = (await res.json().catch(() => null)) as { ok?: boolean; items?: unknown } | null;
-        if (res.ok && j?.ok) {
-          clearLegacyLocalKeywords();
-          applyItems(j.items);
-        }
+        /** 옮기기는 1회 — 상한(409) 등으로 일부가 안 들어가도 기기 저장은 지운다(매번 다시 보내지 않게) */
+        if (res.status < 500) clearLegacyLocalKeywords();
+        if (res.ok && j?.ok) applyItems(j.items);
       })
       .catch(() => undefined);
   }, [signedIn, applyItems]);

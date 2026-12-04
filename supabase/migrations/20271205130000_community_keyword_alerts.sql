@@ -13,7 +13,7 @@
 create table if not exists public.community_keyword_alerts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  keyword text not null check (char_length(btrim(keyword)) between 1 and 30),
+  keyword text not null check (char_length(btrim(keyword)) between 2 and 30),
   keyword_norm text generated always as (lower(btrim(keyword))) stored,
   created_at timestamptz not null default now(),
   constraint community_keyword_alerts_user_keyword_key unique (user_id, keyword_norm)
@@ -39,6 +39,13 @@ set search_path to 'public', 'pg_temp'
 as $function$
 begin
   perform pg_advisory_xact_lock(hashtext('community_keyword_alerts:' || new.user_id::text));
+  -- 이미 있는 키워드는 상한 검사 없이 넘겨 unique(23505 = 이미 켜짐)로 끝나게 한다 (BEFORE 에서는 계산 칸이 비어 있어 직접 계산)
+  if exists (
+    select 1 from public.community_keyword_alerts
+     where user_id = new.user_id and keyword_norm = lower(btrim(new.keyword))
+  ) then
+    return new;
+  end if;
   if (select count(*) from public.community_keyword_alerts where user_id = new.user_id) >= 30 then
     raise exception 'keyword_alert_limit' using errcode = 'P0001';
   end if;
