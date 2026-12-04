@@ -15,6 +15,9 @@ const state = vi.hoisted(() => ({
     | { ok: false; code: string },
   fresh: null as unknown,
   hasSegments: true,
+  reserve: { ok: true, callId: "c1" } as
+    | { ok: true; callId: string }
+    | { ok: false; code: string },
   calls: [] as string[],
 }));
 
@@ -40,6 +43,17 @@ vi.mock("@/lib/post-translation/post-translation-service.server", () => ({
   loadPostForTranslation: async () => {
     state.calls.push("load");
     return state.loaded;
+  },
+  reserveTranslationCall: async () => {
+    state.calls.push("reserve");
+    return state.reserve;
+  },
+  finishTranslationCall: async (
+    _sb: unknown,
+    _id: string,
+    r: { status: string }
+  ) => {
+    state.calls.push(`finish:${r.status}`);
   },
   planTranslationFor: () => {
     state.calls.push("plan");
@@ -88,6 +102,7 @@ beforeEach(() => {
   };
   state.calls = [];
   state.hasSegments = true;
+  state.reserve = { ok: true, callId: "c1" };
 });
 
 describe("POST /api/post-translations", () => {
@@ -178,7 +193,7 @@ describe("POST /api/post-translations", () => {
     ]);
   });
 
-  it("저장본이 없으면 하루 한도(회원·전체) 뒤 번역", async () => {
+  it("저장본이 없으면 하루 한도·호출 기록(운영 DB) 뒤 번역, 끝나면 기록 마감", async () => {
     const res = await call({
       domain: "community",
       postId: POST_ID,
@@ -191,9 +206,9 @@ describe("POST /api/post-translations", () => {
       "load",
       "stored",
       "plan",
-      "limit:post-translate:day",
-      "limit:post-translate:day",
+      "reserve",
       "translate",
+      "finish:ok",
     ]);
   });
 
@@ -206,12 +221,12 @@ describe("POST /api/post-translations", () => {
     });
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("nothing_to_translate");
-    expect(state.calls).not.toContain("limit:post-translate:day");
+    expect(state.calls).not.toContain("reserve");
     expect(state.calls).not.toContain("translate");
   });
 
   it("하루 한도를 넘으면 429 daily_limit (번역 없음)", async () => {
-    state.limits[`post-translate:day:${state.userId}`] = false;
+    state.reserve = { ok: false, code: "daily_limit" };
     const res = await call({
       domain: "trade",
       postId: POST_ID,
@@ -220,12 +235,17 @@ describe("POST /api/post-translations", () => {
     expect(res.status).toBe(429);
     expect((await res.json()).code).toBe("daily_limit");
     expect(state.calls).not.toContain("translate");
+  });
 
-    state.limits = { "post-translate:day:all": false };
-    expect(
-      (await call({ domain: "trade", postId: POST_ID, targetLang: "ko" }))
-        .status
-    ).toBe(429);
+  it("호출 기록 표가 없거나 셀 수 없으면 503 (번역 서비스 부르지 않음)", async () => {
+    state.reserve = { ok: false, code: "translation_unavailable" };
+    const res = await call({
+      domain: "trade",
+      postId: POST_ID,
+      targetLang: "ko",
+    });
+    expect(res.status).toBe(503);
+    expect(state.calls).not.toContain("translate");
   });
 
   it("1분 한도를 넘으면 429 rate_limited (글을 읽지 않는다)", async () => {
@@ -239,11 +259,12 @@ describe("POST /api/post-translations", () => {
     expect(state.calls).not.toContain("load");
   });
 
-  it("번역 실패 → 502", async () => {
+  it("번역 실패 → 502, 호출 기록은 failed 로 마감", async () => {
     state.fresh = { ok: false, code: "translation_failed" };
     expect(
       (await call({ domain: "trade", postId: POST_ID, targetLang: "ko" }))
         .status
     ).toBe(502);
+    expect(state.calls).toContain("finish:failed");
   });
 });

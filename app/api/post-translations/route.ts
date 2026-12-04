@@ -5,8 +5,6 @@ import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-serv
 import { resolvePostsReadClients } from "@/lib/supabase/resolve-posts-read-clients";
 import { isUuidString } from "@/lib/shared/uuid-string";
 import {
-  POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS,
-  POST_TRANSLATION_USER_DAILY_MODEL_CALLS,
   POST_TRANSLATION_USER_PER_MINUTE,
   isPostTranslationDomain,
   isPostTranslationTargetLang,
@@ -14,8 +12,10 @@ import {
   type PostTranslationResponse,
 } from "@/lib/post-translation/post-translation-contract";
 import {
+  finishTranslationCall,
   loadPostForTranslation,
   planTranslationFor,
+  reserveTranslationCall,
   postTranslationSourceHash,
   readStoredPostTranslation,
   translateAndStorePost,
@@ -26,8 +26,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /** 긴 정보 공유 글(최대 약 1만 5천 자)도 묶음 병렬 번역으로 끝나도록 */
 export const maxDuration = 60;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const STATUS: Record<PostTranslationErrorCode, number> = {
   invalid_request: 400,
@@ -53,7 +51,7 @@ function fail(code: PostTranslationErrorCode) {
  * POST /api/post-translations — 게시물 「번역 보기」 (정보 공유 글 · 마켓 글).
  * 본문: { domain: "community" | "trade", postId: uuid, targetLang: "ko" | "en" }
  * 순서: 로그인 → 1분 요청 한도 → 글 읽기(상세와 같은 보기 자격) → 원래 언어 = 목표 언어면 거절
- *      → 같은 원문 지문의 저장본이 있으면 바로 → 없으면 보낼 조각 확인 → 하루 한도(회원·전체) → 번역·저장.
+ *      → 같은 원문 지문의 저장본이 있으면 바로 → 없으면 보낼 조각 확인 → 하루 한도(회원·전체, 운영 DB 호출 기록으로 셈)·호출 기록 → 번역·저장.
  * 응답 문구 없음 — 코드만(i18n SSOT §3-3).
  */
 export async function POST(req: NextRequest) {
@@ -123,18 +121,14 @@ export async function POST(req: NextRequest) {
   const plan = planTranslationFor(loaded);
   if (!plan) return fail("nothing_to_translate");
 
-  const userDaily = await enforceRateLimit({
-    key: `post-translate:day:${userId}`,
-    limit: POST_TRANSLATION_USER_DAILY_MODEL_CALLS,
-    windowMs: DAY_MS,
+  // 유료 호출 — 지난 24시간 호출 수(회원·전체)를 운영 DB 로 세고 1행을 먼저 기록
+  const reserved = await reserveTranslationCall(sb, {
+    userId,
+    domain,
+    postId,
+    target: targetLang,
   });
-  if (!userDaily.ok) return fail("daily_limit");
-  const globalDaily = await enforceRateLimit({
-    key: "post-translate:day:all",
-    limit: POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS,
-    windowMs: DAY_MS,
-  });
-  if (!globalDaily.ok) return fail("daily_limit");
+  if (!reserved.ok) return fail(reserved.code);
 
   const fresh = await translateAndStorePost(
     sb,
@@ -145,6 +139,11 @@ export async function POST(req: NextRequest) {
     plan,
     sourceHash
   );
+  await finishTranslationCall(sb, reserved.callId, {
+    status: fresh.ok ? "ok" : "failed",
+    inputTokens: fresh.ok ? fresh.inputTokens : 0,
+    outputTokens: fresh.ok ? fresh.outputTokens : 0,
+  });
   if (!fresh.ok) return fail(fresh.code);
 
   console.info("[post-translation] translated", {

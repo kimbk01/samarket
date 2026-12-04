@@ -36,6 +36,11 @@ export type PostTranslationErrorKind =
   | "unavailable";
 
 const MEMORY_MAX = 50;
+/**
+ * 서버가 「번역 서비스 없음」(키 미등록·표 미적용)으로 답하면 이 앱 실행 동안 모든 글에서 버튼을 거둔다 —
+ * 눌러도 같은 답이라 버튼만 남겨 두면 고장 난 버튼이 된다. 앱을 다시 열면 다시 확인한다.
+ */
+let serviceUnavailable = false;
 const memory = new Map<
   string,
   {
@@ -181,6 +186,7 @@ export function usePostTranslation(input: {
       setDeclinedKey(key);
       return;
     }
+    if (code === "translation_unavailable") serviceUnavailable = true;
     setFor(key, {
       state: "error",
       translation: null,
@@ -207,7 +213,10 @@ export function usePostTranslation(input: {
   }, [setFor, viewKey]);
 
   return {
-    offered: offered && declinedKey !== viewKey,
+    offered:
+      offered &&
+      declinedKey !== viewKey &&
+      (!serviceUnavailable || state === "error"),
     state,
     sourceLang,
     translation: state === "translated" ? current?.translation ?? null : null,

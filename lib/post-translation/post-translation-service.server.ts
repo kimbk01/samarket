@@ -15,7 +15,9 @@ import {
 } from "@/lib/community/imported-content-blocks";
 import {
   POST_TRANSLATION_FORMAT_VERSION,
+  POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS,
   POST_TRANSLATION_MODEL,
+  POST_TRANSLATION_USER_DAILY_MODEL_CALLS,
   type PostSourceLang,
   type PostTranslationDomain,
   type PostTranslationErrorCode,
@@ -250,4 +252,92 @@ export async function translateAndStorePost(
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };
+}
+
+// ── 유료 호출 기록·하루 한도 ────────────────────────────────────────────────
+
+const CALLS_TABLE = "post_translation_calls";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type ReserveTranslationCallResult =
+  | { ok: true; callId: string }
+  | {
+      ok: false;
+      code: Extract<
+        PostTranslationErrorCode,
+        "daily_limit" | "translation_unavailable"
+      >;
+    };
+
+/**
+ * 번역 서비스를 부르기 직전 — 지난 24시간 호출 수(회원·전체)를 운영 DB 로 세고, 한도 안이면 1행을 먼저 넣는다.
+ * 표가 없거나 읽기 실패면 translation_unavailable(번역 서비스 부르지 않음 — 세지 못하면 쓰지 않는다).
+ */
+export async function reserveTranslationCall(
+  sb: SupabaseClient,
+  input: {
+    userId: string;
+    domain: PostTranslationDomain;
+    postId: string;
+    target: PostTranslationTargetLang;
+  }
+): Promise<ReserveTranslationCallResult> {
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  const [mine, all] = await Promise.all([
+    sb
+      .from(CALLS_TABLE)
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", input.userId)
+      .gte("created_at", since),
+    sb
+      .from(CALLS_TABLE)
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since),
+  ]);
+  if (mine.error || all.error || mine.count == null || all.count == null) {
+    return { ok: false, code: "translation_unavailable" };
+  }
+  if (
+    mine.count >= POST_TRANSLATION_USER_DAILY_MODEL_CALLS ||
+    all.count >= POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS
+  ) {
+    return { ok: false, code: "daily_limit" };
+  }
+  const { data, error } = await sb
+    .from(CALLS_TABLE)
+    .insert({
+      user_id: input.userId,
+      domain: input.domain,
+      post_id: input.postId,
+      target_lang: input.target,
+      status: "reserved",
+      model: POST_TRANSLATION_MODEL,
+    })
+    .select("id")
+    .single();
+  const callId = (data as { id?: string } | null)?.id;
+  if (error || !callId) return { ok: false, code: "translation_unavailable" };
+  return { ok: true, callId };
+}
+
+/** 호출 결과·토큰 수 기록 — 실패해도 응답은 그대로(기록만 남기지 못함) */
+export async function finishTranslationCall(
+  sb: SupabaseClient,
+  callId: string,
+  result: { status: "ok" | "failed"; inputTokens: number; outputTokens: number }
+): Promise<void> {
+  const { error } = await sb
+    .from(CALLS_TABLE)
+    .update({
+      status: result.status,
+      input_tokens: result.inputTokens,
+      output_tokens: result.outputTokens,
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", callId);
+  if (error)
+    console.warn("[post-translation] call record update failed", {
+      callId,
+      code: error.code,
+    });
 }

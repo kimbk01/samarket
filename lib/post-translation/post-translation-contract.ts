@@ -31,11 +31,14 @@ export const POST_TRANSLATION_MODEL = "claude-haiku-5-5";
  */
 export const POST_TRANSLATION_FORMAT_VERSION = 1;
 
-/** 회원 1명이 하루(24시간)에 새로 번역시킬 수 있는 글 수 — 저장본을 받는 것은 세지 않는다 */
+/**
+ * 회원 1명이 지난 24시간에 새로 번역시킬 수 있는 수 — 저장본을 받는 것은 세지 않는다.
+ * 운영 DB `post_translation_calls` 행 수로 센다(운영에 Redis 없음 — 서버마다 따로 세면 상한이 안 됨).
+ */
 export const POST_TRANSLATION_USER_DAILY_MODEL_CALLS = 30;
-/** 회원 1명의 1분 요청 수(저장본 포함) — 연타·자동 호출 막기 */
+/** 회원 1명의 1분 요청 수(저장본 포함) — 연타 막기. enforceRateLimit(운영은 서버별 메모리)라 보조 장치일 뿐, 비용 상한은 아래 두 값 */
 export const POST_TRANSLATION_USER_PER_MINUTE = 20;
-/** 서비스 전체 하루 새 번역 상한 — 비용 안전장치(지금 규모 하루 새 글 약 6개 · 설계 §5-5) */
+/** 서비스 전체 지난 24시간 새 번역 상한 — 비용 안전장치(지금 규모 하루 새 글 약 6개). 같은 DB 표로 센다 */
 export const POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS = 2000;
 
 /** API 응답 코드 — 화면 문구는 클라이언트 카탈로그가 정한다 (i18n SSOT §3-3) */
