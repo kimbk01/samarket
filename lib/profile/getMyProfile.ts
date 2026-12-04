@@ -11,6 +11,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { getCurrentUser, getCurrentUserIdForDb } from "@/lib/auth/get-current-user";
 import { peekAppBootProfile } from "@/lib/app-boot/app-boot-store";
 import { fetchMeProfileDeduped } from "@/lib/profile/fetch-me-profile-deduped";
+import { refreshSelfProfileIfStale } from "@/lib/app-boot/self-profile-freshness";
 
 export async function getMyProfile(): Promise<ProfileRow | null> {
   /** 브라우저: 쿠키 세션 기준 API를 먼저 호출 — SupabaseAuthSync·프로필 캐시보다 앞서서 호출되던 레이스(미로그인으로 오인) 방지 */
@@ -18,6 +19,8 @@ export async function getMyProfile(): Promise<ProfileRow | null> {
   if (typeof window !== "undefined" && hasSupabaseProject) {
     const boot = peekAppBootProfile();
     if (boot?.id?.trim()) {
+      /** 내 정보 신선도 계약 — 오래된 값이면 뒤에서 1회 다시 읽고, 바뀌면 PROFILE_UPDATED_EVENT 로 화면이 다시 읽는다 */
+      void refreshSelfProfileIfStale("get_my_profile").catch(() => {});
       return boot;
     }
     try {

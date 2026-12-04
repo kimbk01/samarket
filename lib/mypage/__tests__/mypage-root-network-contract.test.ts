@@ -23,6 +23,9 @@ describe("mypage root network contract", () => {
         nickname: "A",
         display_name: "A",
       }),
+      /** 내 정보 신선도 계약 — 재조회 대상이 아닌 상태(시작 직후 신선) */
+      getAppBootSnapshot: () => ({ status: "loading", profile: null }),
+      mergeAppBootProfileFull: () => {},
     }));
     vi.doMock("@/lib/profile/fetch-me-profile-deduped", () => ({
       fetchMeProfileDeduped: vi.fn(async () => {

@@ -38,6 +38,10 @@ import {
   subscribeAppBoot,
 } from "@/lib/app-boot/app-boot-store";
 import { scheduleAppBootBackgroundHydration } from "@/lib/app-boot/schedule-app-boot-background";
+import {
+  ensureSelfProfileFreshnessTriggers,
+  markSelfProfileServerRead,
+} from "@/lib/app-boot/self-profile-freshness";
 import { markBootMetricsApiDone } from "@/lib/startup/startup-metrics";
 import { logStartupApiPlan } from "@/lib/http/startup-api-scheduler";
 import { primeMeProfileDedupedFromBoot } from "@/lib/profile/fetch-me-profile-deduped";
@@ -194,6 +198,9 @@ function applyBootProfileEvidence(
   const data = json as { ok: true; profile: ProfileRow };
   primeMeProfileDedupedFromBoot({ status: status as number, json });
   setAppBootProfile(data.profile);
+  /** 내 정보 신선도 계약 — 서버에서 읽은 시점 기록 · 앱 복귀 재조회 바인딩 */
+  markSelfProfileServerRead(data.profile.id);
+  ensureSelfProfileFreshnessTriggers();
   const clientProfile = profileRowToClientProfile(data.profile);
   const base = user ? userToProfile(user) : clientProfile;
   setSupabaseProfileCache({
@@ -482,6 +489,8 @@ async function runAppBootOnce(startEpoch: number): Promise<void> {
     clearGuestAuthState();
     primeMeProfileDedupedFromBoot({ status, json });
     setAppBootProfile(data.profile);
+    markSelfProfileServerRead(data.profile.id);
+    ensureSelfProfileFreshnessTriggers();
     const clientProfile = profileRowToClientProfile(data.profile);
     const base = userToProfile(user);
     setSupabaseProfileCache({

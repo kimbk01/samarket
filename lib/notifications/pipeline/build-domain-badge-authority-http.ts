@@ -204,7 +204,7 @@ export async function buildDomainBadgeAuthorityHttpPayload(
     const facts = await badgeFactsP;
     const inputRows = facts ? facts.inputs : await loadMemberUnreadRoomInputs(sb, uid);
     if (inputRows) {
-      const { loaded, orderMaps } = memberUnreadRoomInputsToLoaderInput(inputRows);
+      const { loaded, orderMaps } = memberUnreadRoomInputsToLoaderInput(inputRows, { userId: uid });
       const [m, t] = await Promise.all([
         loadMessengerUnreadRoomFactsFromParticipants(sb, uid, loaded),
         loadTradeStoreOrderUnreadRoomFactsFromParticipants(sb, uid, loaded, orderMaps),
