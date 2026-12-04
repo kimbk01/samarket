@@ -19,7 +19,13 @@ vi.mock("next/navigation", () => ({
 }));
 // 어드민 감사 5단계 NS7: 담당 버튼 쓰기 가드(셸 권한 스냅샷) — 이 시험은 셸 없이 콘솔만 그린다 → 허용으로 둔다
 vi.mock("@/components/admin/access/use-admin-route-access", () => ({
-  useAdminWriteGuard: () => ({ allowed: true, loading: false, reason: null, guard: () => true }),
+  useAdminWriteGuard: () => ({
+    allowed: true,
+    loading: false,
+    reason: null,
+    guard: () => true,
+    buttonProps: { disabled: false, title: undefined, "aria-description": undefined, "data-admin-permission-denied": undefined },
+  }),
 }));
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: { children: unknown; href: string } & Record<string, unknown>) => (
