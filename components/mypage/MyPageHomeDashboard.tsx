@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { MypageProfileSummary } from "@/components/mypage/home/MypageProfileSummary";
 import { MypageRequiredInfoSummary, useMypageRequiredInfoResult } from "@/components/mypage/home/MypageRequiredInfoSummary";
@@ -20,6 +20,8 @@ import type { MypageOwnerStoreGateSeed } from "@/lib/my/load-mypage-owner-store-
 import type { MypageAdminMenuSeed } from "@/lib/my/load-mypage-admin-menu-seed";
 import { MypageHomeCmsBanner } from "@/components/mypage/home/MypageHomeCmsBanner";
 import { readMypageSummaryValue } from "@/lib/mypage/mypage-summary-types";
+import { MypageCmsBannerSlot } from "@/components/mypage/home/MypageHomePendingParts";
+import { mypageFirstFoldMemory, patchMypageFirstFoldShape } from "@/lib/mypage/mypage-first-fold-memory";
 
 /**
  * 내정보 홈 (L0, `lib/mypage/mypage-ia.ts`) — 프로필 → 필수 정보(항상) → 진행 중 4칸 → 분류 카드 6개.
@@ -70,11 +72,25 @@ export function MyPageHomeDashboard({
   const bannerList = readMypageSummaryValue(homeValues.summary?.fields?.banners);
   const firstBanner = readMypageSummaryValue(homeValues.summary?.fields?.banner) ?? null;
   const banners = bannerList ?? (firstBanner ? [firstBanner] : []);
+  /**
+   * CMS 배너(감사 M3): 요약을 받기 전에는 배너를 모른다 → 이 계정이 지난번 본 배너 높이만큼 자리를 둔다(없었으면 자리 없음).
+   * 받은 뒤 실제 배너 카드 높이(없으면 0)를 다음 첫 그림용으로 남긴다.
+   */
+  const summaryLoaded = homeValues.summary != null;
+  const rememberedCmsPx = mypageFirstFoldMemory.useShape()?.cmsBannerPx ?? 0;
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const showCms = !needsRelogin && !loadFailed;
+  const bannersKey = banners.map((b) => b.id).join("|");
+  useLayoutEffect(() => {
+    if (!summaryLoaded || !showCms) return;
+    const card = flowRef.current?.querySelector<HTMLElement>("[data-mypage-cms-banner-card]") ?? null;
+    patchMypageFirstFoldShape({ cmsBannerPx: card ? Math.round(card.getBoundingClientRect().height) : 0 });
+  }, [summaryLoaded, showCms, bannersKey]);
 
   return (
     <MypageHomeValuesProvider value={homeValues}>
       <div className={MYPAGE_HOME_BODY_CLASS} data-mypage-ia="category-hub">
-        <div className={MYPAGE_HOME_WIDE_FLOW_CLASS}>
+        <div ref={flowRef} className={MYPAGE_HOME_WIDE_FLOW_CLASS}>
           {needsRelogin ? (
             <MypageSessionReloginCard />
           ) : loadFailed && !projection ? (
@@ -110,7 +126,9 @@ export function MyPageHomeDashboard({
           )}
 
           {!needsRelogin ? <MyInfoHomeNowStrip values={homeValues} /> : null}
-          {!needsRelogin && !loadFailed ? <MypageHomeCmsBanner banners={banners} /> : null}
+          {showCms ? (
+            summaryLoaded ? <MypageHomeCmsBanner banners={banners} /> : <MypageCmsBannerSlot heightPx={rememberedCmsPx} />
+          ) : null}
           <MyInfoHomeCategoryGrid values={homeValues} requiredLeft={requiredLeft} ccUnread={ccUnread} />
         </div>
       </div>

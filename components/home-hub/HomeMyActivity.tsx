@@ -7,8 +7,10 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { orderStatusName } from "@/lib/stores/store-order-process-model";
 import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-buyer-store-order-detail";
 import { homeOrderReadyMinutes, type HomeMyActivityResponse } from "@/lib/home/home-my-activity";
+import type { HomeMyActivityKind } from "@/lib/home/home-first-fold-memory";
+import { HomeMyActivityPending } from "@/components/home-hub/HomeFirstFoldParts";
 
-type Row = { key: "trade" | "order"; label: string; sub: string | null; href: string };
+type Row = { key: HomeMyActivityKind; label: string; sub: string | null; href: string };
 
 /**
  * 홈 ⑤ 내 진행 중 (회원 · 1건 이상일 때만) — 시안 v2 §3-6 (Owner 「v2대로 구현」 2026-11-26).
@@ -18,15 +20,20 @@ type Row = { key: "trade" | "order"; label: string; sub: string | null; href: st
  */
 export function HomeMyActivity({
   refreshSeq,
-  onShownChange,
+  onKindsChange,
+  reserveKinds = null,
 }: {
   refreshSeq: number;
-  /** 칸이 보이는지 — 태블릿 2열 배치가 빈 칸 자리를 잡지 않게 */
-  onShownChange?: (shown: boolean) => void;
+  /** 받은 뒤 보이는 줄 종류(없으면 빈 목록) — 칸 배치와 다음 첫 그림 기억(`homeFirstFoldMemory`)이 쓴다. 받기 전에는 부르지 않는다 */
+  onKindsChange?: (kinds: HomeMyActivityKind[]) => void;
+  /** 처음 받기 전 자리 — 지난번 이 계정이 본 줄 종류(감사 H5). 없으면 받기 전에는 그리지 않는다 */
+  reserveKinds?: readonly HomeMyActivityKind[] | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
   const [data, setData] = useState<HomeMyActivityResponse | null>(null);
+  /** 한 번이라도 받기를 마쳤는가(실패 포함) — 실패면 줄 없음으로 본다 */
+  const [settled, setSettled] = useState(false);
   /** 「준비 n분」 기준 시각 — 받을 때와 1분마다 갱신 (그리기 중 시계를 읽지 않는다) */
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -39,12 +46,16 @@ export function HomeMyActivity({
     void fetch("/api/home/my-activity", { credentials: "include", cache: "no-store" })
       .then(async (res) => {
         const j = (await res.json().catch(() => null)) as HomeMyActivityResponse | null;
-        if (alive && res.ok && j?.ok) {
+        if (!alive) return;
+        if (res.ok && j?.ok) {
           setData(j);
           setNow(Date.now());
         }
+        setSettled(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setSettled(true);
+      });
     return () => {
       alive = false;
     };
@@ -70,11 +81,13 @@ export function HomeMyActivity({
     }
   }
 
-  const shown = rows.length > 0;
+  const kindsKey = settled ? rows.map((r) => r.key).join(",") : null;
   useEffect(() => {
-    onShownChange?.(shown);
-  }, [shown, onShownChange]);
-  if (!shown) return null;
+    if (kindsKey == null) return;
+    onKindsChange?.(kindsKey ? (kindsKey.split(",") as HomeMyActivityKind[]) : []);
+  }, [kindsKey, onKindsChange]);
+  if (!settled && reserveKinds && reserveKinds.length > 0) return <HomeMyActivityPending kinds={reserveKinds} />;
+  if (rows.length === 0) return null;
 
   return (
     <section className="home-my" data-home-my-activity>

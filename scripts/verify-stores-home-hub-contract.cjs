@@ -884,10 +884,51 @@ assertIncludes(
   "<StoresHomeFeedCardsPlaceholder",
   "cold cache-miss feed must use the shared static size-stable placeholder (same part as bottom-nav skeleton)"
 );
+/**
+ * 계약 개정 2026-12-05 (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` C6·D1~D5 · Owner 「승인, 구현」):
+ * DIPICK 첫 화면 자리는 `StoresHubFirstFold` 하나 — 하단 탭 뼈대·loading(같은 뼈대)·주소 문지기 확인 중이 같은 부품을 부른다.
+ * 모집 중 자리는 실제 화면과 같은 배너 레이아웃·흐린 판 부품을 쓴다.
+ */
 assertIncludes(
   read("components/layout/BottomNavHubSkeleton.tsx"),
+  "<StoresHubFirstFold",
+  "DIPICK bottom-nav skeleton must use the single first-fold part (StoresHubFirstFold)"
+);
+assertIncludes(
+  read("components/stores/home/hub/StoresHubFirstFold.tsx"),
   "<StoresHomeFirstFoldPlaceholder",
-  "DIPICK bottom-nav skeleton must reuse the same first-fold placeholder parts as the page"
+  "DIPICK first-fold part must reuse the same placeholder parts as the page"
+);
+assertIncludes(
+  read("components/stores/home/hub/StoresHubFirstFold.tsx"),
+  "<StoresHomeRecruitingFirstFold",
+  "DIPICK first-fold part must draw the recruiting first screen shape (D2)"
+);
+assertIncludes(
+  read("components/stores/home/hub/StoresHubFirstFold.tsx"),
+  "<DeliveryViewerGuestLoginScreen",
+  "DIPICK first-fold part must draw the guest login card shape (D4)"
+);
+assertIncludes(
+  read("components/addresses/DeliveryRoutableAddressGate.tsx"),
+  "<StoresHubFirstFold />",
+  "address gate checking state on /stores must draw the DIPICK first-fold part, not an empty box (D1)"
+);
+for (const f of [
+  "components/stores/home/hub/StoresHomeHub.tsx",
+  "components/stores/home/hub/StoresHomeRecruitingFirstFold.tsx",
+]) {
+  assertIncludes(read(f), "<StoresHomeRecruitingDim", `${f} must use the shared recruiting dim part (D2)`);
+}
+assertIncludes(
+  read("components/stores/home/hub/StoresHomeRecruitingFirstFold.tsx"),
+  "<DeliveryRecruitingHeroLayout",
+  "recruiting first-fold must use the same hero layout as the real screen (D2)"
+);
+assertIncludes(
+  read("app/(main)/stores/loading.tsx"),
+  "<MainSegmentPendingLoading",
+  "/stores loading must render the bottom-nav skeleton (same first-fold part)"
 );
 assertNotIncludes(
   read("components/layout/hub-skeleton-parts.tsx"),

@@ -1,7 +1,7 @@
 "use client";
 
 import { AtSign, Check, ChevronRight, Phone } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useMypageProfileSheetsOptional } from "@/components/mypage/profile-settings/mypage-profile-sheets-context";
@@ -19,6 +19,12 @@ import {
 import type { MessageKey } from "@/lib/i18n/messages";
 import { MYPAGE_HOME_CARD_CLASS } from "@/lib/ui/mypage-home-styles";
 import { AddressKindHeadPin } from "@/components/addresses/AddressKindHeadPin";
+import { HUB_SKELETON_BLOCK } from "@/components/layout/hub-skeleton-parts";
+import {
+  mypageFirstFoldMemory,
+  patchMypageFirstFoldShape,
+  requiredRowsToShape,
+} from "@/lib/mypage/mypage-first-fold-memory";
 
 /**
  * 상태 → 색 (real-screen-redesign §11 표). 빨강 글자는 연한 배경 위 대비 4.5:1 이상이 되도록
@@ -167,23 +173,43 @@ function RequiredRow({
   );
 }
 
-/** 상태 확정 전 — 3행 고정 높이 스켈레톤 (제목은 실제 글자, 값·배지 자리는 회색 바) */
+const REQUIRED_ROW_KEYS: readonly MypageRequiredRowKey[] = ["handle", "phone", "address"];
+
+/**
+ * 상태 확정 전 — 3행 정지 그림 (제목은 실제 글자, 값·배지 자리는 회색 막대 · 깜빡임 없음 — 감사 C5·M1).
+ * 이 계정이 지난번 홈에서 본 행 모양(색·아래 버튼·높이)을 기억하면 그대로 그린다(감사 M3 · `mypageFirstFoldMemory`) —
+ * 없으면 68px 행. 하단 탭 뼈대·`loading.tsx`·내정보 화면 대기가 모두 이 그림이다.
+ */
 function RequiredRowsSkeleton() {
   const { t } = useI18n();
+  const remembered = mypageFirstFoldMemory.useShape()?.required ?? null;
   return (
     <ul aria-busy="true" data-testid="mypage-account-rows-skeleton">
-      {(["handle", "phone", "address"] as const).map((key, i) => (
-        <li key={key} className={i === 0 ? "" : "border-t border-sam-border-soft"}>
-          <div className={`flex ${ROW_HEIGHT_CLASS} items-center gap-3 px-4 py-2.5 md:px-5`}>
-            <RowIcon rowKey={key} />
-            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[key])}</span>
-              <span className="block h-3 w-24 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-            </span>
-            <span className="block h-7 w-14 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-          </div>
-        </li>
-      ))}
+      {REQUIRED_ROW_KEYS.map((key, i) => {
+        const shape = remembered?.[i] ?? null;
+        const toneRow = shape ? MYPAGE_REQUIRED_TONE_CLASS[shape.tone].row : "";
+        return (
+          <li
+            key={key}
+            className={`overflow-hidden ${i === 0 ? "" : "border-t border-sam-border-soft"}`}
+            style={shape ? { height: shape.px } : undefined}
+          >
+            <div className={`flex ${ROW_HEIGHT_CLASS} items-center gap-3 px-4 py-2.5 md:px-5 ${toneRow}`}>
+              <RowIcon rowKey={key} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="text-[14px] font-semibold text-sam-fg">{t(ROW_TITLE_KEY[key])}</span>
+                <span className={`block h-3 w-24 ${HUB_SKELETON_BLOCK}`} />
+              </span>
+              <span className={`block h-7 w-14 ${HUB_SKELETON_BLOCK}`} />
+            </div>
+            {shape?.cta ? (
+              <div className={`px-4 pb-3 md:px-5 ${toneRow}`}>
+                <span className={`block min-h-[length:var(--sam-button-min-height)] w-full ${HUB_SKELETON_BLOCK}`} />
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -197,16 +223,30 @@ export function MypageRequiredInfoRowsCard({
   onActivate,
   onRetry,
   showTitle = true,
+  recordFirstFold = false,
 }: {
   result: MypageRequiredInfoResult;
   onActivate: (key: MypageRequiredRowKey) => void;
   onRetry?: () => void;
   showTitle?: boolean;
+  /** 내정보 홈만 — 확정된 행 모양·높이를 다음 첫 그림용으로 남긴다(계정 화면은 폭이 달라 남기지 않음) */
+  recordFirstFold?: boolean;
 }) {
   const { t } = useI18n();
   const anyError = result.settled && result.rows.some((r) => r.tone === "error");
   const total = 3;
   const doneCount = result.settled ? result.rows.filter((r) => r.tone === "complete").length : 0;
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const settledRows = result.settled && !anyError ? result.rows : null;
+  useLayoutEffect(() => {
+    if (!recordFirstFold || !settledRows) return;
+    const lis = listRef.current ? Array.from(listRef.current.children) : [];
+    const shape = requiredRowsToShape(
+      settledRows,
+      lis.map((li) => li.getBoundingClientRect().height),
+    );
+    if (shape) patchMypageFirstFoldShape({ required: shape });
+  }, [recordFirstFold, settledRows]);
   return (
     <section
       className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start`}
@@ -227,18 +267,22 @@ export function MypageRequiredInfoRowsCard({
               </span>
             ) : null}
           </div>
-          {result.settled && !anyError ? (
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sam-border-soft" aria-hidden>
+          {/* 진행 막대 자리는 확정 전에도 둔다 — 값이 오며 제목 칸이 14px 커지지 않게(감사 M3). 오류면 빈 자리 */}
+          <div
+            className={`mt-2 h-1.5 overflow-hidden rounded-full bg-sam-border-soft ${anyError ? "invisible" : ""}`}
+            aria-hidden
+          >
+            {result.settled && !anyError ? (
               <div
                 className="h-full rounded-full bg-sam-primary transition-[width] duration-300"
                 style={{ width: `${Math.round((doneCount / total) * 100)}%` }}
               />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       ) : null}
       {result.settled ? (
-        <ul>
+        <ul ref={listRef}>
           {result.rows.map((row, i) => (
             <RequiredRow key={row.key} row={row} first={i === 0} onActivate={onActivate} onRetry={onRetry} />
           ))}
@@ -328,5 +372,20 @@ export function MypageRequiredInfoSummary({
   const onActivate = useRequiredInfoActivate(returnTo);
   const result = useMypageRequiredInfoResult(projection, loadFailed);
 
-  return <MypageRequiredInfoRowsCard result={result} onActivate={onActivate} onRetry={onProfileRefresh} />;
+  return (
+    <MypageRequiredInfoRowsCard
+      result={result}
+      onActivate={onActivate}
+      onRetry={onProfileRefresh}
+      recordFirstFold={returnTo === "/mypage"}
+    />
+  );
+}
+
+const noopActivate = () => {};
+const PENDING_RESULT: MypageRequiredInfoResult = { settled: false };
+
+/** 필수 정보 카드 대기 그림 — 하단 탭 뼈대·`loading.tsx`(`MypageHubFirstFold`)가 쓴다. 화면 자체 대기와 같은 카드(확정 전 상태) */
+export function MypageRequiredInfoPendingCard() {
+  return <MypageRequiredInfoRowsCard result={PENDING_RESULT} onActivate={noopActivate} />;
 }

@@ -31,7 +31,8 @@ function guestGateFor(href: string) {
 /**
  * 홈 메인 배너 — 어드민 순서대로 옆으로 넘기기(자동 넘김 없음).
  * 처음 보이는 배너 = 기존 교체 규칙(새로고침·재접속 때 다음 배너, `useHomeRotation`).
- * 첫 그림(서버)은 높이만 잡고 숨긴다 → 마운트 후 이번 배너 위치로 옮겨 보인다(깜빡임·튐 방지).
+ * 고르기 전(서버 첫 그림)은 같은 높이의 녹색 카드 바탕만 보인다(`.home-hero--pending`) → 이번 배너 위치로 옮겨 보인다.
+ * 예전 `invisible` 은 칸이 통째로 빈칸이었다(감사 H3 · 태블릿 실기 「배너 빈칸」).
  */
 export function HomeBanner({
   banners,
@@ -60,7 +61,11 @@ export function HomeBanner({
   const mode = rot?.mode;
   const seq = rot?.seq;
 
-  useEffect(() => {
+  /**
+   * 처음 고르기 = 그리기 전(layout effect) — 하단 탭으로 들어온 클라이언트 그림은 첫 프레임에 이미 이번 배너다(감사 H3).
+   * 서버·하이드레이션 첫 그림은 고르기 전(카드 바탕만) — 저장값은 브라우저에서만 읽으므로 그림이 어긋나지 않는다.
+   */
+  useLayoutEffect(() => {
     if (!rot || ids.length === 0) return;
     const id =
       rot.mode === "session" && rot.session.bannerId && ids.includes(rot.session.bannerId)
@@ -166,7 +171,7 @@ export function HomeBanner({
   return (
     <section
       ref={sectionRef}
-      className={`home-hero${hidden ? " invisible" : ""}`}
+      className={`home-hero${hidden ? " home-hero--pending" : ""}`}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") holdRef.current = true;
       }}

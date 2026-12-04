@@ -2,7 +2,7 @@
 
 import type { DibayPtrOutcome } from "@/lib/ui/ptr/dibay-ptr-ssot";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
 import {
@@ -71,17 +71,17 @@ import { predictDeliveryViewerGateFromClientState } from "@/lib/stores/delivery-
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import {
   fetchAddressDefaultsSnapshot,
+  peekAddressDefaultsSnapshotAnyAge,
   peekFreshAddressDefaultsSnapshot,
 } from "@/lib/addresses/fetch-address-defaults-client";
 import { prewarmStoresHomeBanners } from "@/lib/stores/stores-home-banners-client";
 import { isDeliveryRecruiting, useDeliveryLaunchState } from "@/lib/delivery/launch/use-delivery-launch-state";
-import type { DeliveryLaunchPublicState } from "@/lib/delivery/launch/delivery-launch-contract";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import {
   DeliveryRecruitingHero,
   DeliveryRecruitingOverlays,
-  DeliveryRecruitingRibbon,
 } from "@/components/delivery/launch/DeliveryRecruitingSurface";
+import { StoresHomeRecruitingDim } from "@/components/stores/home/hub/StoresHomeRecruitingDim";
 import { useHtmlShellFlagsSync } from "@/lib/layout/use-html-shell-flags-sync";
 import { StoresHomeFeedCardsPlaceholder } from "@/components/layout/hub-skeleton-parts";
 
@@ -197,9 +197,14 @@ export function StoresHomeHub({
   const membershipStatus = membership.status;
   useLayoutEffect(() => {
     let cancelled = false;
+    /**
+     * 기한 지난 스냅샷(이번 실행에 받은 마지막 정상 값)도 쓴다 — 신선한 값만 쓰면 20초가 지난 뒤 들어올 때
+     * 예측이 비어 모집·정식 모양을 먼저 그렸다가 「배달 지역 아님」 안내로 한 번 더 바뀌었다
+     * (결함 D3 · 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md`). 주소가 바뀌면 캐시가 비워지고 아래에서 다시 받는다.
+     */
     const predicted = predictDeliveryViewerGateFromClientState({
       membershipStatus,
-      addressSnapshot: peekFreshAddressDefaultsSnapshot(),
+      addressSnapshot: peekFreshAddressDefaultsSnapshot() ?? peekAddressDefaultsSnapshotAnyAge(),
     });
     setPredictedViewerGate(predicted);
     if (predicted == null && membershipStatus === "member") {
@@ -672,24 +677,3 @@ export function StoresHomeHub({
   );
 }
 
-/**
- * 매장 모집 중 — 지금 화면(업종판·선반·목록)을 그대로 그리되 흐리게 + 터치·키보드 막음(inert).
- * 정식 운영이면 감싸지 않아 DOM·레이아웃이 지금과 같다.
- */
-function StoresHomeRecruitingDim({
-  state,
-  children,
-}: {
-  state: DeliveryLaunchPublicState | null;
-  children: ReactNode;
-}) {
-  if (!state) return <>{children}</>;
-  return (
-    <div className="relative" data-delivery-recruiting-dim="1">
-      <DeliveryRecruitingRibbon state={state} />
-      <div className="pointer-events-none select-none opacity-40 grayscale-[60%] blur-[1px]" inert aria-hidden="true">
-        {children}
-      </div>
-    </div>
-  );
-}

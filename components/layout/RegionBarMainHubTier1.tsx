@@ -1,5 +1,6 @@
 "use client";
 
+import { CommunityMessengerHeaderActionsPlaceholder } from "@/components/community-messenger/CommunityMessengerHeaderActions";
 import { type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
@@ -66,8 +67,8 @@ function defaultRightSlot(hub: MainHubTier1Id): ReactNode {
   if (hub === "mypage") {
     return <MyMypageHeaderActions />;
   }
-  /** chat — shell effects supply `rightSlot`; empty until mounted */
-  return null;
+  /** chat — 목록이 실제 버튼(rightSlot)을 등록하기 전(누른 프레임·목록 대기)에도 같은 칸의 아이콘 자리 (감사 T7) */
+  return <CommunityMessengerHeaderActionsPlaceholder />;
 }
 
 /** 대표 헤더 제목 강조 대상 (시안 1) — MY 제외 */

@@ -2,14 +2,13 @@
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { Tier1NotificationAnchor } from "@/components/notifications/Tier1NotificationAnchor";
 import { samTier1HeaderIconCluster } from "@/lib/ui/tier1-header-icon";
-import { DIBAY_APP_ICON_180_PATH, dibayBrandAssetUrl } from "@/lib/brand/brand-asset-paths";
 import { dibayDomainChromeElementPropsForId } from "@/lib/ui/dibay-domain-chrome";
 import { DibayPtrSlot } from "@/components/ptr/DibayPtrSlot";
 import { useClientMembershipRecoveryFailed, useClientMembershipState } from "@/hooks/use-client-membership-state";
@@ -20,6 +19,7 @@ import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import {
   HOME_MENU_CATALOG,
   resolveAudienceBanners,
+  resolveHomeServiceTiles,
   resolveVisibleHomeSections,
   type HomeLayoutConfig,
   type HomeMenuKey,
@@ -36,6 +36,8 @@ import { HomeMyActivity } from "@/components/home-hub/HomeMyActivity";
 import { HomeRateCalcStandalone } from "@/components/home-hub/HomeRateCalcSheet";
 import { homePressDelegate, homePressFeedback, homePressPointerDown, prewarmHomePressFeedback } from "@/lib/ui/home-press-feedback";
 import { resolveHomeTopAreas } from "@/lib/home/home-top-areas";
+import { homeFirstFoldMemory, type HomeMyActivityKind } from "@/lib/home/home-first-fold-memory";
+import { HomeAddressPendingBar, HomeHeaderBrand } from "@/components/home-hub/HomeFirstFoldParts";
 
 /** ④ telRING 최근 통화 — 통화 모듈을 쓰므로 홈 첫 그림과 나눠 불러온다(불러오는 동안 같은 제목 + 회색 줄) */
 const HomeTelringRecent = dynamic(
@@ -62,6 +64,10 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
   moim: "moim",
 };
 
+const noopSubscribe = () => () => {};
+const serverNull = () => null;
+const readAuthCookieHint = () => hasSupabaseAuthTokenCookie(document.cookie);
+
 export function HomeScreen({
   initialLayout,
   initialCatalog,
@@ -80,20 +86,22 @@ export function HomeScreen({
   const address = useRepresentativeAddressLine();
   const { ctl: rot, init: initRotation, rotateNow } = useHomeRotation();
 
-  useEffect(() => {
+  /** 교체 저장값 읽기 = 그리기 전 — 배너가 첫 프레임부터 이번 배너로 보인다(감사 H3). 서버·하이드레이션 첫 그림은 카드 바탕만 */
+  useLayoutEffect(() => {
     initRotation();
   }, [initRotation]);
   useEffect(() => {
     prewarmHomePressFeedback();
   }, []);
   const [rateCalcOpen, setRateCalcOpen] = useState(false);
-  const [myActivityShown, setMyActivityShown] = useState(false);
+  /** 「내 진행 중」 받은 줄 종류 — null = 아직 받기 전(그동안은 지난번 기억으로 자리, 감사 H5) */
+  const [myKinds, setMyKinds] = useState<HomeMyActivityKind[] | null>(null);
 
-  /** R1: 회원 확인 중 배너 대상 — 기기 로그인 쿠키 유무(마운트 후 1회, 서버 그림과 어긋나지 않게 효과에서 읽음) */
-  const [authCookieHint, setAuthCookieHint] = useState<boolean | null>(null);
-  useEffect(() => {
-    setAuthCookieHint(hasSupabaseAuthTokenCookie(document.cookie));
-  }, []);
+  /**
+   * R1: 회원 확인 중 배너 대상 — 기기 로그인 쿠키 유무. 서버·하이드레이션 첫 그림 = null(그림 일치),
+   * 하단 탭으로 들어온 클라이언트 그림은 첫 프레임부터 값이 있다(감사 H3·H7 — 예전엔 효과 1번을 기다렸다).
+   */
+  const authCookieHint = useSyncExternalStore(noopSubscribe, readAuthCookieHint, serverNull);
   const bannerAudienceMember: boolean | null = membership.status === "checking" ? authCookieHint : isMember;
   /**
    * 회원 확인 중이고 기기에 로그인 쿠키가 있으면(또는 아직 못 읽었으면) 회원 칸 자리를 지킨다 —
@@ -143,7 +151,17 @@ export function HomeScreen({
     },
     [isMember, router]
   );
-  const sections = useMemo(() => resolveVisibleHomeSections(layout, !isMember), [layout, isMember]);
+  /**
+   * 감사 H6: 회원 확인 중(캐시 없음)에 칸 목록을 손님용으로 먼저 정하면 손님에게 꺼 둔 칸이 뒤에 끼어든다 →
+   * 확인 중에는 이 계정의 지난 실행 기록(회원 여부 · 지난번 첫 화면 모양)으로 정한다. 로그인 쿠키가 없으면 손님.
+   */
+  const lastRun = useLastRunSnapshot();
+  const firstFold = homeFirstFoldMemory.useShape();
+  const membershipChecking = membership.status === "checking";
+  const seededMember =
+    membershipChecking && authCookieHint !== false && (lastRun?.member === true || firstFold?.member === true);
+  const sectionsMember = isMember || seededMember;
+  const sections = useMemo(() => resolveVisibleHomeSections(layout, !sectionsMember), [layout, sectionsMember]);
   const banners = useMemo(
     () => resolveAudienceBanners(layout, !(bannerAudienceMember ?? isMember)),
     [layout, bannerAudienceMember, isMember]
@@ -153,15 +171,18 @@ export function HomeScreen({
   const showServices = sections.includes("services") && layout.services.some((s) => s.visible);
   const showInfo = sections.includes("infoStrip");
   const showTelring = sections.includes("telring");
-  /** 내 진행 중 = 회원만 · 진행 중이 있을 때만 칸을 차지 (데이터는 칸이 받아 알림) */
-  const showMy = sections.includes("myActivity") && isMember;
+  /** 내 진행 중 = 회원만 · 진행 중이 있을 때만 칸을 차지 (데이터는 칸이 받아 알림). 받기 전 = 지난번 줄 종류로 자리(H5) */
+  const showMy = sections.includes("myActivity") && sectionsMember;
+  const reserveMyKinds = myKinds == null && firstFold?.my ? firstFold.myKinds : null;
+  const myShown = (myKinds ?? reserveMyKinds ?? []).length > 0;
   const topAreas = resolveHomeTopAreas({
     banner: showBanner,
     services: showServices,
     telring: showTelring,
     info: showInfo,
-    my: showMy && myActivityShown,
+    my: showMy && myShown,
   });
+  const serviceTiles = showServices ? resolveHomeServiceTiles(layout.services).length + 2 : 0;
 
   /**
    * 앱 진입 v3 ① (실측 2026-11-17 삼성: 첫 그림 뒤 「전체 지역」→빈칸→실제 주소 3단계 · 알림 종이 늦게 끼어들어 자리 이동).
@@ -173,10 +194,7 @@ export function HomeScreen({
    * (주소 한 줄 · 종 자리)을 그린다. 서버·hydration 첫 렌더는 사진 없음(null) — 첫 클라이언트 커밋에서만 반영.
    * 확인 결과가 비회원이면 그때 비회원 머리줄로, 주소가 다르면 새 주소로 바뀐다.
    */
-  const lastRun = useLastRunSnapshot();
-  const membershipChecking = membership.status === "checking";
-  const seededMember = membershipChecking && lastRun?.member === true;
-  const headerMember = isMember || seededMember;
+  const headerMember = isMember || (membershipChecking && lastRun?.member === true);
   const seededAddressLine = headerMember ? lastRun?.addressLine?.trim() || null : null;
   /**
    * 조회된 주소 한 줄. 회원 확정 직후 주소 훅이 아직 사용자 없이 만든 「준비됨·없음」일 수 있어(부팅 재시도 전),
@@ -203,6 +221,38 @@ export function HomeScreen({
     updateLastRunSnapshot({ addressLine: liveAddressLine }, memberProfileId);
   }, [memberProfileId, liveAddressLine]);
 
+  /**
+   * 첫 화면 모양 기록(H1·H5) — 회원 확인이 끝나고 「내 진행 중」 받기도 끝난 뒤(또는 칸이 없을 때) 이 계정의 모양을 남긴다.
+   * 하단 탭 뼈대(`HomeHubFirstFold`)와 다음 홈 첫 그림이 이 값으로 같은 칸 배치를 그린다.
+   */
+  const recordMyKindsKey = showMy ? (myKinds ? myKinds.join(",") : null) : "";
+  const membershipSettled = membership.status !== "checking";
+  useEffect(() => {
+    if (!membershipSettled || recordMyKindsKey == null) return;
+    const recordMyKinds = recordMyKindsKey ? (recordMyKindsKey.split(",") as HomeMyActivityKind[]) : [];
+    homeFirstFoldMemory.write({
+      banner: showBanner,
+      services: showServices,
+      telring: showTelring,
+      info: showInfo,
+      my: recordMyKinds.length > 0,
+      myKinds: recordMyKinds,
+      tiles: serviceTiles,
+      address: layout.header.showAddress,
+      member: isMember,
+    });
+  }, [
+    membershipSettled,
+    recordMyKindsKey,
+    showBanner,
+    showServices,
+    showTelring,
+    showInfo,
+    serviceTiles,
+    layout.header.showAddress,
+    isMember,
+  ]);
+
   return (
     /* 누름 피드백 = 홈 전체 위임 (설계 v2 §4) — 피드·공지·종까지 같은 진동·소리 */
     <div
@@ -218,13 +268,7 @@ export function HomeScreen({
       <header className="home-r3-hdr" data-home-header {...dibayDomainChromeElementPropsForId("home")}>
         <div style={{ paddingTop: "var(--safe-top, 0px)" }}>
           <div className="home-r3-hdr-row">
-            <span className="flex shrink-0 items-center gap-1.5" aria-label="dibaY">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 정적 브랜드 아이콘 */}
-              <img src={dibayBrandAssetUrl(DIBAY_APP_ICON_180_PATH)} alt="" width={28} height={28} className="h-7 w-7 rounded-[7px]" />
-              <span className="text-[22px] font-extrabold tracking-[-0.03em] text-sam-primary">
-                diba<span className="text-[#E0A800]">Y</span>
-              </span>
-            </span>
+            <HomeHeaderBrand />
             <span className="home-r3-hdr-div" aria-hidden />
             {layout.header.showAddress ? (
               <button
@@ -241,7 +285,7 @@ export function HomeScreen({
                 <MapPin className="h-4 w-4 shrink-0 text-[#1C7A3A]" strokeWidth={2.4} aria-hidden />
                 {/* F3-c: 글자 칸은 회색 칸과 같은 최소 너비 — 글자가 와도 `⌄` 가 당겨지지 않는다 */}
                 {addressLabel == null ? (
-                  <span aria-hidden className="inline-block h-[14px] w-20 shrink-0 rounded-ui-rect bg-[#e9ece9]" data-home-address-pending />
+                  <HomeAddressPendingBar />
                 ) : (
                   <span className="min-w-0 truncate" data-home-address-line>
                     {addressLabel}
@@ -276,7 +320,8 @@ export function HomeScreen({
               ) : null}
             </div>
             {/* 로그인 = 글자 버튼 — 아이콘 칸 묶음(36px 정사각) 밖에 둔다 (2026-11-18 실측: 묶음 안에서 「로그인」 세로 쪼개짐) */}
-            {!headerMember && isGuest ? (
+            {/* 손님: 로그인 쿠키가 없으면 확인 중에도 바로 그린다 — 뼈대와 같은 단계(감사 H7) */}
+            {!headerMember && (isGuest || (membershipChecking && authCookieHint === false)) ? (
               <button
                 type="button"
                 className="home-press home-r3-login inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-sam-primary px-4 text-[13.5px] font-bold text-white"
@@ -340,8 +385,8 @@ export function HomeScreen({
               </div>
             ) : null}
             {showMy ? (
-              <div className={`home-r3-cell home-r3-cell--my${myActivityShown ? "" : " hidden"}`}>
-                <HomeMyActivity refreshSeq={refreshSeq} onShownChange={setMyActivityShown} />
+              <div className={`home-r3-cell home-r3-cell--my${myShown ? "" : " hidden"}`}>
+                <HomeMyActivity refreshSeq={refreshSeq} onKindsChange={setMyKinds} reserveKinds={reserveMyKinds} />
               </div>
             ) : null}
           </div>

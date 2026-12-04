@@ -22,7 +22,8 @@ import {
 } from "@/lib/community-messenger/cm-client-merge-breakdown";
 import { memo, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { ChatFriendSearchRowPlaceholder, ChatHubTabRowsPlaceholder, ChatListPendingRows } from "@/components/layout/hub-skeleton-parts";
+import { ChatHubListPanePending } from "@/components/community-messenger/MessengerHubPendingParts";
+import { MessengerHomeSectionTabs } from "@/components/community-messenger/MessengerHomeSectionTabs";
 import { MESSENGER_SPLIT_LIST_PANE_BORDER_CLASS } from "@/lib/ui/messenger-split-pane-layout";
 import { inboxKindToChatListChip } from "@/lib/community-messenger/messenger-ia";
 import { useIsMessengerSplitViewport } from "@/hooks/use-is-messenger-split-viewport";
@@ -604,6 +605,8 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
             tabRows={pendingTabRows}
             friendSearchRow={props.pendingSectionTabs === true && props.mainSection === "friends"}
             splitPane={props.splitLayoutMode !== "list-only"}
+            mainSection={props.mainSection}
+            onPrimarySectionChange={props.onPrimarySectionChange}
           />
         ) : null}
 
@@ -670,13 +673,22 @@ function CommunityMessengerHomePendingList({
   tabRows,
   friendSearchRow,
   splitPane,
+  mainSection,
+  onPrimarySectionChange,
 }: {
   variant: "avatar" | "trade" | "delivery";
   tabRows: 0 | 1 | 2;
   friendSearchRow: boolean;
   splitPane: boolean;
+  mainSection: MessengerMainSection;
+  onPrimarySectionChange: (next: MessengerMainSection) => void;
 }) {
-  /** 태블릿(768px 이상) 칸 나눔 화면은 실제 목록처럼 왼쪽 목록 칸 폭에만 — 하단 탭 뼈대와 같은 폭 (재감사 2026-12-04) */
+  /**
+   * 태블릿(768px 이상) 칸 나눔 화면은 실제 목록처럼 왼쪽 목록 칸 폭에만 — 하단 탭 뼈대와 같은 폭 (재감사 2026-12-04).
+   * 머리·목록 줄은 하단 탭 뼈대와 같은 부품(`ChatHubListPanePending`). 대화·친구·통화 줄만 **실제 탭**(데이터 없이, 「대화」 배지 =
+   * 하단 탭 배지 값)으로 그린다 — 같은 55px 묶음이라 뼈대의 회색 막대가 글자로 바뀌기만 한다(전체 감사 2026-12-05 T3·§9-3-11).
+   * 이 단계는 화면 폭을 알고 있어(`useIsMessengerSplitViewport`) 줄 수를 실제 조건 그대로 정한다.
+   */
   return (
     <div
       className={`min-h-[min(42vh,360px)] ${splitPane ? MESSENGER_SPLIT_LIST_PANE_BORDER_CLASS : ""}`}
@@ -684,9 +696,22 @@ function CommunityMessengerHomePendingList({
       data-community-messenger-home-pending-blank="true"
       data-cm-home-skeleton="true"
     >
-      <ChatHubTabRowsPlaceholder rows={tabRows} />
-      {friendSearchRow ? <ChatFriendSearchRowPlaceholder /> : null}
-      <ChatListPendingRows count={7} variant={variant} />
+      <ChatHubListPanePending
+        section={mainSection}
+        sectionTabs={tabRows >= 1 ? "all" : "none"}
+        pillarRow={tabRows === 2 ? "all" : "none"}
+        friendSearch={friendSearchRow}
+        variant={variant}
+        sectionTabsNode={
+          tabRows >= 1 ? (
+            <MessengerHomeSectionTabs
+              mainSection={mainSection}
+              onPrimarySectionChange={onPrimarySectionChange}
+              incomingFriendRequestCount={0}
+            />
+          ) : undefined
+        }
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import type { CommunityMessengerCallLog } from "@/lib/community-messenger/types"
 import {
   HOME_TELRING_RECENT_ROWS,
   HomeTelringHeadContent,
+  HomeTelringGuestBody,
   HomeTelringSkeletonList,
 } from "@/components/home-hub/HomeTelringFrame";
 
@@ -175,12 +176,9 @@ export function HomeTelringRecent({
     );
   } else if (!isMember) {
     body = (
-      <div className="home-tel-empty">
-        <p>{t("home_telring_guest_body")}</p>
-        <button type="button" className="home-press home-tel-empty-btn" onClick={() => void requireAuthAction("messenger_open", () => undefined, { next: "/home" })}>
-          {t("home_sign_in")}
-        </button>
-      </div>
+      <HomeTelringGuestBody
+        onSignIn={() => void requireAuthAction("messenger_open", () => undefined, { next: "/home" })}
+      />
     );
   } else if (failed && !calls) {
     body = (

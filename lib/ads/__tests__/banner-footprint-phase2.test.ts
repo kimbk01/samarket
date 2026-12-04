@@ -81,7 +81,11 @@ describe("Phase 2 banner footprint / host-width authority", () => {
     const carousel = read("components/ads/FeedAdBannerCarousel.tsx");
     const hero = read("components/platform-events/EventPromotionHeroBanner.tsx");
     expect(carousel).toMatch(/campaigns\.length === 0[\s\S]*return null/);
-    expect(hero).toMatch(/!item\?\.imageUrl[\s\S]*return null/);
+    /**
+     * 응답을 받은 뒤 빈 칸은 그대로 0(null). 응답 전에는 지난번 배너가 있었을 때만 같은 비율 자리를 잡는다
+     * (전체 감사 L4 · Owner 「승인, 구현」 2026-12-05 — 배너가 뒤늦게 끼어들며 피드를 밀던 결함).
+     */
+    expect(hero).toContain("if (!item?.imageUrl) return !loaded && rememberedSlot ? <LoungeEventHeroSlotPlaceholder /> : null;");
   });
 
   it("destination / content_visit / billing contracts unchanged", () => {

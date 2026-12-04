@@ -53,6 +53,15 @@
   display: block;
   padding-top: 30.6%; /* 휴대폰 = 시안 v2 752×230 (3.27:1). 그림은 16:9 업로드를 가운데 기준으로 채움 */
 }
+/*
+ * 배너 고르기 전(H3) — 카드 바탕(녹색)만 보이고 글자·사진·「n / N」·버튼은 숨긴다. 칸 높이는 그대로(`::before` 비율).
+ * 예전 `invisible` 은 칸 전체가 빈칸이었다(태블릿 실기 「배너 빈칸」).
+ */
+.home-hero--pending .home-hero-card > *,
+.home-hero--pending .home-hero-arrow,
+.home-hero--pending .home-hero-dots {
+  visibility: hidden;
+}
 /* 휴대폰 배너 — 화면 좌우 끝까지 붙어 모서리 없음 (시안 v2) */
 @container (max-width: 599px) {
   .home-hero-card {
@@ -347,6 +356,20 @@
   /* 바탕 — 시안 v2: 휴대폰 연회색 #F6F6F6 · 태블릿 흰색 */
   background: #f6f6f6;
 }
+/*
+ * 첫 화면 자리(`HomeHubFirstFold` · 하단 탭 뼈대) — 같은 `.home-r3` 틀 안에서 그려 600·1024 기준(컨테이너)이 같게 적용된다(H9).
+ * 아래 빈 곳도 실제 화면 바탕(휴대폰 연회색 · 태블릿 흰 본문)과 같게 본문 칸을 끝까지 늘린다.
+ */
+.home-r3--ph {
+  display: flex;
+  min-height: 70dvh;
+  flex-direction: column;
+  pointer-events: none;
+}
+.home-r3--ph > .home-r3-wrap {
+  width: 100%;
+  flex: 1 0 auto;
+}
 .home-r3-wrap,
 .home-r3-hdr-row {
   /* 좌우 여백 — 시안 v2 휴대폰 10pt(752px 시안 20px) */
@@ -633,6 +656,10 @@
 .home-svc-ic-line {
   display: none;
 }
+/* 대기 칸 아이콘 자리 — 휴대폰만(태블릿은 연초록 동그라미 틀이 대기 그림) */
+.home-svc-ic-duo.home-ph {
+  display: block;
+}
 .home-svc-name {
   max-width: 100%;
   overflow: hidden;
@@ -687,7 +714,8 @@
     background: #e3f1e7;
     color: #0b421a;
   }
-  .home-svc-ic-duo {
+  .home-svc-ic-duo,
+  .home-svc-ic-duo.home-ph {
     display: none;
   }
   .home-svc-ic-line {
@@ -753,16 +781,25 @@
   font-size: 13.5px;
   color: #767676;
 }
+/*
+ * 대기 칸 — 정지 회색 하나(허브 뼈대 `HUB_SKELETON_BLOCK` = `--sam-bg-surface-muted` 와 같은 색) · 깜빡임 애니메이션 없음
+ * (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` C5·H4: 예전 1.4초 반복 + 회색 3가지 #e9ece9·#dfe8e1·크림).
+ */
 .home-skel {
   display: block;
   border-radius: var(--ui-radius-rect, 4px);
-  background: #e9ece9;
-  animation: home-skel-pulse 1.4s ease-in-out infinite;
+  background: var(--sam-bg-surface-muted);
 }
-@keyframes home-skel-pulse {
-  50% {
-    opacity: 0.55;
-  }
+.home-ph {
+  border-radius: var(--ui-radius-rect, 4px);
+  background: var(--sam-bg-surface-muted);
+}
+/* 글자 한 줄 자리 — 글자 줄 높이(부모 글자 크기 × 줄 간격)는 그대로 두고 그 안에 회색 막대만 */
+.home-ph-text {
+  display: inline-block;
+  height: 0.9em;
+  max-width: 100%;
+  vertical-align: -0.1em;
 }
 
 /* 정사각 사진 칸 (마켓·매장 메뉴) */
@@ -1404,8 +1441,8 @@
   display: block;
   width: 70%;
   height: 14px;
-  border-radius: 4px;
-  background: #dfe8e1;
+  border-radius: var(--ui-radius-rect, 4px);
+  background: var(--sam-bg-surface-muted);
 }
 @container homer3 (max-width: 359px) {
   .home-info-cell {
@@ -1826,9 +1863,10 @@
 .home-tel-btn--voice {
   display: none;
 }
+/* 빈 상태(통화 없음·손님·실패) = 줄 3개와 같은 높이 — 휴대폰 52×3 (태블릿 66×3 은 아래 600 이상) · 감사 H4: 156 → 120 줄어듦 */
 .home-tel-empty {
   display: flex;
-  min-height: 120px;
+  min-height: 156px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1850,7 +1888,12 @@
   display: block;
   width: 60%;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius-rect, 4px);
+}
+/* 대기 줄 사진 자리 = 대기 회색 하나 (사진 칸 바탕 #e9ece9 은 사진이 있을 때만) */
+.home-tel-avatar.home-skel {
+  border-radius: 999px;
+  background: var(--sam-bg-surface-muted);
 }
 @container homer3 (min-width: 600px) {
   .home-tel {
@@ -1892,6 +1935,9 @@
   .home-tel-row {
     min-height: 66px;
     gap: 10px;
+  }
+  .home-tel-empty {
+    min-height: 198px;
   }
   .home-tel-avatar {
     width: 44px;

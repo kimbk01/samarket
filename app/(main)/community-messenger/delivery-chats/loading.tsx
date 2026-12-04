@@ -1,27 +1,10 @@
+import { PillarChatListPendingFold } from "@/components/community-messenger/MessengerHubPendingParts";
+
 /**
- * 주문 허브 loading — 전체 홈 skeleton 금지. layout pillar enter 유지.
+ * 주문 채팅 loading — 전체 홈 skeleton 금지. layout 이 이미 pillar enter surface.
+ * 화면 자체 대기(목록 화면 loading 단계)·`page.tsx` Suspense 대체 그림과 **같은 부품**(`PillarChatListPendingFold`, `loading-shell` 표식) —
+ * 예전에는 제목 막대 + 연한 줄이라 색·여백이 달라 단계마다 모양이 바뀌었다(전체 감사 2026-12-05 T12).
  */
 export default function DeliveryChatsLoading() {
-  return (
-    <div
-      className="flex min-h-0 flex-1 flex-col bg-sam-app"
-      data-domain-so-customer-list="loading-shell"
-      data-messenger-hub-list-scroll=""
-    >
-      <div className="border-b border-sam-border px-4 py-3">
-        <div className="h-4 w-24 rounded bg-sam-muted/20" />
-      </div>
-      <div className="min-h-0 flex-1 space-y-0 overflow-hidden px-3 pt-1">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="flex min-h-[72px] items-center gap-3 border-b border-sam-border/60 py-2">
-            <div className="h-12 w-12 shrink-0 rounded-ui-rect bg-sam-muted/20" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-3 w-2/5 rounded bg-sam-muted/20" />
-              <div className="h-3 w-3/5 rounded bg-sam-muted/15" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return <PillarChatListPendingFold pillar="delivery" routeLoading />;
 }

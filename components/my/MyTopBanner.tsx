@@ -35,7 +35,7 @@ export function MyTopBanner({ banner, onDismiss }: MyTopBannerProps) {
   };
 
   const content = (
-    <div className="sam-card relative flex min-h-[72px] items-center gap-3 sam-card-pad">
+    <div className="sam-card relative flex min-h-[72px] items-center gap-3 sam-card-pad" data-mypage-cms-banner-card>
       {images && (
         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-sam-md bg-sam-surface-muted">
           {/* 광고 최종 점검: 모바일 폭은 어드민 「모바일 이미지」(없으면 기본 이미지), 넓은 화면은 기본 이미지 */}

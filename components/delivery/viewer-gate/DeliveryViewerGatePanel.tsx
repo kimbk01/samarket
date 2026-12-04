@@ -20,12 +20,19 @@ import { Sam } from "@/lib/ui/css-vars";
 export function DeliveryViewerGatePanel({
   gate,
   className = "",
+  pathOverride,
 }: {
   gate: Exclude<DeliveryViewerGate, "ok">;
   className?: string;
+  /**
+   * 돌아올 주소 — 하단 탭 뼈대처럼 아직 주소가 바뀌기 전에 그릴 때 목적지(`/stores`)를 넘긴다
+   * (그때 `usePathname()` 은 떠나는 화면 주소다).
+   */
+  pathOverride?: string;
 }) {
   const { t } = useI18n();
-  const pathname = usePathname() ?? "/stores";
+  const currentPathname = usePathname() ?? "/stores";
+  const pathname = pathOverride ?? currentPathname;
   const searchParams = useSearchParams();
 
   if (gate === "not_service_area") {
@@ -54,7 +61,7 @@ export function DeliveryViewerGatePanel({
   }
 
   const guest = gate === "login_required";
-  const search = searchParams?.toString() ?? "";
+  const search = pathOverride != null ? "" : (searchParams?.toString() ?? "");
   const here = search ? `${pathname}?${search}` : pathname;
 
   return (

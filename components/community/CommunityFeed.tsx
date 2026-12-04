@@ -51,6 +51,8 @@ import { useDibayAppShellAuthority } from "@/lib/device/use-dibay-app-shell";
 import { dibayDeviceProfile } from "@/lib/device/dibay-device-profile";
 import { CommunityCard } from "./CommunityCard";
 import { CommunityFeedSkeleton } from "./CommunityFeedSkeleton";
+import { COMMUNITY_EVENT_HERO_HOST_CLASS } from "@/lib/lounge/lounge-first-fold-classes";
+import { rememberLoungeEventHeroSlot } from "@/lib/lounge/lounge-first-fold-memory";
 import { FeedAdBannerCarousel } from "@/components/ads/FeedAdBannerCarousel";
 import { EventPromotionHeroBanner } from "@/components/platform-events/EventPromotionHeroBanner";
 import {
@@ -513,6 +515,13 @@ export function CommunityFeed({
    * 탭을 오가도 저장된 id 를 다시 읽을 뿐 새로 섞지 않는다 (설계 §2 · 2026-11-30 재감사 1).
    */
   const [feedAdShuffleEpoch, setFeedAdShuffleEpoch] = useState(0);
+  /**
+   * 이벤트 배너 칸 기억(감사 L4) — 이 화면(주제)에 배너 칸이 없으면 「없음」으로 남긴다. 다음 진입 뼈대가 마지막 화면대로 칸을 잡는다.
+   * 배너 칸이 있는 화면(전체)의 있음/없음은 배너 부품이 받기를 마친 뒤 남긴다.
+   */
+  useEffect(() => {
+    if (feedAdSurface.placement !== "COMMUNITY_HOME") rememberLoungeEventHeroSlot("COMMUNITY_HOME", false);
+  }, [feedAdSurface.placement]);
   const feedAdSessionId = useMemo(
     () => getOrCreateFeedAdSessionId(feedAdSurface.surfaceKey),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- epoch 는 새로고침 뒤 저장값을 다시 읽는 신호
@@ -1919,12 +1928,17 @@ export function CommunityFeed({
                 );
               })}
               {!chipsLoadDone ? (
+                /**
+                 * 주제 받기 전 자리 — 머리글 대기 탭 줄(`DibaySecondaryTabRowSkeleton`)과 같은 정지 글자 막대(16px · 칸 여백 12px).
+                 * 예전 깜빡이는 둥근 알약(32px)은 정지 막대 → 알약 → 글자로 모양이 두 번 바뀌었다(감사 L1). 줄 높이(44px)는 그대로.
+                 */
                 <span
                   className="flex shrink-0 items-center gap-[length:var(--dibay-secondary-tab-gap,8px)]"
                   aria-hidden
+                  data-community-topic-chips-pending=""
                 >
-                  <span className="h-8 w-14 shrink-0 animate-pulse rounded-full bg-sam-muted/25" />
-                  <span className="h-8 w-20 shrink-0 animate-pulse rounded-full bg-sam-muted/25" />
+                  <span className="mx-3 inline-flex h-4 w-14 shrink-0 rounded-ui-rect bg-sam-surface-muted" />
+                  <span className="mx-3 inline-flex h-4 w-8 shrink-0 rounded-ui-rect bg-sam-surface-muted" />
                 </span>
               ) : null}
             </DibaySecondaryTabRow>
@@ -2024,12 +2038,7 @@ export function CommunityFeed({
               : "relative min-w-0"
           }
         >
-        {loading && postsForList.length > 0 ? (
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[2px] animate-pulse bg-sam-primary/60"
-            aria-hidden
-          />
-        ) : null}
+        {/* 보관 화면 다시 받기(60초 뒤 등)는 화면을 그대로 두고 뒤에서 받는다 — 예전 맨 위 2px 깜빡 줄 제거(감사 L11) */}
 
         {operatorTopPosts.length > 0 ? (
           <ul className={COMMUNITY_FEED_GRID_WRAP_CLASS} data-community-operator-top="1">
@@ -2060,7 +2069,7 @@ export function CommunityFeed({
 
         {/* CUT 2 — COMMUNITY_HOME × HERO host (capability registry). Collapses when empty. */}
         {feedAdSurface.placement === "COMMUNITY_HOME" ? (
-          <div className="px-4 pb-2 empty:hidden" data-community-event-hero-host="1">
+          <div className={COMMUNITY_EVENT_HERO_HOST_CLASS} data-community-event-hero-host="1">
             <EventPromotionHeroBanner placement="COMMUNITY_HOME" refreshSignal={feedAdShuffleEpoch} />
           </div>
         ) : null}

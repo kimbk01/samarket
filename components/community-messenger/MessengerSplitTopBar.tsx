@@ -1,10 +1,14 @@
 "use client";
 
+import type { CSSProperties, ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { CommunityMessengerHeaderActionsPlaceholder } from "@/components/community-messenger/CommunityMessengerHeaderActions";
+import { NAV_DOT_LABEL_KEYS } from "@/lib/main-menu/bottom-nav-config";
 import { useMessengerSplitChrome } from "@/components/community-messenger/MessengerSplitChromeContext";
 import { SectorHeaderBackButton } from "@/components/layout/sector-header";
 import { MESSENGER_SPLIT_LIST_PANE_CLASS } from "@/lib/ui/messenger-split-pane-layout";
-import { useDibayDomainChromeElementProps } from "@/lib/ui/dibay-domain-chrome";
+import { dibayDomainChromeElementPropsForId, useDibayDomainChromeElementProps } from "@/lib/ui/dibay-domain-chrome";
 import { parseCommunityMessengerRoomIdFromPathname } from "@/lib/community-messenger/messenger-room-pathname";
 import { TelringHubTitle } from "@/components/layout/TelringHubTitle";
 
@@ -30,9 +34,16 @@ export function MessengerSplitTopBar({ className = "" }: { className?: string })
   const domainChrome = useDibayDomainChromeElementProps(pathname);
   const roomId = parseCommunityMessengerRoomIdFromPathname(pathname);
   const roomPaneActive = Boolean(roomId);
+  const { t } = useI18n();
   if (!ctx) return null;
   const { titleText, hubTitle, showBack, backHref, headerActionsNode } = ctx.chrome;
   const titleRaw = titleText.trim();
+  /**
+   * 메신저 홈인데 목록이 아직 막대를 등록하지 않은 틀(빈 제목) — 빈 막대 대신 첫 화면 자리와 같은 워드마크·아이콘 자리
+   * (감사 T2 · 등록 전 한 틀이 비면 「뼈대 → 빈 막대 → 막대」로 바뀐다).
+   */
+  const hubFallback =
+    !roomPaneActive && titleRaw === "" && (pathname ?? "").split("?")[0]?.replace(/\/+$/, "") === "/community-messenger";
   /** 메신저 홈 = 휴대폰 1단과 같은 telRING 워드마크(20px/800/#0B421A · RING 노랑), 하위 화면은 17px/600 그대로 (시안 §4-1) */
   const title = hubTitle ? (
     <span className="dibay-hub-title" data-dibay-hub-title="chat">
@@ -70,31 +81,99 @@ export function MessengerSplitTopBar({ className = "" }: { className?: string })
   }
 
   return (
+    <MessengerSplitTopBarFullFrame
+      className={className}
+      domainAttr={domainChrome["data-dibay-domain"]}
+      domainStyle={domainChrome.style}
+      leading={
+        showBack && backHref ? (
+          <SectorHeaderBackButton backHref={backHref} preferHistoryBack={false} className={SPLIT_BACK_CLASS} />
+        ) : (
+          <span className={SPLIT_BACK_SPACER_CLASS} aria-hidden />
+        )
+      }
+      title={hubFallback ? <MessengerSplitHubTitle label={t(NAV_DOT_LABEL_KEYS.chat)} /> : title}
+      actions={hubFallback ? <CommunityMessengerHeaderActionsPlaceholder /> : headerActionsNode}
+    />
+  );
+}
+
+/** 메신저 홈 제목 = telRING 워드마크 (실제 막대·첫 화면 자리 공용) */
+function MessengerSplitHubTitle({ label }: { label: string }) {
+  return (
+    <span className="dibay-hub-title" data-dibay-hub-title="chat">
+      <TelringHubTitle label={label} />
+    </span>
+  );
+}
+
+/**
+ * 768px+ 위 막대 틀(전체 폭 모드) — 표시 전용. 실제 막대와 첫 화면 자리(`MessengerSplitTopBarHubPlaceholder`)가 같은 틀을 쓴다
+ * (전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` T2 · 예전 뼈대는 가짜 제목 줄 48px 이라 목록이 s+15px 내려갔다).
+ * 높이 = 안전영역 + 52 + 아래선 1 · 왼쪽 칸 = 목록 칸 폭(clamp) + 오른쪽 선 · 바탕 = 도메인(chat) 색.
+ */
+export function MessengerSplitTopBarFullFrame({
+  leading,
+  title,
+  actions,
+  domainAttr,
+  domainStyle,
+  className = "",
+  placeholder = false,
+}: {
+  leading: ReactNode;
+  title: ReactNode;
+  actions: ReactNode;
+  domainAttr: string;
+  domainStyle: CSSProperties;
+  className?: string;
+  /** 첫 화면 자리 — 실제 막대 표식(`data-messenger-split-top-bar`)을 달지 않는다(측정·선택자 오인 방지) */
+  placeholder?: boolean;
+}) {
+  const marker = placeholder
+    ? { "data-messenger-split-top-bar-placeholder": "" }
+    : { "data-messenger-split-top-bar": "", "data-messenger-split-top-bar-mode": "full" };
+  return (
     <header
-      data-messenger-split-top-bar
-      data-messenger-split-top-bar-mode="full"
-      data-dibay-domain={domainChrome["data-dibay-domain"]}
-      style={domainChrome.style}
+      {...marker}
+      data-dibay-domain={domainAttr}
+      style={domainStyle}
       className={`sticky top-0 z-30 flex w-full min-w-0 shrink-0 border-b border-[color:var(--dibay-domain-divider,var(--sam-border))] bg-[color:var(--dibay-domain-surface,var(--messenger-bg,#fff))]/95 pt-[var(--safe-top)] backdrop-blur-[10px] ${className}`}
     >
       <div className="flex min-h-[length:var(--sector-header-h,52px)] w-full min-w-0 items-stretch">
         <div
           className={`flex min-w-0 shrink-0 items-center gap-0.5 border-[color:var(--dibay-domain-divider,var(--sam-border))] pl-[max(0.5rem,var(--safe-left))] pr-2 min-[768px]:border-r ${MESSENGER_SPLIT_LIST_PANE_CLASS}`}
         >
-          {showBack && backHref ? (
-            <SectorHeaderBackButton backHref={backHref} preferHistoryBack={false} className={SPLIT_BACK_CLASS} />
-          ) : (
-            <span className={SPLIT_BACK_SPACER_CLASS} aria-hidden />
-          )}
+          {leading}
           <h1 className={SPLIT_TITLE_CLASS}>
             {title}
           </h1>
         </div>
         <div className="min-w-0 flex-1" aria-hidden />
         <div className="flex shrink-0 items-center justify-end gap-[length:var(--sector-header-icon-cluster-gap,8px)] pr-[max(0.75rem,var(--safe-right))]">
-          {headerActionsNode}
+          {actions}
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * 태블릿 telRING 첫 화면 자리의 위 막대 — 하단 탭 뼈대·문서 첫 그림·화면 대기가 함께 쓴다.
+ * 워드마크(Owner 2026-12-05 권장안 승인: 브랜드 워드마크 허용)·아이콘 3개 자리. 뒤로 없음(허브).
+ * 종은 그림만(휴대폰에서도 CSS 로 숨긴 채 마운트되므로 알림 버튼을 또 띄우지 않는다).
+ */
+export function MessengerSplitTopBarHubPlaceholder() {
+  const { t } = useI18n();
+  const domain = dibayDomainChromeElementPropsForId("chat");
+  return (
+    <MessengerSplitTopBarFullFrame
+      placeholder
+      domainAttr={domain["data-dibay-domain"]}
+      domainStyle={domain.style}
+      leading={<span className={SPLIT_BACK_SPACER_CLASS} aria-hidden />}
+      title={<MessengerSplitHubTitle label={t(NAV_DOT_LABEL_KEYS.chat)} />}
+      actions={<CommunityMessengerHeaderActionsPlaceholder bell="static" />}
+    />
   );
 }

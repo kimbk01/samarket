@@ -72,7 +72,7 @@ function mainTabLoadingKeepsHubNull(src) {
   return (
     src.includes("return null") ||
     src.includes("return <MainSegmentPendingLoading") ||
-    src.includes('return <BottomNavHubSkeleton hub="mypage" />')
+    /return <BottomNavHubSkeleton hub="mypage"(?: targetPath=\{[^}]*\})? \/>/.test(src)
   );
 }
 const segmentPending = read("components/layout/MainSegmentPendingLoading.tsx");
@@ -122,7 +122,7 @@ if (homeProductList.includes("<LoadingState") || homeProductList.includes("funct
 if (!homeProductList.includes("<MarketListPendingGrid")) {
   fail("HomeProductList pending state must reuse the bottom-nav market grid part (MarketListPendingGrid)");
 }
-if (/animate-pulse/.test(homeProductList) || /animate-pulse/.test(read("components/layout/hub-skeleton-parts.tsx"))) {
+if (/animate-pulse/.test(homeProductList) || /animate-pulse/.test(read("components/market/MarketListPendingGrid.tsx"))) {
   fail("market pending grid must be a static picture (no animate-pulse)");
 }
 

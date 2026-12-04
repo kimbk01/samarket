@@ -15,6 +15,8 @@ import { feedAdPoolRefreshDelayMs } from "@/lib/ads/feed-ad-public-projection";
 import { FEED_AD_POOL_RESUME_MIN_HIDDEN_MS } from "@/lib/ads/use-feed-ad-pool";
 import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
+import { rememberLoungeEventHeroSlot, useLoungeEventHeroSlot } from "@/lib/lounge/lounge-first-fold-memory";
+import { LoungeEventHeroSlotPlaceholder } from "@/components/community/LoungeEventHeroSlotPlaceholder";
 
 type Props = {
   placement: "TRADE_HOME" | "COMMUNITY_HOME";
@@ -30,6 +32,9 @@ type Props = {
  */
 export function EventPromotionHeroBanner({ placement, refreshSignal = 0 }: Props) {
   const [items, setItems] = useState<EventHeroBannerRuntimeItem[]>([]);
+  /** 첫 응답(또는 실패)을 받았나 — 그 전에는 지난번 배너가 있었으면 같은 비율 칸을 잡아 둔다(감사 L4) */
+  const [loaded, setLoaded] = useState(false);
+  const rememberedSlot = useLoungeEventHeroSlot(placement);
   const inventory = useMemo(() => inventoryViewFromKey("STORES_HOME_HERO"), []);
 
   /** D1 §4 — 허브 화면 보관대에서 다시 보일 때 60초 안이면 다시 받지 않음 */
@@ -63,7 +68,10 @@ export function EventPromotionHeroBanner({ placement, refreshSignal = 0 }: Props
 
   useEffect(() => {
     const force = reloadTick > 0;
-    if (!force && revisitGate.isFresh(placement)) return;
+    if (!force && revisitGate.isFresh(placement)) {
+      setLoaded(true);
+      return;
+    }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     void (async () => {
@@ -83,14 +91,20 @@ export function EventPromotionHeroBanner({ placement, refreshSignal = 0 }: Props
             };
           }
         );
+        if (!cancelled && !json.ok) setLoaded(true);
         if (!cancelled && json.ok) {
           setItems(json.items ?? []);
+          setLoaded(true);
+          rememberLoungeEventHeroSlot(placement, (json.items ?? []).some((x) => Boolean(x.imageUrl)));
           revisitGate.markLoaded(placement);
           const delay = feedAdPoolRefreshDelayMs(json.validUntil);
           if (delay != null) timer = setTimeout(() => setReloadTick((n) => n + 1), delay);
         }
       } catch {
-        if (!cancelled) setItems([]);
+        if (!cancelled) {
+          setItems([]);
+          setLoaded(true);
+        }
       }
     })();
     return () => {
@@ -161,7 +175,7 @@ export function EventPromotionHeroBanner({ placement, refreshSignal = 0 }: Props
   );
 
   const item = slideCount > 0 ? slides[index % slideCount] : undefined;
-  if (!item?.imageUrl) return null;
+  if (!item?.imageUrl) return !loaded && rememberedSlot ? <LoungeEventHeroSlotPlaceholder /> : null;
 
   return (
     <div

@@ -4,6 +4,7 @@ import { Suspense, useMemo, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CommunityMessengerHomeMasterDetail } from "@/components/community-messenger/home/CommunityMessengerHomeMasterDetail";
 import { CommunityMessengerHomeReturnConsume } from "@/components/community-messenger/CommunityMessengerHomeReturnConsume";
+import { ChatHubFirstFold } from "@/components/community-messenger/MessengerHubPendingParts";
 import {
   MessengerSplitDetailOverrideProvider,
   useMessengerSplitDetailOverride,
@@ -148,7 +149,22 @@ export function MessengerResponsiveShell({ children }: Props) {
 
   return (
     <MessengerSplitDetailOverrideProvider>
-      <Suspense fallback={<CommunityMessengerHomeReturnConsume />}>
+      {/**
+       * 대체 그림: 메신저 홈이면 첫 화면 자리(위 막대 + 목록 칸 + 무늬 바탕) — 예전 null 이라 빈 화면이 낄 수 있었다(전체 감사 2026-12-05 T9).
+       * 방·거래/주문 채팅·연락처 등은 머리 모양이 달라 그대로 둔다.
+       */}
+      <Suspense
+        fallback={
+          normalizePath(pathname) === "/community-messenger" ? (
+            <>
+              <CommunityMessengerHomeReturnConsume />
+              <ChatHubFirstFold targetPath={pathname} />
+            </>
+          ) : (
+            <CommunityMessengerHomeReturnConsume />
+          )
+        }
+      >
         <MessengerResponsiveBody isWide={isWide}>{children}</MessengerResponsiveBody>
       </Suspense>
     </MessengerSplitDetailOverrideProvider>

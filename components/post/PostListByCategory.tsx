@@ -66,7 +66,7 @@ import {
 import { tradeMarketPath } from "@/lib/categories/tradeMarketPath";
 import { TRADE_FEED_LIST_END_CLEARANCE_CLASS, TRADE_FEED_LIST_WRAP_CLASS } from "@/lib/philife/philife-flat-ui-classes";
 import { recordTradeListMetric } from "@/lib/runtime/trade-list-entry-debug";
-import { DibaySpinner } from "@/components/ui/DibaySpinner";
+import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
 import { TradeListLoadMoreFooter } from "@/components/trade/TradeListLoadMoreFooter";
 import { awaitTradeListLoadMoreMinDelay } from "@/lib/trade/trade-list-load-more-delay";
 import { TradeMarketPullRefreshRegister } from "@/components/trade/TradeMarketPullRefreshRegister";
@@ -925,11 +925,15 @@ export function PostListByCategory({
   }
 
   if (loading && posts.length === 0) {
+    /**
+     * 목록 대기 = 하단 탭 뼈대·마켓 홈 대기와 **같은 사진 격자**(`MarketListPendingGrid`, 정지 그림) — 실제 `<ul>` 과 같은 틀·자리.
+     * 예전 스피너는 「격자 → 스피너 → 카드」로 한 번 더 바뀌었다(감사 L7 · 실기 12-04 마켓 주제 스피너 1.2초).
+     */
     return (
       <>
         {tradePullRefreshRegister}
-        <div className="flex min-h-[min(36vh,320px)] items-center justify-center py-8" aria-busy="true">
-          <DibaySpinner size="lg" />
+        <div className="min-h-[min(42vh,360px)] bg-sam-app" aria-busy="true" data-market-category-list-pending="1">
+          <MarketListPendingGrid marker="category-list-pending" />
         </div>
       </>
     );

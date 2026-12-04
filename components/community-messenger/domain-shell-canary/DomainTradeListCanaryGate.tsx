@@ -1,5 +1,6 @@
 "use client";
 
+import { PillarListPendingRows } from "@/components/community-messenger/MessengerHubPendingParts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
@@ -123,23 +124,6 @@ function clientValidate(dto: TradeListDto): string | null {
     return "trade_hub_latest_mismatch";
   }
   return null;
-}
-
-function DomainListRowSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex h-[84px] items-center gap-3 px-4" data-domain-list-row-skeleton="1">
-          <div className="h-12 w-12 shrink-0 rounded-[var(--cm-chat-photo-radius,18px)] bg-sam-muted/20" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-3 w-2/5 rounded bg-sam-muted/20" />
-            <div className="h-3 w-3/5 rounded bg-sam-muted/15" />
-            <div className="h-3 w-4/5 rounded bg-sam-muted/10" />
-          </div>
-        </div>
-      ))}
-    </>
-  );
 }
 
 const ROLE_FILTERS: TradeListRoleFilter[] = ["all", "selling", "buying"];
@@ -602,7 +586,7 @@ export function DomainTradeListCanaryGate({
           data-messenger-hub-list-scroll=""
           data-cm-list-scroll-bottom-inset={bottomNavOccupiesClearance ? "1" : "0"}
         >
-          <DomainListRowSkeleton />
+          <PillarListPendingRows pillar="trade" />
         </div>
       </div>
     );

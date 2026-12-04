@@ -5,6 +5,10 @@ import { useSearchParams } from "next/navigation";
 import { CommunityMessengerHome } from "@/components/community-messenger/CommunityMessengerHome";
 import { CommunityMessengerHomeReturnConsume } from "@/components/community-messenger/CommunityMessengerHomeReturnConsume";
 import { MessengerPillarChatsSegment } from "@/components/community-messenger/MessengerPillarChatsSegment";
+import {
+  ChatHubListPaneForPath,
+  PillarChatListPendingFold,
+} from "@/components/community-messenger/MessengerHubPendingParts";
 import type { MessengerSplitListScope } from "@/lib/community-messenger/messenger-split-list-scope";
 
 /**
@@ -37,7 +41,22 @@ function MessengerSplitListPaneBody({ scope }: { scope: MessengerSplitListScope 
 
 export function MessengerSplitListPane({ scope }: { scope: MessengerSplitListScope }) {
   return (
-    <Suspense fallback={<CommunityMessengerHomeReturnConsume />}>
+    /**
+     * 대체 그림 = 같은 칸의 첫 화면 자리 부품 — 예전 null 이라 빈 칸이 낄 수 있었다(전체 감사 2026-12-05 T9).
+     * 검색값을 기다리는 동안이라 대화는 기본 모양(대화 + 전체).
+     */
+    <Suspense
+      fallback={
+        <>
+          <CommunityMessengerHomeReturnConsume />
+          {scope === "trade" || scope === "delivery" ? (
+            <PillarChatListPendingFold pillar={scope} />
+          ) : (
+            <ChatHubListPaneForPath targetPath="/community-messenger" />
+          )}
+        </>
+      }
+    >
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <MessengerSplitListPaneBody key={scope} scope={scope} />
       </div>

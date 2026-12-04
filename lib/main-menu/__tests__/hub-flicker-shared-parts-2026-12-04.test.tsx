@@ -36,13 +36,19 @@ vi.mock("@/lib/community-messenger/room/cm-room-route-chunk-warm", () => ({
   warmCommunityMessengerRoomRouteChunks: () => {},
 }));
 vi.mock("@/components/community-messenger/CommunityMessengerRoomClient", () => ({}));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
+}));
+vi.mock("@/components/notifications/Tier1NotificationAnchor", () => ({
+  Tier1NotificationAnchor: () => <span data-testid="bell" />,
+}));
 
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
-import {
-  ChatListPendingRows,
-  MarketListPendingGrid,
-  StoresHomeBoardPlaceholder,
-} from "@/components/layout/hub-skeleton-parts";
+import { StoresHomeBoardPlaceholder } from "@/components/layout/hub-skeleton-parts";
+import { ChatListPendingRows } from "@/components/community-messenger/MessengerHubPendingParts";
+import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
 import { DibaySecondaryTabRowSkeleton } from "@/components/ui/DibaySecondaryTabRowSkeleton";
 import { armMessengerRoomRoutePrefetch } from "@/lib/community-messenger/room/arm-messenger-room-route-prefetch";
 
@@ -119,7 +125,9 @@ describe("DIPICK — 하단 탭 뼈대와 화면 대기가 같은 칸, 빈 화�
       root.render(<BottomNavHubSkeleton hub="delivery" targetPath="/stores" />);
     });
     expect(host.innerHTML).toContain("data-stores-home-recruiting-placeholder");
-    expect(host.innerHTML).not.toContain("data-delivery-home-board-skeleton");
+    expect(host.innerHTML).toContain("data-delivery-recruiting-hero");
+    expect(host.innerHTML).toContain('data-delivery-recruiting-dim="1"');
+    expect(host.querySelector("[data-delivery-recruiting-dim] [data-delivery-home-board-skeleton]")).not.toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -175,7 +183,8 @@ describe("라운지(마켓) — 흰 스피너 대신 같은 사진 격자", () =
     const list = renderToStaticMarkup(<MarketListPendingGrid marker="list-pending" />);
     const ulClass = (h: string) => /<ul class="([^"]+)"/.exec(h)?.[1];
     expect(ulClass(list)).toBe(ulClass(hub));
-    expect((list.match(/<li/g) ?? []).length).toBe(6);
+    expect((list.match(/<li/g) ?? []).length).toBe(12);
+    expect((list.match(/<li>/g) ?? []).length).toBe(6);
   });
   it("구조 확인 — HomeProductList 대기는 격자 부품, 스피너 없음", () => {
     const src = read("components/home/HomeProductList.tsx");
@@ -199,25 +208,30 @@ describe("telRING — 머리줄만 있는 빈 목록 없음", () => {
     const css = read("app/messenger-presentation.css");
     expect(css).toMatch(/--cm-list-row-min-h: 72px;\s*--cm-list-row-max-h: 72px;\s*--cm-list-avatar: 48px;/);
   });
-  it("하단 탭 뼈대 채팅 = 44px 탭 줄 2개 + 같은 목록 줄 + 태블릿 목록 칸 폭", () => {
-    const html = renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath="/community-messenger" />);
+  it("하단 탭 뼈대 채팅 = 둥근 3칸 묶음 + 전체·거래·주문 + 같은 목록 줄 + 태블릿 목록 칸 폭 · 가짜 제목 줄 없음", () => {
+    const html = renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath="/community-messenger?section=chats&from=home" />);
     expect(html).toContain('data-chat-list-pending-rows="avatar"');
-    expect(html).toContain('data-chat-hub-tab-rows-placeholder="2"');
-    expect((html.match(/data-dibay-tab-row-skeleton/g) ?? []).length).toBe(2);
+    expect(html).toContain("data-cm-section-tabs-placeholder");
+    expect(html).toContain('data-chat-hub-pillar-row="all"');
+    expect(html).not.toContain("data-dibay-tab-row-skeleton");
+    expect(html).not.toContain("h-6 w-24");
     expect(html).toContain("min-[768px]:w-[clamp(360px,35vw,470px)]");
   });
-  it("하단 탭 뼈대 채팅 머리 = 주소의 탭·필터와 같은 줄 수", () => {
-    const rowsOf = (path: string) =>
-      /data-chat-hub-tab-rows-placeholder="(\d)"/.exec(
-        renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath={path} />)
-      )?.[1];
-    expect(rowsOf("/community-messenger?section=chats")).toBe("2");
-    expect(rowsOf("/community-messenger?section=chats&filter=unread")).toBe("1");
-    expect(rowsOf("/community-messenger?section=calls")).toBe("1");
+  it("하단 탭 뼈대 채팅 머리 = 주소의 탭·필터와 같은 줄", () => {
+    const shapeOf = (path: string) => {
+      const html = renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath={path} />);
+      return [
+        /data-chat-hub-section-tabs="(\w+)"/.exec(html)?.[1],
+        /data-chat-hub-pillar-row="(\w+)"/.exec(html)?.[1],
+      ].join("/");
+    };
+    expect(shapeOf("/community-messenger?section=chats")).toBe("all/all");
+    expect(shapeOf("/community-messenger?section=chats&filter=unread")).toBe("all/none");
+    expect(shapeOf("/community-messenger?section=chats&inbox=unread")).toBe("all/split");
+    expect(shapeOf("/community-messenger?section=call_logs")).toBe("all/none");
+    expect(shapeOf("/community-messenger?section=archive")).toBe("split/none");
     const friends = renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath="/community-messenger?section=friends" />);
     expect(friends).toContain("data-cm-pending-friend-search");
-    const archive = renderToStaticMarkup(<BottomNavHubSkeleton hub="chat" targetPath="/community-messenger?section=archive" />);
-    expect(archive).toContain('class="hidden min-[768px]:block" data-chat-hub-tab-rows-placeholder="1"');
   });
   it("구조 확인 — 화면 대기 목록 탭 줄 수 = 실제 화면 조건(휴대폰 보관함 0 · 대화+칩 전체+요약 2)", () => {
     const src = read("components/community-messenger/CommunityMessengerHomeListPane.tsx");
@@ -225,12 +239,12 @@ describe("telRING — 머리줄만 있는 빈 목록 없음", () => {
     expect(src).toContain('inboxKindToChatListChip(props.chatInboxFilter, props.chatKindFilter) === "all"');
     expect(src).toContain('friendSearchRow={props.pendingSectionTabs === true && props.mainSection === "friends"}');
   });
-  it("구조 확인 — 화면 대기 목록도 탭 줄 자리·태블릿 칸 폭·실제 줄 크기", () => {
+  it("구조 확인 — 화면 대기 목록도 같은 머리 부품·태블릿 칸 폭·실제 줄 크기", () => {
     const src = read("components/community-messenger/CommunityMessengerHomeListPane.tsx");
     expect(src).toContain("{showCompactSkeleton ? (\n          <CommunityMessengerHomePendingList");
     expect(src).toContain("splitPane={props.splitLayoutMode !== \"list-only\"}");
     expect(src).toContain("${splitPane ? MESSENGER_SPLIT_LIST_PANE_BORDER_CLASS : \"\"}");
-    expect(src).toContain("<ChatHubTabRowsPlaceholder rows={tabRows} />");
+    expect(src).toContain("<ChatHubListPanePending");
     expect(src).toContain('data-cm-home-skeleton="true"');
     expect(read("components/community-messenger/CommunityMessengerHome.tsx")).toContain(
       "pendingSectionTabs={listAwaitingCritical && !authRequired && !fromPhilifeHeaderStack && pillar == null}"

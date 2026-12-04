@@ -148,7 +148,8 @@ describe("배달 오픈 관리 — 정식 운영이면 기존 동작 그대로 (
   });
   it("배달 첫 화면 — 모집 아니면 감싸지 않음(DOM 그대로)·광고 히어로 그대로", () => {
     const hub = read("components/stores/home/hub/StoresHomeHub.tsx");
-    expect(hub).toContain("if (!state) return <>{children}</>;");
+    /** 흐린 판 부품은 첫 화면 자리와 함께 쓰려고 파일로 뺐다 (전체 감사 2026-12-05 D2) */
+    expect(read("components/stores/home/hub/StoresHomeRecruitingDim.tsx")).toContain("if (!state) return <>{children}</>;");
     expect(hub).toContain(": <StoresHomeHeroBanner refreshKey={bannerRefreshKey} />}");
     expect(hub).toContain("{recruitingShown && launchState ? <DeliveryRecruitingOverlays state={launchState} /> : null}");
   });

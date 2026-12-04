@@ -13,7 +13,8 @@ describe("E2 — 뼈대를 목적지 모양으로", () => {
     const html = renderToStaticMarkup(<BottomNavHubSkeleton hub="community" targetPath="/market" />);
     expect(html).toContain('data-bottom-nav-hub-skeleton-market="1"');
     expect(html).toContain("grid-cols-2");
-    expect((html.match(/<li/g) ?? []).length).toBe(6);
+    expect((html.match(/<li/g) ?? []).length).toBe(12);
+    expect((html.match(/<li>/g) ?? []).length).toBe(6);
   });
   it("쿼리가 붙은 /market 도 마켓 틀 · /philife·/moim·목적지 모름은 예전 피드 뼈대", () => {
     expect(renderToStaticMarkup(<BottomNavHubSkeleton hub="community" targetPath="/market?location=all" />)).toContain(
@@ -32,6 +33,6 @@ describe("E2 — 뼈대를 목적지 모양으로", () => {
   });
   it("구조 확인 — 허브 보관대가 목적지 경로를 넘긴다", () => {
     const src = readFileSync("components/layout/HubRetentionStack.tsx", "utf8");
-    expect(src).toContain("<BottomNavHubSkeleton hub={showingHub} targetPath={showingTarget?.path ?? null} />");
+    expect(src).toContain("<BottomNavHubSkeleton hub={showingHub} targetPath={showingTarget?.href ?? null} />");
   });
 });

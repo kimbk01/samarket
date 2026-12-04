@@ -47,10 +47,19 @@ export function DeliveryViewerGuestGate({ children }: { children: ReactNode }) {
     );
   }
 
+  return <DeliveryViewerGuestLoginScreen />;
+}
+
+/**
+ * 비회원 확정 화면(로그인 안내 카드) — 이 게이트와 DIPICK 첫 화면 자리(`StoresHubFirstFold`, 하단 탭 뼈대)가 **같은 부품**을 쓴다
+ * (결함 D4 · 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md`). 예전 뼈대는 업종판·배너 모양이라 카드로 통째로 바뀌었다.
+ * `pathOverride` = 하단 탭 뼈대처럼 주소가 바뀌기 전에 그릴 때의 목적지(로그인 뒤 돌아올 곳).
+ */
+export function DeliveryViewerGuestLoginScreen({ pathOverride }: { pathOverride?: string } = {}) {
   return (
-    <div className={`min-h-[50vh] bg-sam-app ${MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS}`}>
+    <div className={`min-h-[50vh] bg-sam-app ${MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS}`} data-delivery-viewer-guest-screen="">
       <div className={`${STORES_DELIVERY_CONTENT_INNER_CLASS} pt-8`}>
-        <DeliveryViewerGatePanel gate="login_required" />
+        <DeliveryViewerGatePanel gate="login_required" pathOverride={pathOverride} />
       </div>
     </div>
   );

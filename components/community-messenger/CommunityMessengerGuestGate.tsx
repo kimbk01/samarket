@@ -11,19 +11,27 @@ import {
   useClientMembershipState,
 } from "@/hooks/use-client-membership-state";
 import { samarketRuntimeDebugEnabled } from "@/lib/runtime/samarket-runtime-debug";
-import { parseSupabaseCookiePairs } from "@/lib/home/home-stores-shelf-client";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
+import {
+  MessengerGuestIntroPlaceholder,
+  hasSupabaseLoginCookie,
+} from "@/components/community-messenger/MessengerHubPendingParts";
 
 /**
- * 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 값의 유효성은 보지 않는다(뼈대 모양 고르기 전용, 판정은 회원 확인이 한다).
+ * 이 기기에 로그인 쿠키(`sb-…-auth-token`)가 있나 — 정의는 첫 화면 자리 부품 파일(하단 탭 뼈대도 같은 판정을 쓴다).
  * 새 저장값 없이 기존 쿠키만 읽는다(설계 `app-resume-nav-flicker-design-2026-12-04` 2-4).
  */
-export function hasSupabaseLoginCookie(cookieRaw: string): boolean {
-  try {
-    return parseSupabaseCookiePairs(cookieRaw).some((p) => p.name.includes("-auth-token") && p.value.length > 0);
-  } catch {
-    return false;
-  }
+export { hasSupabaseLoginCookie };
+
+/**
+ * 뼈대에 넘길 목표 주소(경로 + 검색) — 대화·친구·보관함 칸 모양이 검색값으로 정해진다(감사 C2·T4·T11).
+ * 이 부품은 hydration 뒤에만 그려지므로 `window.location` 을 읽어도 서버 그림과 어긋나지 않는다.
+ * 앱 안 이동 중(주소 반영 전)에는 경로가 다를 수 있어 경로가 같을 때만 검색값을 붙인다.
+ */
+function hubTargetPathWithSearch(pathname: string | null): string | null {
+  if (!pathname || typeof window === "undefined") return pathname;
+  const path = pathname.split("?")[0] ?? "";
+  return window.location.pathname === path ? `${path}${window.location.search}` : path;
 }
 
 function isCommunityMessengerHubPath(pathname: string | null): boolean {
@@ -69,14 +77,26 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
       );
     }
     /**
-     * 로그인 쿠키가 있으면(직전 회원) 확인하는 동안 스피너 대신 채팅 목록 뼈대 — 하단 탭 뼈대 → 스피너 → 목록 뼈대 → 목록으로
-     * 모양이 바뀌던 것을 한 모양으로(감사 B3). 확인 결과가 비회원이면 아래 비회원 화면 그대로.
+     * 로그인 쿠키가 없으면 확인하는 동안 손님 안내 카드와 같은 크기의 정지 자리 — 문서 열기 때 스피너 → 카드로 바뀌던 것을
+     * 한 모양으로(전체 감사 2026-12-05 T10). 확인 결과가 회원이면 아래 본문으로.
      */
-    if (likelyMember && isCommunityMessengerHubPath(pathname)) {
+    if (!likelyMember) {
       return (
         <>
           {guestGateDebugProbe}
-          <BottomNavHubSkeleton hub="chat" targetPath={pathname} />
+          <MessengerGuestIntroPlaceholder />
+        </>
+      );
+    }
+    /**
+     * 로그인 쿠키가 있으면(직전 회원) 확인하는 동안 스피너 대신 채팅 목록 뼈대 — 하단 탭 뼈대 → 스피너 → 목록 뼈대 → 목록으로
+     * 모양이 바뀌던 것을 한 모양으로(감사 B3). 확인 결과가 비회원이면 아래 비회원 화면 그대로.
+     */
+    if (isCommunityMessengerHubPath(pathname)) {
+      return (
+        <>
+          {guestGateDebugProbe}
+          <BottomNavHubSkeleton hub="chat" targetPath={hubTargetPathWithSearch(pathname)} />
         </>
       );
     }

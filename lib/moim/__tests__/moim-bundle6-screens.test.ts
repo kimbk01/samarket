@@ -45,7 +45,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("버튼 체계 (F1·F2·F3·F4·F6)", () => {
   it("moimCls 보조·위험도 disabledToken 을 갖고, 운영 화면은 Sam.btn 을 직접 쓰지 않는다 (구조 확인)", () => {
-    const ui = read("components/moim/moim-ui.tsx");
+    const ui = read("components/moim/moim-classes.ts");
     expect(ui).toContain("btnSecondary: `${Sam.btn.outlineCombo} ${Sam.btn.disabledToken} rounded-ui-rect`");
     expect(ui).toContain("btnDanger: `${Sam.btn.dangerCombo} ${Sam.btn.disabledToken} rounded-ui-rect`");
     for (const f of readdirSync(MANAGE).filter((x) => x.endsWith(".tsx"))) {

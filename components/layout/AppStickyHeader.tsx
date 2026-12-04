@@ -1,5 +1,6 @@
 "use client";
 
+import { PhilifeNeighborStripPlaceholder } from "@/components/community/LoungeHubFirstFold";
 import dynamic from "next/dynamic";
 import { isTradeSearchPath } from "@/lib/trade/search/trade-search-paths";
 import { useMemo } from "react";
@@ -106,7 +107,9 @@ export function AppStickyHeader() {
       /**
        * `pt-[var(--safe-top)]`: status bar / notch — SSOT `app/app-shell.css` `--safe-top`.
        */
-      className={`relative z-20 w-full min-w-0 max-w-full shrink-0 overflow-x-clip pt-[var(--safe-top)] ${
+      className={`relative z-20 w-full min-w-0 max-w-full shrink-0 overflow-x-clip pt-[var(--safe-top)]${
+        isCommunityMessengerSurface ? " min-[768px]:hidden" : ""
+      } ${
         deliveryChrome
           ? "delivery-ui bg-[color:var(--dibay-domain-surface,var(--sector-header-bg))]"
           : "bg-[color:var(--dibay-domain-surface,var(--sector-header-bg))] backdrop-blur-[10px] border-b border-[color:var(--dibay-domain-divider,var(--sector-header-border))]"
@@ -124,6 +127,7 @@ export function AppStickyHeader() {
           <>
             <CommunityTradeSwitchRow active={communityTradeSwitchHub} />
             <DibaySecondaryTabRowSkeleton bordered />
+            {communityTradeSwitchHub === "community" ? <PhilifeNeighborStripPlaceholder /> : null}
           </>
         ) : null)}
       {isTradeMenuSurface ? (
