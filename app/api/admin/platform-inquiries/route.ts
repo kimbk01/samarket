@@ -5,6 +5,7 @@ import {
   memberOpsListRange,
   parseMemberOpsListPageIfRequested,
 } from "@/lib/admin/member-ops-list/member-ops-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
         page ? { ok: true, inquiries: [], total: 0, limit: page.limit, offset: page.offset } : { ok: true, inquiries: [] }
       );
     }
-    return NextResponse.json({ ok: false, error: page ? "db_error" : error.message }, { status: 500 });
+    return (page ? NextResponse.json({ ok: false, error: "db_error" }, { status: 500 }) : internalErrorResponse("load_failed", "[/api/admin/platform-inquiries GET]", error));
   }
 
   const list = rows ?? [];

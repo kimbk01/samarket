@@ -45,7 +45,6 @@ import { NextRequest } from "next/server";
 import { GET as autoActionsGET } from "@/app/api/admin/delivery-auto-actions/route";
 import { GET as ridersGET } from "@/app/api/admin/delivery-riders/route";
 import { GET as opsQueueGET } from "@/app/api/admin/ops-console/queue/route";
-import { GET as orderChatsGET } from "@/app/api/admin/order-chats/route";
 import { manilaTodayRangeUtc } from "@/lib/admin/metrics/manila-period";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -250,99 +249,7 @@ describe("실시간 상황판 큐 /api/admin/ops-console/queue", () => {
   });
 });
 
-describe("주문 채팅 /api/admin/order-chats", () => {
-  it("q·limit/offset → admin_store_order_chats_page 인자 · total · 행 모양 유지 (연결 방 + 주문 키로 찾은 방)", async () => {
-    const db = fakeSb({
-      admin_store_order_chats_page: () => ({
-        data: {
-          total: 808,
-          rows: [
-            {
-              order_id: "o1",
-              order_no: "N-1",
-              room_id: "r1",
-              room_source: "linked",
-              store_id: "s1",
-              store_name: "Store",
-              buyer_user_id: "u1",
-              buyer_nickname: "Kim",
-              order_status: "completed",
-              last_message: "hi",
-              last_message_at: "2026-10-20T00:00:00Z",
-            },
-            {
-              order_id: "o2",
-              order_no: "N-2",
-              room_id: "r2",
-              room_source: "fallback",
-              store_id: "s1",
-              store_name: null,
-              buyer_user_id: "u2",
-              buyer_username: "lee",
-              order_status: "pending",
-              last_message: null,
-              last_message_at: null,
-              order_updated_at: "2026-10-19T00:00:00Z",
-            },
-          ],
-        },
-        error: null,
-      }),
-    });
-    h.sb = db.sb;
-    const res = await orderChatsGET(new Request("https://x.test/api/admin/order-chats?limit=50&offset=150&q=%20N-1%20"));
-    const json = (await res.json()) as Record<string, any>;
-    expect(json).toMatchObject({ ok: true, domain: "store_order", total: 808, limit: 50, offset: 150 });
-    expect(json.rows).toEqual([
-      {
-        orderId: "o1",
-        orderNo: "N-1",
-        roomId: "r1",
-        storeId: "s1",
-        storeLabel: "Store",
-        customerUserId: "u1",
-        customerLabel: "Kim",
-        orderStatus: "completed",
-        domainIdentityKey: "store_order:o1",
-        lastMessage: "hi",
-        lastMessageAt: "2026-10-20T00:00:00Z",
-        roomSource: "linked",
-      },
-      {
-        orderId: "o2",
-        orderNo: "N-2",
-        roomId: "r2",
-        storeId: "s1",
-        storeLabel: "s1",
-        customerUserId: "u2",
-        customerLabel: "lee",
-        orderStatus: "pending",
-        domainIdentityKey: "store_order:o2",
-        lastMessage: "-",
-        lastMessageAt: "2026-10-19T00:00:00Z",
-        roomSource: "fallback",
-      },
-    ]);
-    expect(db.rpcCalls).toEqual([
-      { fn: "admin_store_order_chats_page", args: { p_q: "N-1", p_limit: 50, p_offset: 150 } },
-    ]);
-    expect(db.fromCalls).toEqual([]);
-  });
-
-  it("파라미터 없음 → 첫 페이지 20건 (전체는 total 로 넘김) · 소스에 200건 이중 조회·메모리 자르기 없음", async () => {
-    const db = fakeSb({ admin_store_order_chats_page: () => ({ data: { total: 0, rows: [] }, error: null }) });
-    h.sb = db.sb;
-    await orderChatsGET(new Request("https://x.test/api/admin/order-chats"));
-    expect(db.rpcCalls[0]!.args).toEqual({ p_q: null, p_limit: 20, p_offset: 0 });
-    const lister = read("lib/admin-delivery-orders/list-admin-store-order-chats.ts");
-    expect(lister).not.toMatch(/\.slice\(0, capped\)/);
-    expect(lister).not.toContain(".limit(capped)");
-    const list = read("components/admin/delivery-orders/AdminOrderChatList.tsx");
-    expect(list).toContain("/api/admin/order-chats?${apiQuery}");
-    expect(list).not.toContain("ORDER_CHAT_PAGE_SIZE");
-    expect(list).toContain("<AdminPagination");
-  });
-});
+// 어드민 감사 9단계 L4: 옛 주문 채팅 목록 API(GET /api/admin/order-chats)·목록 부품 삭제 — 주문 채팅 목록은 채팅방 목록 배달 주문 거름(4단계 G9)
 
 describe("마이그레이션 계약 (20270601130000~133000)", () => {
   const files = [

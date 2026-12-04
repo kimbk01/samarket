@@ -35,6 +35,7 @@ import {
   checkAdminTradeMetaPatch,
   checkAdminTradeScalarPatch,
 } from "@/lib/admin/trade-admin/trade-post-edit-fields";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   if (!id) return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
 
   const { data: post, error } = await sb.from("posts").select(DETAIL_SELECT).eq("id", id).maybeSingle();
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/trade/posts/[id] GET]", error);
   if (!post) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const p = post as unknown as Record<string, unknown>;
 

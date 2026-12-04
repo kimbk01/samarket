@@ -156,11 +156,6 @@ describe("Support POINT_PROMOTION_ORDER reference", () => {
     );
     expect(hrefSrc).toContain("adsBoostOrderDeepLinkHref");
     expect(hrefSrc).toContain("POINT_PROMOTION_ORDER");
-    const workspace = readFileSync(
-      join(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"),
-      "utf8"
-    );
-    // This CUT must not mutate Admin Boost deep-link workspace.
-    expect(workspace).toContain("ADS_BOOST_ORDER_URL_PARAM");
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 작업 화면 부품(AdminAdvertisingWorkspace) 삭제 — 그 확인 삭제
   });
 });

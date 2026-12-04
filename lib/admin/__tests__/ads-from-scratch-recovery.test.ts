@@ -13,11 +13,7 @@ import { adminMenu } from "@/components/admin/admin-menu";
 const read = (rel: string) => withCatalogCopy(readFileSync(join(process.cwd(), rel), "utf8"));
 
 describe("ads from-scratch recovery contracts", () => {
-  it("Approve CTA uses the Admin primary button (not undefined sam-brand)", () => {
-    const src = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(src).toContain('variant={action === "approve" ? "primary" : "secondary"}');
-    expect(src).not.toMatch(/action === \"approve\"[\s\S]{0,80}bg-sam-brand/);
-  });
+  // 어드민 감사 9단계 L4: 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 화면이 없어 삭제 — 승인 버튼 시험 정리
 
   it("Popup and Banner save expose success notice after persist+reload", () => {
     const popup = read("components/admin/platform-popup/AdminPlatformPopupDetailWorkspace.tsx");

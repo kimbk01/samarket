@@ -18,6 +18,7 @@ import {
 } from "@/lib/admin-community/member-identity";
 import { notifyCommunitySanction } from "@/lib/notifications/notify-community-moderation";
 import { parseCommunityAdminPeriodFromSearch } from "@/lib/admin/community-admin/community-admin-period";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +106,7 @@ export async function GET(req: NextRequest) {
         .select("id")
         .ilike("nickname", `%${safe}%`)
         .limit(PERIOD_Q_MEMBER_CAP);
-      if (pErr) return NextResponse.json({ ok: false, error: pErr.message }, { status: 500 });
+      if (pErr) return internalErrorResponse("load_failed", "[/api/admin/community/restrictions GET]", pErr);
       memberIds = ((ppl ?? []) as { id: string }[]).map((p) => p.id);
       qCapped = memberIds.length >= PERIOD_Q_MEMBER_CAP;
     }
@@ -128,7 +129,7 @@ export async function GET(req: NextRequest) {
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .range(offset, offset + limit - 1);
-      if (res.error) return NextResponse.json({ ok: false, error: res.error.message }, { status: 500 });
+      if (res.error) return internalErrorResponse("load_failed", "[/api/admin/community/restrictions GET]", res.error);
       rows = (res.data ?? []) as unknown as SanctionDbRow[];
       total = Number(res.count ?? rows.length);
     }
@@ -147,14 +148,14 @@ export async function GET(req: NextRequest) {
     p_limit: limit,
     p_offset: offset,
   });
-  if (pageErr) return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
+  if (pageErr) return internalErrorResponse("load_failed", "[/api/admin/community/restrictions GET]", pageErr);
   const res = (page ?? {}) as { total?: number; ids?: string[] };
   const ids = Array.isArray(res.ids) ? res.ids.map(String) : [];
   const count = Number(res.total ?? 0);
   let data: SanctionDbRow[] = [];
   if (ids.length) {
     const full = await sb.from("sanctions").select(SELECT).in("id", ids);
-    if (full.error) return NextResponse.json({ ok: false, error: full.error.message }, { status: 500 });
+    if (full.error) return internalErrorResponse("load_failed", "[/api/admin/community/restrictions GET]", full.error);
     const byId = new Map(((full.data ?? []) as SanctionDbRow[]).map((r) => [r.id, r]));
     data = ids.map((id) => byId.get(id)).filter((r): r is SanctionDbRow => Boolean(r));
   }

@@ -53,9 +53,7 @@ describe("CUT 3-F authority snapshot", () => {
     expect(read("components/business/owner/ads/OwnerDeliveryAdDetailView.tsx")).toContain(
       "DeliveryAdOperationsPanel"
     );
-    expect(read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx")).toContain(
-      "DeliveryAdOperationsPanel"
-    );
+    // 어드민 감사 9단계 L4: 옛 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
     expect(DELIVERY_AD_OWNER_ROUTES.detail("x")).toBe("/stores/owner/ads/x");
     expect(DELIVERY_AD_ADMIN_ROUTES.detail("x")).toBe("/admin/delivery-ads/x");
   });
@@ -156,15 +154,13 @@ describe("CUT 3-F API auth contracts", () => {
     expect(readRt).not.toMatch(/reader_role|readerRole/);
   });
 
-  it("Admin messages + mark-read + action-queue: 조회 = requireAdminApiUser, 쓰기 = business (v4 W1 API-03)", () => {
+  it("Admin messages + mark-read: 조회 = requireAdminApiUser, 쓰기 = business (v4 W1 API-03)", () => {
     const msg = read("app/api/admin/delivery-ads/[campaignId]/messages/route.ts");
     const readRt = read("app/api/admin/delivery-ads/[campaignId]/messages/read/route.ts");
-    const aq = read("app/api/admin/delivery-ads/action-queue/route.ts");
     expect(msg).toContain("requireAdminApiUser");
     expect(msg).toContain('requireAdminPermission("business")');
     expect(readRt).toContain('requireAdminPermission("business")');
-    expect(aq).toContain("requireAdminApiUser");
-    expect(aq).toContain("listDeliveryAdAdminActionQueue");
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (처리 대기 `delivery-ads/action-queue`)
   });
 
   it("UI send does not call notification writer; fanout is server-side only", () => {

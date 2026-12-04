@@ -19,6 +19,7 @@ import {
 } from "@/lib/notifications/notify-community-moderation";
 import { applyCommunityPointReclaimFromReportTarget } from "@/lib/points/community-point-bridge";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     p_close_same_target: closeSameTarget,
   });
   if (rpcErr) {
-    return NextResponse.json({ ok: false, error: rpcErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/community-reports/[id]/decision POST]", rpcErr);
   }
   const r = (rpcData ?? {}) as DecideResult;
   if (r.ok !== true) {

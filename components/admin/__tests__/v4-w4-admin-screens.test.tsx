@@ -238,32 +238,7 @@ describe("v4 UI-13·14 배달 통계", () => {
   });
 });
 
-describe("v4 UI-08·09·12 광고 상세", () => {
-  const src = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-
-  it("UI-08: 일수·종류를 바꾸면 견적 초기화, 실행 전 확인 + 견적 일치 검사", () => {
-    expect(src).toMatch(/setExtendKind\("PAID"\);\s*setExtendQuote\(null\);/);
-    expect(src).toMatch(/setExtendKind\("ADMIN_FREE_COMPENSATION"\);\s*setExtendQuote\(null\);/);
-    expect(src).toMatch(/setExtendDays\(Number\(e\.target\.value\) \|\| 1\);[\s\S]{0,120}setExtendQuote\(null\);/);
-    const submit = src.slice(src.indexOf("async function submitExtend"), src.indexOf("async function saveInventory"));
-    expect(submit).toContain("quote.daysAdded !== extendDays");
-    expect(submit.indexOf("confirmAdminAction")).toBeGreaterThan(-1);
-    expect(submit.indexOf("confirmAdminAction")).toBeLessThan(submit.indexOf("/extend`"));
-  });
-
-  it("UI-09: 결제 조회 실패를 「미결제」로 바꾸지 않는다", () => {
-    expect(src).toContain("setFundingLoadError({ code: \"network_error\" })");
-    expect(src).not.toMatch(/catch \{\s*setFundingStatus\("UNFUNDED"\)/);
-    expect(src).toContain("data-admin-delivery-ads-funding-error");
-  });
-
-  it("UI-12: 성과 조회 실패 = 오류 상태 (광고 상세·목록)", () => {
-    expect(src).toContain("setPerfError({ code: \"network_error\" })");
-    const plane = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(plane).toContain("setPerfError({ code: json.error || \"load_failed\", status: res.status })");
-    expect(plane).toContain("perfError && !perfLoading");
-  });
-});
+// 어드민 감사 9단계 L4: 안 쓰는 부품 삭제 — 이 부품을 보던 시험 삭제
 
 describe("v4 UI-10·11·15 확인 단계·오류 문구", () => {
   it("배너 스튜디오: 삭제 확인 · 오류 문구 매핑 · catch", () => {
@@ -285,11 +260,5 @@ describe("v4 UI-10·11·15 확인 단계·오류 문구", () => {
     expect(f).toContain('setError("network_error")');
   });
 
-  it("광고 만들기·노출 위치: detail 원문 미노출 · 네트워크 예외 처리", () => {
-    const c = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(c).not.toContain("`${j.error}: ${j.detail}`");
-    expect(c).toContain('showCodeError("network_error")');
-    const p = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
-    expect(p).toContain('setErr("network_error")');
-  });
+  // 어드민 감사 9단계 L4: 안 쓰는 부품 삭제 — 이 부품을 보던 시험 삭제
 });

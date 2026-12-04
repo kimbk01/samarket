@@ -4,6 +4,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ postId: str
     fieldsReady = false;
     ({ data, error } = await run(REVISION_BASE_COLS));
   }
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/community/engine/posts/[postId]/revisions GET]", error);
 
   const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
   const identityMap = await loadAdminMemberIdentityMap(

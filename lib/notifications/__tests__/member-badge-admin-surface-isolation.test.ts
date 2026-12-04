@@ -36,7 +36,7 @@ describe("Member badge Admin surface isolation", () => {
   it("boot + badge store skip Admin surface at authority, not one-page cancel", () => {
     const boot = read("lib/app-boot/schedule-app-boot-background.ts");
     const store = read("lib/notifications/notification-badge-count-store.ts");
-    const page = read("components/admin/order-notifications/AdminOrderNotificationsPageClient.tsx");
+    // 어드민 감사 9단계 L4: 안 쓰던 옛 주문 알림 화면 부품(AdminOrderNotificationsPageClient) 삭제 — 화면 확인은 뺌
     expect(boot).toContain("isMemberBadgeAuthoritySurface");
     expect(boot).toContain("ensureInitialBadgeSnapshotForBoot");
     expect(store).toContain("isMemberBadgeAuthoritySurface");
@@ -44,7 +44,5 @@ describe("Member badge Admin surface isolation", () => {
     expect(store).toContain("admin_surface_boot_skip");
     expect(boot).not.toContain("order-notifications");
     expect(store).not.toContain("order-notifications");
-    expect(page).not.toContain("/api/me/notifications");
-    expect(page).toContain("/api/admin/admin-bell");
   });
 });

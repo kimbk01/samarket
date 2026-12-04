@@ -101,11 +101,7 @@ describe("D-1·D-3·D-10·D-11·D-15·F-2 배선", () => {
     expect(s).toMatch(/const seq = \+\+headlineSeqRef\.current;/);
     expect(s).toMatch(/setHeadlineStatus\(\{ ledger: "loading", integrity: "loading" \}\);/);
   });
-  it("D-11 ① 충전 목록 실패 → 상태 카드 비움", () => {
-    const s = src("components/admin/points/AdminPointChargeListPage.tsx");
-    expect(s.match(/setStatusCounts\(null\);/g)?.length).toBe(2);
-    expect(s.match(/setWaitingConfirmAllTime\(null\);/g)?.length).toBe(2);
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 옛 충전 목록 부품(AdminPointChargeListPage) 삭제 — 그 시험 삭제
   it("D-3 사장님 영어 문구", () => {
     expect(src("components/stores/commission/StoreCommissionLedgerTable.tsx")).toContain(
       `"History can't be edited; corrections are kept as records."`

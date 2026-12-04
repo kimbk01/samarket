@@ -12,6 +12,7 @@ import {
   loadProfilePhoneRowSlice,
   type AdminPhoneVerificationStatus,
 } from "@/lib/profile/admin-phone-verification-sync";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,7 +101,7 @@ export async function PATCH(
 
   const { error } = await sb.from("profiles").update(patch).eq("id", userId);
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message || "update_failed" }, { status: 500 });
+    return internalErrorResponse("update_failed", "[/api/admin/users/[id]/phone-verification PATCH]", error);
   }
   /** 인증 완료로 바꿨을 때만 계정 상태 승격 — 제재 회원은 그대로(전체 감사 B1) */
   const lifecyclePromoted =

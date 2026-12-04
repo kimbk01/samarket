@@ -9,6 +9,7 @@ import {
   enrichReportActionLedgerRows,
   loadSanctionLedgerCursorPage,
 } from "@/lib/admin-reports/admin-sanction-ledger-unified.server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,9 +83,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ ok: true, rows, total: count ?? rows.length, limit: page.limit, offset: page.offset });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "sanction_ledger_load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "sanction_ledger_load_failed", 500, "sanction_ledger_load_failed", "[/api/admin/reports/sanction-ledger GET]");
   }
 }

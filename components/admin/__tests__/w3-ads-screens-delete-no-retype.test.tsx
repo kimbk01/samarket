@@ -18,15 +18,12 @@ vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 
-import { AdminMyBannersView } from "@/components/admin/my/AdminMyBannersPage";
-import type { AdminBanner } from "@/lib/types/admin-banner";
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
 const SCREENS: Array<[string, string[]]> = [
   // 마켓 재감사 v2 X-1 (2026-12-02): 거래 상위노출 화면(쓰는 페이지 없음) 코드 삭제 — 광고·배너 화면 한 곳
-  ["components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx", ['"delivery_banner"', '"delivery_sponsored"']],
-  ["components/admin/my/AdminMyBannersPage.tsx", ['kind="my_banner"']],
+  // 어드민 감사 9단계 L4: 배달 광고 상세·마이 배너 화면은 쓰는 페이지가 없어 삭제
   ["components/admin/launch-intro/LaunchIntroAdminPage.tsx", ['kind="intro"']],
 ];
 
@@ -38,41 +35,5 @@ describe("W3 화면 — 재입력 없음 · 공용 삭제", () => {
     for (const k of kinds) expect(src).toContain(k);
   });
 
-  it("D-03 배달 상세 조치 목록에 terminate 없음 · D-10 정지·재개·종료 splitReason", () => {
-    const src = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    const actions = src.slice(src.indexOf("const ACTIONS: AdminDeliveryAdAction[] = ["), src.indexOf("];", src.indexOf("const ACTIONS")));
-    expect(actions).not.toContain('"terminate"');
-    expect(src).toContain("splitReason: deliveryOpsSplitsReason(action)");
-    expect(src).toContain('splitReason: deliveryOpsSplitsReason("end")');
-    expect(src).toContain("internalReason:");
-  });
-
-  it("마이 배너 표: 쓰기 가능하면 행마다 공용 삭제(my_banner) · 권한 없으면 꺼진 버튼", () => {
-    const banner = {
-      id: "b1",
-      title: "배너 1",
-      priority: 1,
-      isActive: true,
-      startAt: null,
-      endAt: null,
-    } as unknown as AdminBanner;
-    const html = renderToStaticMarkup(
-      <AdminMyBannersView title="배너" loadingLabel="로딩" loading={false} error={null} items={[banner]} onRemove={() => {}} />
-    );
-    expect(html).toContain('data-test-ad-delete-action="my_banner"');
-    expect(html).toContain('data-id="b1"');
-    const denied = renderToStaticMarkup(
-      <AdminMyBannersView
-        title="배너"
-        loadingLabel="로딩"
-        loading={false}
-        error={null}
-        items={[banner]}
-        onRemove={() => {}}
-        writeDeniedReason="권한 없음"
-      />
-    );
-    expect(denied).not.toContain("data-test-ad-delete-action");
-    expect(denied).toContain("disabled");
-  });
+  // 어드민 감사 9단계 L4: 배달 광고 상세(D-03·D-10)·마이 배너 표 시험은 부품 삭제와 함께 정리
 });

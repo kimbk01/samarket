@@ -62,13 +62,7 @@ describe("Stage 2 Owner/Admin Delivery Ads product UX", () => {
     expect(view).toContain('data-partner-reject="1"');
   });
 
-  it("Admin detail funding copy uses canonical Cash terminology", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("data-admin-ast005-authority");
-    expect(detail).not.toContain("data-admin-store-cash-authority");
-    expect(detail).toContain("Ads payment = Cash");
-    expect(detail).not.toMatch(/Business Cash \(AST-005\)/);
-  });
+  // 어드민 감사 9단계 L4: 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 화면이 없어 삭제 — 상세 문구 시험 정리
 
   it("Owner Finance owns canonical Cash manage and history anchors", () => {
     const view = read("components/business/owner/OwnerStoreFinanceView.tsx");

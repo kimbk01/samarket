@@ -16,6 +16,7 @@ import {
   readExpectedUpdatedAt,
   sameUpdatedAtInstant,
 } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,7 +67,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     .eq("id", id)
     .maybeSingle();
   if (loadErr) {
-    return NextResponse.json({ ok: false, error: loadErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/products/[id] PATCH]", loadErr);
   }
   if (!existing) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -223,7 +224,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/products/[id] PATCH]", error);
   }
   if (!data) {
     // 조건부 UPDATE 0행 — 확인 직후 다른 관리자가 먼저 저장(또는 삭제)했다.
@@ -268,7 +269,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     .select("id", { count: "exact", head: true })
     .eq("product_id", id);
   if (countErr) {
-    return NextResponse.json({ ok: false, error: countErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/products/[id] DELETE]", countErr);
   }
   if ((count ?? 0) > 0) {
     return NextResponse.json(
@@ -281,7 +282,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
 
   const { error } = await gate.sb.from(GIFT_TABLES.products).delete().eq("id", id);
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/gift-certificates/products/[id] DELETE]", error);
   }
 
   await recordGiftAdminEvent(gate.sb, {

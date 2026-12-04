@@ -1,13 +1,12 @@
 /**
  * ARO-AC-001 — Dashboard / Action Center contracts.
  * F4: `/admin` 런타임 처리대기는 `AdminDashboardPage` `#action-center` 목록
- * (action-queue registry listHref). `AdminActionCenter.tsx` 는 마운트되지 않으며
- * CUT E 마커 파일로만 남는다 — UI SSOT 로 검사하지 않는다.
+ * (action-queue registry listHref). `AdminActionCenter.tsx` 는 마운트되지 않아 9단계 L4 에서 삭제했다.
  */
 import { describe, expect, it } from "vitest";
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 처리 대기 줄 문구는 카탈로그 키
 import { translate } from "@/lib/i18n/messages";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ARO_AC_001_SOURCE_MATRIX } from "@/lib/admin/aro-ac-001-dashboard-source-matrix";
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
@@ -127,12 +126,8 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     expect(read("lib/admin/metrics/build-admin-dashboard-overview.ts")).toContain("href: def.listHref");
   });
 
-  it("CUT E keeps Action Center module file markers (not mounted on /admin)", () => {
-    const ui = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ui).toContain("data-admin-action-center");
-    expect(ui).toContain("data-admin-control-plane");
-    expect(ui).not.toContain(".insert(");
-    expect(ui).not.toContain(".update(");
-    expect(ui).not.toContain(".delete(");
+  // 어드민 감사 9단계 L4: 마운트되지 않던 AdminActionCenter.tsx 삭제 — 다시 생기지 않게만 본다
+  it("AdminActionCenter 마커 파일은 삭제됐다 (9단계 L4)", () => {
+    expect(existsSync(join(process.cwd(), "components/admin/dashboard/AdminActionCenter.tsx"))).toBe(false);
   });
 });

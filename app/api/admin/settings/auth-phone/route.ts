@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/auth-phone-settings";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export async function PATCH(req: NextRequest) {
     { onConflict: "country_code,provider" },
   );
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/settings/auth-phone PATCH]", error);
   }
   await appendAdminRouteAudit(sb, req, {
     actorId: gate.actor.userId,

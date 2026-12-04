@@ -13,6 +13,7 @@ import {
   filterAdminTrustEventRows,
 } from "@/lib/trust/admin-trust-history";
 import { clampTrustScore, TRUST_SCORE_DEFAULT } from "@/lib/trust/trust-score-core";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export async function GET(
     .maybeSingle();
 
   if (profileErr) {
-    return NextResponse.json({ ok: false, error: profileErr.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/users/[id]/trust GET]", profileErr);
   }
   if (!profile) {
     return NextResponse.json({ ok: false, error: "user_not_found" }, { status: 404 });
@@ -104,10 +105,11 @@ export async function GET(
     .limit(ADMIN_TRUST_HISTORY_LIMIT);
 
   if (logsRes.error) {
+    console.error("[/api/admin/users/[id]/trust GET]", "history_load_failed", logsRes.error.message);
     return NextResponse.json(
       {
         ok: false,
-        error: logsRes.error.message,
+        error: "history_load_failed",
         trustScore,
         history: [] as unknown[],
         historyLimit: ADMIN_TRUST_HISTORY_LIMIT,

@@ -5,6 +5,7 @@ import {
   loadAdminGiftProfileMap,
 } from "@/lib/gift-certificate/admin-gift-ops-profile";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET(
     .eq("id", requestId)
     .maybeSingle();
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/conversions/[id] GET]", error);
   }
   if (!raw) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });

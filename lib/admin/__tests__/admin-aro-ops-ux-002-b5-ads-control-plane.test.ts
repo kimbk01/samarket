@@ -19,7 +19,8 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
     expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdsExposureControlPlane.tsx"))).toBe(
       false
     );
-    expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"))).toBe(true);
+    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면(AdminAdvertisingWorkspace)도 삭제
+    expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"))).toBe(false);
 
     const loader = read("lib/admin/ads-control-plane/load-ads-control-plane.ts");
     expect(loader).toContain("listDeliveryAdAdminActionQueue");
@@ -45,9 +46,8 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
     expect(managePage).toContain('adsConsoleLegacyRedirectHref("/admin/delivery-ads/manage"');
     expect(managePage).not.toContain("AdminAdsExposureControlPlane");
 
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).not.toContain("AdminAdsExposureControlPlane");
-    expect(hub).toContain('data-admin-delivery-ads-dual-stack="removed"');
+    // 어드민 감사 9단계 L4: 옛 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 화면이 없어 삭제
+    expect(existsSync(resolve(process.cwd(), "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"))).toBe(false);
 
     expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/delivery-ads");
     expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");

@@ -10,6 +10,7 @@ import {
   TRADE_PROMOTION_ACTIONS,
   type TradePromotionAction,
 } from "@/lib/admin/trade-admin/trade-promotion-admin";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(
     .eq("domain", "trade")
     .maybeSingle();
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/trade-promotion-orders/[id] GET]", error);
   }
   if (!row) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });

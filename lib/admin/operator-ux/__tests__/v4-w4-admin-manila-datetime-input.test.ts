@@ -36,14 +36,7 @@ describe("v4 UI-01 admin Manila datetime input", () => {
     expect(adminManilaInputToIso("2026-11-02T08:00", original)).toBe("2026-11-02T00:00:00.000Z");
   });
 
-  it("광고 상세 일정 저장은 이 변환만 쓴다 (slice(0,16)·new Date(local) 금지)", () => {
-    const src = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(src).toContain("adminIsoToManilaInput(json.campaign.startAt)");
-    expect(src).toContain("adminManilaInputToIso(startAt, campaign.startAt)");
-    expect(src).not.toContain("json.campaign.startAt.slice(0, 16)");
-    expect(src).not.toContain("new Date(startAt).toISOString()");
-    expect(src).not.toContain("fundedAt.slice(0, 16)");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace) 삭제 — 그 시험 삭제
 
   it("UI-16: 쿠폰·캠페인·배너·Partner 화면이 기기 시간대 변환을 쓰지 않는다", () => {
     for (const p of [

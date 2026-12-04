@@ -6,6 +6,7 @@
  * Legacy: user_blocks — 해제 이력(released_at)·source_room_id 감사용 fallback.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { requireChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   if (ssotErr && legacyErr) {
-    return NextResponse.json({ error: ssotErr.message ?? legacyErr.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/chat/block-history GET]", ssotErr ?? legacyErr);
   }
 
   const ssotItems: BlockHistoryItem[] = (ssotRows ?? []).map((row) => {

@@ -4,6 +4,7 @@ import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { communitySanctionRpcErrorStatus } from "@/lib/admin/community-admin/community-sanction-input";
 import { notifyCommunitySanction } from "@/lib/notifications/notify-community-moderation";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     p_actor_id: admin.userId,
     p_reason: reason,
   });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("save_failed", "[/api/admin/community/restrictions/[id]/revoke POST]", error);
   const r = (data ?? {}) as { ok?: boolean; error?: string; id?: string; user_id?: string };
   if (r.ok !== true) {
     const err = String(r.error ?? "revoke_failed");

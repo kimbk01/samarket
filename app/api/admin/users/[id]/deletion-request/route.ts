@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { isAdminMemberUuidSearch } from "@/lib/admin-users/admin-member-list-query";
 import { isMissingRelation } from "@/lib/admin-users/member-tab-query";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET(
     if (isMissingRelation(error.message, "account_deletion_requests")) {
       return NextResponse.json({ ok: true, items: [], openRequest: null });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/users/[id]/deletion-request GET]", error);
   }
 
   const items = ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({

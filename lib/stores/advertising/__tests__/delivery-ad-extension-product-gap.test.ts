@@ -69,15 +69,8 @@ describe("delivery ad extension money semantics", () => {
     expect(src).toContain("nextEndMs > prevEndMs");
   });
 
-  it("Admin Delivery UI has no hide CTA; extend route exists", () => {
-    const ui = readFileSync(
-      join(process.cwd(), "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"),
-      "utf8"
-    );
-    expect(ui).toContain("/extend");
-    expect(ui).toContain("ADMIN_FREE_COMPENSATION");
-    expect(ui).not.toMatch(/action:\s*[\"']hide[\"']/);
-    expect(ui).not.toMatch(/act\([\"']hide[\"']\)/);
+  it("Admin extend route exists", () => {
+    // 어드민 감사 9단계 L4: 안 쓰던 AdminDeliveryAdDetailWorkspace 삭제 — 화면 CTA 확인은 뺌
     const route = readFileSync(
       join(process.cwd(), "app/api/admin/delivery-ads/[campaignId]/extend/route.ts"),
       "utf8"

@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { loadAdFundingTracePage } from "@/lib/finance/ad-funding-trace/load-ad-funding-trace-page";
 import { resolveFinanceListWindow } from "@/lib/finance/resolve-finance-list-window";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,9 +38,6 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, ...page });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "load_failed", 500, "load_failed", "[/api/admin/finance/ad-funding-traces GET]");
   }
 }

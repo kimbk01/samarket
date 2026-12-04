@@ -11,6 +11,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { COMMUNITY_FEED_OPS_KEY, mergeCommunityFeedOps } from "@/lib/community-feed/community-ops-settings";
 import { invalidateAdminSettingSharedCache } from "@/lib/admin-settings/admin-setting-shared-cache.server";
 import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,13 +34,13 @@ export async function GET() {
       .eq("key", COMMUNITY_FEED_OPS_KEY)
       .maybeSingle();
     if (error && !error.message?.includes("does not exist")) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/community/settings GET]", error);
     }
     const row = (data ?? null) as SettingsRow | null;
     const ops = mergeCommunityFeedOps(row?.value_json ?? {});
     return NextResponse.json({ ok: true, settings: ops, updatedAt: row?.updated_at ?? null });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "load_failed", "[/api/admin/community/settings GET]");
   }
 }
 
@@ -79,7 +80,7 @@ export async function PUT(req: NextRequest) {
       if (isMissingTable(curErr.message)) {
         return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: curErr.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/settings PUT]", curErr);
     }
     const current = (curData ?? null) as SettingsRow | null;
     const currentOps = mergeCommunityFeedOps(current?.value_json ?? {});
@@ -114,7 +115,7 @@ export async function PUT(req: NextRequest) {
         .eq("key", COMMUNITY_FEED_OPS_KEY);
       q = current.updated_at == null ? q.is("updated_at", null) : q.eq("updated_at", current.updated_at);
       const { data: upd, error } = await q.select("updated_at");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/settings PUT]", error);
       if (!upd || upd.length === 0) return conflict();
     } else {
       const { error } = await sb.from("admin_settings").insert({
@@ -127,7 +128,7 @@ export async function PUT(req: NextRequest) {
         if (isMissingTable(error.message)) {
           return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
         }
-        return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+        return internalErrorResponse("save_failed", "[/api/admin/community/settings PUT]", error);
       }
     }
 
@@ -150,6 +151,6 @@ export async function PUT(req: NextRequest) {
       ...(audit.ok ? {} : { audit_warning: "audit_failed" }),
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/settings PUT]");
   }
 }

@@ -7,6 +7,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { invalidateNotificationSoundSsotReadCache } from "@/lib/notifications/load-notification-sound-ssot-server";
 import { invalidateNotificationSoundSsotSharedCache } from "@/lib/notifications/notification-sound-ssot-shared-cache.server";
 import { invalidateNotificationSoundSsotServerHydrate } from "@/lib/notifications/notification-sound-ssot-server-hydrate";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     upsert: false,
   });
   if (upErr) {
-    return NextResponse.json({ ok: false, error: upErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/notification-sound-ssot/upload POST]", upErr);
   }
 
   const { data: pub } = sb.storage.from(SOUND_BUCKET).getPublicUrl(path);
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
   });
   if (insErr) {
     await removeUploadedSoundOrphan(sb, path);
-    return NextResponse.json({ ok: false, error: insErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/notification-sound-ssot/upload POST]", insErr);
   }
 
   await appendAdminRouteAudit(sb, req, {

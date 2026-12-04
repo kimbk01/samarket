@@ -276,10 +276,7 @@ describe("광고 작업 화면 — R7 서버 페이지", () => {
     const route = read("app/api/admin/ads-control-plane/route.ts");
     expect(route).toMatch(/parseAdminListPage\(sp, \{ defaultLimit: 20, maxLimit: ADS_WORKSPACE_PAGE_MAX_LIMIT \}\)/);
     expect(route).toContain('NextResponse.json({ ok: true, plane: model })');
-    const ui = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(ui).toContain("AdminPagination");
-    expect(ui).not.toContain("filterShellRowsByTab");
-    expect(ui).not.toContain("filterRowsByMode(");
+    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
   });
 
   it("migration: service_role only, deterministic order, exact count", () => {

@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 01:59 PHT",
+ "generatedAtPht": "2026-12-04 11:15 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -51,7 +51,6 @@
    "app/api/admin/point-policies/board/route.ts": 2,
    "app/api/admin/point-policies/event/route.ts": 4,
    "app/api/admin/point-policies/probability/route.ts": 2,
-   "components/admin/ads/AdminAdvertisingWorkspace.tsx": 2,
    "components/admin/community/external-import/ImportSourcesPanel.tsx": 1,
    "components/admin/home-feed/HomeFeedPreview.tsx": 1,
    "components/admin/personalized-feed/PersonalizedFeedSimulator.tsx": 1,

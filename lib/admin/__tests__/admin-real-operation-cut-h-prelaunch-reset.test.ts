@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ADMIN_REAL_OPERATION_CUT_H_LOCKED,
@@ -107,11 +107,8 @@ describe("CUT H Pre-launch Reset", () => {
   });
 
   it("UI danger + no wipe-all wiring · menu points to Data Reset SSOT", () => {
-    const ui = read("components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx");
-    expect(ui).toContain("data-admin-prelaunch-reset");
-    expect(ui).not.toContain("wipe-all-app-data");
-    expect(ui).toContain("typedConfirmation");
-    expect(ui).toContain("data-admin-prelaunch-reset-phase-counts");
+    // 어드민 감사 9단계 L4: 아무 화면도 쓰지 않던 옛 초기화 부품(AdminPrelaunchResetPage) 삭제 — 다시 생기지 않게만 본다
+    expect(existsSync(join(process.cwd(), "components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx"))).toBe(false);
     // Operational Admin SSOT route (prelaunch page redirects here)
     expect(read("components/admin/admin-menu.ts")).toContain("/admin/system/data-reset");
     expect(read("app/admin/prelaunch-reset/page.tsx")).toContain("redirect");

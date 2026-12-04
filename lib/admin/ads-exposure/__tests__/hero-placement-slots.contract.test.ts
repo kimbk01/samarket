@@ -46,12 +46,9 @@ describe("hero-placement-slots contract", () => {
   });
 
   it("placement HERO slides do not depend on control-plane execution rows", () => {
-    const view = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
+    // 어드민 감사 9단계 L4: 옛 자리 관리 부품(AdminAdsPlacementManagementView)은 쓰는 페이지가 없어 삭제 — 서버 판정만 본다
     const inventory = read("lib/admin/ads-exposure/placement-inventory.ts");
-    expect(view).not.toContain("model.currentExecution");
     /** R5: board loads via placement-inventory (server embeds loadHeroPlacementSlots). */
-    expect(view).toContain("/api/admin/advertising/placement-inventory");
     expect(inventory).toContain("loadHeroPlacementSlots");
-    expect(view).toContain("/api/admin/advertising/reorder-hero-banners");
   });
 });

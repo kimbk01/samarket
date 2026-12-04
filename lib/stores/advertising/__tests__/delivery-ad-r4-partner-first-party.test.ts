@@ -47,9 +47,6 @@ const fpWriter = () =>
 const ownerHub = () => read("components/business/owner/ads/OwnerDeliveryAdsHubView.tsx");
 const ownerPartner = () =>
   read("components/business/owner/ads/OwnerDeliveryAdPartnerView.tsx");
-const adminHub = () => read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-const commercial = () =>
-  read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
 const ownerI18n = () => read("lib/i18n/catalog/owner-delivery-ads.ts");
 /** D 단계: 회원 화면이 쓰는 키는 admin-member-shared 로 옮겨짐 — 두 파일을 함께 본다 */
 const adminI18n = () => read("lib/i18n/catalog/admin-delivery-ads.ts") + read("lib/i18n/catalog/admin-member-shared.ts");
@@ -194,9 +191,7 @@ describe("R4 Partner membership", () => {
   });
 
   it("R4-P14 — Admin commercial Partner SSOT links to unified partner page", () => {
-    expect(commercial()).toContain('data-commercial-partner="r4-link"');
-    expect(commercial()).toContain("DELIVERY_AD_ADMIN_ROUTES.partnerMemberships");
-    expect(commercial()).not.toContain("data-commercial-partner-collapsed");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 관제·상품 설정·DIBAY 배너 만들기 부품 삭제 — 화면 문자열 확인은 뺌
     expect(R4_PARTNER_MEMBERSHIP_PRODUCT_ENABLED).toBe(true);
     expect(R3_ADMIN_PARTNER_NOT_PRODUCT).toBe(true);
   });
@@ -251,8 +246,7 @@ describe("R4 DIBAY first-party Banner", () => {
   });
 
   it("R4-F6 — Hub mounts SectionNav; first-party CTA is real primary Link", () => {
-    expect(adminHub()).toContain("AdminDeliveryAdsSectionNav");
-    expect(adminHub()).not.toContain('data-admin-delivery-ads-first-party-cta="1"');
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 관제·상품 설정·DIBAY 배너 만들기 부품 삭제 — 화면 문자열 확인은 뺌
     const nav = read("components/admin/stores/AdminDeliveryAdsSectionNav.tsx");
     expect(nav).toContain("DELIVERY_AD_ADMIN_ROUTES.firstPartyNew");
     expect(nav).toContain('data-admin-ads-nav-primary-create="1"');
@@ -265,11 +259,7 @@ describe("R4 DIBAY first-party Banner", () => {
     expect(
       existsSync(join(root, "app/admin/delivery-ads/first-party/new/page.tsx"))
     ).toBe(true);
-    const view = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(view).toContain("DeliveryAdBanner");
-    expect(view).toContain('data-admin-first-party-create="design-board"');
-    expect(view).toContain('data-admin-first-party-wizard="single-page"');
-    expect(view).toContain("NOT_IMPLEMENTED_MODEL_BLOCKED");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 관제·상품 설정·DIBAY 배너 만들기 부품 삭제 — 화면 문자열 확인은 뺌
   });
 
   it("R4-F8 — SOURCE human labels 광고주 / 디바이", () => {
@@ -280,7 +270,6 @@ describe("R4 DIBAY first-party Banner", () => {
     expect(adminDeliveryAdCampaignSourceLabelKey("DIBAY_FIRST_PARTY")).toBe(
       "admin_delivery_ads_source_dibay_first_party"
     );
-    expect(adminHub()).toContain("adminDeliveryAdCampaignSourceLabelKey");
     expect(adminI18n()).toContain("admin_delivery_ads_source_owner_paid");
     expect(adminI18n()).toContain("admin_delivery_ads_source_dibay_first_party");
   });
@@ -315,21 +304,11 @@ describe("R4 DIBAY first-party Banner", () => {
     }
   });
 
-  it("R4-F11 — create UI placements = writer 허용 지면 (B-03, Owner 승인 2026-10-29)", () => {
-    const view = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(view).toContain("ADMIN_FIRST_PARTY_BANNER_INVENTORY_KEYS.map");
-    expect(view).not.toContain("OWNER_BANNER_INVENTORY_KEYS");
-    expect(view).toContain("STORES_HOME_HERO");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 관제·상품 설정·DIBAY 배너 만들기 부품 삭제 — 화면 문자열 확인은 뺌
 
   it("R4-F12 — commercial snapshot insert on create", () => {
     expect(fpWriter()).toContain("insertCampaignCommercialSnapshot");
     expect(fpWriter()).toContain("FIRST_PARTY_NO_CHARGE");
-  });
-
-  it("R4-F13 — uses existing upload path", () => {
-    const view = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(view).toContain("/api/admin/delivery-ads/upload-banner-image");
   });
 
   it("R4-F14 — i18n keys for first-party present ko+en", () => {

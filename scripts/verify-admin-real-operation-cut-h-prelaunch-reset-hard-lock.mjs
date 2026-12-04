@@ -21,7 +21,6 @@ const files = [
   "lib/admin/prelaunch-reset/environment.ts",
   "app/api/admin/prelaunch-reset/dry-run/route.ts",
   "app/api/admin/prelaunch-reset/execute/route.ts",
-  "components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx",
   "app/admin/prelaunch-reset/page.tsx",
 ];
 for (const f of files) {
@@ -65,11 +64,10 @@ if (exec.includes("DELETE FROM auth.users") || exec.includes('from("auth.users")
   fail("auth.users delete must not be in executor");
 }
 
-const ui = read("components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx");
-if (ui.includes("wipe-all-app-data")) fail("UI must not reference wipe-all script");
-if (!ui.includes("data-admin-prelaunch-reset")) fail("UI marker missing");
-if (!ui.includes("admin_prelaunch_reset_scope_limit")) {
-  fail("UI must declare executable scope limit (no full wipe claim)");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+// 옛 화면 주소(/admin/prelaunch-reset)는 데이터 초기화 화면으로 이동만 한다 (app/admin/prelaunch-reset/page.tsx)
+if (existsSync(resolve(root, "components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx"))) {
+  fail("AdminPrelaunchResetPage was deleted (9단계 L4) and must not return");
 }
 
 const menu = read("components/admin/admin-menu.ts");

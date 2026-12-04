@@ -80,13 +80,7 @@ describe("Delivery Ads product reconstruction contracts", () => {
     expect(hub).not.toContain("data-owner-ads-cash-wallet");
   });
 
-  it("T7 Admin first-party single-page + schedule + pixels", () => {
-    const fp = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(fp).toContain('data-admin-first-party-wizard="single-page"');
-    expect(fp).toContain("data-admin-fp-pixel-guide");
-    expect(fp).toContain("data-admin-fp-schedule-invalid");
-    expect(fp).not.toContain("DeliveryAdAdminFirstPartyStepProgress");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 직접 등록 부품(AdminDeliveryAdFirstPartyCreateView) 삭제 — 그 시험 삭제
 
   it("T8 human geometry reject copy", () => {
     const msg = bannerGeometryRejectMessage({

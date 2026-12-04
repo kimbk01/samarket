@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appleIapIsUuid } from "@/lib/apple-iap/apple-iap-contract";
 import { adminActorLabel, loadAdminActorNames } from "@/lib/admin/load-admin-actor-names";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function GET(_req: Request, ctx: Ctx) {
     .select(DETAIL_SELECT)
     .eq("id", id)
     .maybeSingle();
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/apple-iap/[id] GET]", error);
   if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const r = row as Record<string, unknown>;
 

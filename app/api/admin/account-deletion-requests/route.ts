@@ -5,6 +5,7 @@ import { isMissingRelation } from "@/lib/admin-users/member-tab-query";
 import { applyAccountDeletionRequestStatusFilter } from "@/lib/admin/metrics/admin-metric-filters";
 import { memberOpsListRange, parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-list-page";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     if (isMissingRelation(error.message, "account_deletion_requests")) {
       return NextResponse.json({ ok: true, items: [], total: 0, limit: page.limit, offset: page.offset, note: "table_missing" });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/account-deletion-requests GET]", error);
   }
 
   const rows = (data ?? []) as DeletionRequestRow[];
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
     .eq("id", requestId)
     .maybeSingle();
   if (loadErr) {
-    return NextResponse.json({ ok: false, error: loadErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/account-deletion-requests POST]", loadErr);
   }
   if (!row) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -163,7 +164,7 @@ export async function POST(req: NextRequest) {
     })
     .eq("id", requestId);
   if (updErr) {
-    return NextResponse.json({ ok: false, error: updErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/account-deletion-requests POST]", updErr);
   }
 
   if (userId) {

@@ -14,6 +14,7 @@ import {
   DEFAULT_BUYER_REVIEW_DEADLINE_DAYS,
 } from "@/lib/trade/ops-trade-policy";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,7 +96,7 @@ export async function PUT(req: NextRequest) {
     { onConflict: "id" }
   );
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message ?? await adminServerText("admin_api_save_failed") }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/ops-trade-policy PUT]", error);
   }
   const audit = await appendCommunityAdminAudit(sbAny, req, {
     actorId: admin.userId,

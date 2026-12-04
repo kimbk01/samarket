@@ -10,6 +10,7 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
       .range(offset, offset + limit - 1),
     ...Object.keys(TRADE_PROMOTION_TAB_STATUSES).map((t) => base(TRADE_PROMOTION_TAB_STATUSES[t], true)),
   ]);
-  if (list.error) return NextResponse.json({ ok: false, error: list.error.message }, { status: 500 });
+  if (list.error) return internalErrorResponse("load_failed", "[/api/admin/trade/promotions GET]", list.error);
   const rows = (list.data ?? []) as Record<string, unknown>[];
 
   const postIds = [...new Set(rows.map((r) => String(r.target_id ?? "")).filter(Boolean))];

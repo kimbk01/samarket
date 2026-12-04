@@ -16,6 +16,7 @@ import {
 } from "@/lib/admin-community/member-identity";
 import { sanitizeAdminListSearch, escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
 import { notifyTradeSanction } from "@/lib/notifications/notify-trade-moderation";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/trade/restrictions GET]", error);
 
   const rows = (data ?? []) as Record<string, unknown>[];
   const identities = await loadAdminMemberIdentityMap(

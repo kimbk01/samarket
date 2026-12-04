@@ -79,16 +79,7 @@ describe("결제 화면 4곳이 같은 규칙을 쓴다", () => {
   });
 });
 
-describe("H-1 — 전체 광고에서 거래 상위노출 종료도 귀책을 보낸다", () => {
-  const ws = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-  it("종료 요청에 귀책 · 귀책·환급 미리보기 폼을 거래에도 쓴다", () => {
-    // 설계 §6 (2026-11-04): 피드 배너·배달 진행 중 종료도 같은 귀책·미리보기 폼
-    expect(ws).toMatch(/action === "end" && \(fam === "boost_community" \|\| fam === "boost_trade" \|\| fam === "feed_banner"[^)]*\)\s*\? fault \?\? undefined/);
-    expect(ws).toContain('boostEndFamily === "boost_trade" ||');
-    expect(ws).toContain("family: boostEndFamily,");
-    expect(ws).toContain("j.refund_points");
-  });
-});
+// 어드민 감사 9단계 L4: 옛 광고 작업 화면(AdminAdvertisingWorkspace)은 쓰는 페이지가 없어 삭제 — H-1 화면 시험은 부품과 함께 정리
 
 describe("R-82 결과를 모르는 결제가 있으면 창을 다시 열어도 같은 키", () => {
   it("응답 없음(null) 뒤에는 pendingProductFor 가 상품을 돌려주고 같은 키를 쓴다 — 창 재열기 때 reset 하지 않는 조건", () => {

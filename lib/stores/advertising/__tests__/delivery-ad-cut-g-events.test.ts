@@ -301,14 +301,7 @@ describe("CUT G Delivery Ads events + attribution", () => {
     );
   });
 
-  it("G34 Admin preview creates no events (no production token on admin UI)", () => {
-    const admin = readFileSync(
-      join(process.cwd(), "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"),
-      "utf8"
-    );
-    expect(admin).toContain('renderContext="admin_preview"');
-    expect(admin).not.toContain("exposureToken=");
-  });
+  // G34: 어드민 감사 9단계 L4 — 옛 배달 광고 상세 미리보기 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
 
   it("G35 organic ranking paid-independent", () => {
     expect(DELIVERY_AD_ORGANIC_PAID_ISOLATION).toBeTruthy();

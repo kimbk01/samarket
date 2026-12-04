@@ -164,11 +164,7 @@ describe("UI-15·16 — 관리자 광고 시각 입력 PHT 고정", () => {
     expect(adminManilaInputToIso(adminIsoToManilaInput(orig), orig)).toBe(orig);
   });
 
-  it("직접 등록 화면 즉시/예약 판정은 PHT 해석", () => {
-    const src = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
-    expect(src).toContain('Date.parse(manilaLocalToIso(startAt) ?? "") <= Date.now()');
-    expect(src).not.toContain("new Date(startAt).getTime() <= Date.now()");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 직접 등록 부품(AdminDeliveryAdFirstPartyCreateView) 삭제 — 그 시험 삭제
 });
 
 describe("PERF-07 — 홈 피드 매장별 상품 상한", () => {

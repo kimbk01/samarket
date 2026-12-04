@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { APPLE_IAP_SANDBOX_POINT_CAP, appleIapIsUuid } from "@/lib/apple-iap/apple-iap-contract";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function GET() {
     .select("user_id, note, added_at, revoked_at")
     .order("added_at", { ascending: false })
     .limit(200);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/apple-iap/sandbox-accounts GET]", error);
   const rows = (data ?? []) as Array<{ user_id: string; note: string; added_at: string; revoked_at: string | null }>;
   const userIds = rows.map((r) => r.user_id);
   const [profiles, credited] = await Promise.all([
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
     p_note: note,
     p_active: active,
   });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("save_failed", "[/api/admin/apple-iap/sandbox-accounts POST]", error);
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.ok !== true) {
     return NextResponse.json({ ok: false, error: String(r.error ?? "update_failed") }, { status: 409 });

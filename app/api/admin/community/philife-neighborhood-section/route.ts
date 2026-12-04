@@ -13,6 +13,7 @@ import { planPhilifeNeighborhoodSectionPatch } from "@/lib/community-feed/plan-p
 import { invalidateAdminSettingSharedCache } from "@/lib/admin-settings/admin-setting-shared-cache.server";
 import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 import { sameSettingsTimestamp } from "@/lib/admin/community-admin/community-settings-merge";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export async function GET() {
       updatedAt,
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "load_failed", "[/api/admin/community/philife-neighborhood-section GET]");
   }
 }
 
@@ -93,7 +94,7 @@ export async function PUT(req: NextRequest) {
       if (isMissingTable(error.message)) {
         return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/philife-neighborhood-section PUT]", error);
     }
     invalidateAdminSettingSharedCache(PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY);
     const audit = await appendCommunityAdminAudit(sb, req, {
@@ -112,7 +113,7 @@ export async function PUT(req: NextRequest) {
       ...(audit.ok ? {} : { audit_warning: "audit_failed" }),
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/philife-neighborhood-section PUT]");
   }
 }
 
@@ -149,7 +150,7 @@ export async function PATCH(req: NextRequest) {
       if (isMissingTable(curErr.message)) {
         return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
       }
-      return NextResponse.json({ ok: false, error: curErr.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/community/philife-neighborhood-section PATCH]", curErr);
     }
     const current = (curData ?? null) as { value_json?: unknown; updated_at?: string | null } | null;
     const prev =
@@ -183,7 +184,7 @@ export async function PATCH(req: NextRequest) {
         .eq("key", PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY);
       q = current.updated_at == null ? q.is("updated_at", null) : q.eq("updated_at", current.updated_at);
       const { data: upd, error } = await q.select("updated_at");
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return internalErrorResponse("save_failed", "[/api/admin/community/philife-neighborhood-section PATCH]", error);
       if (!upd || upd.length === 0) return conflict();
     } else {
       const { error } = await sb.from("admin_settings").upsert(
@@ -194,7 +195,7 @@ export async function PATCH(req: NextRequest) {
         if (isMissingTable(error.message)) {
           return NextResponse.json({ ok: false, error: "admin_settings_table_missing" }, { status: 503 });
         }
-        return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+        return internalErrorResponse("save_failed", "[/api/admin/community/philife-neighborhood-section PATCH]", error);
       }
     }
     invalidateAdminSettingSharedCache(PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY);
@@ -215,6 +216,6 @@ export async function PATCH(req: NextRequest) {
       ...(audit.ok ? {} : { audit_warning: "audit_failed" }),
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
+    return serviceErrorResponse((e as Error).message, 503, "save_failed", "[/api/admin/community/philife-neighborhood-section PATCH]");
   }
 }

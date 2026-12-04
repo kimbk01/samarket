@@ -37,10 +37,12 @@ export async function GET(
   ]);
 
   if (profileError) {
-    return NextResponse.json({ ok: false, error: profileError.message, code: "profile_load_failed" }, { status: 500 });
+    console.error("[/api/admin/users/[id]/addresses GET]", "profile_load_failed", profileError.message);
+    return NextResponse.json({ ok: false, error: "profile_load_failed", code: "profile_load_failed" }, { status: 500 });
   }
   if (addressError) {
-    return NextResponse.json({ ok: false, error: addressError.message, code: "address_load_failed" }, { status: 500 });
+    console.error("[/api/admin/users/[id]/addresses GET]", "address_load_failed", addressError.message);
+    return NextResponse.json({ ok: false, error: "address_load_failed", code: "address_load_failed" }, { status: 500 });
   }
 
   const prof = (profile ?? {}) as {

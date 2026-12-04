@@ -69,15 +69,7 @@ describe("D3·D4 광고 상태 이름 단일 정의", () => {
     expect(translate("ko", adsStatusTabKey("paused", "boosts"))).toBe("제재 중");
     expect(translate("ko", adsStatusTabKey("paused"))).toBe("일시중지");
   });
-  it("D4 광고 화면은 상태 탭 이름을 화면 안 {ko,en} 표로 두지 않는다 (구조 확인)", () => {
-    const src = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(src).not.toMatch(/ko: "현재 노출"|ko: "확인중"|ko: "보류"|ko: "비노출"/);
-    expect(src).toMatch(/label: t\(adsStatusTabKey\(id, mode\)\)/);
-  });
-  it("D5 「홈 배너 자리」 카드는 누르면 광고 위치 관리로 간다 (구조 확인)", () => {
-    const src = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(src).toMatch(/key === "hero"\) \{\n\s+router\.push\("\/admin\/advertising\/placements"\)/);
-  });
+  // D4 화면 구조·D5: 어드민 감사 9단계 L4 — 옛 광고 작업 화면(AdminAdvertisingWorkspace)은 쓰는 페이지가 없어 삭제
 });
 
 type Q = { table: string; filters: Array<[string, unknown]> };
@@ -147,9 +139,7 @@ describe("D7 빈 「새 팝업」 초안 다시 쓰기", () => {
     });
     expect(await findReusableBlankPopupDraft(sb, "a1", ["새 팝업 캠페인"])).toBeNull();
   });
-  it("목록 「새 팝업」이 reuseBlankDraft 를 보낸다 (구조 확인)", () => {
-    expect(read("components/admin/platform-popup/AdminPlatformPopupListPage.tsx")).toMatch(/reuseBlankDraft: true/);
-  });
+  // 목록 화면 구조: 어드민 감사 9단계 L4 — 옛 팝업 목록 부품(AdminPlatformPopupListPage)은 쓰는 페이지가 없어 삭제
 });
 
 describe("D8 매장 모집 모드면 홈 광고 자리를 팔지 않는다", () => {
@@ -206,17 +196,11 @@ describe("남은 결함 보완 (2026-11-30)", () => {
       expect(translate("ko", feedAdAdminErrorKey(code))).not.toBe(translate("ko", "admin_feed_err_generic"));
       expect(translate("en", feedAdAdminErrorKey(code))).not.toMatch(/[가-힣]/);
     }
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toMatch(
-      // 피드 배너일 때만 — 매장 홍보·커뮤니티 홍보는 같은 코드라도 「배너」 문구가 아니다
-      /fam === "feed_banner" && j\.error && FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES\.has\(j\.error\)\n\s+\? t\(feedAdAdminErrorKey\(j\.error\)\)/
-    );
+    // 화면 구조 확인: 어드민 감사 9단계 L4 — 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제
   });
   it("승인 중 자리를 놓치면 「신청은 검토 중·포인트 그대로」 안내 (FB-P09 복구 · 구조 확인)", () => {
     expect(read("lib/admin/advertising-workspace/feed-ad-admin-actions.ts")).toMatch(/holdKept: true \} : \{\}/);
-    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toMatch(
-      /j\.error === "capacity_full" && j\.holdKept === true\n\s+\? t\("admin_feed_err_capacity_hold_kept"\)/
-    );
-    expect(translate("en", "admin_feed_err_capacity_hold_kept")).not.toMatch(/[가-힣]/);
+    // 어드민 감사 9단계 L4 — 이 안내를 띄우던 옛 광고 작업 화면(연결된 주소 없음)과 그 문구 키를 함께 삭제
   });
   it("피드 배너 서버 코드에 한국어 오류 문장이 없다 · 관리자 배너 API 가 DB 원문을 싣지 않는다 (구조 확인)", () => {
     for (const p of [
@@ -238,9 +222,5 @@ describe("남은 결함 보완 (2026-11-30)", () => {
     expect(await gate.evaluateStoresHomeFeedSellable({} as never, { notRecruiting: false })).toBe(false);
     expect(read("lib/ads/ad-pricing-guide.ts").match(/evaluateDeliveryHomeNotRecruiting\(sb\)/g)?.length).toBe(1);
   });
-  it("회원 배너 신청 상세는 오류 코드 원문을 보이지 않는다 (구조 확인)", () => {
-    const src = read("components/admin/ads/AdminFeedAdRequestDetail.tsx");
-    expect(src).not.toMatch(/\{err \|\| "not_found"\}/);
-    expect(src).toMatch(/adminOperatorErrorMessage\(err \|\| "not_found", ko\)/);
-  });
+  // 회원 배너 신청 상세: 어드민 감사 9단계 L4 — 옛 상세 부품(AdminFeedAdRequestDetail)은 쓰는 페이지가 없어 삭제
 });
