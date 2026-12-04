@@ -128,12 +128,15 @@ const PRIMARY_ROW = /flex w-full items-center gap-3 px-4 py-3\.5/g;
 
 describe("로그인 방법 칸 — 방법 수를 알면 불러오는 중·실패·받음이 같은 칸 수 (§2-E-2)", () => {
   it("내정보 카드(자리 수 2): 불러오는 중·실패 = 버튼 칸 2개 자리, 받음 = 버튼 2개 · 실패 문구는 칸 위(아래 줄 추가 없음)", () => {
-    const loading = methods({ providersLoading: true, reservedProviderRows: 2 });
-    const failed = methods({ providersLoadError: "auth_sns_providers_load_failed", reservedProviderRows: 2 });
-    const ok = methods({ providers: [provider("google"), provider("kakao")], reservedProviderRows: 2 });
+    const loading = methods({ providersLoading: true, reservedProviderRows: ["google", "kakao"] });
+    const failed = methods({ providersLoadError: "auth_sns_providers_load_failed", reservedProviderRows: ["google", "kakao"] });
+    const ok = methods({ providers: [provider("google"), provider("kakao")], reservedProviderRows: ["google", "kakao"] });
     expect(slotCount(loading)).toBe(2);
     expect(slotCount(failed)).toBe(2);
     expect(providerButtons(ok)).toBe(2);
+    /** 테두리 칸 수 = 실제 테두리 버튼 수(Google 1 · Kakao 0) — 칸마다 테두리면 2px 씩 높았다(재감사 2회차) */
+    for (const html of [loading, failed]) expect(html.match(/border border-sam-border-soft/g)?.length).toBe(1);
+    expect(ok.match(/border border-\[#747775\]/g)?.length).toBe(1);
     for (const html of [loading, failed, ok]) {
       expect(html.match(PRIMARY_ROW)?.length).toBe(2);
       expect(html).toContain('data-testid="auth-id-login-entry"');
@@ -168,13 +171,13 @@ describe("로그인 방법 칸 — 방법 수를 알면 불러오는 중·실패
   });
   it("첫 화면 자리 그림 = 실제 카드 불러오는 중 그림(같은 칸 수·아이디 로그인 줄)", () => {
     const pending = renderToStaticMarkup(
-      <AuthLoginMethodsPending surface="overlay" reservedProviderRows={2} passwordEnabled />,
+      <AuthLoginMethodsPending surface="overlay" reservedProviderRows={["google", "kakao"]} passwordEnabled />,
     );
     expect(slotCount(pending)).toBe(2);
     expect(pending.match(PRIMARY_ROW)?.length).toBe(2);
     expect(pending).toContain('data-testid="auth-id-login-entry"');
     const noPassword = renderToStaticMarkup(
-      <AuthLoginMethodsPending surface="overlay" reservedProviderRows={2} passwordEnabled={false} />,
+      <AuthLoginMethodsPending surface="overlay" reservedProviderRows={["google", "kakao"]} passwordEnabled={false} />,
     );
     expect(noPassword).not.toContain('data-testid="auth-id-login-entry"');
   });

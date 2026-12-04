@@ -6,7 +6,7 @@ import { loadAuthLoginSettings } from "@/lib/auth/login-settings";
 import { getPhilifeShowNeighborOnlyFilterServer } from "@/lib/community-feed/philife-neighborhood-section";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { toDeliveryLaunchPublicState } from "@/lib/delivery/launch/delivery-launch-contract";
-import { loadHomeLayoutServerCached } from "@/lib/home/load-home-layout-server";
+import { loadHomeLayoutServerCachedStrict } from "@/lib/home/load-home-layout-server";
 import type { HubPublicConfig } from "@/lib/hub/hub-public-config-contract";
 import { loadActiveEventHeroBanners } from "@/lib/platform-promotion-distribution/load-active-event-hero-banners";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -68,7 +68,7 @@ async function settle<T>(p: Promise<T>): Promise<T | null> {
 
 export async function loadHubPublicConfig(): Promise<HubPublicConfig> {
   const [home, launch, eventHero, login, strip] = await Promise.all([
-    settle(loadHomeLayoutServerCached()),
+    settle(loadHomeLayoutServerCachedStrict()),
     settle(loadDeliveryLaunchSettingsCached()),
     settle(loadEventHeroPresenceCached()),
     settle(loadLoginMethodsCached()),

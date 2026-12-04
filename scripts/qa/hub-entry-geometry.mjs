@@ -126,7 +126,15 @@ for (const w of WIDTHS) {
       await page.waitForTimeout(5000);
       const d3 = await page.screenshot();
       // 하단 탭 누름(S)
-      await page.goto(BASE + cfg.from, { waitUntil: "load" });
+      // 앱이 시작 경로에서 스스로 이동하면 goto 가 ERR_ABORTED — 최대 3회 다시 연다
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await page.goto(BASE + cfg.from, { waitUntil: "load" });
+          break;
+        } catch {
+          await page.waitForTimeout(1500);
+        }
+      }
       await page.waitForTimeout(3500);
       // 시작 경로에서 앱이 스스로 주소를 바꾸면(리다이렉트) 실행 문맥이 사라진다 — 한 번 더 기다려 다시 찾는다(최대 3회)
       const findTab = () => page.evaluate((t) => {

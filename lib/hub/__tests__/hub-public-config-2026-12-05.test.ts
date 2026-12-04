@@ -51,16 +51,26 @@ describe("허브 공개 설정 묶음 (§7-1-2)", () => {
     expect(f.mock.calls[0]?.[1]).toMatchObject({ credentials: "omit" });
   });
 
-  it("서버 오류 때의 기본 구성(source:default)은 지난 운영 구성(db)을 덮지 않는다 (재감사 1회차 LOW-1)", async () => {
+  it("홈 구성: 서버 읽기 실패(null)는 지난 운영 구성 유지 · 저장값 없음(default)은 덮는다 (재감사 1·2회차)", async () => {
     const db = { source: "db", revision: "r7", config: DEFAULT_HOME_LAYOUT };
     const dflt = { source: "default", revision: null, config: DEFAULT_HOME_LAYOUT };
     const base = { deliveryLaunchMode: null, eventHero: null, login: null, philifeNeighborStrip: null };
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, config: { at: 1, home: db, ...base } })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, config: { at: 2, home: dflt, ...base } })));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, config: { at: 2, home: null, ...base } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, config: { at: 3, home: dflt, ...base } })));
     await fetchHubPublicConfig("/home", 2_000_000);
     await fetchHubPublicConfig("/home", 2_070_000);
     expect(readHubPublicConfig()?.home).toMatchObject({ source: "db", revision: "r7" });
+    await fetchHubPublicConfig("/home", 2_140_000);
+    expect(readHubPublicConfig()?.home).toMatchObject({ source: "default", revision: null });
+  });
+
+  it("허브 묶음 서버는 홈 구성 읽기 실패를 기본값으로 바꾸지 않는다(엄격 읽기 사용 · 구조 확인)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("lib/hub/load-hub-public-config.server.ts", "utf8");
+    expect(src).toContain("settle(loadHomeLayoutServerCachedStrict())");
+    expect(src).not.toMatch(/loadHomeLayoutServerCached\(\)/);
   });
 
   it("로그인·로그아웃 정리 뒤에도 화면 모양 저장값은 남고, 그 밖의 값은 지워진다 (재감사 1회차 MEDIUM-2)", () => {
@@ -72,11 +82,25 @@ describe("허브 공개 설정 묶음 (§7-1-2)", () => {
       "lounge_event_hero_slot_v1",
       "lounge_market_topic_row_v1",
     ];
-    for (const k of kept) localStorage.setItem(k, "{}");
+    const shared = kept.filter((k) => !k.startsWith("dibay:home-first-fold") && !k.startsWith("dibay:mypage-first-fold"));
+    for (const k of [...shared, "samarket:stores-home-hero-count:v1"]) localStorage.setItem(k, "{}");
+    /** 계정별 기억 — 계정 id 칸과 손님 칸 */
+    const accountMap = JSON.stringify({
+      "11111111-2222-3333-4444-555555555555": { at: 2, shape: { member: true, myKinds: ["trade"] } },
+      guest: { at: 1, shape: { member: false, myKinds: [] } },
+    });
+    localStorage.setItem("dibay:home-first-fold:v1", accountMap);
+    localStorage.setItem("dibay:mypage-first-fold:v2", JSON.stringify({ "11111111-2222-3333-4444-555555555555": { at: 2, shape: {} } }));
     localStorage.setItem("dibay:some-user-cache", "x");
     wipeAllExceptDevicePrefs();
-    for (const k of kept) expect(localStorage.getItem(k)).toBe("{}");
+    for (const k of [...shared, "samarket:stores-home-hero-count:v1"]) expect(localStorage.getItem(k)).toBe("{}");
     expect(localStorage.getItem("dibay:some-user-cache")).toBeNull();
+    /** 계정 id·활동 표시는 지우고 손님 칸만 남긴다(재감사 2회차 개인 정보) */
+    expect(JSON.parse(localStorage.getItem("dibay:home-first-fold:v1") ?? "null")).toEqual({
+      guest: { at: 1, shape: { member: false, myKinds: [] } },
+    });
+    expect(localStorage.getItem("dibay:mypage-first-fold:v2")).toBeNull();
+    expect(JSON.stringify(localStorage)).not.toContain("11111111-2222");
   });
 
   it("저장 키 이름이 각 기억 모듈의 실제 키와 같다 (구조 확인)", async () => {
@@ -88,6 +112,9 @@ describe("허브 공개 설정 묶음 (§7-1-2)", () => {
       ["lib/stores/stores-home-first-fold-memory.ts", "dibay:stores-home-board-height:v2"],
       ["lib/lounge/lounge-first-fold-memory.ts", "lounge_event_hero_slot_v1"],
       ["lib/lounge/lounge-first-fold-memory.ts", "lounge_market_topic_row_v1"],
+      ["lib/stores/stores-home-first-fold-memory.ts", "samarket:stores-home-hero-count:v1"],
+      ["lib/home/account-shape-memory-keys.ts", "dibay:home-first-fold:v1"],
+      ["lib/home/account-shape-memory-keys.ts", "dibay:mypage-first-fold:v2"],
     ];
     for (const [file, key] of pairs) expect(readFileSync(file, "utf8")).toContain(`"${key}"`);
   });

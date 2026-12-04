@@ -78,6 +78,8 @@ let root: Root;
 beforeEach(() => {
   pathname = "/stores";
   membership = { status: "checking" };
+  /** 확인 중 시험은 회원 기기(로그인 쿠키 있음) — 쿠키가 없으면 첫 화면 자리가 손님 카드다(재감사 측정 DIPICK) */
+  document.cookie = "sb-test-auth-token=x; path=/";
   currentUserId = null;
   fetchCalls.length = 0;
   resolveFetch = null;

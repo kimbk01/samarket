@@ -16,27 +16,32 @@ import {
 import { usePlatformFilteredLoginProviders } from "@/components/auth/login-provider-platform-filter";
 
 /**
- * 로그인 방법 칸 자리 — SNS 버튼 `count` 개와 같은 칸·같은 높이(같은 버튼 틀 · 아이콘 24 · 15px 글자 줄)
+ * 로그인 방법 칸 자리 — 실제 SNS 버튼 목록(`providers`, 버튼과 같은 순서)과 같은 칸·같은 높이(같은 버튼 틀 · 아이콘 24 · 15px 글자 줄).
+ * 테두리는 실제 버튼처럼 Google 칸에만 둔다(Kakao·Apple 은 테두리 없음 — 재감사 2회차: 칸마다 테두리를 두면 2px 씩 높았다).
  * (남은 위험 설계 판 2 §2-E-2: 목록이 늦게 오거나 못 받아도 같은 칸 수의 높이를 잡는다).
  * `message` = 자리 위 가운데 안내(불러오는 중·불러오지 못함). 누를 수 없다.
  */
 export function LoginProviderButtonSlots({
-  count,
+  providers,
   surface = "page",
   message = null,
   tone = "muted",
 }: {
-  count: number;
+  providers: readonly OAuthProvider[];
   surface?: OAuthLoginButtonSurface;
   message?: ReactNode;
   tone?: "muted" | "danger";
 }) {
-  const n = Math.max(1, Math.min(6, Math.floor(count)));
+  const rows = providers.slice(0, 6);
+  const n = rows.length;
   return (
     <div className="relative space-y-3" aria-busy="true" data-auth-customer-surface="social-primary" data-auth-login-provider-slots={n}>
       <div className="space-y-2.5" aria-hidden>
-        {Array.from({ length: n }, (_, i) => (
-          <div key={i} className={`${getOAuthLoginPrimaryButtonBase(surface)} border border-sam-border-soft bg-sam-surface-muted`}>
+        {rows.map((p, i) => (
+          <div
+            key={`${p}-${i}`}
+            className={`${getOAuthLoginPrimaryButtonBase(surface)} ${p === "google" ? "border border-sam-border-soft " : ""}bg-sam-surface-muted`}
+          >
             <span className="h-6 w-6 shrink-0" />
             <span className="flex-1 text-center text-[15px] font-semibold">{"\u00a0"}</span>
             <span className="h-6 w-6 shrink-0" />
@@ -78,7 +83,7 @@ type Props = {
    * 기기 확인(Capacitor bridge) 전 자리 칸 수 — 있으면 52px 빈 칸 대신 그 수의 버튼 칸 높이를 잡는다
    * (내정보 로그인 카드만 · 다른 로그인 화면은 넘기지 않아 예전 그대로).
    */
-  reservedRows?: number | null;
+  reservedRows?: readonly OAuthProvider[] | null;
   showEmailEntry?: boolean;
   onEmailLoginClick?: () => void;
   onSelectProvider: (provider: OAuthProvider) => void;
@@ -206,8 +211,8 @@ export function LoginProviderButtons({
   const internalEntryLabel = t("auth_login_internal_entry");
 
   if (!platformReady) {
-    if (reservedRows != null && reservedRows > 0) {
-      return <LoginProviderButtonSlots count={reservedRows} surface={surface} message={emptyText ?? null} />;
+    if (reservedRows != null && reservedRows.length > 0) {
+      return <LoginProviderButtonSlots providers={reservedRows} surface={surface} message={emptyText ?? null} />;
     }
     return (
       <div className="min-h-[52px]" aria-busy="true" data-auth-customer-surface="social-primary">

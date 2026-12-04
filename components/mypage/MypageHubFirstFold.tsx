@@ -13,7 +13,7 @@ import { getOwnerHubBadgeServerSnapshot, getOwnerHubBadgeSnapshot } from "@/lib/
 import { getMypageHomeSummaryState, type MypageHomeSummaryState } from "@/lib/mypage/mypage-home-summary-client";
 import { useMypageRememberedCmsBannerPx } from "@/lib/mypage/mypage-first-fold-memory";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AuthLoginHeader, AuthLoginMethodsPending, useLoginProviderReserveCount } from "@/components/auth/AuthLoginView";
+import { AuthLoginHeader, AuthLoginMethodsPending, useLoginProviderReserve } from "@/components/auth/AuthLoginView";
 import { useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 import { useMypageGuestShape } from "@/lib/mypage/use-mypage-guest-shape";
 import { APP_MAIN_COLUMN_CLASS } from "@/lib/ui/app-content-layout";
@@ -57,7 +57,7 @@ export function MypageHubFirstFold() {
   const guest = useMypageGuestShape("mypage-first-fold");
   const rememberedCmsPx = useMypageRememberedCmsBannerPx();
   const cfgLogin = useHubPublicConfig()?.login ?? null;
-  const reservedProviderRows = useLoginProviderReserveCount(cfgLogin?.providers);
+  const reservedProviderRows = useLoginProviderReserve(cfgLogin?.providers);
   const memberId = useClientMemberId("mypage-first-fold");
   const summaryState = useSyncExternalStore(noopSubscribe, readSummaryState, serverNull);
   const summary = memberId && summaryState?.viewerId === memberId ? summaryState : null;

@@ -59,6 +59,8 @@ beforeEach(() => {
   queueCalls.length = 0;
   snapshotCalls.length = 0;
   window.localStorage.clear();
+  /** 회원 기기(로그인 쿠키 있음) — 쿠키가 없으면 DIPICK 첫 화면 자리는 손님 카드다(재감사 측정 DIPICK) */
+  document.cookie = "sb-test-auth-token=x; path=/";
 });
 afterEach(() => {
   vi.useRealTimers();

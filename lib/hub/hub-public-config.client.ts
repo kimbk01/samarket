@@ -69,8 +69,11 @@ function merge(prev: HubPublicConfig | null, next: HubPublicConfig): HubPublicCo
   if (!prev) return next;
   return {
     at: next.at,
-    /** 서버 오류 때의 기본값(`source:"default"`)이 지난 운영 구성을 덮지 않는다(재감사 1회차 LOW-1) */
-    home: next.home?.source === "db" ? next.home : (prev.home ?? next.home),
+    /**
+     * 서버는 홈 구성 읽기 실패를 null(모름)로 준다(`loadHomeLayoutServerCachedStrict`) — 지난 값 유지(재감사 1회차).
+     * `source:"default"` 는 저장값이 정말 없을 때만 오므로 덮는다(재감사 2회차: 어드민 구성 삭제 뒤 기본 구성으로 돌아감).
+     */
+    home: next.home ?? prev.home,
     deliveryLaunchMode: next.deliveryLaunchMode ?? prev.deliveryLaunchMode,
     eventHero: next.eventHero ?? prev.eventHero,
     login: next.login ?? prev.login,

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
-import { AuthLoginHeader, AuthLoginMethods, useLoginProviderReserveCount } from "@/components/auth/AuthLoginView";
+import { AuthLoginHeader, AuthLoginMethods, useLoginProviderReserve } from "@/components/auth/AuthLoginView";
 import { useAuthLoginController } from "@/components/auth/useAuthLoginController";
 import { patchHubPublicConfig, useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 
@@ -31,7 +31,7 @@ export function AuthLoginPanel({
   const login = useAuthLoginController({ active, next, revisitGate: true });
   const formError = login.formError;
   const cfgLogin = useHubPublicConfig()?.login ?? null;
-  const reservedProviderRows = useLoginProviderReserveCount(cfgLogin?.providers);
+  const reservedProviderRows = useLoginProviderReserve(cfgLogin?.providers);
   /** 불러오는 중에는 아이디 로그인 줄도 묶음 값으로 — 첫 화면 자리와 같은 줄 수 */
   const passwordRowShown = login.providersLoading && cfgLogin ? cfgLogin.passwordEnabled : login.passwordEnabled;
 

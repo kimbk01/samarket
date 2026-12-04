@@ -74,9 +74,11 @@ describe("customer / internal login surface separation", () => {
     expect(view).not.toMatch(/showEmailEntry=/);
     expect(view).toMatch(/<DibayAuthLogoHiddenGate[^>]*onUnlock=\{onUnlock\}/);
     expect(view).toMatch(/data-auth-surface="internal"/);
-    const providerAt = view.indexOf("<LoginProviderButtons");
-    const entryAt = view.indexOf("<AuthIdLoginEntry");
-    const formAt = view.indexOf("<PasswordLoginForm");
+    /** 순서는 실제 로그인 부품(`AuthLoginMethods`) 안에서 본다 — 위의 첫 화면 자리 그림(`AuthLoginMethodsPending`)은 버튼 없이 칸만 */
+    const methodsSrc = view.slice(view.indexOf("export function AuthLoginMethods("));
+    const providerAt = methodsSrc.indexOf("<LoginProviderButtons");
+    const entryAt = methodsSrc.indexOf("<AuthIdLoginEntry");
+    const formAt = methodsSrc.indexOf("<PasswordLoginForm");
     expect(providerAt).toBeGreaterThan(-1);
     expect(entryAt).toBeGreaterThan(providerAt);
     expect(formAt).toBeGreaterThan(entryAt);

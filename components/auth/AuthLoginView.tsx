@@ -58,10 +58,11 @@ const BUTTON_PROVIDERS = new Set<OAuthProvider>(["google", "kakao", "apple"]);
 const noop = () => {};
 
 /**
- * 로그인 방법 칸 자리 수 — 공개 설정 묶음의 공급자 이름(`useHubPublicConfig().login.providers`)을 실제 버튼과 같은
- * 기기 필터에 통과시킨 수 (남은 위험 설계 판 2 §2-E-2). 이름 목록을 모르면 null(자리 수 모름).
+ * 로그인 방법 칸 자리 — 공개 설정 묶음의 공급자 이름(`useHubPublicConfig().login.providers`)을 실제 버튼과 같은
+ * 기기 필터에 통과시킨 공급자 목록(버튼 순서 · 칸 테두리도 공급자별로 실제와 같게) (남은 위험 설계 판 2 §2-E-2).
+ * 이름 목록을 모르면 null(자리 모름).
  */
-export function useLoginProviderReserveCount(names: readonly string[] | null | undefined): number | null {
+export function useLoginProviderReserve(names: readonly string[] | null | undefined): readonly OAuthProvider[] | null {
   const key = names ? names.join("|") : "";
   const rows = useMemo(
     () =>
@@ -73,8 +74,14 @@ export function useLoginProviderReserveCount(names: readonly string[] | null | u
     [key],
   );
   const filtered = usePlatformFilteredLoginProviders(rows);
-  if (!names) return null;
-  return filtered.ready ? filtered.providers.length : rows.filter((r) => BUTTON_PROVIDERS.has(r.provider)).length;
+  const known = names != null;
+  return useMemo(
+    () =>
+      known
+        ? (filtered.ready ? filtered.providers : rows.filter((r) => BUTTON_PROVIDERS.has(r.provider))).map((r) => r.provider)
+        : null,
+    [known, filtered.ready, filtered.providers, rows],
+  );
 }
 
 /**
@@ -109,15 +116,15 @@ export function AuthLoginMethodsPending({
   passwordEnabled,
 }: {
   surface: OAuthLoginButtonSurface;
-  reservedProviderRows: number | null;
+  reservedProviderRows: readonly OAuthProvider[] | null;
   passwordEnabled: boolean;
 }) {
   const { t } = useI18n();
-  const reserve = reservedProviderRows != null && reservedProviderRows > 0 ? reservedProviderRows : null;
+  const reserve = reservedProviderRows != null && reservedProviderRows.length > 0 ? reservedProviderRows : null;
   return (
     <div className="mt-5" data-auth-login-methods-pending="">
       {reserve ? (
-        <LoginProviderButtonSlots count={reserve} surface={surface} message={t("auth_sns_providers_loading")} />
+        <LoginProviderButtonSlots providers={reserve} surface={surface} message={t("auth_sns_providers_loading")} />
       ) : (
         <LoginMethodsMessageSlot message={t("auth_sns_providers_loading")} tone="muted" />
       )}
@@ -141,7 +148,7 @@ export type AuthLoginMethodsProps = {
    * 로그인 방법 칸 자리 수(알면) — 불러오는 중·불러오지 못함 상태도 이 수의 버튼 칸 높이를 잡는다(안내는 칸 위 가운데).
    * 내정보 로그인 카드만 넘긴다. 다른 로그인 화면(로그인 창·전체 화면)은 넘기지 않아 예전 그대로다.
    */
-  reservedProviderRows?: number | null;
+  reservedProviderRows?: readonly OAuthProvider[] | null;
   showEmailLogin: boolean;
   idLoginPanelId: string;
   onOpenInternalLogin: () => void;
@@ -188,7 +195,7 @@ export function AuthLoginMethods({
   onPasswordSubmit,
 }: AuthLoginMethodsProps) {
   const { t } = useI18n();
-  const reserve = reservedProviderRows != null && reservedProviderRows > 0 ? reservedProviderRows : null;
+  const reserve = reservedProviderRows != null && reservedProviderRows.length > 0 ? reservedProviderRows : null;
   /** 자리 수를 알고 아직 버튼을 못 그리는 상태 — 불러오는 중·불러오지 못함 모두 같은 칸 높이 */
   const slotState = reserve != null && (providersLoading || Boolean(providersLoadError));
   /** 내정보 카드(자리 수 값을 넘김)인데 자리 수를 모름 — 불러오는 중·불러오지 못함을 같은 한 줄 칸에 */
@@ -200,7 +207,7 @@ export function AuthLoginMethods({
       <div className="mt-5">
         {slotState && reserve != null ? (
           <LoginProviderButtonSlots
-            count={reserve}
+            providers={reserve}
             surface={surface}
             message={providersLoading ? t("auth_sns_providers_loading") : providersLoadError}
             tone={providersLoading ? "muted" : "danger"}
