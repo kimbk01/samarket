@@ -58,7 +58,9 @@ describe("D5 readVerifiedDibayMemberClaim", () => {
     const { readVerifiedDibayMemberClaim } = await import("@/lib/auth/member-token-claims");
     const c = await readVerifiedDibayMemberClaim({ cookies: [sessionCookie(token)], supabaseUrl: URL_, anonKey: "a", expectedUserId: UID });
     expect(c?.status).toBe("verified_user");
-    expect(spy).toHaveBeenCalledWith(token);
+    // 만료 허용 없이 검증 (2026-12-05: 둘째 인자는 공유 공개 키 `jwks` 만 — allowExpired 없음)
+    expect(spy.mock.calls[0]?.[0]).toBe(token);
+    expect((spy.mock.calls[0]?.[1] as { allowExpired?: boolean } | undefined)?.allowExpired).toBeUndefined();
   });
 
   it("HS256 token → null without calling getClaims (no extra Auth call)", async () => {

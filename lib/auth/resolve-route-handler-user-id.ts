@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { withSharedSupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
 
 /**
  * `resolveRouteHandlerAuthFromSupabase` 결과 — GET /api/me/profile 등에서
@@ -26,7 +27,7 @@ export async function resolveRouteHandlerAuthFromSupabase(
   supabase: SupabaseClient
 ): Promise<ResolvedRouteHandlerAuth> {
   try {
-    const { data, error } = await supabase.auth.getClaims();
+    const { data, error } = await supabase.auth.getClaims(undefined, await withSharedSupabaseJwks());
     const sub =
       data?.claims && typeof data.claims === "object" && data.claims !== null && "sub" in data.claims
         ? String((data.claims as { sub?: unknown }).sub ?? "").trim()

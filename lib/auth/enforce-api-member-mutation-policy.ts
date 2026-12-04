@@ -36,6 +36,7 @@ import { isPrivilegedAdminRole } from "@/lib/auth/admin-policy";
 import { registrationIncompleteResponse } from "@/lib/auth/require-registration-for-action.server";
 import { requestHasSupabaseSessionCookie } from "@/lib/auth/api-auth-cookie-presence";
 import { requireSupabaseEnv } from "@/lib/env/runtime";
+import { withSharedSupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -112,7 +113,10 @@ export async function resolveApiIdentity(request: NextRequest): Promise<ApiIdent
   const cookieToken = await readAccessTokenFromCookies(request.cookies.getAll(), supabaseEnv.url);
   if (cookieToken) {
     try {
-      const { data, error } = await supabase.auth.getClaims(cookieToken.accessToken, { allowExpired: true });
+      const { data, error } = await supabase.auth.getClaims(
+        cookieToken.accessToken,
+        await withSharedSupabaseJwks({ allowExpired: true })
+      );
       const sub =
         !error && data?.claims && typeof data.claims === "object" && "sub" in data.claims
           ? String((data.claims as { sub?: unknown }).sub ?? "").trim()
