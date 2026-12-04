@@ -20,12 +20,12 @@ export function DibaySecondaryTabRowSkeleton({ bordered }: { bordered: boolean }
     >
       <div className={DIBAY_SECONDARY_TAB_INNER_CLASS}>
         <div className={DIBAY_SECONDARY_TAB_ROW_CLASS} aria-hidden>
-          {/* 글자 막대만 (실제 탭과 같은 44px 줄·12px 칸 여백) */}
+          {/* 글자 막대만 (실제 탭과 같은 44px 줄·12px 칸 여백) · 움직이지 않는 그림 — 깜빡임 없음 (12-04 「승인, 구현」) */}
           <div className="flex min-w-0 flex-1 flex-nowrap items-center overflow-hidden">
-            <span className="mx-3 inline-flex h-4 w-8 animate-pulse rounded-ui-rect bg-sam-surface-muted" />
-            <span className="mx-3 inline-flex h-4 w-14 animate-pulse rounded-ui-rect bg-sam-surface-muted" />
-            <span className="mx-3 inline-flex h-4 w-8 animate-pulse rounded-ui-rect bg-sam-surface-muted" />
-            <span className="mx-3 inline-flex h-4 w-14 animate-pulse rounded-ui-rect bg-sam-surface-muted" />
+            <span className="mx-3 inline-flex h-4 w-8 rounded-ui-rect bg-sam-surface-muted" />
+            <span className="mx-3 inline-flex h-4 w-14 rounded-ui-rect bg-sam-surface-muted" />
+            <span className="mx-3 inline-flex h-4 w-8 rounded-ui-rect bg-sam-surface-muted" />
+            <span className="mx-3 inline-flex h-4 w-14 rounded-ui-rect bg-sam-surface-muted" />
           </div>
         </div>
       </div>

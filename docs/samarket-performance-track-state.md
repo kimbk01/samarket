@@ -2071,6 +2071,8 @@ harness: `milestone_poll_v6_bn14_s4_only` · origin `http://localhost:3001`
 
 ## 이번 라운드 (하단 탭: 라운드 BN7 — 5탭 pending enter panel + skeleton-free root fallback)
 
+> **2026-12-04 계약 개정** — 아래 「루트 loading·Suspense·client loading 은 카드 스켈레톤 대신 빈 안정면」은 **「하단 탭 뼈대와 같은 부품의 정지 뼈대」**로 바뀌었다(빈칸이 「뼈대 → 빈 화면 → 화면」 깜박임을 만듦). 옛 카드 뼈대 컴포넌트·깜빡이는 막대는 계속 금지. 근거 `docs/trade-perf-hot-path-changelog.md` 「2026-12-04 계약 개정」 · 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md`.
+
 | 항목 | 내용 |
 |------|------|
 | 원인 1개 | `/market` 외 하단 탭은 `pendingPushNode` 가 없어 440ms push 시작 시 들어오는 패널이 현재 화면/route fallback 으로 잡혔다. 커뮤니티·거래·배달·메신저 이동 완료 직후 실제 route children/client loading 으로 교체되면서 카드 스켈레톤·빈 점멸·늦은 표시가 다시 보일 수 있었다. |
