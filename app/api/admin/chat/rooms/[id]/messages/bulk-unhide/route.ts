@@ -16,6 +16,7 @@ import {
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { bulkSetTradeMessengerMessagesHidden } from "@/lib/admin-chats/trade-messenger-bulk-hide";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse, serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +61,7 @@ export async function POST(
       reason: reasonMeta,
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return serviceErrorResponse(e instanceof Error ? e.message : String(e), 500, "save_failed", "[/api/admin/chat/rooms/[id]/messages/bulk-unhide POST]");
   }
   const { data: room } = await sbAny.from("chat_rooms").select("id").eq("id", rid).maybeSingle();
   if (!room && messengerBulk) {
@@ -79,7 +80,7 @@ export async function POST(
     .select("id");
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/chat/rooms/[id]/messages/bulk-unhide POST]", error);
   }
 
   const n = updated?.length ?? 0;

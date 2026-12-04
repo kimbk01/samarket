@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin-settings/service-categories-db";
 import type { ServiceCategoriesBundleV1 } from "@/lib/admin-settings/service-categories-state";
 import { createDefaultServiceCategoriesBundle } from "@/lib/admin-settings/service-categories-state";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET() {
         hint: loaded.message,
       });
     }
-    return NextResponse.json({ ok: false, error: loaded.message ?? "load_failed" }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/service-categories GET]", loaded);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (!isProductionDeploy()) {

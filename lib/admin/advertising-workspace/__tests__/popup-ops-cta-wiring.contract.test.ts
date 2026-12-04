@@ -8,11 +8,7 @@ function read(rel: string): string {
 }
 
 describe("admin popup ops CTA wiring", () => {
-  it("shell mode=all keeps delete/pause via filterWorkspaceActionsByMode", () => {
-    const src = read("components/admin/ads/AdminAdvertisingWorkspace.tsx");
-    expect(src).toContain("filterWorkspaceActionsByMode");
-    expect(src).not.toMatch(/if \(mode !== \"operations\"\) return \[\]/);
-  });
+  // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 그 화면 검사 정리
 
   it("drawer actions allow popup draft delete", () => {
     const src = read("lib/admin/advertising-workspace/resolve-drawer-actions.ts");

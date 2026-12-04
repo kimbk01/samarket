@@ -4,6 +4,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { resolveChatRoomId } from "@/lib/admin-chats/resolve-chat-room-id";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function PATCH(
     if (/admin_memo|does not exist/i.test(error.message)) {
       return NextResponse.json({ ok: false, error: "migration_required" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/chat/rooms/[id]/memo PATCH]", error);
   }
 
   await appendAdminRouteAudit(db, req, {

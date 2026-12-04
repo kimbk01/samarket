@@ -43,14 +43,8 @@ describe("Admin Messenger reference presentation contract (J-AMD-4)", () => {
     expect(hub).toContain("redirect(");
   });
 
-  it("Order chat CTA label is not Messenger-ownership wording", () => {
-    const list = read("components/admin/delivery-orders/AdminOrderChatList.tsx");
-    expect(list).toContain("주문 채팅 열기");
-    expect(list).not.toContain("메신저 방 열기");
-  });
-
-  it("does not invent Trade/Order room create APIs in Slice 5 surfaces", () => {
-    const list = read("components/admin/delivery-orders/AdminOrderChatList.tsx");
-    expect(list).not.toMatch(/ensureStoreOrderMessengerRoom|createRoom|POST.*order-chats/);
+  // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 부품(AdminOrderChatList)·목록 API 는 4단계 G9 뒤 쓰는 곳이 없어 삭제
+  it("옛 주문 채팅 목록 부품·목록 API 가 다시 생기지 않는다", () => {
+    expect(() => read("components/admin/delivery-orders/AdminOrderChatList.tsx")).toThrow();
   });
 });

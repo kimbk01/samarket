@@ -32,6 +32,7 @@ import { loadActiveAdminMembership } from "@/lib/admin/admin-membership";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { runMoimAccountCleanup } from "@/lib/moim/server/moim-account-cleanup.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ export async function POST(
     .eq("id", userId)
     .maybeSingle();
   if (profileErr) {
-    return NextResponse.json({ ok: false, error: profileErr.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/users/[id]/delete POST]", profileErr);
   }
   if (!targetProfile) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -167,7 +168,7 @@ export async function POST(
         .update(buildWithdrawProfilePatch(now))
         .eq("id", userId);
       if (updateErr) {
-        return NextResponse.json({ ok: false, error: updateErr.message }, { status: 500 });
+        return internalErrorResponse("save_failed", "[/api/admin/users/[id]/delete POST]", updateErr);
       }
       expireMemberTradePostSharedCaches(userId, tradePostIds);
     }

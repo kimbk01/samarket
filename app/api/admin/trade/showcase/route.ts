@@ -5,6 +5,7 @@ import {
   parseTradeShowcaseInput,
   TRADE_SHOWCASE_SELECT,
 } from "@/lib/trade/showcase/trade-showcase-model";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,10 +25,8 @@ export async function GET() {
     .limit(500);
   if (error) {
     const missing = /trade_showcase_items|PGRST205|does not exist/i.test(error.message);
-    return NextResponse.json(
-      { ok: false, error: missing ? "table_missing" : error.message },
-      { status: missing ? 503 : 500 }
-    );
+    if (!missing) return internalErrorResponse("load_failed", "[/api/admin/trade/showcase GET]", error);
+    return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
   }
   /** 주제 선택용 — 거래 ROOT 주제(이름순 고정 정렬) */
   const { data: cats } = await admin.sb
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest) {
     .select(TRADE_SHOWCASE_SELECT)
     .single();
   if (error || !data) {
-    return NextResponse.json({ ok: false, error: error?.message ?? "insert_failed" }, { status: 500 });
+    return internalErrorResponse("insert_failed", "[/api/admin/trade/showcase POST]", error);
   }
   await appendAdminRouteAudit(admin.sb, req, {
     actorId: admin.userId,

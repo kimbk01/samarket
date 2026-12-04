@@ -7,6 +7,7 @@ import {
   summarizeAppleIapRecon,
   type AppleIapReconRow,
 } from "@/lib/apple-iap/apple-iap-reconciliation";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       .order("purchase_date", { ascending: true })
       .order("transaction_id", { ascending: true })
       .range(offset, offset + PAGE - 1);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) return internalErrorResponse("load_failed", "[/api/admin/apple-iap/reconciliation GET]", error);
     const page = (data ?? []) as unknown as AppleIapReconRow[];
     rows.push(...page);
     if (page.length < PAGE) break;

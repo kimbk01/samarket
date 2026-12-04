@@ -136,21 +136,4 @@ describe("DS-9 — 열 수 없는 링크 안내(무반응 제거)", () => {
   });
 });
 
-describe("D-14 — 마이 배너 어드민 표에 노출·클릭 칸 없음", () => {
-  it("AdminBannerTable", async () => {
-    const { AdminBannerTable } = await import("@/components/admin/banners/AdminBannerTable");
-    const html = renderToStaticMarkup(
-      <AdminBannerTable
-        banners={[
-          {
-            id: "b1", title: "t", description: "", imageUrl: "", mobileImageUrl: "", targetUrl: "/events/e1",
-            placement: "mypage_top", status: "active", priority: 0, startAt: "", endAt: "",
-            clickCount: 7, impressionCount: 9, createdAt: "", updatedAt: "", createdBy: "",
-          },
-        ]}
-      />
-    );
-    expect(html).not.toContain("admin_banners_th_click_impression");
-    expect(html).not.toContain("7 / 9");
-  });
-});
+// 어드민 감사 9단계 L4: 안 쓰던 마이 배너 어드민 표(AdminBannerTable) 삭제 — D-14 표 시험도 함께 뺌

@@ -3,6 +3,7 @@ import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { fetchAllPostAdsForAdminFromDb } from "@/lib/ads/post-ads-supabase";
 import { mapPostAdRowToApplication } from "@/lib/ads/post-ad-application-adapter";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(): Promise<NextResponse> {
     if (db.reason === "missing_table") {
       return NextResponse.json({ ok: true, applications: [], meta: { source: "missing_table" as const } });
     }
-    return NextResponse.json({ ok: false, error: db.message ?? "db_failed" }, { status: 500 });
+    return internalErrorResponse("db_failed", "[/api/admin/ad-applications GET]", db);
   }
 
   return NextResponse.json({

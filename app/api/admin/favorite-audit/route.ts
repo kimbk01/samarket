@@ -39,7 +39,8 @@ export async function GET(req: Request) {
   if (period.toIso) q = q.lt("created_at", period.toIso);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message, items: [] }, { status: 500 });
+    console.error("[/api/admin/favorite-audit GET]", "load_failed", error.message);
+    return NextResponse.json({ ok: false, error: "load_failed", items: [] }, { status: 500 });
   }
   const rows = (data ?? []) as { id: string; user_id: string | null; post_id: string | null; action: string; created_at: string }[];
   const postIds = [...new Set(rows.map((r) => r.post_id ?? "").filter(Boolean))];

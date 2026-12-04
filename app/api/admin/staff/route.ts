@@ -20,6 +20,7 @@ import { buildManualMemberAuthEmail } from "@/lib/auth/manual-member-email";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import type { AdminRole } from "@/lib/admin-menu-config";
 import { normalizeAdminRole } from "@/lib/auth/admin-policy";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +106,7 @@ export async function GET() {
     .eq("status", "active");
   if (membershipErr) {
     if (!isMissingMembershipTable(membershipErr.message)) {
-      return NextResponse.json({ ok: false, error: membershipErr.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/staff GET]", membershipErr);
     }
   } else {
     memberships = (membershipData ?? []) as MembershipLite[];
@@ -122,7 +123,7 @@ export async function GET() {
       .select("id, username, email, nickname, display_name, role, status, deleted_at, created_at")
       .in("id", membershipUserIds);
     if (mpErr) {
-      return NextResponse.json({ ok: false, error: mpErr.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/staff GET]", mpErr);
     }
     for (const row of (membershipProfiles ?? []) as StaffRow[]) {
       byId.set(row.id, row);
@@ -272,7 +273,7 @@ export async function POST(req: NextRequest) {
     );
   }
   if (createErr || !created.user) {
-    return NextResponse.json({ ok: false, error: createErr?.message ?? "auth_create_failed" }, { status: 500 });
+    return internalErrorResponse("auth_create_failed", "[/api/admin/staff POST]", createErr);
   }
 
   const userId = created.user.id;

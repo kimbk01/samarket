@@ -121,13 +121,11 @@ describe("platform popup product completion — Admin IA", () => {
     expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
   });
 
-  it("popup list route → 전체 광고(종류 팝업) · 목록 화면 부품은 그대로", () => {
+  it("popup list route → 전체 광고(종류 팝업)", () => {
     const page = readRepo("app/admin/platform-popup/page.tsx");
     expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
     expect(page).not.toContain("/admin/advertising/operations");
-    const list = readRepo("components/admin/platform-popup/AdminPlatformPopupListPage.tsx");
-    expect(list).toContain("use client");
-    expect(list).toContain("AdminActionButton");
+    // 어드민 감사 9단계 L4: 쓰는 화면이 없던 팝업 목록 부품(AdminPlatformPopupListPage) 삭제
   });
 
   it("workspace locks section order copy and GLOBAL label", () => {

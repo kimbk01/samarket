@@ -19,6 +19,7 @@ import {
 import { invalidateNotificationSoundConfigCache } from "@/lib/notifications/notification-sound-engine";
 import { invalidateMessengerCallSoundConfigCache } from "@/lib/community-messenger/messenger-call-sound-config-client";
 import type { NotificationSoundAssetRow } from "@/lib/notifications/notification-sound-types";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -136,7 +137,7 @@ export async function PATCH(req: NextRequest) {
       .from("notification_sound_mappings")
       .upsert(mappingUpsertRow(p, admin.userId), { onConflict: "event_key" });
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("save_failed", "[/api/admin/notification-sound-ssot PATCH]", error);
     }
   }
 

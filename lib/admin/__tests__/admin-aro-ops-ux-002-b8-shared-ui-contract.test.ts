@@ -48,9 +48,7 @@ describe("ARO-OPS-UX-002-B8 shared UI / geometry", () => {
   it("B8 shared CTA / tone / CP chrome primitives exist", () => {
     expect(read("components/admin/ui/AdminActionButton.tsx")).toContain("data-admin-action");
     expect(read("components/admin/ui/AdminToneBadge.tsx")).toContain("data-admin-tone");
-    expect(read("components/admin/ui/AdminControlPlaneChrome.tsx")).toContain(
-      "AdminControlPlaneSection"
-    );
+    // 어드민 감사 9단계 L4: 쓰는 화면이 없던 AdminControlPlaneChrome(관제 틀) 삭제
   });
 
   // 「B8 Control Planes consume shared chrome」: 마지막 대상(AdminFinanceControlPlane)이 결제·정산 한 화면으로 교체·삭제(2026-12-02)되어 시험 제거

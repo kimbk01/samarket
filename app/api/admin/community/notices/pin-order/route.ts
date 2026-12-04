@@ -5,6 +5,7 @@ import { parseCommunityPinScope } from "@/lib/admin/community-admin/community-po
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { isMissingRpcError } from "@/lib/admin/community-admin/community-admin-read-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     .limit(MAX_PINNED);
   if (scope === "topic") q = q.eq("topic_id", topicId);
   const { data, error } = await q;
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("save_failed", "[/api/admin/community/notices/pin-order POST]", error);
   const current = (data ?? []) as Array<{ id: string; pin_rank?: number | null }>;
   const rankOf = new Map(current.map((r) => [String(r.id), Number(r.pin_rank ?? 0) || 0]));
 

@@ -45,10 +45,5 @@ describe("v6 FAIL 3 — 나뉘는 지면 합계 칸", () => {
     });
   });
 
-  it("화면: 합계 칸은 「업종마다 수용 N」 키를 쓴다", async () => {
-    const { readFileSync } = await import("node:fs");
-    const src = readFileSync(`${process.cwd()}/components/admin/ads/AdminAdsLedgerSurfaceMap.tsx`, "utf8");
-    expect(src).toContain("c.capacityPerTarget");
-    expect(src).toContain("ads_ledger_map_capacity_each_store_category");
-  });
+  // 어드민 감사 9단계 L4: 원장 지면 지도 부품(AdminAdsLedgerSurfaceMap)은 쓰는 화면이 없어 삭제 — 화면 검사 정리
 });

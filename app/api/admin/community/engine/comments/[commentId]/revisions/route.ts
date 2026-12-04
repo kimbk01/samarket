@@ -5,6 +5,7 @@ import {
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
 import { isMissingDbObjectError } from "@/app/api/admin/community/engine/comments/comment-revisions-schema.server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ commentId: 
     .limit(limit);
   if (error) {
     if (isMissingDbObjectError(error)) return NextResponse.json({ ok: true, ready: false, revisions: [] });
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/community/engine/comments/[commentId]/revisions GET]", error);
   }
 
   const rows = (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>;

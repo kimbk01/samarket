@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -149,7 +150,7 @@ export async function GET(req: NextRequest) {
     instanceValidityColumns = true;
   }
   const { data, error, count } = listResult;
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/tracking GET]", error);
 
   const rows = (data as unknown as Record<string, unknown>[] | null) ?? [];
   const profileMap = await loadProfileMap(

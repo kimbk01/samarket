@@ -57,7 +57,6 @@ describe("config audit scopes (DEF-2 · DEF-40 · DEF-45)", () => {
       ["fee_policy", "lib/stores/commission/admin-fee-policy-guards.ts"],
       ["browse_policy", "app/api/admin/stores-category-policy/route.ts"],
       ["home_shelves", "app/api/admin/stores-home-shelves/route.ts"],
-      ["bottom_nav", "app/api/admin/stores/bottom-nav/route.ts"],
       ["discovery", "app/api/admin/store-discovery/campaigns/route.ts"],
       ["commerce_settings", "app/api/admin/commerce-settings/route.ts"],
     ];
@@ -145,11 +144,8 @@ describe("DEF-42 auto-action switch authority", () => {
 });
 
 describe("DEF-44 bottom nav reorder is one request", () => {
-  it("client calls a single swap PATCH", () => {
-    const page = read("components/admin/delivery/AdminDeliveryBottomNavPage.tsx");
-    expect(page).toContain("swap_order");
-    expect(page).not.toContain("const second = await apiUpdate");
-    expect(read("app/api/admin/stores/bottom-nav/route.ts")).toContain("delivery_bottom_nav.reorder");
+  it("옛 배달 하단 탭 화면·API 는 삭제 (어드민 감사 9단계 L4·재감사 — 하단 탭은 /admin/menus/main-bottom-nav 한 곳)", () => {
+    expect(() => read("components/admin/delivery/AdminDeliveryBottomNavPage.tsx")).toThrow();
   });
   it("builtin owner-store predicate is client-safe and unchanged", () => {
     expect(isDeliveryBottomNavBuiltinOwnerStoreItem({ icon_key: "store", href: "/stores/owner" })).toBe(true);
@@ -171,7 +167,6 @@ describe("client components never import server-only modules", () => {
   ];
   for (const file of [
     "components/admin/delivery/AdminConfigAuditHistoryPanel.tsx",
-    "components/admin/delivery/AdminDeliveryBottomNavPage.tsx",
     "components/admin/delivery/AdminDeliveryDistanceSettingsPage.tsx",
     "components/admin/stores/AdminStoreFeePoliciesPage.tsx",
     "components/admin/stores/AdminStoreCommissionLedgerPage.tsx",

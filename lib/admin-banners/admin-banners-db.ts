@@ -196,6 +196,8 @@ export async function insertBannerChangeLog(
   if (error && !error.message?.includes("admin_banner_change_logs")) {
     throw new Error(error.message);
   }
+  // 어드민 감사 9단계 SY8: 변경 기록 표가 없어 못 남긴 경우도 로그로 남긴다
+  if (error) console.warn("[insertBannerChangeLog] change log not recorded", input.actionType, error.message);
 }
 
 /**

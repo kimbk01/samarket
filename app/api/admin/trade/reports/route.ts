@@ -20,6 +20,7 @@ import {
   TRADE_REPORT_SCOPE_TARGET_TYPES,
   type TradeReportTableScope,
 } from "@/lib/admin/trade-admin/trade-report-scope";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
       : []),
   ]);
   const scopeCountRes = counts.slice(TRADE_REPORT_TABS.length);
-  if (list.error) return NextResponse.json({ ok: false, error: list.error.message }, { status: 500 });
+  if (list.error) return internalErrorResponse("load_failed", "[/api/admin/trade/reports GET]", list.error);
   const rows = (list.data ?? []) as Record<string, unknown>[];
 
   const postIds = [

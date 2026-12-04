@@ -142,33 +142,17 @@ describe("CUT R5 placement inventory", () => {
   });
 
   it("UI routes are R2 canonical + R4 operations; unsupported controls absent", () => {
-    const view = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
+    // 어드민 감사 9단계 L4: 안 쓰던 위치 관리 부품(AdminAdsPlacementManagementView) 삭제 — 위치 목록(placement-inventory) 계약만 본다
     const inventory = read("lib/admin/ads-exposure/placement-inventory.ts");
-    expect(view).toContain('data-admin-ads-r5="1"');
     expect(inventory).toContain("/admin/advertising/new/feed_community");
     expect(inventory).toContain("/admin/advertising/new/feed_trade");
     expect(inventory).toContain("/admin/advertising/new/delivery_banner");
     expect(inventory).toContain("/admin/advertising/new/popup");
-    expect(view).toContain("pool.createHref");
-    expect(view).toContain("hero.createBaseHref");
-    expect(view).toContain("ADS_PLACEMENT_OPS_HREF");
     expect(inventory).toContain(ADS_PLACEMENT_OPS_HREF);
-    expect(view).toContain("adsPlacementReorderConfirmCopy");
-    expect(view).toContain('data-feed-fake-slot="0"');
-    expect(view).toContain('data-popup-fake-slot="0"');
-    expect(view).not.toContain("/admin/feed-ads");
-    expect(view).not.toContain("/admin/platform-popup");
-    expect(view).not.toContain("/admin/delivery-ads");
-    expect(view).not.toContain("Feed reorder");
-    expect(view).not.toContain("CHANGE_PLACEMENT");
-    expect(view).toContain('t("admin_ads_register_banner_here")');
-    expect(MESSAGES.ko.admin_ads_register_banner_here).toBe("이 위치에 배너 등록");
     expect(inventory).toContain('"admin_ads_placement_register_community_banner"');
     expect(MESSAGES.ko.admin_ads_placement_register_community_banner).toBe("정보공유 배너 등록");
     expect(inventory).toContain('"admin_ads_placement_register_trade_banner"');
     expect(MESSAGES.ko.admin_ads_placement_register_trade_banner).toBe("마켓 배너 등록");
-    expect(view).toContain('"admin_ads_register_popup"'); // 재감사 S-2 (H-7): 한국어 화면 「Popup」 → 「팝업」
-    expect(MESSAGES.ko.admin_ads_register_popup).toBe("팝업 등록");
   });
 
   it("Full pool blocks create CTA copy", () => {

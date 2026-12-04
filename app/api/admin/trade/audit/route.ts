@@ -11,6 +11,7 @@ import {
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
   if (period.fromIso) q = q.gte("created_at", period.fromIso);
   if (period.toIso) q = q.lt("created_at", period.toIso);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/trade/audit GET]", error);
   const rows = (data ?? []) as Record<string, unknown>[];
   const identities = await loadAdminMemberIdentityMap(sb, rows.map((r) => String(r.actor_id ?? "")));
   const systemLabel = await adminServerText("admin_api_actor_system");

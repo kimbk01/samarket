@@ -206,16 +206,15 @@ describe("CUT R7 ads history ledger", () => {
     expect(row.legacy).toBe(false);
   });
 
-  it("history page and API are read-only (no mutation writer)", () => {
+  it("history page is read-only (no mutation writer)", () => {
     const page = read("app/admin/advertising/history/page.tsx");
-    const view = read("components/admin/ads/AdminAdsHistoryLedgerView.tsx");
+    // 어드민 감사 9단계 L4: 옛 이력 화면 부품(AdminAdsHistoryLedgerView)은 광고 설계 v4 뒤 쓰는 페이지가 없어 삭제
     const api = read("app/api/admin/advertising/history/route.ts");
-    expect(page).toContain("AdminAdsHistoryLedgerView");
-    expect(page).not.toContain('mode="history"');
-    expect(view).toContain('data-ads-history-mutation="0"');
-    expect(view).not.toContain("advertising-workspace/action");
     expect(api).toContain("export async function GET");
     expect(api).not.toMatch(/export async function (POST|PATCH|PUT|DELETE)/);
+    expect(page).toContain("AdsConsoleHistoryView");
+    expect(page).not.toContain('mode="history"');
+    expect(() => read("components/admin/ads/AdminAdsHistoryLedgerView.tsx")).toThrow();
     expect(ADS_HISTORY_EXPORT_AVAILABLE).toBe(false);
   });
 
@@ -239,14 +238,10 @@ describe("CUT R7 ads history ledger", () => {
 
   it("canonical links stay on advertising routes", () => {
     const project = read("lib/admin/ads-history/project-history-timeline.ts");
-    const view = read("components/admin/ads/AdminAdsHistoryLedgerView.tsx");
     // 광고 설계 v4 7-19 (2026-12-01): 옛 목록 주소(넘김 전용) 대신 광고·배너 새 화면 주소
     expect(project).toContain("/admin/advertising/approvals");
     expect(project).toContain("/admin/advertising/ads");
     expect(project).not.toContain("/admin/advertising/operations");
     expect(project).not.toContain("/admin/advertising/boosts");
-    expect(view).not.toContain("/admin/growth");
-    expect(view).not.toContain("/admin/ads-center");
-    expect(view).not.toContain("advertising-workspace/action");
   });
 });

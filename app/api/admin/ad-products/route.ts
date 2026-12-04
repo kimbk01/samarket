@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { fetchAllAdProductsFromDb } from "@/lib/ads/ad-products-supabase";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(): Promise<NextResponse> {
     if (db.reason === "missing_table") {
       return NextResponse.json({ ok: true, products: [], meta: { source: "missing_table" as const } });
     }
-    return NextResponse.json({ ok: false, error: db.message ?? "db_failed" }, { status: 500 });
+    return internalErrorResponse("db_failed", "[/api/admin/ad-products GET]", db);
   }
 
   return NextResponse.json({

@@ -5,6 +5,7 @@ import {
   changeCommentAdminStatus,
   isCommentAdminStatus,
 } from "@/app/api/admin/community/engine/comments/comment-admin-status.server";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +58,7 @@ export async function PATCH(
       reason,
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "server_error" }, { status: 500 });
+    return serviceErrorResponse(e instanceof Error ? e.message : "server_error", 500, "server_error", "[/api/admin/community/engine/comments/[commentId] PATCH]");
   }
   const r = out.results[0];
   if (!r) return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });

@@ -14,6 +14,7 @@ import {
   communityCommentPageRpcArgs,
   parseCommunityCommentListFilter,
 } from "@/lib/admin/community-admin/community-comment-list-filter";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
       .eq("id", commentId)
       .limit(1);
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/community/engine/comments GET]", error);
     }
     rows = (data ?? []) as Array<Record<string, unknown>>;
     total = typeof count === "number" ? count : null;
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
         : Promise.resolve(undefined);
     const { data: page, error: pageErr } = await sb.rpc(COMMENTS_PAGE_RPC, communityCommentPageRpcArgs(filter, { limit, offset }));
     if (pageErr) {
-      return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
+      return internalErrorResponse("load_failed", "[/api/admin/community/engine/comments GET]", pageErr);
     }
     tabCounts = await tabCountsPromise;
     const res = (page ?? {}) as { total?: number; ids?: string[] };
@@ -118,7 +119,7 @@ export async function GET(req: NextRequest) {
     if (ids.length) {
       const { data, error } = await sb.from("community_comments").select(COMMENT_ROW_SELECT).in("id", ids);
       if (error) {
-        return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+        return internalErrorResponse("load_failed", "[/api/admin/community/engine/comments GET]", error);
       }
       const byId = new Map(((data ?? []) as Array<Record<string, unknown>>).map((r) => [String(r.id ?? ""), r]));
       rows = ids.map((id) => byId.get(id)).filter((r): r is Record<string, unknown> => Boolean(r));

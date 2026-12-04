@@ -285,11 +285,10 @@ describe("v4 UI-10·11·15 확인 단계·오류 문구", () => {
     expect(f).toContain('setError("network_error")');
   });
 
-  it("광고 만들기·노출 위치: detail 원문 미노출 · 네트워크 예외 처리", () => {
+  it("광고 만들기: detail 원문 미노출 · 네트워크 예외 처리", () => {
     const c = read("components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx");
     expect(c).not.toContain("`${j.error}: ${j.detail}`");
     expect(c).toContain('showCodeError("network_error")');
-    const p = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
-    expect(p).toContain('setErr("network_error")');
+    // 어드민 감사 9단계 L4: 노출 위치 부품(AdminAdsPlacementManagementView)은 쓰는 페이지가 없어 삭제
   });
 });

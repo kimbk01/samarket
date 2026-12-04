@@ -19,6 +19,7 @@ import {
   STARTUP_CONFIG_AUDIT_ACTION,
   loadStartupConfigLastChange,
 } from "@/lib/admin/app-entry/startup-config-last-change";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET() {
     if (loaded.reason === "missing_table") {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: loaded.message ?? "error" }, { status: 500 });
+    return internalErrorResponse("error", "[/api/admin/startup-config GET]", loaded);
   }
   // 앱 진입 어드민 v3 §5: 마지막 변경 시각·관리자 (admin_settings.updated_at · audit_logs 최신 저장 행)
   const lastChange = await loadStartupConfigLastChange(sb);

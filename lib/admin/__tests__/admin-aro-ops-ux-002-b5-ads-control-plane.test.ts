@@ -19,7 +19,8 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
     expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdsExposureControlPlane.tsx"))).toBe(
       false
     );
-    expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"))).toBe(true);
+    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면(AdminAdvertisingWorkspace)도 삭제
+    expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdvertisingWorkspace.tsx"))).toBe(false);
 
     const loader = read("lib/admin/ads-control-plane/load-ads-control-plane.ts");
     expect(loader).toContain("listDeliveryAdAdminActionQueue");

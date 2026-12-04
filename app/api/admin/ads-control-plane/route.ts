@@ -13,6 +13,7 @@ import {
   ADS_BOOST_ORDER_URL_PARAM,
   isAdsBoostOrderIdParam,
 } from "@/lib/admin/ads-exposure/boost-order-deep-link";
+import { serviceErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,9 +86,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, plane: model });
   } catch (e) {
     console.error("[ads-control-plane]", e);
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "load_failed" },
-      { status: 500 }
-    );
+    return serviceErrorResponse(e instanceof Error ? e.message : "load_failed", 500, "load_failed", "[/api/admin/ads-control-plane GET]");
   }
 }

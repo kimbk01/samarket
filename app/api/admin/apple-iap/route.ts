@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     q = q.neq("refund_status", "none");
   }
   const { data, error } = await q;
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/apple-iap GET]", error);
   const rows = (data ?? []) as Record<string, unknown>[];
 
   const userIds = [...new Set(rows.map((r) => String(r.user_id)))];

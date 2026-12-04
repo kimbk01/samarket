@@ -20,6 +20,7 @@ import {
 } from "@/lib/admin/finance/admin-request-period-summary";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -148,7 +149,7 @@ export async function GET(req: NextRequest) {
   if (status && status !== "all") q = q.eq("status", status);
 
   const { data, error } = await q;
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return internalErrorResponse("load_failed", "[/api/admin/coin-withdrawals GET]", error);
   return NextResponse.json({ ok: true, requests: await attachStoreNames(gate.sb, (data ?? []) as WithdrawalListRow[]) });
 }
 

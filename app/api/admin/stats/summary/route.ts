@@ -29,8 +29,9 @@ export async function GET() {
     .select("id", { count: "exact", head: true });
 
   if (error) {
+    console.error("[/api/admin/stats/summary GET]", "load_failed", error.message);
     return NextResponse.json(
-      { totalFavorites: null, updatedAt: new Date().toISOString(), error: error.message },
+      { totalFavorites: null, updatedAt: new Date().toISOString(), error: "load_failed" },
       { status: 500 }
     );
   }

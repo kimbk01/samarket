@@ -13,6 +13,7 @@ import {
   normalizeAppPlatformBusinessInfoRow,
   type AppBusinessStatus,
 } from "@/lib/business/app-platform-business-info";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(
     if (isMissingAppPlatformBusinessInfoTableError(error.message ?? "")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("load_failed", "[/api/admin/app-business-info/[id] GET]", error);
   }
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 
@@ -119,7 +120,7 @@ export async function PATCH(
     if (isMissingAppPlatformBusinessInfoTableError(error.message ?? "")) {
       return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/app-business-info/[id] PATCH]", error);
   }
   if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 

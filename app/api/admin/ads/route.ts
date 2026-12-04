@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { fetchAllPostAdsForAdminFromDb } from "@/lib/ads/post-ads-supabase";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(): Promise<NextResponse> {
       });
     }
     console.warn("[api/admin/ads] db:", db.message);
-    return NextResponse.json({ ok: false, error: db.message ?? "db_failed" }, { status: 500 });
+    return internalErrorResponse("db_failed", "[/api/admin/ads GET]", db);
   }
 
   return NextResponse.json({
