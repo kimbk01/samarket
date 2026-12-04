@@ -359,3 +359,53 @@ describe("재감사 F4 — 얼어붙은 이전 실행이 새 복귀를 막지 �
     expect(run).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("복귀 관문 — 새 배포 판정 먼저 (재감사 10-4 7번 · H3)", () => {
+  it("관문이 끝나기 전에는 auth·background 작업이 나가지 않고, ui 는 바로", async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    const { deps, advance } = makeDeps({ waitForResumeGate: vi.fn(() => gate) });
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const ui = vi.fn();
+    const auth = vi.fn();
+    const bg = vi.fn();
+    c.register({ id: "ui", lane: "ui", auth: "none", run: ui });
+    c.register({ id: "a", lane: "auth", auth: "required", run: auth });
+    c.register({ id: "b", lane: "background", auth: "none", run: bg });
+    resume(c, advance);
+    expect(ui).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(auth).not.toHaveBeenCalled();
+    expect(bg).not.toHaveBeenCalled();
+    open();
+    await vi.waitFor(() => expect(auth).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(bg).toHaveBeenCalledTimes(1));
+  });
+
+  it("관문 중 다시 숨겨지면(새로고침·백그라운드) 작업은 나가지 않는다", async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    const { deps, advance } = makeDeps({ waitForResumeGate: () => gate });
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const auth = vi.fn();
+    c.register({ id: "a", lane: "auth", auth: "required", run: auth });
+    resume(c, advance);
+    c.noteHidden("h2");
+    open();
+    await flush();
+    await flush();
+    expect(auth).not.toHaveBeenCalled();
+  });
+
+  it("연결 복귀(reconnect) 실행은 관문을 기다리지 않는다", async () => {
+    const gate = vi.fn(() => new Promise<void>(() => {}));
+    const { deps } = makeDeps({ waitForResumeGate: gate });
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn();
+    c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
+    c.noteReconnected("test");
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(gate).not.toHaveBeenCalled();
+  });
+});
+

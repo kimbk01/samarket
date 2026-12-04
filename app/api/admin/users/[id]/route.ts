@@ -1036,6 +1036,16 @@ export async function PATCH(
     /** 이름·사진이 바뀌었을 수 있다 — 뒤 단계가 실패해도 거래 상세 판매자 공개 정보 공유 캐시는 지운다 */
     invalidateTradeSellerPublicSharedCache([userId]);
   }
+  /**
+   * 닉네임 예비 표 맞춤 (2026-12-04 감사) — `test_users.display_name` 은 profiles 행이 없을 때 쓰는 예비 이름.
+   * 어드민 변경이 이 표를 안 고쳐 예전 이름이 남았다. 행이 있을 때만 같은 값으로(실패해도 profiles 저장은 유지).
+   */
+  if (nextNickname !== null) {
+    const { error: tuErr } = await sb.from("test_users").update({ display_name: nextNickname }).eq("id", userId);
+    if (tuErr) {
+      console.error("[admin/users/:id] test_users display_name sync failed", { userId, code: tuErr.code ?? null });
+    }
+  }
   /** 인증 완료로 바꿨을 때만 계정 상태 승격 — 정지·차단·탈퇴 회원은 그대로(전체 감사 B1) */
   const lifecyclePromoted =
     phoneStatus === "verified" ? await promoteLifecycleAfterAdminPhoneVerified(sb, userId) : false;

@@ -15,7 +15,7 @@ import {
 import { isMemberReadExemptPath } from "@/lib/auth/enforce-api-member-read-policy";
 import { GET } from "@/app/api/app/web-version/route";
 
-vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryUpdateReload: vi.fn() }));
+vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryUpdateReload: vi.fn(), noteEntryUpdateSkip: vi.fn() }));
 vi.mock("@/lib/call/own-live-call", () => ({ readOwnLiveCall: () => null }));
 
 const SAFE: SafeReloadInput = { pathname: "/philife", visible: true, liveCall: false, editing: false, modalOpen: false };
@@ -257,3 +257,89 @@ describe("누른 탭을 먹지 않음 (설계 resume-network-recovery-2026-12-03
     expect(reload).not.toHaveBeenCalled();
   });
 });
+
+describe("새로고침 건너뛴 이유 기록 (재감사 10-4 6번 · E6)", () => {
+  beforeEach(() => resetWebVersionResumeCheckForTests());
+  const run = async (over: Parameters<typeof deps>[0]) => {
+    const { d, reload } = deps(over);
+    const noteSkip = vi.fn();
+    const reloaded = await runWebVersionResumeCheck(LONG, { ...d, noteSkip });
+    return { reloaded, reload, noteSkip };
+  };
+
+  it("확인 실패 → fetch_failed 와 숨김 시간", async () => {
+    const r = await run({ remote: null });
+    expect(r.reloaded).toBe(false);
+    expect(r.noteSkip).toHaveBeenCalledWith("fetch_failed", LONG);
+  });
+
+  it("같은 배포면 기록 없음(새로고침할 것이 없음)", async () => {
+    const r = await run({ remote: "aaaaaaa" });
+    expect(r.noteSkip).not.toHaveBeenCalled();
+  });
+
+  it("새 배포인데 막힌 이유를 하나씩 남긴다", async () => {
+    const cases: [SafeReloadInput, string][] = [
+      [{ ...SAFE, visible: false }, "hidden"],
+      [{ ...SAFE, liveCall: true }, "call"],
+      [{ ...SAFE, editing: true }, "editing"],
+      [{ ...SAFE, modalOpen: true }, "modal"],
+      [{ ...SAFE, navigating: true }, "navigating"],
+      [{ ...SAFE, fileChooserOpen: true }, "file_chooser"],
+      [{ ...SAFE, pathname: "/community-messenger/rooms/abc" }, "not_hub"],
+      [{ ...SAFE, pathname: "/community-messenger", search: "?section=pick" }, "query"],
+    ];
+    for (const [state, reason] of cases) {
+      resetWebVersionResumeCheckForTests();
+      const r = await run({ state });
+      expect(r.reload).not.toHaveBeenCalled();
+      expect(r.noteSkip).toHaveBeenCalledWith(reason, LONG);
+    }
+  });
+
+  it("응답 기다리는 동안 누름 → interacted", async () => {
+    const { d } = deps();
+    const noteSkip = vi.fn();
+    await runWebVersionResumeCheck(LONG, { ...d, noteSkip, lastInputAt: () => d.now() + 1 });
+    expect(noteSkip).toHaveBeenCalledWith("interacted", LONG);
+  });
+
+  it("파일 고르기 창에서 돌아온 복귀 → file_chooser", async () => {
+    const { d, reload } = deps();
+    const noteSkip = vi.fn();
+    await runWebVersionResumeCheck(LONG, { ...d, noteSkip }, { fileChooserAtReturn: true });
+    expect(reload).not.toHaveBeenCalled();
+    expect(noteSkip).toHaveBeenCalledWith("file_chooser", LONG);
+  });
+
+  it("안전하면 새로고침하고 건너뜀 기록 없음", async () => {
+    const r = await run({});
+    expect(r.reloaded).toBe(true);
+    expect(r.noteSkip).not.toHaveBeenCalled();
+  });
+});
+
+describe("건너뜀 기록 상한 — 1단계 독립 재감사 2", () => {
+  it("같은 이유는 문서당 1번 · 모두 합쳐 2번까지", async () => {
+    resetWebVersionResumeCheckForTests();
+    const noteSkip = vi.fn();
+    let t = 1_000_000_000;
+    const base = deps({ state: { ...SAFE, pathname: "/chats/room" } }).d;
+    for (let i = 0; i < 3; i++) {
+      t += WEB_VERSION_CHECK_MIN_GAP_MS + 1;
+      const now = t;
+      await runWebVersionResumeCheck(LONG, { ...base, now: () => now, noteSkip });
+    }
+    expect(noteSkip).toHaveBeenCalledTimes(1);
+    for (const remote of [null, null] as const) {
+      t += WEB_VERSION_CHECK_MIN_GAP_MS + 1;
+      const now = t;
+      await runWebVersionResumeCheck(LONG, { ...base, now: () => now, noteSkip, fetchRemoteSha: async () => remote });
+    }
+    t += WEB_VERSION_CHECK_MIN_GAP_MS + 1;
+    const now = t;
+    await runWebVersionResumeCheck(LONG, { ...base, now: () => now, noteSkip, readState: () => ({ ...SAFE, editing: true }) });
+    expect(noteSkip.mock.calls.map((c) => c[0])).toEqual(["not_hub", "fetch_failed"]);
+  });
+});
+

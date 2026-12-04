@@ -125,6 +125,26 @@ function deviceReportsOffline(): boolean {
   return typeof window !== "undefined" && readNativeInternetSignal(window) === "offline";
 }
 
+/**
+ * 「인터넷 없음」 단일 판정 — 화면 이동 보류·하단 탭 감시·화면 밖 조각 실패 처리가 모두 이것만 본다
+ * (설계 `app-entry-reaudit-2026-12-04` 10-4 1번 · Owner 「1단계 구현」 2026-12-04).
+ * 기기 신호(`navigator.onLine`·네이티브 인터넷 값) 또는 확인 요청 결과 `device_offline`(와이파이는 붙었는데 인터넷 없음).
+ * 예전에는 곳마다 `navigator.onLine` 만 봐서 와이파이만 붙은 경우를 놓쳤다(재감사 E3). 읽기만 — 요청 0건.
+ */
+export function isInternetUnavailable(): boolean {
+  if (deviceReportsOffline()) return true;
+  return state === "device_offline";
+}
+
+/**
+ * 브라우저 신호만(`navigator.onLine === false`) — 「빠져나갈 길」 판정용(보류 60초 상한·감시 60초 상한).
+ * 네이티브 값은 OS 연결 확인 주소를 막는 망에서 「없음」으로 굳을 수 있어(`import-with-chunk-retry` 독립 재감사 2)
+ * 그것만으로 상한 뒤까지 붙잡지 않는다(1단계 독립 재감사 1).
+ */
+export function browserSignalsOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 export function resolveConnectivityCheckUrl(input: { platform: string | null; userAgent: string }): string {
   if (input.platform === "ios" || /iPhone|iPad|iPod|Macintosh/i.test(input.userAgent)) return APPLE_CHECK_URL;
   return GOOGLE_CHECK_URL;

@@ -5,6 +5,12 @@ import {
   deviceRegisterLogPayload,
   type DeviceRegisterIdentity,
 } from "@/lib/push/device-register/device-register-identity";
+import {
+  clearPersistedDeviceRegisterProvider,
+  clearPersistedDeviceRegisterSuccess,
+  readPersistedDeviceRegisterSuccessAt,
+  writePersistedDeviceRegisterSuccess,
+} from "@/lib/push/device-register/device-register-persisted-success";
 
 export type DeviceRegisterGateResult<T> =
   | { action: "proceed" }
@@ -24,7 +30,12 @@ type FailureEntry = {
   attempt: number;
 };
 
-const DEFAULT_SUCCESS_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * 성공 뒤 같은 식별값 POST 를 건너뛰는 시간. 6시간 = 복귀 재등록 최소 간격(PUSH_RESUME_REREGISTER_MIN_INTERVAL_MS)과 같다.
+ * 서버가 last_seen_at 으로 기기 한도·FCM 단일 발송 기기·알림 언어를 고르므로 24시간까지 늘리지 않는다.
+ */
+export const DEVICE_REGISTER_SUCCESS_TTL_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_SUCCESS_TTL_MS = DEVICE_REGISTER_SUCCESS_TTL_MS;
 const MIN_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 5 * 60 * 1000;
 const LOOP_GUARD_WINDOW_MS = 60_000;
@@ -57,6 +68,7 @@ function computeRetryAfterMs(attempt: number): number {
 
 export function clearDeviceRegisterGateForUser(userId?: string): void {
   const uid = userId?.trim() ?? "";
+  clearPersistedDeviceRegisterSuccess(uid || undefined);
   if (!uid) {
     successEntry = null;
     failureEntry = null;
@@ -73,16 +85,36 @@ export function clearDeviceRegisterGateForUser(userId?: string): void {
   }
 }
 
+/** 서버가 이 기기의 한 발송 종류 행을 끌 때 — 그 종류의 성공 기록(메모리·저장소)만 지운다. */
+export function clearDeviceRegisterSuccessForProvider(pushProvider: string): void {
+  const provider = pushProvider.trim().toLowerCase();
+  clearPersistedDeviceRegisterProvider(provider);
+  if (successEntry && successEntry.key.split("|")[3] === provider) {
+    successEntry = null;
+  }
+}
+
 export function resetDeviceRegisterGateForTests(): void {
+  clearPersistedDeviceRegisterSuccess();
   successEntry = null;
   failureEntry = null;
   recentAttemptKeys.length = 0;
 }
 
+/** 메모리 기록이 없으면 기기 저장소 기록을 읽어 메모리에 채운다 (새 문서 첫 판정). */
+function resolveSuccessAt(identity: DeviceRegisterIdentity, key: string, now: number): number | null {
+  if (successEntry?.key === key) return successEntry.at;
+  const persistedAt = readPersistedDeviceRegisterSuccessAt(identity.pushProvider, key, now);
+  if (persistedAt == null) return null;
+  successEntry = { key, at: persistedAt };
+  return persistedAt;
+}
+
 export function peekDeviceRegisterSuccessAgeMs(identity: DeviceRegisterIdentity, now = Date.now()): number | null {
   const key = deviceRegisterIdentityKey(identity);
-  if (!successEntry || successEntry.key !== key) return null;
-  return Math.max(0, now - successEntry.at);
+  const at = resolveSuccessAt(identity, key, now);
+  if (at == null) return null;
+  return Math.max(0, now - at);
 }
 
 export function evaluateDeviceRegisterGate<T>(
@@ -94,8 +126,9 @@ export function evaluateDeviceRegisterGate<T>(
   const successTtlMs = opts?.successTtlMs ?? DEFAULT_SUCCESS_TTL_MS;
   const key = deviceRegisterIdentityKey(identity);
 
-  if (successEntry?.key === key) {
-    const sinceLastMs = now - successEntry.at;
+  const successAt = resolveSuccessAt(identity, key, now);
+  if (successAt != null) {
+    const sinceLastMs = now - successAt;
     if (sinceLastMs < successTtlMs) {
       logDeviceRegister("device_register_skip_same_identity", identity, {
         callsite,
@@ -125,7 +158,7 @@ export function evaluateDeviceRegisterGate<T>(
   logDeviceRegister("device_register_attempt", identity, {
     callsite,
     reason: "proceed",
-    sinceLastMs: successEntry?.key === key ? now - successEntry.at : -1,
+    sinceLastMs: successAt != null ? now - successAt : -1,
     inflight: false,
   });
   return { action: "proceed" };
@@ -151,8 +184,10 @@ export function recordDeviceRegisterProceedAttempt(
 
 export function markDeviceRegisterSuccess(identity: DeviceRegisterIdentity, path: string): void {
   const key = deviceRegisterIdentityKey(identity);
-  successEntry = { key, at: Date.now() };
+  const at = Date.now();
+  successEntry = { key, at };
   failureEntry = failureEntry?.key === key ? null : failureEntry;
+  writePersistedDeviceRegisterSuccess(identity.pushProvider, key, identity.userId, at);
   logDeviceRegister("device_register_success", identity, {
     callsite: "gate",
     reason: "registered",

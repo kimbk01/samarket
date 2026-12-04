@@ -14,6 +14,8 @@ import {
 } from "@/lib/permissions/permission-manager/notification-permission-manager";
 import type { DeviceRegisterIdentity } from "@/lib/push/device-register/device-register-identity";
 import {
+  clearDeviceRegisterGateForUser,
+  clearDeviceRegisterSuccessForProvider,
   markDeviceRegisterNativeSuccess,
   prepareDeviceRegisterAfterLogin,
   registerDeviceOnce,
@@ -46,8 +48,9 @@ function bodyToDeviceRegisterIdentity(body: Record<string, unknown>): DeviceRegi
   const pushToken = typeof body.push_token === "string" ? body.push_token.trim() : "";
   const platform = typeof body.platform === "string" ? body.platform.trim().toLowerCase() : "";
   const pushProvider = typeof body.push_provider === "string" ? body.push_provider.trim().toLowerCase() : "fcm";
+  const appVersion = typeof body.app_version === "string" ? body.app_version.trim() : "";
   if (!deviceId || !pushToken || !platform) return null;
-  return { userId, deviceId, pushToken, platform, pushProvider };
+  return { userId, deviceId, pushToken, platform, pushProvider, ...(appVersion ? { appVersion } : {}) };
 }
 
 /**
@@ -265,12 +268,16 @@ async function postDeviceRegistrationWithNativeFirst(
 }
 
 async function deactivateNativePushForPermissionDenied(deviceId: string): Promise<void> {
+  // 진입 재감사 2단계: 행을 끄면 저장된 성공 기록도 지운다 — 권한을 다시 켜면 TTL 을 기다리지 않고 바로 등록.
+  clearDeviceRegisterGateForUser();
   await fetch("/api/me/devices/deactivate", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_id: deviceId, scope: "device_all_users" }),
   }).catch(() => undefined);
+  // 끄는 요청 사이에 다른 등록이 성공해 기록을 다시 썼을 수 있다 → 끈 뒤 한 번 더 지운다.
+  clearDeviceRegisterGateForUser();
 }
 
 /**
@@ -508,6 +515,7 @@ async function registerVoipToken(token: string, userId?: string): Promise<Regist
     pushToken: normalized,
     platform: "ios",
     pushProvider: "voip_apns",
+    ...(appVersion ? { appVersion } : {}),
   };
   const result = await registerDeviceOnce(identity, "registerVoipToken", async () =>
     postDeviceRegistration({
@@ -620,17 +628,21 @@ export function attachVoipPushTokenListener(): () => void {
 
   const onInvalidated = () => {
     lastVoipPushToken = null;
+    // 진입 재감사 2단계: voip_apns 행을 끄므로 VoIP 성공 기록도 지운다 — 같은 토큰이 다시 와도 바로 등록(앞뒤 두 번).
+    clearDeviceRegisterSuccessForProvider("voip_apns");
     void fetch("/api/me/devices/deactivate", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ push_provider: "voip_apns" }),
-    }).catch((err: unknown) => {
-      logPushRegisterFail("voip_token_deactivate_exception", {
-        error: err instanceof Error ? err.message : String(err),
-        push_provider: "voip_apns",
-      });
-    });
+    })
+      .catch((err: unknown) => {
+        logPushRegisterFail("voip_token_deactivate_exception", {
+          error: err instanceof Error ? err.message : String(err),
+          push_provider: "voip_apns",
+        });
+      })
+      .finally(() => clearDeviceRegisterSuccessForProvider("voip_apns"));
   };
 
   if (!voipAuthUnsubscribe) {

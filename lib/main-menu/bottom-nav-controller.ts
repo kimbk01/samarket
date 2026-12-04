@@ -15,14 +15,23 @@
  * - 경로가 그대로인 동안 다시 눌러도 **처음 누른 시각부터** 센다(예전: 누를 때마다 초기화 → 연타하면 영원히 못 빠져나옴, 감사 F2).
  * - 감시가 끝낼 때: 진행 중인 이동 요청이 있으면 그 요청을 중단해 Next 의 문서 이동 1회에 맡기고, 없으면 직접 문서 이동한다
  *   (이동 요청 상한 관문과 함께 문서 이동이 두 번 일어나지 않게). 감시 작동은 운영 계측 `nav_watchdog` 로 남긴다(감사 F3).
+ *
+ * 연결 복귀 보완 (설계 `app-entry-reaudit-2026-12-04` 10-4 1·3번 · Owner 「1단계 구현」 2026-12-04):
+ * - 「인터넷 없음」은 `network-health` 단일 판정(`isInternetUnavailable`)만 본다(재감사 E3·중복).
+ * - 보류된 이동을 **다시 보내는 순간**(`subscribeRscHeldRetry`)부터 8초를 센다 — 연결이 8초 안에 돌아와도 다시 보낸 이동을
+ *   처음 누른 시각 기준으로 끊지 않는다(재감사 E1). 연결 복귀 신호 시각이 아니라 다시 보낸 시각이라 감시가 요청 상한보다
+ *   먼저 끊어 문서 이동은 1번(1단계 독립 재감사 5). 구독은 문서당 1개.
+ * - 「인터넷 없음」 기다림은 60초 상한 뒤 브라우저가 「연결됨」이면 끝낸다(네이티브 값이 굳은 망에서 갇힘 방지).
  */
 import { NAVIGATION_STALL_DEADLINE_MS, navigationStallTarget } from "@/lib/net/navigation-stall-policy";
 import {
+  RSC_HELD_NAVIGATION_CAP_MS,
   expireStalledRscNavigations,
   hasRscNavigationHeldForConnectivity,
+  subscribeRscHeldRetry,
 } from "@/lib/net/rsc-navigation-deadline.client";
 import { noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
-import { CONNECTIVITY_RESTORED_EVENT } from "@/lib/net/connectivity-restored-event";
+import { browserSignalsOffline, isInternetUnavailable } from "@/lib/net/network-health.client";
 
 export type BottomNavControllerPhase = "idle" | "showing";
 
@@ -129,21 +138,35 @@ let expireInflightNavigation: () => boolean = expireStalledRscNavigations;
  * 인터넷 없음으로 기다리는 중인가 — 그동안 문서 이동하지 않는다(인터넷 없이 문서 이동 = 네이티브 오류 화면).
  * 설계 `app-entry-reaudit-2026-12-04` 설계 1. 시험에서 바꿔 끼운다.
  */
-let isWaitingForConnectivity: () => boolean = () =>
-  hasRscNavigationHeldForConnectivity() || (typeof navigator !== "undefined" && navigator.onLine === false);
-/** 연결 복귀 신호 구독(1회) — 시험에서 바꿔 끼운다 */
-let subscribeReconnectOnce: (listener: () => void) => void = (listener) => {
-  if (typeof window === "undefined") return;
-  window.addEventListener(CONNECTIVITY_RESTORED_EVENT, listener, { once: true });
-};
-let reconnectListenerArmed = false;
+const defaultIsWaitingForConnectivity = (): boolean => hasRscNavigationHeldForConnectivity() || isInternetUnavailable();
+let isWaitingForConnectivity: () => boolean = defaultIsWaitingForConnectivity;
+/** 브라우저 신호만의 「인터넷 없음」 — 기다림 60초 상한 뒤 빠져나갈지 판정. 시험에서 바꿔 끼운다 */
+let browserOffline: () => boolean = browserSignalsOffline;
+/** 보류된 이동을 다시 보내는 순간 구독 — 시험에서 바꿔 끼운다 */
+let subscribeHeldRetry: (listener: () => void) => () => void = subscribeRscHeldRetry;
+let heldRetrySubscribed = false;
+/** 이번 이동에서 「인터넷 없음」으로 기다리기 시작한 시각 */
+let waitingSince: number | null = null;
 
-/** 연결이 돌아온 순간부터 다시 8초 — 다시 보낸 이동 요청을 바로 끊지 않게(독립 재감사 3) */
-function onConnectivityRestoredForWatchdog(): void {
-  reconnectListenerArmed = false;
+/**
+ * 보류된 이동을 다시 보내는 순간부터 다시 8초 — 다시 보낸 요청을 처음 누른 시각 기준으로 끊지 않게(독립 재감사 3 · 재감사 E1).
+ * 감시 타이머가 그 요청의 상한 타이머보다 먼저 걸리므로 감시가 먼저 끊고 문서 이동은 1번(1단계 독립 재감사 5).
+ */
+function onHeldNavigationRetry(): void {
   if (state.phase !== "showing") return;
   state = { ...state, startedAt: Date.now() };
+  waitingSince = null;
   armWatchdog();
+}
+
+function ensureHeldRetrySubscription(): void {
+  if (heldRetrySubscribed) return;
+  heldRetrySubscribed = true;
+  try {
+    subscribeHeldRetry(onHeldNavigationRetry);
+  } catch {
+    heldRetrySubscribed = false;
+  }
 }
 type WatchdogReport = { waitedMs: number; path: string; result: "rsc_aborted" | "doc_nav" };
 /** 감시 작동 계측 — 시험에서 바꿔 끼운다. result = 진행 중 이동 요청을 끊었는지(rsc_aborted) · 직접 문서 이동했는지(doc_nav) */
@@ -189,16 +212,30 @@ export function checkBottomNavWatchdog(expectedId?: number): void {
   } catch {
     waiting = false;
   }
+  /**
+   * 기다림 상한 60초(보류 상한과 같은 값): 그 뒤 브라우저가 「연결됨」이면 기다리지 않는다 — 네이티브 값이 굳은 망·
+   * 확인 요청 결과가 남은 경우에도 탭이 「이동 중」에 갇히지 않게(1단계 독립 재감사 1·8).
+   */
+  if (waiting) {
+    const now = Date.now();
+    if (waitingSince == null) waitingSince = now;
+    let offlineByBrowser = true;
+    try {
+      offlineByBrowser = browserOffline();
+    } catch {
+      offlineByBrowser = true;
+    }
+    /** 보류 중인 이동이 있으면 보류 상한(다시 보냄)에 맡긴다 — 감시가 먼저 문서 이동하고 보류도 다시 보내 2번 이동하지 않게(2차 재감사 C) */
+    let heldNav = false;
+    try {
+      heldNav = hasRscNavigationHeldForConnectivity();
+    } catch {
+      heldNav = false;
+    }
+    if (now - waitingSince >= RSC_HELD_NAVIGATION_CAP_MS && !offlineByBrowser && !heldNav) waiting = false;
+  }
   if (waiting) {
     state = { ...state, startedAt: Date.now() };
-    if (!reconnectListenerArmed) {
-      reconnectListenerArmed = true;
-      try {
-        subscribeReconnectOnce(onConnectivityRestoredForWatchdog);
-      } catch {
-        reconnectListenerArmed = false;
-      }
-    }
     armWatchdog();
     return;
   }
@@ -248,7 +285,10 @@ export function beginBottomNavShowing(input: { tabId: string; href: string; from
   if (fromPath != null && parseBottomNavTarget(input.href).path === normalizePath(fromPath)) return null;
   const next = reduceBegin(state, { ...input, fromPath, now: Date.now() });
   emit(next);
+  waitingSince = null;
   armWatchdog();
+  /** 보류된 이동을 다시 보내는 순간을 듣는다 — 8초 안에 연결이 돌아와도 다시 보낸 이동을 처음 누른 시각 기준으로 끊지 않게(E1) */
+  ensureHeldRetrySubscription();
   return (next as BottomNavShowingTarget).id;
 }
 
@@ -280,7 +320,8 @@ export function __resetBottomNavControllerForTest(opts?: {
   expireInflightNavigation?: () => boolean;
   reportWatchdog?: (info: WatchdogReport) => void;
   isWaitingForConnectivity?: () => boolean;
-  subscribeReconnectOnce?: (listener: () => void) => void;
+  subscribeHeldRetry?: (listener: () => void) => () => void;
+  browserOffline?: () => boolean;
 }): void {
   clearWatchdog();
   state = { phase: "idle", lastSettledId: 0 };
@@ -293,6 +334,8 @@ export function __resetBottomNavControllerForTest(opts?: {
   expireInflightNavigation = opts?.expireInflightNavigation ?? (() => false);
   reportWatchdog = opts?.reportWatchdog ?? (() => {});
   isWaitingForConnectivity = opts?.isWaitingForConnectivity ?? (() => false);
-  subscribeReconnectOnce = opts?.subscribeReconnectOnce ?? (() => {});
-  reconnectListenerArmed = false;
+  subscribeHeldRetry = opts?.subscribeHeldRetry ?? (() => () => {});
+  browserOffline = opts?.browserOffline ?? (() => false);
+  heldRetrySubscribed = false;
+  waitingSince = null;
 }

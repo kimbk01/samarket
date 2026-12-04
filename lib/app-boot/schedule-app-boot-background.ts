@@ -3,6 +3,7 @@
 import { isStoreOwnerHubPathname } from "@/lib/business/owner-hub-path";
 import { enableOwnerHubBadgeBackgroundHydration } from "@/lib/chats/owner-hub-badge-store";
 import { getAppBootSnapshot, mergeAppBootProfileFull } from "@/lib/app-boot/app-boot-store";
+import { markSelfProfileServerRead } from "@/lib/app-boot/self-profile-freshness";
 import {
   fetchMeProfileFullBackground,
   isMeProfileFullFetchSkippable,
@@ -116,6 +117,7 @@ export function scheduleAppBootBackgroundHydration(): void {
               const data = json as { ok?: boolean; profile?: ProfileRow } | null;
               if (status === 200 && data?.ok && data.profile) {
                 mergeAppBootProfileFull(data.profile);
+                markSelfProfileServerRead(data.profile.id);
               }
             })
             .catch(() => {});

@@ -10,6 +10,7 @@ import {
   peekMeProfileCached,
 } from "@/lib/profile/fetch-me-profile-deduped";
 import type { ProfileRow } from "@/lib/profile/types";
+import { refreshSelfProfileIfStale } from "@/lib/app-boot/self-profile-freshness";
 
 export type MypageHomeProfileResolveOk = {
   ok: true;
@@ -58,6 +59,11 @@ function okResult(profile: ProfileRow | null): MypageHomeProfileResolveResult {
  * Network at most once via `fetchMeProfileDeduped` when no fresh snapshot.
  */
 export async function resolveMypageHomeProfileResult(): Promise<MypageHomeProfileResolveResult> {
+  /**
+   * 내 정보 신선도 계약 — 5분 넘은 시작 프로필이면 뒤에서 1회 다시 읽는다(어드민·다른 기기 변경 반영).
+   * 화면은 지금 값으로 바로 그리고, 보이는 칸이 바뀌면 PROFILE_UPDATED_EVENT → 홈 모델이 다시 읽는다.
+   */
+  void refreshSelfProfileIfStale("mypage_home").catch(() => {});
   const peek = peekMypageHomeProfileRow();
   if (peek?.id?.trim()) return { ok: true, profile: peek };
   if (isMeProfileFullFetchSkippable()) {

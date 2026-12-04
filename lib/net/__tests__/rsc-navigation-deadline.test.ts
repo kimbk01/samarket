@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetRscNavigationDeadlineForTest,
   expireStalledRscNavigations,
+  hasInflightRscNavigation,
   hasRscNavigationHeldForConnectivity,
   resolveRscNavigationDeadlineTarget,
   wrapFetchWithRscNavigationDeadline,
@@ -291,5 +292,84 @@ describe("인터넷 없음 보류", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("보류 보완 — 재감사 10-4 (1단계)", () => {
+    it("E2: 보류 뒤 새 이동이 시작되면 앞 보류 표시를 지운다(복귀 신호가 안 와도 감시가 막히지 않게)", async () => {
+      let n = 0;
+      const base = vi.fn(() => (++n === 1 ? failing() : Promise.resolve(new Response("ok")))) as unknown as typeof fetch;
+      const f = wrapFetchWithRscNavigationDeadline(base, deps());
+      void f("/home?_rsc=1", nav);
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      offline = false;
+      await f("/philife?_rsc=1", nav);
+      expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+      expect(hasInflightRscNavigation()).toBe(false);
+      expect(listeners).toHaveLength(0);
+    });
+
+    it("E5: 보류 중인 이동도 「진행 중 이동」으로 센다", async () => {
+      const f = wrapFetchWithRscNavigationDeadline(vi.fn(failing) as unknown as typeof fetch, deps());
+      void f("/home?_rsc=1", nav);
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      expect(hasInflightRscNavigation()).toBe(true);
+    });
+
+    it("E2 상한: 60초 뒤 기기가 연결됨이면 1번 다시 보내고, 그 실패는 다시 보류하지 않고 Next 로", async () => {
+      vi.useFakeTimers();
+      try {
+        let deviceOffline = true;
+        const base = vi.fn(failing) as unknown as typeof fetch;
+        const f = wrapFetchWithRscNavigationDeadline(base, {
+          ...deps(),
+          holdCapMs: 60_000,
+          isDeviceOffline: () => deviceOffline,
+        });
+        let done: unknown = "pending";
+        void f("/home?_rsc=1", nav).then(
+          (r) => (done = r),
+          (e) => (done = e)
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(hasRscNavigationHeldForConnectivity()).toBe(true);
+        // 확인 요청 결과로는 아직 「인터넷 없음」이지만 기기는 연결됨 — 복귀 신호는 오지 않음
+        deviceOffline = false;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(base).toHaveBeenCalledTimes(2);
+        expect((done as Error).message).toBe("Failed to fetch");
+        expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+        expect(hasInflightRscNavigation()).toBe(false);
+        expect(listeners).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("E2 상한: 60초 뒤에도 기기가 인터넷 없음이면 계속 기다리되 감시용 표시는 풀고, 복귀 신호에 다시 보낸다", async () => {
+      vi.useFakeTimers();
+      try {
+        const ok = new Response("ok");
+        let n = 0;
+        const base = vi.fn(() => (++n === 1 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+        const f = wrapFetchWithRscNavigationDeadline(base, { ...deps(), holdCapMs: 60_000, isDeviceOffline: () => true });
+        let done: unknown = "pending";
+        void f("/home?_rsc=1", nav).then(
+          (r) => (done = r),
+          (e) => (done = e)
+        );
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(done).toBe("pending");
+        expect(base).toHaveBeenCalledTimes(1);
+        expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+        expect(hasInflightRscNavigation()).toBe(true);
+        offline = false;
+        fire();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(ok);
+        expect(base).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

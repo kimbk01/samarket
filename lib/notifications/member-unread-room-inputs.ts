@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { shouldShowCommerceChatInList } from "@/lib/community-messenger/chat-room-list-lifecycle-policy";
+import type { CommunityMessengerRoomSummary } from "@/lib/community-messenger/types";
 import type { UnreadParticipantRoomRows } from "@/lib/notifications/load-unread-participant-room-rows";
 import {
   parseOrderId,
@@ -27,6 +29,11 @@ export type MemberUnreadRoomInputRow = {
   order_buyer_user_id: string | null;
   order_store_id: string | null;
   store_owner_user_id: string | null;
+  /** C안 (2026-12-04) — 목록 숨김 판정 입력. 마이그레이션 적용 전 행에는 없을 수 있다. */
+  order_status?: string | null;
+  order_completed_at?: string | null;
+  trade_flow_status?: string | null;
+  trade_completed_at?: string | null;
 };
 
 export type MemberUnreadRoomInputsAsLoaderInput = {
@@ -46,9 +53,59 @@ const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
  * - rooms: 삭제면 deleted_at 에 표시 문자열, 내용 유무는 last_message 에 "·"(있음) / ""(없음) — 판정 함수가 trim 으로 같은 결과.
  * - 주문 지도: 거래·주문 방 중 TS `parseOrderId` 와 같은 주문 id 이고, 주문이 있을 때만(없으면 기존 조회처럼 키 없음).
  */
+/**
+ * telRING 배지 감사 C안 (Owner 「네, 모두 진행」 2026-12-04) — 배지 = 목록 같은 규칙.
+ * 거래방·내 주문(구매자) 방이 목록에서 숨는 방이면(완료 7일 초과·주문 대기/취소/환불) 배지에서도 뺀다.
+ * 판정은 목록과 **같은 함수** `shouldShowCommerceChatInList` 에 표의 원장 칸만 넣어 한다.
+ * 매장 주인 쪽(사장님 주문 채팅)은 이 목록 규칙 대상이 아니므로 그대로 둔다.
+ */
+export function memberUnreadRoomInputHiddenFromCommerceList(
+  row: MemberUnreadRoomInputRow,
+  userId: string,
+  nowMs: number = Date.now()
+): boolean {
+  const domain = s(row.chat_domain);
+  let contextMeta: CommunityMessengerRoomSummary["contextMeta"];
+  if (domain === "trade") {
+    const flow = s(row.trade_flow_status);
+    const completedAt = s(row.trade_completed_at);
+    if (!flow && !completedAt) return false;
+    contextMeta = {
+      v: 1,
+      kind: "trade",
+      ...(flow ? { tradeFlowStatus: flow } : {}),
+      ...(completedAt ? { completedAt } : {}),
+    };
+  } else if (domain === "store_order") {
+    const uid = userId.trim();
+    if (!uid || s(row.order_buyer_user_id) !== uid) return false;
+    const orderId = s(row.order_id);
+    const orderStatus = s(row.order_status);
+    const completedAt = s(row.order_completed_at);
+    if (!orderStatus && !completedAt) return false;
+    contextMeta = {
+      v: 1,
+      kind: "delivery",
+      ...(orderId ? { storeOrderId: orderId } : {}),
+      ...(orderStatus ? { orderStatus } : {}),
+      ...(completedAt ? { completedAt, deliveryCompletedAt: completedAt } : {}),
+    };
+  } else {
+    return false;
+  }
+  const room = { id: s(row.room_id), contextMeta } as CommunityMessengerRoomSummary;
+  return !shouldShowCommerceChatInList(room, nowMs);
+}
+
 export function memberUnreadRoomInputsToLoaderInput(
-  rows: readonly MemberUnreadRoomInputRow[]
+  inputRows: readonly MemberUnreadRoomInputRow[],
+  options?: { userId?: string; nowMs?: number }
 ): MemberUnreadRoomInputsAsLoaderInput {
+  const uid = options?.userId?.trim() ?? "";
+  const nowMs = options?.nowMs ?? Date.now();
+  const rows = uid
+    ? inputRows.filter((r) => !memberUnreadRoomInputHiddenFromCommerceList(r, uid, nowMs))
+    : inputRows;
   const parts = rows.map((r) => ({ room_id: s(r.room_id), unread_count: r.unread_count, left_at: null }));
   const rooms = rows.map((r) => ({
     id: s(r.room_id),

@@ -28,6 +28,11 @@
  * - 같은 작업 ID 가 이미 실행 중이면(복귀·연결 복귀가 겹침) 다시 부르지 않는다.
  * - 연결 복귀에는 `ui` 레인·숨김 시간 조건을 쓰지 않는다. 보류(defer) 작업은 다음 복귀로 넘긴다(폐기).
  *
+ * 복귀 관문 (2026-12-04 · 설계 `app-entry-reaudit-2026-12-04` 10-4 7번 · Owner 「1단계 구현」):
+ * - `waitForResumeGate`(선택) — 복귀(resume) 실행의 `auth`·`background` 작업은 이 관문이 끝난 뒤 시작한다.
+ *   브라우저 연결은 새 배포 확인 결과를 기다린다(상한 있음) — 새로고침할 문서에서 복귀 요청이 먼저 나갔다 버려지지 않게(H3).
+ *   `ui` 레인·연결 복귀(reconnect) 실행은 기다리지 않는다.
+ *
  * 이 파일은 DOM 을 직접 만지지 않는 순수 코어다. 브라우저 연결은 `app-resume-coordinator.client.ts`.
  */
 
@@ -83,6 +88,8 @@ export type AppResumeCoordinatorDeps = {
   /** 다음 `online` 까지 대기 (abort 시 resolve) */
   waitForOnline: (signal: AbortSignal) => Promise<void>;
   hasOwnLiveCall: () => boolean;
+  /** 복귀(resume) 실행의 작업 시작 전 관문 — 상한 있는 Promise(실패해도 resolve). 없으면 바로 시작 */
+  waitForResumeGate?: (signal: AbortSignal) => Promise<void>;
   onTaskError?: (taskId: string, error: unknown) => void;
   onDecision?: (info: AppResumeDecisionInfo) => void;
 };
@@ -219,6 +226,15 @@ export function createAppResumeCoordinator(
 
       if (!deps.isOnline()) {
         await deps.waitForOnline(st.controller.signal);
+        if (st.controller.signal.aborted) return;
+      }
+
+      if (st.trigger === "resume" && deps.waitForResumeGate) {
+        try {
+          await deps.waitForResumeGate(st.controller.signal);
+        } catch {
+          /* 관문 실패 = 그대로 진행 */
+        }
         if (st.controller.signal.aborted) return;
       }
 

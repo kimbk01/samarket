@@ -263,25 +263,73 @@ describe("인터넷 없음 — 감시가 문서 이동하지 않고 기다림", 
     expect(isBottomNavShowing()).toBe(false);
   });
 
-  it("연결이 돌아온 순간부터 다시 8초 — 독립 재감사 3", () => {
+  it("보류된 이동을 다시 보낸 순간부터 다시 8초 — 독립 재감사 3", () => {
     let waiting = true;
-    let onReconnect: (() => void) | null = null;
+    let onRetry: (() => void) | null = null;
     __resetBottomNavControllerForTest({
       documentNavigate: (h) => navigated.push(h),
       isWaitingForConnectivity: () => waiting,
-      subscribeReconnectOnce: (l) => {
-        onReconnect = l;
+      subscribeHeldRetry: (l) => {
+        onRetry = l;
+        return () => {};
       },
     });
     beginBottomNavShowing({ tabId: "home", href: "/home" });
     vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS + 7_000);
-    expect(onReconnect).not.toBeNull();
+    expect(onRetry).not.toBeNull();
     waiting = false;
-    onReconnect!();
+    onRetry!();
     vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS - 1);
     expect(navigated).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(navigated).toEqual(["/home"]);
   });
-});
 
+  it("E1(재감사 10-4 3번): 연결이 8초 안에 돌아와 다시 보내도 처음 누른 시각 기준으로 끊지 않는다", () => {
+    let waiting = true;
+    let onRetry: (() => void) | null = null;
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => waiting,
+      subscribeHeldRetry: (l) => {
+        onRetry = l;
+        return () => {};
+      },
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    // 이동 시작 때 이미 구독(고치기 전: 첫 감시 판정 = 8초 뒤에야 구독 → 4초 복귀를 놓쳐 8초에 끊음)
+    expect(onRetry).not.toBeNull();
+    vi.advanceTimersByTime(4_000);
+    waiting = false;
+    onRetry!();
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS - 1);
+    expect(navigated).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(navigated).toEqual(["/home"]);
+  });
+
+  it("기다림 60초 상한: 판정이 계속 「인터넷 없음」(네이티브 값 굳음)이어도 브라우저가 연결됨이면 빠져나간다 — 1단계 독립 재감사 1", () => {
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => true,
+      browserOffline: () => false,
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS + 50_000);
+    expect(navigated).toEqual([]);
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS * 2);
+    expect(navigated).toEqual(["/home"]);
+  });
+
+  it("기다림 60초 상한: 브라우저도 「인터넷 없음」이면 계속 기다린다", () => {
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => true,
+      browserOffline: () => true,
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS * 20);
+    expect(navigated).toEqual([]);
+    expect(isBottomNavShowing()).toBe(true);
+  });
+});
