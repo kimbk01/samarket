@@ -140,6 +140,9 @@ export const adminNotifS1SoundsMessages = {
     admin_sound_blocked_banner: "브라우저가 소리를 막고 있어요. 화면을 한 번 누르면 풀려요.",
     admin_sound_enable_cta: "소리 허용",
     admin_sound_enable_failed: "브라우저가 아직 소리를 막고 있어요. 브라우저나 기기의 소리 설정을 확인해 주세요.",
+    // 한 번 허용한 브라우저 — 새로고침 뒤 잠겨 있으면 헤더 스피커 점 title · 잠긴 채 알림을 놓치면 탭 제목 깜빡임 (Owner 2026-12-04)
+    admin_sound_blocked_dot_title: "알림음 끄기 — 지금은 브라우저가 소리를 막고 있어요. 화면을 한 번 누르면 풀려요.",
+    admin_sound_missed_tab_title: "🔔 새 알림 — 소리 막힘",
   },
   en: {
     admin_notif_snd_desc:
@@ -273,5 +276,7 @@ export const adminNotifS1SoundsMessages = {
     admin_sound_blocked_banner: "Your browser is blocking sound. Tap the screen once to allow it.",
     admin_sound_enable_cta: "Allow sound",
     admin_sound_enable_failed: "Your browser is still blocking sound. Check the sound settings on your browser or device.",
+    admin_sound_blocked_dot_title: "Turn off alert sound — your browser is blocking sound now. Tap the screen once to allow it.",
+    admin_sound_missed_tab_title: "🔔 New alert — sound blocked",
   },
 } as const;

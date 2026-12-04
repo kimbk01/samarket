@@ -22,6 +22,7 @@ import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-tr
 import { isAdminOpsLeaderNow } from "@/lib/admin/sound/admin-ops-sound-leader";
 import { playAdminOpsSound } from "@/lib/admin/sound/admin-sound-player";
 import { isAdminAlarmMuted } from "@/lib/admin-ui-prefs";
+import { markAdminOpsSoundMissed } from "@/lib/admin/sound/admin-ops-sound-missed";
 
 export type AdminOpsSoundReason =
   | "PLAY"
@@ -81,7 +82,10 @@ export function decideAdminOpsSound(input: {
   return { action: "PLAY", reason: "PLAY", soundKey };
 }
 
-/** 관리자 운영 알림 1건 — 판정 후 담당 탭이면 재생. */
+/**
+ * 관리자 운영 알림 1건 — 판정 후 담당 탭이면 재생.
+ * 재생을 시도했는데 브라우저가 막았으면(잠긴 채 알림이 옴) 「놓침」을 올린다 — 셸이 허용 기억이 있어도 띠를 다시 보이고 탭 제목을 깜빡인다.
+ */
 export function ingestAdminOpsSound(input: {
   sourceTable: string;
   canonicalEventId: string;
@@ -95,7 +99,12 @@ export function ingestAdminOpsSound(input: {
     canonicalEventId: input.canonicalEventId,
   });
   if (decision.action === "PLAY") {
-    void playImpl(resolveAdminOpsSoundEventKey(input.sourceTable));
+    void Promise.resolve(playImpl(resolveAdminOpsSoundEventKey(input.sourceTable))).then(
+      (result) => {
+        if (result === "blocked") markAdminOpsSoundMissed();
+      },
+      () => {}
+    );
   }
   return decision;
 }

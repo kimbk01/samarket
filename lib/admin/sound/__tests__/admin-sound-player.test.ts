@@ -127,6 +127,13 @@ describe("admin sound player", () => {
     expect(getAdminSoundStatus()).toBe("blocked");
   });
 
+  it("잠긴 채 재생을 시도해 막히면 「blocked」를 돌려준다(띠·탭 제목 깜빡임 판정) · 나면 「played」", async () => {
+    audioPlayRejects = true;
+    expect(await playAdminOpsSound("admin_ops_received")).toBe("blocked");
+    audioPlayRejects = false;
+    expect(await playAdminOpsSound("admin_ops_received")).toBe("played");
+  });
+
   it("「알림음 켜기」 — 누르면 잠금을 풀고 시험 소리 1번", async () => {
     expect(await enableAdminSoundWithTest("admin_ops_received")).toBe(true);
     await flush();
