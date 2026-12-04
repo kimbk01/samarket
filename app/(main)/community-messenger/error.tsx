@@ -4,6 +4,7 @@ import { NetworkDeviceHint } from "@/components/net/NetworkDeviceHint";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { onSegmentErrorShown, retrySegmentError } from "@/lib/next/segment-error-recovery.client";
 
 export default function CommunityMessengerError({
   error,
@@ -16,6 +17,8 @@ export default function CommunityMessengerError({
 
   useEffect(() => {
     console.error("[community-messenger]", error);
+    /** 조각 실패 처리·기록 — 통화 화면·통화 중이면 새로 받지 않는다(설계 app-resume-nav-flicker 2-5) */
+    onSegmentErrorShown(error, "messenger_error");
   }, [error]);
 
   return (
@@ -27,7 +30,7 @@ export default function CommunityMessengerError({
         <button
           type="button"
           className="rounded-ui-rect bg-sam-primary px-4 py-2 text-sm font-medium text-sam-text-on-primary"
-          onClick={() => reset()}
+          onClick={() => retrySegmentError(error, reset)}
         >
           {t("common_retry")}
         </button>

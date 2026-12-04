@@ -60,7 +60,7 @@ alwaysApply: false
   보이는 카드 일괄 미리받기·손 댐마다 미리받기를 다시 넣지 말 것(회원 수 × 앱 열기 × 카드 수로 Supabase 요청이 늘어난다).
   예전 `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 는 제거됨(12-04 2단계).
 - **라운지 카드:** `feed-list-layouts` `CardShell` 링크도 `prefetch={false}` — 누름 의도는 기본 미리받기(로딩 화면까지, 서버 조회 없음)만.
-- **카테고리:** `PostListByCategory` 상단 10개 prefetch 유지
+- **카테고리:** `PostListByCategory` 상단 10개 일괄 prefetch 제거(12-04 설계 `app-resume-nav-flicker-design-2026-12-04` 3-1) — 카드 누름 의도 1장만
 
 ## 5) 메신저 방 하단 탭
 

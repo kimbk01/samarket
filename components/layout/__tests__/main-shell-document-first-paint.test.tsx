@@ -55,7 +55,7 @@ describe("C 단계 — 셸 서버 HTML", () => {
     /** 목록 서버 첫 목록 L (2026-12-03): 손님(로그인 쿠키 없음)의 라운지·마켓 목록도 — 회원은 회색 줄 그대로 */
     expect(shell).toMatch(/const serverRenderedBody =\s*isServerRenderedBodyPath\(pathname\) \|\| \(guestDocument && isGuestListSeedBodyPath\(pathname\)\);/);
     expect(shell).toMatch(
-      /\{shellHydrated \|\| serverRenderedBody \? \(\s*<HubRetentionStack>\{children\}<\/HubRetentionStack>\s*\) : \(\s*<MainShellDocumentLoading \/>\s*\)\}/
+      /\{shellHydrated \|\| serverRenderedBody \? \(\s*<HubRetentionStack>\{children\}<\/HubRetentionStack>\s*\) : \(\s*<MainShellDocumentLoading pathname=\{pathname\} \/>\s*\)\}/
     );
     expect(shell).toContain("document.documentElement.setAttribute(SHELL_HYDRATED_HTML_ATTR");
   });
@@ -134,6 +134,14 @@ describe("C 단계 — 셸 서버 HTML", () => {
   it("C5: hydration 전 하단 메뉴 누름 차단 CSS", () => {
     const css = readFileSync(join(root, "app/app-bottom-nav.css"), "utf8");
     expect(css).toMatch(/html:not\(\[data-shell-hydrated\]\) \[data-app-bottom-nav\] \{\s*pointer-events: none;/);
+  });
+
+  it("허브 주소 문서 첫 그림 = 하단 탭 뼈대와 같은 뼈대(설계 app-resume-nav-flicker 2-3), 표시 속성 유지", () => {
+    const html = renderToString(<MainShellDocumentLoading pathname="/market" />);
+    expect(html).toContain("data-main-shell-document-loading");
+    expect(html).toContain('data-bottom-nav-hub-skeleton="trade"');
+    expect(html).not.toMatch(/<nav\b/);
+    expect(renderToString(<MainShellDocumentLoading pathname="/post/abc" />)).not.toContain("data-bottom-nav-hub-skeleton");
   });
 
   it("회색 줄 화면은 경로 중립: 하단 메뉴·문구 없음", () => {

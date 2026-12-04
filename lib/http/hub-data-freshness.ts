@@ -4,6 +4,14 @@ import { useState } from "react";
 import { HUB_DATA_REVISIT_FRESH_MS, invalidateAllHubData, peekHubDataEpoch } from "@/lib/http/hub-data-epoch";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/lib/addresses/addresses-updated-event";
 import { PROFILE_UPDATED_EVENT } from "@/lib/profile/profile-update-events";
+import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
+
+/**
+ * 이만큼 이상 숨겼다 돌아올 때만 허브 데이터 세대를 올린다 — 새 배포 확인·광고 풀 복귀와 같은 60초.
+ * 설계 `app-resume-nav-flicker-design-2026-12-04` 2-6 (Owner 「승인, 구현」 2026-12-04 · 감사 B5): 예전에는 숨겼다 보이기만 하면(0초)
+ * 모든 허브를 다시 받아 잠깐 다른 앱을 봤다 와도 화면 값이 바뀌고 요청이 몰렸다.
+ */
+export const HUB_DATA_RESUME_MIN_HIDDEN_MS = 60_000;
 
 /**
  * D1 §4 (Owner 「D1 상세 설계」 2026-11-11, `docs/audit/d1-hub-screen-retention-design-2026-11-11.md`)
@@ -12,7 +20,8 @@ import { PROFILE_UPDATED_EVENT } from "@/lib/profile/profile-update-events";
  *
  * - 인스턴스 단위(ref) — 새로 마운트된 화면은 기록이 없으므로 언제나 받는다(빈 화면 방지).
  * - 조건(키)이 바뀌면(카테고리·지역·언어 등) 받는다.
- * - 앱 복귀(백그라운드 → 앞 화면)·언어 변경·주소 변경·프로필 변경·명시적 무효화(글 쓰기 등)는 세대(epoch)를 올려 모두 다시 받는다.
+ * - 앱 복귀(백그라운드 → 앞 화면, **60초 이상 숨긴 경우만** — `HUB_DATA_RESUME_MIN_HIDDEN_MS`)·언어 변경·주소 변경·프로필 변경·
+ *   명시적 무효화(글 쓰기 등)는 세대(epoch)를 올려 모두 다시 받는다. 복귀 판정은 복귀 조정자 작업(하드락 H5-1 — 조정자만 구독).
  * - 계정 전환은 보관대가 비워져 화면이 새로 마운트되므로 여기서 따로 다루지 않는다.
  * - 실시간 값(배지·진행 중 주문·채팅 목록)에는 쓰지 않는다.
  */
@@ -24,16 +33,13 @@ export { HUB_DATA_REVISIT_FRESH_MS, invalidateAllHubData, peekHubDataEpoch };
 function installHubDataEpochListeners(): void {
   if (installed || typeof document === "undefined") return;
   installed = true;
-  let wasHidden = document.visibilityState === "hidden";
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      wasHidden = true;
-      return;
-    }
-    if (wasHidden) {
-      wasHidden = false;
-      invalidateAllHubData("app_resume");
-    }
+  /** 문서당 1개 — 해제하지 않는다(설치도 문서당 1번) */
+  registerAppResumeTask({
+    id: "hub-data-epoch-resume",
+    lane: "ui",
+    auth: "none",
+    minHiddenMs: HUB_DATA_RESUME_MIN_HIDDEN_MS,
+    run: () => invalidateAllHubData("app_resume"),
   });
   /**
    * 숨긴 허브는 효과가 정리돼 이 알림을 듣지 못한다 — 주소·프로필이 바뀌면 세대를 올려 다시 보일 때 다시 받게 한다

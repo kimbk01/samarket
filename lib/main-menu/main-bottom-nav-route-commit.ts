@@ -29,8 +29,14 @@ import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-
 import {
   beginBottomNavShowing,
   failBottomNavShowing,
+  markBottomNavPrefetchAborted,
 } from "@/lib/main-menu/bottom-nav-controller";
 import { clearPendingMenuNavigationBridge } from "@/lib/navigation/pending-menu-navigation-bridge";
+import { abortPendingFullPrefetchBeforeNavigation } from "@/lib/net/rsc-navigation-deadline.client";
+import { redirectWebUpdateReloadToTappedHref } from "@/lib/startup/web-update-reload-flag";
+
+/** 하단 탭 커밋 순번 — 미리받기를 끊고 기다리는 사이 새 커밋이 오면 앞 것은 이동하지 않는다 */
+let bottomNavCommitSeq = 0;
 
 /**
  * BottomNav MAIN DOMAIN history SSOT.
@@ -119,6 +125,8 @@ export type MainBottomNavRouteCommitResult = "scroll_only" | "blocked" | "naviga
  * DO NOT: Link 기본 navigation·overlay 직접 push·tab.href 직접 push — 모두 여기 또는 resolver 경유.
  * DO NOT: `onNavigationIntent`·`beginMenuNavigation` 을 async(await) 뒤로 미루기 — push·orbit 즉시.
  * DO NOT: router replace/push 를 microtask·setTimeout 으로 미루기 — deep route 진입과 레이스.
+ *   예외 1개: 같은 경로 전체 미리받기를 끊은 경우(설계 `app-resume-nav-flicker-design-2026-12-04` 1-1)만 거부 처리 뒤(상한 150ms)
+ *   이동한다. 그 사이 다른 커밋·주소 변경이 있으면 이동하지 않는다(순번·주소 확인).
  * same-group: `pendingMenuIntent` + route sync; hub Surfaces = route children only (no Instant enter panel).
  */
 export function commitMainBottomNavRoute(args: MainBottomNavRouteCommitArgs): MainBottomNavRouteCommitResult {
@@ -142,6 +150,11 @@ export function commitMainBottomNavRoute(args: MainBottomNavRouteCommitArgs): Ma
   const targetPath = pathFromHref(commitArgs.href);
   const fromPath = normalizeMainBottomNavRoutePath(commitArgs.pathname);
   const normalizedTargetPath = normalizeMainBottomNavRoutePath(targetPath);
+  /** 설계 1-4 — 새 배포 새로고침이 진행 중이면 누른 탭 주소로 문서 이동(새로고침이 누른 탭을 먹지 않게) */
+  if (commitArgs.showOnBottomNavController && redirectWebUpdateReloadToTappedHref(commitArgs.href, normalizedTargetPath)) {
+    commitArgs.onCloseOverlay?.();
+    return "navigated";
+  }
   if (isStoresBrowseHubPath(fromPath) && !isStoresSurfacePath(normalizedTargetPath)) {
     abortStoresBrowseAmbientPrewarm("bottom_nav_route_commit");
   }
@@ -163,12 +176,39 @@ export function commitMainBottomNavRoute(args: MainBottomNavRouteCommitArgs): Ma
 
   /** 하드락 CUT ENTRY-SCOPE — 기본 마켓 진입 주소로 이동하면 동네 확인이 1회 다시 확인하도록 기록(이동하는 순간에만) */
   noteTradeMarketplaceEntryNavigation(commitArgs.href);
-  const sent = commitMainBottomNavRouteNavigateSync(commitArgs);
-  if (!sent) {
+  const seq = ++bottomNavCommitSeq;
+  const rollback = () => {
     /** 거부 — 컨트롤러·메뉴 의도를 같은 기준으로 함께 되돌린다(기다림 상태 하나) */
     if (controllerId != null) failBottomNavShowing(controllerId);
     clearPendingMenuNavigationBridge(intent ? intent.id : undefined);
     commitArgs.onNavigationBlocked?.();
+  };
+  /**
+   * 설계 `app-resume-nav-flicker-design-2026-12-04` 1-1 — 같은 경로의 전체 미리받기가 아직 응답 머리 전이면 끊고,
+   * Next 가 그 칸을 거부로 바꾼 뒤(보통 1ms 안) 이동한다. 그대로 이동하면 이동이 상한 없는 그 미리받기만 기다린다.
+   * 하단 탭(컨트롤러 사용)만 — 다이얼·배달 홈 진입은 지금 그대로. 끊을 것이 없으면 지금처럼 바로 이동한다.
+   */
+  const abortSettled = commitArgs.showOnBottomNavController
+    ? abortPendingFullPrefetchBeforeNavigation(normalizedTargetPath)
+    : null;
+  if (abortSettled) {
+    if (controllerId != null) markBottomNavPrefetchAborted(controllerId);
+    /** 경로만 비교 — 쿼리만 바꾸는 replaceState(커뮤니티 복원 등)로 누른 탭이 버려지지 않게(재감사) */
+    const hrefAtTap = typeof window !== "undefined" ? window.location.pathname : null;
+    void abortSettled.then(() => {
+      /** 기다리는 사이 다른 하단 탭 커밋이 왔거나 다른 화면으로 갔으면 이 이동은 버린다 — 그쪽이 이긴다 */
+      const hrefNow = typeof window !== "undefined" ? window.location.pathname : null;
+      if (seq !== bottomNavCommitSeq || hrefNow !== hrefAtTap) {
+        if (seq === bottomNavCommitSeq) rollback();
+        return;
+      }
+      if (!commitMainBottomNavRouteNavigateSync(commitArgs)) rollback();
+    });
+    return "navigated";
+  }
+  const sent = commitMainBottomNavRouteNavigateSync(commitArgs);
+  if (!sent) {
+    rollback();
     return "blocked";
   }
   return "navigated";

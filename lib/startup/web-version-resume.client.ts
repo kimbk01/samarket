@@ -30,6 +30,7 @@ import type { EntryUpdateSkipReason } from "@/lib/telemetry/entry-telemetry-cont
 import { hasInflightRscNavigation } from "@/lib/net/rsc-navigation-deadline.client";
 import { isBottomNavShowing } from "@/lib/main-menu/bottom-nav-controller";
 import { markPlannedReloadKeepCurrent } from "@/lib/lifecycle/planned-reload-keep-current";
+import { markWebUpdateReloadInProgress } from "@/lib/startup/web-update-reload-flag";
 
 export const WEB_VERSION_ENDPOINT = "/api/app/web-version";
 export const WEB_VERSION_CHECK_MIN_HIDDEN_MS = 60_000;
@@ -224,6 +225,8 @@ const defaultDeps: Deps = {
   fetchRemoteSha,
   reload: () => {
     markPlannedReloadKeepCurrent(window.location.pathname);
+    /** 새로고침 중 누른 하단 탭은 누른 주소로 문서 이동한다(설계 app-resume-nav-flicker 1-4) */
+    markWebUpdateReloadInProgress();
     window.location.reload();
   },
   readState: readSafeReloadStateNow,

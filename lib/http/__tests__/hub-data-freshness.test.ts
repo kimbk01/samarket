@@ -65,6 +65,14 @@ describe("D1 §4 허브 데이터 60초 규칙", () => {
     expect(gate.isFresh("k")).toBe(false);
   });
 
+  it("앱 복귀는 60초 이상 숨겼을 때만 세대를 올림 — 복귀 조정자 작업(직접 visibilitychange 구독 금지, 설계 app-resume-nav-flicker 2-6)", () => {
+    const src = read("lib/http/hub-data-freshness.ts");
+    expect(src).toContain("export const HUB_DATA_RESUME_MIN_HIDDEN_MS = 60_000;");
+    expect(src).toContain("minHiddenMs: HUB_DATA_RESUME_MIN_HIDDEN_MS");
+    expect(src).toContain('run: () => invalidateAllHubData("app_resume")');
+    expect(src).not.toContain('addEventListener("visibilitychange"');
+  });
+
   it("데이터를 바꾸는 쪽(피드·주제 캐시 무효화)은 세대를 올린다", () => {
     expect(read("lib/philife/fetch-neighborhood-feed-short-ttl.ts")).toContain(
       'invalidateAllHubData("neighborhood_feed_invalidated")'

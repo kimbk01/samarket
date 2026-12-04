@@ -49,6 +49,7 @@ export function registerRecoverableGuestRecoveryBootstrap(): () => void {
   window.addEventListener("pageshow", onVisible);
 
   let detachApp: (() => void) | undefined;
+  let disposed = false;
   void import("@capacitor/app")
     .then(({ App }) =>
       App.addListener("appStateChange", ({ isActive }) => {
@@ -58,6 +59,11 @@ export function registerRecoverableGuestRecoveryBootstrap(): () => void {
       }),
     )
     .then((handle) => {
+      // 등록이 끝나기 전에 정리됐으면 바로 떼어 낸다 — 다시 등록될 때 리스너가 쌓이지 않게.
+      if (disposed) {
+        void handle.remove();
+        return;
+      }
       detachApp = () => {
         void handle.remove();
       };
@@ -67,6 +73,7 @@ export function registerRecoverableGuestRecoveryBootstrap(): () => void {
   return () => {
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pageshow", onVisible);
+    disposed = true;
     detachApp?.();
     recoveryBootstrapRegistered = false;
   };

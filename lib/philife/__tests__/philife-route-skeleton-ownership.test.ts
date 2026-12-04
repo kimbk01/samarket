@@ -7,6 +7,9 @@
  *    같은 세그먼트(또는 상위 `philife/loading.tsx`)가 스켈레톤을 또 그리지 않는다.
  *    상위 `philife/loading.tsx` 는 스켈레톤이 아니라 서버 응답 전 DIBAY 대기 스피너(450ms 뒤)만 그린다
  *    (`docs/audit/loading-spinner-network-notice-design-2026-11-22.md` W1 — 예전 null 은 그 구간 본문이 비었다).
+ *    개정 (설계 `app-resume-nav-flicker-design-2026-12-04` 2-1 · Owner 「승인, 구현」 2026-12-04): 허브 첫 화면 `/philife`
+ *    대기만 하단 탭 뼈대와 같은 피드 뼈대 1종(`BottomNavHubSkeleton` → `CommunityFeedSkeleton`, 정지 그림)을 그린다 —
+ *    하단 탭 뼈대 → 대기 → 피드 첫 데이터 대기가 같은 그림이라 소유자가 늘지 않는다. 하위 화면은 그대로 스피너.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -57,6 +60,14 @@ describe("philife route skeleton ownership", () => {
   it("segment loading for /philife/** is neutral (covers non-feed subroutes)", () => {
     expect(loadingRendersSomething(join(PHILIFE_DIR, "loading.tsx"))).toBe(false);
     expect(readFileSync(join(PHILIFE_DIR, "loading.tsx"), "utf8")).toContain("return <MainSegmentPendingLoading />");
+  });
+
+  it("hub /philife pending = same feed skeleton as bottom nav (not a second shape)", () => {
+    const src = readFileSync(join(ROOT, "components", "layout", "MainSegmentPendingLoading.tsx"), "utf8");
+    expect(src).toContain("<BottomNavHubSkeleton hub={hub} targetPath={pathname} />");
+    expect(readFileSync(join(ROOT, "components", "community", "CommunityFeedSkeleton.tsx"), "utf8")).not.toContain(
+      "animate-pulse"
+    );
   });
 
   it("detail route has its own structure skeleton", () => {
