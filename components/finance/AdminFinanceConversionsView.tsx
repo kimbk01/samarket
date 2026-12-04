@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -176,7 +177,7 @@ export function AdminFinanceConversionsView() {
         />
       ) : (
       <>
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="w-full min-w-[64rem] text-left sam-text-body-secondary">
           <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
             <tr>
@@ -261,7 +262,7 @@ export function AdminFinanceConversionsView() {
             })}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
       <AdminPagination
         ko={ko}
         page={lq.query.page}

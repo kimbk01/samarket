@@ -6,6 +6,7 @@
  * 거름 칩(설계 5-3 순서): 종류 → 한 일. 거름·쪽은 주소 쿼리(`?group=`·`?did=`·`?page=`·`?size=`).
  * 읽기 = `GET /api/admin/ads-console/history` (감사 기록 · 서버 쪽·건수 · 읽기 전용). 삭제됨 목록·되살리기는 전체 광고 › 삭제됨.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -138,7 +139,7 @@ function HistoryInner() {
       ) : !data || data.rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_v4_f_history_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[52rem] border-collapse text-left text-[13px]" data-ads-console-history-table="1">
             <thead className="bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -180,7 +181,7 @@ function HistoryInner() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {data && data.total > 0 ? (
         <AdminPagination

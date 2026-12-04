@@ -16,6 +16,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import {
   DeliveryRecruitingCouponChip,
@@ -74,6 +76,12 @@ type Draft = {
   fabEnabled: boolean;
   content: DeliveryLaunchContent;
 };
+
+/**
+ * 배달 출시 화면 쓰기(`/api/admin/delivery-launch/**`)는 서버가 `requireSuperAdmin` 이다.
+ * 화면은 관리자 전원이 열지만 쓰기 버튼은 같은 판정(최고 관리자 전용 경로)으로 꺼서 이유를 보인다 (재감사 v2 §4-5).
+ */
+const DELIVERY_LAUNCH_WRITE_PATH = "/admin/delivery-release-gate";
 
 function draftFrom(s: DeliveryLaunchSettings): Draft {
   return { mode: s.mode, freeUntil: s.freeUntil ?? "", fabEnabled: s.fabEnabled, content: withDesignDefaultTexts(s.content) };
@@ -215,6 +223,7 @@ export function DeliveryScreensLaunchTab() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<DeliveryLaunchImageKind | null>(null);
   const toast = useAdminToast();
+  const launchWrite = useAdminWriteGuard(DELIVERY_LAUNCH_WRITE_PATH);
   const showMessage = useCallback(
     (m: { tone: string; text: string }) => ((m.tone === "ok" || m.tone === "success") ? toast.success : toast.error)(m.text),
     [toast]
@@ -476,7 +485,7 @@ export function DeliveryScreensLaunchTab() {
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         className="sr-only"
-                        disabled={uploading != null}
+                        disabled={uploading != null || !launchWrite.allowed}
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           e.target.value = "";
@@ -593,14 +602,16 @@ export function DeliveryScreensLaunchTab() {
           <AdminActionButton onClick={() => settings && setDraft(draftFrom(settings))} disabled={saving}>
             {t("admin_dl_revert")}
           </AdminActionButton>
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath={DELIVERY_LAUNCH_WRITE_PATH}
+            showReason
             variant="primary"
             onClick={() => void save()}
             disabled={saving || loaded.migrationApplied === false}
             data-delivery-launch-save
           >
             {saving ? t("admin_dl_saving") : t("admin_dl_save")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
         <p className="text-[12px] text-sam-muted">
           {settings?.updatedAt
@@ -626,9 +637,9 @@ export function DeliveryScreensLaunchTab() {
               placeholder={t("admin_dl_reviewers_note")}
               className={inputCls}
             />
-            <AdminActionButton onClick={() => void addReviewer()} disabled={reviewerBusy || !reviewerQuery.trim()}>
+            <AdminGuardedButton guardPath={DELIVERY_LAUNCH_WRITE_PATH} onClick={() => void addReviewer()} disabled={reviewerBusy || !reviewerQuery.trim()}>
               {t("admin_dl_reviewers_add")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           </div>
           {reviewerNote ? (
             <p role="status" className="text-[12px] font-semibold text-sam-danger">
@@ -646,9 +657,9 @@ export function DeliveryScreensLaunchTab() {
                     {r.nickname ? ` · ${r.nickname}` : ""}
                     {r.note ? <span className="text-sam-muted"> · {r.note}</span> : null}
                   </span>
-                  <AdminActionButton size="sm" variant="secondary" disabled={reviewerBusy} onClick={() => void removeReviewer(r.userId)}>
+                  <AdminGuardedButton guardPath={DELIVERY_LAUNCH_WRITE_PATH} size="sm" variant="secondary" disabled={reviewerBusy} onClick={() => void removeReviewer(r.userId)}>
                     {t("admin_dl_reviewers_remove")}
-                  </AdminActionButton>
+                  </AdminGuardedButton>
                 </li>
               ))}
             </ul>

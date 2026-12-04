@@ -22,8 +22,9 @@ import {
 } from "@/lib/admin/categories/admin-category-label-keys";
 import { CategoryMenuIconPicker } from "@/components/admin/categories/CategoryMenuIconPicker";
 import { CategoryFieldCompositionEditor } from "@/components/admin/categories/CategoryFieldCompositionEditor";
-import { DibayDialog, DibayOverlayButton } from "@/components/ui/dibay-overlay";
-import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
+import { DibayDialog } from "@/components/ui/dibay-overlay";
+import { AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 
 function slugifyForIconKey(s: string): string {
   const v = s
@@ -323,7 +324,7 @@ export function CategoryFormModal({
 
   return (
     <DibayDialog open onClose={onClose} dismissible title={formTitle}>
-        <form onSubmit={handleSubmit} className="mt-2 max-h-[min(70vh,520px)] space-y-4 overflow-y-auto">
+        <form id="admin-category-form" onSubmit={handleSubmit} className="mt-2 max-h-[min(70vh,520px)] space-y-4 overflow-y-auto">
           <div>
             <label className="block sam-text-body-secondary font-medium text-sam-fg">{t("admin_cat_label_name")}</label>
             <input
@@ -355,7 +356,7 @@ export function CategoryFormModal({
                 setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
                 setSlugError(null);
               }}
-              placeholder="jobs, real-estate, bulk-sell"
+              placeholder={t("admin_rv2_category_slug_placeholder")}
               className="mt-1 w-full rounded border border-sam-border px-3 py-2 sam-text-body"
               required
             />
@@ -599,18 +600,21 @@ export function CategoryFormModal({
               />
             </div>
           )}
-          <div className={`${OverlayUi.actionsRow} flex-wrap pt-4`}>
-            <DibayOverlayButton roleTone="secondary" type="button" onClick={onClose}>
-              {t("common_cancel")}
-            </DibayOverlayButton>
-            {!isCreate && onDelete ? (
-              <DibayOverlayButton roleTone="destructive" type="button" onClick={onDelete}>
-                {t("admin_cat_delete")}
-              </DibayOverlayButton>
-            ) : null}
-            <DibayOverlayButton roleTone="primary" type="submit" disabled={submitting} loading={submitting}>
-              {submitting ? t("admin_cat_saving") : t("common_save")}
-            </DibayOverlayButton>
+          <div className="pt-4">
+            <AdminFormSheetSaveBar
+              onCancel={onClose}
+              cancelLabel={t("common_cancel")}
+              formId="admin-category-form"
+              saving={submitting}
+              saveLabel={submitting ? t("admin_cat_saving") : t("common_save")}
+              actions={
+                !isCreate && onDelete ? (
+                  <AdminActionButton variant="danger" onClick={onDelete}>
+                    {t("admin_cat_delete")}
+                  </AdminActionButton>
+                ) : null
+              }
+            />
           </div>
         </form>
     </DibayDialog>

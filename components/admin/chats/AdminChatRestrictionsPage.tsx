@@ -6,6 +6,7 @@
  * 행 동작 = 「제한 해제」 1개(제한 중일 때만) → 시트 S9 해제. 새 제한은 방 상세 참여자 줄·신고 처리 시트에서 건다.
  * 검색·상태·페이지 = URL 상태.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -164,7 +165,7 @@ export function AdminChatRestrictionsPage() {
         />
       ) : null}
       {state.kind === "ready" && state.rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[820px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -226,7 +227,7 @@ export function AdminChatRestrictionsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
       {state.kind === "ready" ? (
         <AdminPagination

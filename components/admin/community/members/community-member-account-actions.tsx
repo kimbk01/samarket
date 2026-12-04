@@ -19,7 +19,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { ADMIN_CTA_KEY } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
@@ -354,7 +355,23 @@ export function CommunityMemberMemoSheet({
   };
 
   return (
-    <AdminFormSheet title={t("admin_info_share_scope_i_memo_title")} subtitle={t("admin_info_share_scope_i_memo_internal_subtitle")} onClose={onClose}>
+    <AdminFormSheet
+      title={t("admin_info_share_scope_i_memo_title")}
+      subtitle={t("admin_info_share_scope_i_memo_internal_subtitle")}
+      onClose={onClose}
+      footer={
+        <AdminFormSheetSaveBar
+          onCancel={onClose}
+          cancelLabel={t(ADMIN_CTA_KEY.close)}
+          saving={saving}
+          saveDisabled={!canWrite || !ready || !trimmed}
+          saveTitle={canWrite ? undefined : deniedTitle}
+          saveLabel={t("admin_info_share_scope_i_memo_save")}
+          onSave={() => void save()}
+          saveData={{ "data-community-member-memo-save": "1" }}
+        />
+      }
+    >
       <div className="space-y-4" data-community-member-memo="1">
         <section className="space-y-2" data-community-member-memo-internal="1">
           <h3 className="text-[13px] font-semibold text-sam-fg">{t("admin_info_share_scope_i_memo_internal_title")}</h3>
@@ -377,15 +394,6 @@ export function CommunityMemberMemoSheet({
             <span className="flex-1 text-[12px] text-sam-muted">
               {trimmed.length}/{COMMUNITY_MEMBER_MEMO_MAX}
             </span>
-            <AdminActionButton
-              variant="primary"
-              disabled={!canWrite || !ready || !trimmed || saving}
-              title={canWrite ? undefined : deniedTitle}
-              onClick={() => void save()}
-              data-community-member-memo-save="1"
-            >
-              {t("admin_info_share_scope_i_memo_save")}
-            </AdminActionButton>
           </div>
           {memos.state.status === "loading" ? (
             <AdminLoadingState ko={ko} />

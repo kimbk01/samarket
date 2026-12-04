@@ -5,6 +5,7 @@
  * 쪽·크기(20/50/100)는 주소에 보존, 「총 N건」 표시. 자체 이전/다음(30건 고정) 대체.
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import type { SettingChangeLog } from "@/lib/types/admin-settings";
 import type { AppSettings } from "@/lib/types/admin-settings";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -94,7 +95,7 @@ export function SettingChangeLogList({ refreshKey = 0 }: SettingChangeLogListPro
         emptyMessage={t("admin_settings_changelog_empty")}
       >
         {(logs) => (
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="w-full min-w-[640px] text-left sam-text-body-secondary">
           <thead>
             <tr className="border-b border-sam-border bg-sam-app">
@@ -140,7 +141,7 @@ export function SettingChangeLogList({ refreshKey = 0 }: SettingChangeLogListPro
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
         )}
       </AdminServerListFrame>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -170,7 +171,7 @@ export function AdminStoreOwnerNoticesPage() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("admin_owner_notices_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="min-w-full divide-y divide-sam-border-soft">
             <thead>
               <tr>
@@ -260,7 +261,7 @@ export function AdminStoreOwnerNoticesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       <p className="text-[12px] text-sam-muted">{t("admin_owner_notices_reads_help")}</p>
     </div>

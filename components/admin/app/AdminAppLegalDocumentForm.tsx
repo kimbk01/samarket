@@ -22,7 +22,7 @@ import {
   isRequiredConsentLegalKind,
   legalPublishNeedsConsentRequirement,
   type LegalConsentRequirement,
-} from "@/lib/legal/app-legal-document-edit-policy";
+} from "@/lib/legal/app-legal-document-kind-rules";
 import { resolveConsentVersionBasis } from "@/lib/legal/consent-version-basis";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";

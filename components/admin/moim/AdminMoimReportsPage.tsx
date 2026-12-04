@@ -26,7 +26,8 @@ import {
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { ADMIN_CTA_KEY } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import {
@@ -394,7 +395,7 @@ function ReportDrawer({ reportId, onClose, onChanged }: { reportId: string; onCl
   const { state, reload } = useCommunityAdminJson<DetailResponse>(`/api/admin/moim/reports/${encodeURIComponent(reportId)}`);
   const d = state.status === "ok" ? state.data : null;
   return (
-    <AdminFormSheet title={t("admin_moim_report_detail_title")} onClose={onClose}>
+    <AdminFormSheet title={t("admin_moim_report_detail_title")} onClose={onClose} footer={<AdminFormSheetSaveBar onCancel={onClose} cancelLabel={t(ADMIN_CTA_KEY.close)} />}>
       {state.status === "loading" && !d ? <AdminLoadingState ko={ko} /> : null}
       {state.status === "error" ? <AdminErrorState ko={ko} code={state.code} httpStatus={state.httpStatus} onRetry={reload} /> : null}
       {d ? (

@@ -4,9 +4,10 @@
  * 감면 만들기 시트 → 미리보기(겹침 반영 실제 결과 · DB `admin_fee_relief_preview`) → 확인 대화상자 → [감면 시작].
  * 시안 B (docs/audit/delivery-fee-relief-mockup-2026-11-30.html). 기간 = 이 기간에 조리를 시작한 주문.
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { DibayDialog } from "@/components/ui/dibay-overlay";
@@ -58,7 +59,7 @@ export function AdminFeeReliefCreateSheet({
   onCreated: () => void;
 }) {
   const { t, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const today = useMemo(() => todayManilaDay(), []);
   const [nameKo, setNameKo] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -249,14 +250,14 @@ export function AdminFeeReliefCreateSheet({
         dismissible={!submitting}
         maxWidthClass="max-w-2xl"
         footer={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <AdminActionButton variant="secondary" onClick={onClose} disabled={submitting}>
-              {t("admin_fee_relief_close")}
-            </AdminActionButton>
-            <AdminActionButton variant="primary" disabled={!canNext || submitting} onClick={() => setConfirmOpen(true)}>
-              {t("admin_fee_relief_next")}
-            </AdminActionButton>
-          </div>
+          <AdminFormSheetSaveBar
+            onCancel={onClose}
+            cancelLabel={t("admin_fee_relief_close")}
+            saving={submitting}
+            saveDisabled={!canNext}
+            saveLabel={t("admin_fee_relief_next")}
+            onSave={() => setConfirmOpen(true)}
+          />
         }
       >
         <div className="space-y-3" data-fee-relief-create="1">
@@ -442,7 +443,7 @@ export function AdminFeeReliefCreateSheet({
                       {preview.byCategory.map((c, i) => (
                         <tr key={`${c.categoryName ?? ""}-${i}`} className="border-t border-sam-border-soft">
                           <td className="px-3 py-1.5">
-                            {(lang === "en" ? c.categoryNameEn || c.categoryName : c.categoryName || c.categoryNameEn) ?? t("admin_fee_relief_category_none")}
+                            {pickByLanguage(lang, c.categoryName || c.categoryNameEn, c.categoryNameEn || c.categoryName) ?? t("admin_fee_relief_category_none")}
                           </td>
                           <td className="px-3 py-1.5 text-right tabular-nums">{c.storeCount}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">{pctRange(c.normalPctMin, c.normalPctMax)}</td>
@@ -507,7 +508,7 @@ export function AdminFeeReliefCreateSheet({
       >
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-sam-fg" data-fee-relief-confirm="1">
           <li>
-            <b>{lang === "en" ? nameEn : nameKo}</b> · {scopeText} · {kindText}
+            <b>{pickByLanguage(lang, nameKo, nameEn)}</b> · {scopeText} · {kindText}
           </li>
           <li>{t("fee_relief_card_window", { window: windowText })}</li>
           {preview ? (

@@ -7,11 +7,14 @@
  * 거름 = 주소 `?group=`·`?domain=`·`?class=`(회원 광고/매장 광고/운영 광고 — 광고 현황 「승인 대기」 칸이 고른 구분을 넘긴다).
  * 읽기 = `GET /api/admin/ads-console/approvals` (광고 현황 「승인 대기」 숫자와 같은 판정) · 조치 = `POST /api/admin/ads-console/action`.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { adsConsoleIsBusinessKind, adsConsoleWriteGuardPath } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -171,8 +174,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   /** 확인 엔진 하나(`confirmAdminAction`) — 다른 어드민 화면과 같은 확인 단계·사유 규칙 · 누르기 전 돈 움직임 */
   const ask = async (row: ApprovalRow, action: ApprovalAction) => {
     if (busy) return;
-    const businessKind = row.kind === "delivery_banner" || row.kind === "delivery_sponsored" || row.kind === "popup_owner";
-    if (!businessKind && !adsGuard.guard()) return;
+    if (!adsConsoleIsBusinessKind(row.kind) && !adsGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       ko,
       action: action === "approve" ? "approve" : "reject",
@@ -273,7 +275,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_console_c2_approvals_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[72rem] border-collapse text-left text-[13px]" data-ads-console-approvals-table="1">
             <thead className="bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -324,7 +326,8 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
                         {row.buttons.map((b) => (
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath={adsConsoleWriteGuardPath(row.kind)}
                             key={b.action}
                             size="sm"
                             variant={b.tone === "danger" ? "danger" : b.tone === "primary" ? "primary" : "secondary"}
@@ -336,7 +339,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
                             data-ads-console-approval-action={b.action}
                           >
                             {t(adsConsoleActionKey(b.action))}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         ))}
                         <AdminActionLink href={detailHref} size="sm" variant="ghost">
                           {t("ads_console_detail")}
@@ -357,7 +360,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </div>
   );

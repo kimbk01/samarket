@@ -1,5 +1,6 @@
 "use client";
 
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -56,7 +57,7 @@ type OrphanFundingRow = {
  */
 export function AdminDeliveryAdPartnerMembershipsView() {
   const { t, language, safeT } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const searchParams = useSearchParams();
   const focusMembershipId = (searchParams.get("membershipId") ?? "").trim();
   const partnerCatalog = useAdminPartnerCatalogConfig();
@@ -370,7 +371,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
                         </Link>
                       </td>
                       <td className="border border-sam-border p-2 text-sam-fg">
-                        {lang === "en" ? m.statusLabelEn : m.statusLabelKo}
+                        {pickByLanguage(lang, m.statusLabelKo, m.statusLabelEn)}
                         {m.advertisingDiscountPercentSnapshot > 0 ? (
                           <p className="mt-1 text-[12px] text-sam-muted">
                             {safeT("admin_delivery_ads_partner_benefit_hint", { vars: { percent: m.advertisingDiscountPercentSnapshot } })}

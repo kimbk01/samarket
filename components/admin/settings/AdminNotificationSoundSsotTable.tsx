@@ -5,6 +5,8 @@
  * 행 = 소리 켜기 · 소리(기기 기본음 / DIBAY 기본음 / 올린 파일) · ▶ · 반복 · 「적용」(앱 안 · Android · iPhone 실제 그대로) · 저장.
  * 저장은 기존 단일 쓰기 경로(`PATCH /api/admin/notification-sound-ssot`) 그대로 — 쓰기 API·레거시 동기화는 2단계에서 다룬다.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { type ChangeEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, Loader2, Upload } from "lucide-react";
@@ -17,6 +19,7 @@ import { isRepeatRingEvent } from "@/lib/notifications/notification-sound-ssot-r
 import { clampCallRingVolume } from "@/lib/notifications/call-sound-policy";
 import { isCallIncomingRingEventKey } from "@/lib/notifications/notification-sound-ssot-admin-validation";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminTabs, adminTabButtonId, adminTabPanelId } from "@/components/admin/ui/AdminTabs";
@@ -242,7 +245,7 @@ function NotificationSoundRow({
 }) {
   const { t } = useI18n();
   const asset = assetById.get(mapping.asset_id);
-  const label = language === "en" ? ev.label_en : ev.label_ko;
+  const label = pickByLanguage(language, ev.label_ko, ev.label_en);
   const dirty = isRowDirty(mapping, baseline);
   const actual = resolveSoundSource(mapping, asset);
   const { shown, awaitingUpload } = adminSoundSelection(actual, pendingCustom);
@@ -286,14 +289,14 @@ function NotificationSoundRow({
           </div>
           {shown === "custom" ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <AdminActionButton variant="secondary" size="sm" disabled={isUploading || isSaving} onClick={onUpload}>
+              <AdminGuardedButton guardPath="/admin/notifications" variant="secondary" size="sm" disabled={isUploading || isSaving} onClick={onUpload}>
                 {isUploading ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
                   <Upload className="h-4 w-4" strokeWidth={2} aria-hidden />
                 )}
                 {t("admin_notif_snd_upload")}
-              </AdminActionButton>
+              </AdminGuardedButton>
               <span className="sam-text-helper text-sam-muted">{t("admin_notif_snd_upload_limit")}</span>
             </div>
           ) : null}
@@ -349,9 +352,9 @@ function NotificationSoundRow({
               {expanded ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
             </AdminActionButton>
             {/* 행마다 저장 — 한 화면에 여러 행이라 primary 가 아닌 보조 (R7: 화면당 primary 1개). */}
-            <AdminActionButton variant="secondary" size="sm" disabled={!canSave} onClick={onSave}>
+            <AdminGuardedButton guardPath="/admin/notifications" variant="secondary" size="sm" disabled={!canSave} onClick={onSave}>
               {t("admin_notif_snd_save")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           </div>
         </td>
       </tr>
@@ -534,7 +537,7 @@ export function AdminNotificationSoundSsotTable() {
 
   const uploadSoundFile = useCallback(
     async (eventKey: string, domain: NotificationSoundDomain, file: File) => {
-      if (!writeGuard.guard()) return;
+      if (!writeGuard.allowed) return;
       if (file.size > SOUND_MAX_BYTES) {
         setErr(t("admin_notif_snd_file_too_large"));
         return;
@@ -607,7 +610,7 @@ export function AdminNotificationSoundSsotTable() {
 
   const saveRow = useCallback(
     async (eventKey: string) => {
-      if (!writeGuard.guard()) return;
+      if (!writeGuard.allowed) return;
       const row = draft.find((r) => r.event_key === eventKey);
       const base = baselineByKey.get(eventKey);
       if (!row || !isRowDirty(row, base)) return;
@@ -716,7 +719,7 @@ export function AdminNotificationSoundSsotTable() {
         ) : groups.length === 0 ? (
           <AdminEmptyState ko={ko} message={t("admin_notif_snd_empty")} />
         ) : (
-          <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+          <AdminManagementTableViewport>
             <table className="w-full min-w-[1040px] border-collapse">
               <thead>
                 <tr className="border-b border-sam-border">
@@ -772,7 +775,7 @@ export function AdminNotificationSoundSsotTable() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </div>
     </div>

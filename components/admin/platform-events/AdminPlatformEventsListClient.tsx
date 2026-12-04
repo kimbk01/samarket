@@ -84,7 +84,7 @@ export function isBulkStoppableEvent(
  */
 export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { safeT, language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const ko = lang !== "en";
   /** G-18: 이벤트 만들기(POST) = ads 키 (접근표 action — API 403 과 같은 판정) */
   const adminAction = useAdminRouteAction("/admin/platform-events");

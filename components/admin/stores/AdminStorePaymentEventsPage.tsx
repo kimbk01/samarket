@@ -6,6 +6,7 @@
  * `?order_id=` (주문 상세 → LNK-5) 는 URL 이 바뀔 때마다 그대로 조회 조건이 된다. 원시 값(source ·
  * event_type · payload · UUID)은 「기술 정보」에만 둔다. 주문 링크는 주문 상세(DEF-49).
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import Link from "next/link";
@@ -195,7 +196,7 @@ function AdminStorePaymentEventsPageInner() {
           />
         )
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface sam-text-helper">
+        <AdminManagementTableViewport className="sam-text-helper">
           <table className="min-w-full text-left">
             <thead className="border-b border-sam-border bg-sam-app text-sam-muted">
               <tr>
@@ -246,7 +247,7 @@ function AdminStorePaymentEventsPageInner() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {rows.length > 0 ? (
         <AdminPagination

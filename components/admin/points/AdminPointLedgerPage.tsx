@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { Suspense } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { PointFinancialHistoryItem } from "@/lib/points/point-financial-history";
@@ -117,7 +119,7 @@ function AdminPointLedgerPageInner() {
         onReset={lq.reset}
         emptyMessage={t("admin_points_ledger_empty")}
       >
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[1080px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -135,7 +137,7 @@ function AdminPointLedgerPageInner() {
             </thead>
             <tbody>
               {items.map((e) => {
-                const title = language === "en" ? e.fallbackTitleEn : e.fallbackTitleKo;
+                const title = pickByLanguage(language, e.fallbackTitleKo, e.fallbackTitleEn);
                 const usage = e.promotion
                   ? e.promotion.targetTitle
                   : e.subtitle || e.description;
@@ -187,7 +189,7 @@ function AdminPointLedgerPageInner() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </MemberOpsListBody>
     </div>
   );

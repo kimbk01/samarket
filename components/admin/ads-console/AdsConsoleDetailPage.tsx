@@ -16,6 +16,7 @@ import {
   AdminActionButton,
   AdminActionLink,
 } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import {
   AdminEmptyState,
   AdminErrorState,
@@ -60,7 +61,7 @@ import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsol
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { adsConsoleWriteGuardPath, useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
 import { useAdsConsoleDelete } from "@/components/admin/ads-console/use-ads-console-delete";
 import { AdsConsoleEditPanel } from "@/components/admin/ads-console/form/AdsConsoleEditPanel";
 import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
@@ -556,7 +557,8 @@ export function AdsConsoleDetailPage({
                     );
                   }
                   return (
-                    <AdminActionButton
+                    <AdminGuardedButton
+                      guardPath={adsConsoleWriteGuardPath(kind)}
                       key={b.action}
                       size="sm"
                       variant={variant}
@@ -566,8 +568,7 @@ export function AdsConsoleDetailPage({
                       title={b.reasonKey ? t(k(b.reasonKey)) : undefined}
                       data-ads-console-action={b.action}
                       onClick={() => {
-                        if (!b.enabled) return;
-                        if (!writeGuard(kind)) return;
+                        if (!b.enabled || !writeGuard.allowed(kind)) return;
                         // 상위노출 「수정」(API 방식) = 기간 수정 창
                         const a = (
                           b.action === "edit" ? "edit_period" : b.action
@@ -597,7 +598,7 @@ export function AdsConsoleDetailPage({
                       }}
                     >
                       {label}
-                    </AdminActionButton>
+                    </AdminGuardedButton>
                   );
                 })}
               </div>

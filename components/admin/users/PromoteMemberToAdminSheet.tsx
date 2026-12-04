@@ -3,9 +3,8 @@
 import { useCallback, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminStaffFailureText } from "@/lib/admin-users/admin-staff-error-text";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminPermissionToggles } from "@/components/admin/users/AdminPermissionToggles";
 import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import { promoteMemberToAdminApi } from "@/lib/admin-users/admin-staff-api";
@@ -67,14 +66,13 @@ export function PromoteMemberToAdminSheet({
       subtitle={safeT("admin_users_promote_confirm")}
       onClose={onClose}
       footer={
-        <div className="flex justify-end gap-2">
-          <AdminActionButton variant="quiet" onClick={onClose}>
-            {t("common_cancel")}
-          </AdminActionButton>
-          <AdminActionButton type="submit" form="promote-member-admin-form" variant="primary" disabled={submitting}>
-            {t("admin_users_action_promote_admin")}
-          </AdminActionButton>
-        </div>
+        <AdminFormSheetSaveBar
+          onCancel={onClose}
+          cancelLabel={t("common_cancel")}
+          formId="promote-member-admin-form"
+          saving={submitting}
+          saveLabel={t("admin_users_action_promote_admin")}
+        />
       }
     >
       <form id="promote-member-admin-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

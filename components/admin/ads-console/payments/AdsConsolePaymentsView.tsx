@@ -9,6 +9,7 @@
  * 광고 설계 v4 6-9 (2026-12-01): 위에 「이번 달 합계」 줄(`/payments/summary` — 차감·환불/환급·순수입, 포인트·Cash 따로) ·
  * 「CSV 내려받기」(`/payments/csv` — 지금 거름 그대로, 최대 2,000행).
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -236,7 +237,7 @@ export function AdsConsolePaymentsView() {
       ) : !data || data.rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_console_c2_payments_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[56rem] border-collapse text-left text-[13px]" data-ads-console-payments-table="1">
             <thead className="bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -284,7 +285,7 @@ export function AdsConsolePaymentsView() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {data && data.total > 0 ? (
         <AdminPagination

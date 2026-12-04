@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { Suspense, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -189,7 +191,7 @@ function AdminInboxPageInner() {
         emptyMessage={t("admin_inbox_empty")}
       >
         {/* 표준 표 — 상태 · 알림 · 일시 · 업무 열기 (정산 알림은 업무 상태 색 띠 유지) */}
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[40rem] border-collapse text-left sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -215,7 +217,7 @@ function AdminInboxPageInner() {
                     <div className="flex flex-col items-start gap-1">
                       {isSettlementAdminNotificationKind(n.kind) && n.workStatus ? (
                         <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${WORK_STATE_BADGE[n.workStatus.state]}`} data-work-label="1">
-                          {language === "en" ? n.workStatus.labelEn : n.workStatus.labelKo}
+                          {pickByLanguage(language, n.workStatus.labelKo, n.workStatus.labelEn)}
                         </span>
                       ) : null}
                       <span className="whitespace-nowrap rounded-full bg-sam-surface-muted px-2 py-0.5 text-[12px] text-sam-muted" data-read-label="1">
@@ -268,7 +270,7 @@ function AdminInboxPageInner() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </MemberOpsListBody>
     </div>
   );

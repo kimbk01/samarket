@@ -5,6 +5,7 @@
  * (출시 기록 시각·출처 · 받은 회원·읽음 · 누르면 열리는 화면 · 회원별 안내·읽은 시각·지금 설치 버전) + 회원별 푸시 도착(감사 C-1).
  * 불러오기 실패를 「받은 회원 없음」으로 보이지 않는다(재감사 2026-11-02 A5).
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -126,7 +127,7 @@ export function AppReleaseHistoryRecipientsModal({
           ) : recipients.length === 0 ? (
             <AdminEmptyState ko={ko} message={t("admin_notif_hist_rcpt_empty")} />
           ) : (
-            <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+            <AdminManagementTableViewport>
               <table className="w-full min-w-[720px] text-left text-[13px]">
                 <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                   <tr>
@@ -164,7 +165,7 @@ export function AppReleaseHistoryRecipientsModal({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           )}
         </div>
       </div>

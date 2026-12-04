@@ -3,7 +3,6 @@
  * Plan authority: buildDomainResetPlan (preview + execute).
  */
 
-import { createHash } from "node:crypto";
 import type { DataResetDerivedTarget } from "@/lib/admin/data-reset/derived-state";
 
 export type { DataResetDerivedTarget };
@@ -135,30 +134,6 @@ export type DataResetDomainSummaryRow = {
   executeDefault: "allowed_gated" | "preview_only" | "blocked";
 };
 
-export function hashDataResetPayload(payload: unknown): string {
-  return createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 24);
-}
-
-export function issueDataResetOneTimeToken(input: {
-  planId: string;
-  planHash: string;
-  actorUserId: string;
-}): string {
-  return hashDataResetPayload({
-    kind: "data_reset_ot",
-    planId: input.planId,
-    planHash: input.planHash,
-    actorUserId: input.actorUserId,
-  });
-}
-
-export function verifyDataResetOneTimeToken(
-  token: string,
-  input: { planId: string; planHash: string; actorUserId: string }
-): boolean {
-  const expected = issueDataResetOneTimeToken(input);
-  return Boolean(token) && token === expected;
-}
 
 export const DATA_RESET_PLAN_TTL_MS = 15 * 60 * 1000;
 

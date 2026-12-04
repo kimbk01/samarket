@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -255,9 +256,9 @@ export function SettlementCard({
 export function SettlementTableBox({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="max-w-full overflow-x-auto rounded-t-ui-rect border border-sam-border bg-sam-surface [-webkit-overflow-scrolling:touch]">
+      <AdminManagementTableViewport className="rounded-t-ui-rect [-webkit-overflow-scrolling:touch]">
         <table className="w-full border-collapse text-[13px]">{children}</table>
-      </div>
+      </AdminManagementTableViewport>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-ui-rect border border-t-0 border-sam-border bg-sam-surface px-2.5 py-2 text-[12px] text-sam-muted">
         {footer ?? <span />}
       </div>

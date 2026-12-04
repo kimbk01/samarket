@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -46,7 +47,7 @@ export function AdminChatTable({
   // telRING SSOT (Owner 2026-12-02 · 시안 「옛 채팅 기록」): 종류·상품·판매자·구매자·최근 메시지 시각·신고·상세만.
   // 영어 머리글·회원 ID 앞자리·상태·「차단」 열·본문 미리보기 제거 (옛 기록은 조치할 수 없고 본문은 상세에서만).
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+    <AdminManagementTableViewport>
       <table className="w-full min-w-[760px] border-collapse sam-text-body" data-admin-legacy-chat-table>
         <thead>
           <tr className="border-b border-sam-border bg-sam-app text-xs text-sam-muted">
@@ -131,6 +132,6 @@ export function AdminChatTable({
           })}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

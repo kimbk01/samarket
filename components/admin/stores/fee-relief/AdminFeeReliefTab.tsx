@@ -73,7 +73,7 @@ export function AdminFeeReliefTab({
   canEdit: boolean;
 }) {
   const { t, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const [period, setPeriod] = useState<{ period: StoreCommissionPeriod; fromDay: string; toDay: string }>({
     period: "this_month",
     fromDay: "",

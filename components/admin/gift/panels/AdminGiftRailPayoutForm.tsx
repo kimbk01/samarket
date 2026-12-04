@@ -5,6 +5,7 @@ import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-ac
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
 import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
@@ -121,7 +122,7 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
 
   const submit = async () => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
-    if (!moneyGuard.guard()) return;
+    if (!moneyGuard.allowed) return;
     if (!check.ok || busy) return;
     setBusy(true);
     try {
@@ -247,9 +248,9 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
             })}
           </p>
           <div className="flex gap-2">
-            <AdminActionButton type="button" variant="primary" disabled={busy || !check.ok} onClick={() => void submit()}>
+            <AdminGuardedButton guardPath="/admin/finance/money-actions" showReason type="button" variant="primary" disabled={busy || !check.ok} onClick={() => void submit()}>
               {t("admin_gift_confirm_payout")}
-            </AdminActionButton>
+            </AdminGuardedButton>
             <AdminActionButton type="button" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
               {t("admin_cancel")}
             </AdminActionButton>

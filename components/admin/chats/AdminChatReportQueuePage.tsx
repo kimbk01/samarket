@@ -5,6 +5,7 @@
  * 행 동작은 「처리」 하나 → 시트 S5 (방 상세와 같은 시트, 서버 단일 액션 `POST /api/admin/chat/report-queue/action`).
  * 검색·필터·정렬·페이지는 URL 상태. R7 — 서버 페이지(page/size → limit/offset) + 전체 건수(AdminPagination).
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -353,7 +354,7 @@ export function AdminChatReportQueuePage({ lockedDomain, embedded = false, prese
           onReset={filtered ? resetFilters : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[900px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -455,7 +456,7 @@ export function AdminChatReportQueuePage({ lockedDomain, embedded = false, prese
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {view && (view.total > 0 || query.page > 1) ? (

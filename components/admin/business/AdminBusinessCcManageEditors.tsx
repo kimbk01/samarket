@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { dibayAlert } from "@/components/ui/dibay-overlay";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -224,7 +225,7 @@ export function AdminBusinessCcContactEditor({
   }, [store.id, store.phone, store.email, store.description, store.kakao_id, store.website_url]);
 
   const save = async () => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
@@ -297,9 +298,9 @@ export function AdminBusinessCcContactEditor({
           onChange={(e) => setWebsiteUrl(e.target.value)}
         />
       </label>
-      <AdminActionButton variant="secondary" disabled={busy || saving} onClick={() => void save()}>
+      <AdminGuardedButton guardPath="/admin/business" showReason variant="secondary" disabled={busy || saving} onClick={() => void save()}>
         {t("admin_biz_save_contact")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </div>
   );
 }
@@ -339,7 +340,7 @@ export function AdminBusinessCcMediaEditor({
   const gallery = Array.isArray(galleryImagesJson) ? (galleryImagesJson as unknown[]) : [];
 
   const run = async (body: Record<string, unknown>, title: string, confirmLabel: string) => {
-    if (!writeGuard.guard()) return;
+    if (!writeGuard.allowed) return;
     const c = await confirmAdminAction({
       level: adminActionLevel("sanction"),
       ko,
@@ -380,7 +381,8 @@ export function AdminBusinessCcMediaEditor({
           <div className="flex flex-wrap items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- 사장님이 올린 저장소 이미지 미리보기 */}
             <img src={profileImageUrl} alt="" className="h-16 w-16 rounded-ui-rect border border-sam-border object-cover" />
-            <AdminActionButton
+            <AdminGuardedButton
+              guardPath="/admin/business"
               variant="danger"
               size="sm"
               disabled={busy || saving}
@@ -389,7 +391,7 @@ export function AdminBusinessCcMediaEditor({
               }
             >
               {t("admin_s5a_media_remove_logo")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           </div>
         ) : (
           <p className="sam-text-helper text-sam-meta">{t("admin_s5a_media_none")}</p>
@@ -409,7 +411,8 @@ export function AdminBusinessCcMediaEditor({
                     // eslint-disable-next-line @next/next/no-img-element -- 사장님이 올린 저장소 이미지 미리보기
                     <img src={url} alt="" className="h-20 w-20 rounded-ui-rect border border-sam-border object-cover" />
                   ) : null}
-                  <AdminActionButton
+                  <AdminGuardedButton
+                    guardPath="/admin/business"
                     variant="danger"
                     size="sm"
                     disabled={busy || saving}
@@ -422,7 +425,7 @@ export function AdminBusinessCcMediaEditor({
                     }
                   >
                     {t("admin_s5a_media_remove_photo")}
-                  </AdminActionButton>
+                  </AdminGuardedButton>
                 </li>
               );
             })}

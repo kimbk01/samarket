@@ -200,7 +200,7 @@ export function AdminPlatformEventEditorClient({
   defaultDomain?: AdminDomainScope;
 }) {
   const { safeT, language } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const router = useRouter();
   const isNew = !eventId || eventId === "new";
   const scopeBlocked = Boolean(lockedDomain) && !isNew && scopeVerdict !== undefined && scopeVerdict !== "in";
@@ -828,7 +828,7 @@ export function AdminPlatformEventEditorClient({
           {draft.heroImageUrl ? (
             <div className="space-y-2">
               <div className="relative aspect-[16/9] w-full max-h-56 overflow-hidden rounded-ui-rect border border-sam-border">
-                <SamarketThumbnail
+                <SamarketThumbnail roundedClassName="rounded-ui-rect"
                   src={draft.heroImageUrl}
                   alt=""
                   fill
@@ -893,7 +893,7 @@ export function AdminPlatformEventEditorClient({
           />
           {draft.thumbnailUrl ? (
             <div className="relative aspect-[2/1] w-full max-w-sm overflow-hidden rounded-ui-rect border border-sam-border">
-              <SamarketThumbnail
+              <SamarketThumbnail roundedClassName="rounded-ui-rect"
                 src={draft.thumbnailUrl}
                 alt=""
                 fill
@@ -1032,7 +1032,7 @@ export function AdminPlatformEventEditorClient({
                     </div>
                     {/^https?:\/\//i.test(sec.imageUrl) ? (
                       <div className="relative aspect-[16/9] w-full max-w-sm overflow-hidden rounded-ui-rect border border-sam-border">
-                        <SamarketThumbnail
+                        <SamarketThumbnail roundedClassName="rounded-ui-rect"
                           src={sec.imageUrl}
                           alt=""
                           fill
@@ -1284,7 +1284,7 @@ export function AdminPlatformEventEditorClient({
             {previewEvent.title ? (
               <PlatformEventDetailContent
                 event={previewEvent}
-                language={language === "en" ? "en" : "ko"}
+                language={language}
               />
             ) : (
               <p className="p-4 text-sm text-sam-muted">—</p>

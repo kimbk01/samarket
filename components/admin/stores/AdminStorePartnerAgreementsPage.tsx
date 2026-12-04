@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -125,7 +126,7 @@ export function AdminStorePartnerAgreementsPage() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("admin_partner_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="min-w-full divide-y divide-sam-border-soft">
             <thead>
               <tr>
@@ -195,7 +196,7 @@ export function AdminStorePartnerAgreementsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {!error && total > 0 ? (
         <AdminPagination

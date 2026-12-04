@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -274,7 +275,7 @@ export function AdminAppleIapReviewPage() {
       ) : rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("apple_iap_admin_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full text-left sam-text-body-secondary">
             <thead className="border-b border-sam-border text-sam-muted">
               <tr>
@@ -327,7 +328,7 @@ export function AdminAppleIapReviewPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {selectedId ? (

@@ -275,7 +275,7 @@ export function AdminPhoneVerificationOpsPage() {
 
   return (
     <AdminManagementSurfaceRoot proofSurface="users" wave="w2" className={`${ADMIN_USERS_LITE_PAGE_BG} space-y-4 pb-6`}>
-      <nav className="text-xs font-medium text-sam-muted" aria-label="Breadcrumb">
+      <nav className="text-xs font-medium text-sam-muted" aria-label={t("admin_shell_breadcrumb")}>
         <Link href="/admin/users" className="hover:underline">
           {t(MEMBER_ADMIN_COPY_KEY.member_management)}
         </Link>

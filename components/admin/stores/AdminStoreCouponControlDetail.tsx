@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -346,24 +347,24 @@ export function AdminStoreCouponControlDetail({
         {actions.pause ? <p className="mb-2 text-sm text-sam-muted">{t("store_coupon_admin_pause_hint")}</p> : null}
         <div className="flex min-w-0 flex-wrap gap-2">
           {actions.approve ? (
-            <AdminActionButton variant="primary" disabled={!canWrite || busy !== null} aria-busy={busy === "approve"} onClick={() => void runAction("approve")}>
+            <AdminGuardedButton guardPath="/admin/store-coupon-control" variant="primary" disabled={!canWrite || busy !== null} aria-busy={busy === "approve"} onClick={() => void runAction("approve")}>
               {adminCta("approve", ko)}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
           {actions.reject ? (
-            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "reject"} onClick={() => void runAction("reject")}>
+            <AdminGuardedButton guardPath="/admin/store-coupon-control" variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "reject"} onClick={() => void runAction("reject")}>
               {adminCta("reject", ko)}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
           {actions.pause ? (
-            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "pause"} onClick={() => void runAction("pause")}>
+            <AdminGuardedButton guardPath="/admin/store-coupon-control" variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "pause"} onClick={() => void runAction("pause")}>
               {t("store_coupon_owner_pause")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
           {actions.resume ? (
-            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "resume"} onClick={() => void runAction("resume")}>
+            <AdminGuardedButton guardPath="/admin/store-coupon-control" variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "resume"} onClick={() => void runAction("resume")}>
               {t("store_coupon_owner_resume")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           ) : null}
           <AdminActionLink
             variant="secondary"
@@ -384,9 +385,9 @@ export function AdminStoreCouponControlDetail({
             <p className="text-sm text-sam-muted">
               {t("admin_stores_force_revoke_asks_for_reason_and")}
             </p>
-            <AdminActionButton variant="danger" disabled={!canWrite || busy !== null} aria-busy={busy === "revoke"} onClick={() => void runAction("revoke")}>
+            <AdminGuardedButton guardPath="/admin/store-coupon-control" variant="danger" disabled={!canWrite || busy !== null} aria-busy={busy === "revoke"} onClick={() => void runAction("revoke")}>
               {t("admin_stores_force_revoke")}
-            </AdminActionButton>
+            </AdminGuardedButton>
           </div>
         ) : null}
       </AdminCard>

@@ -33,7 +33,8 @@ import {
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { ADMIN_CTA_KEY } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { AdminPointAdjustPanel } from "@/components/admin/points/AdminPointAdjustPanel";
@@ -442,6 +443,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
           title={t("admin_community_ptpage_grant_title")}
           subtitle={t("admin_community_ptpage_grant_subtitle")}
           onClose={() => setSheet(null)}
+          footer={<AdminFormSheetSaveBar onCancel={() => setSheet(null)} cancelLabel={t(ADMIN_CTA_KEY.close)} />}
         >
           <AdminPointAdjustPanel
             strictConfirm

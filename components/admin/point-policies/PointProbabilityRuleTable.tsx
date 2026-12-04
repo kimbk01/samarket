@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { pointActionTypeLabel } from "@/components/admin/points/admin-points-notifications-i18n";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -168,7 +169,7 @@ export function PointProbabilityRuleTable({
         <p className="sam-text-body text-sam-muted"> {t("admin_points_policy_prob_empty")}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[400px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -216,7 +217,7 @@ export function PointProbabilityRuleTable({
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </div>
   );

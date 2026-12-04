@@ -4,6 +4,7 @@
  * 푸시·알림 발송 — 받은 사람 · 다시 보내기 · 반복 설정 · 알림음 · 업데이트 내역 (Owner 구현 승인 2026-11-02 · 시안 v3).
  * 숫자는 서버의 회원 단위 계산 하나(campaign-list-service `memberOutcomes`)를 목록·창이 함께 쓴다.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { DibayOverlayButton, DibayOverlayRoot } from "@/components/ui/dibay-overlay";
@@ -480,7 +481,7 @@ export function RecipientsModal({
       ) : data && data.rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={tx("admin_notifications_no_members")} />
       ) : data ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -542,7 +543,7 @@ export function RecipientsModal({
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
       {data && data.total > 0 ? (
         <AdminPagination

@@ -1,5 +1,6 @@
 "use client";
 
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminCard } from "@/components/admin/AdminCard";
@@ -419,12 +420,10 @@ export function AdminUserPointsSection({ userId }: AdminUserPointsSectionProps) 
               <tbody>
                 {items.map((item) => {
                   const title =
-                    language === "en" ? item.fallbackTitleEn : item.fallbackTitleKo;
+                    pickByLanguage(language, item.fallbackTitleKo, item.fallbackTitleEn);
                   const usage = item.promotion
                     ? `${item.promotion.targetTitle} · ${
-                        language === "en"
-                          ? item.promotion.productLabelEn
-                          : item.promotion.productLabelKo
+                        pickByLanguage(language, item.promotion.productLabelKo, item.promotion.productLabelEn)
                       }`
                     : item.subtitle || item.description;
                   return (
@@ -523,7 +522,7 @@ export function AdminUserPointsSection({ userId }: AdminUserPointsSectionProps) 
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className={OverlayUi.title}>
-              {language === "en" ? selected.fallbackTitleEn : selected.fallbackTitleKo}
+              {pickByLanguage(language, selected.fallbackTitleKo, selected.fallbackTitleEn)}
             </h3>
             <p
               className={`mt-1 sam-text-page-title font-bold ${
@@ -556,9 +555,7 @@ export function AdminUserPointsSection({ userId }: AdminUserPointsSectionProps) 
                   <div className="flex justify-between gap-2">
                     <dt className="text-sam-muted">Product</dt>
                     <dd>
-                      {language === "en"
-                        ? selected.promotion.productLabelEn
-                        : selected.promotion.productLabelKo}
+                      {pickByLanguage(language, selected.promotion.productLabelKo, selected.promotion.productLabelEn)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">

@@ -17,6 +17,7 @@ import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCm
 import { AdminConfigAuditHistoryPanel } from "@/components/admin/delivery/AdminConfigAuditHistoryPanel";
 import { AdminErrorState, AdminLoadingState, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
@@ -1431,9 +1432,9 @@ export function AdminStoresCategoryPolicyEditor({
                         <AdminActionButton variant="secondary" onClick={onCancel} disabled={saving}>
                           {adminCta("cancel", ko)}
                         </AdminActionButton>
-                        <AdminActionButton variant="primary" disabled={saving || !canWrite} onClick={() => void onSaveAll()}>
+                        <AdminGuardedButton guardPath="/admin/stores-category-policy" showReason variant="primary" disabled={saving} onClick={() => void onSaveAll()}>
                           {saving ? translateBy(ko ? "ko" : "en", "admin_saving") : adminCta("save", ko)}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                       </div>
                     </div>
 

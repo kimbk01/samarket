@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -161,7 +162,7 @@ export function AdminFinanceOutstandingView() {
         onSizeChange={lq.setSize}
         emptyMessage={t("admin_finance_no_outstanding_fees")}
       >
-      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+      <AdminManagementTableViewport>
         <table className="w-full min-w-[62rem] text-left sam-text-body-secondary">
           <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
             <tr>
@@ -261,7 +262,7 @@ export function AdminFinanceOutstandingView() {
             })}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
       </MemberOpsListBody>
     </div>
   );

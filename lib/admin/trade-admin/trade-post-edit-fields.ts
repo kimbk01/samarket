@@ -7,6 +7,7 @@
  * - 선택지: `getTradeOptionCatalog` · 칸 이름: `tradeFieldAdminLabel`
  * 여기서 새 칸 이름을 만들지 않는다.
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { TRADE_FIELD_LIBRARY } from "@/lib/trade/category-form/field-library";
 import { metaKeysForCompositionFieldId } from "@/lib/trade/category-form/filter-persist-meta-by-composition";
 import { compositionFieldsForSurface } from "@/lib/trade/category-form/resolve-composition";
@@ -525,7 +526,7 @@ export function adminTradeMetaValueDisplay(key: string, value: unknown, lang: "k
   const catalog = getTradeOptionCatalog(selectCatalogIdForMetaKey(key));
   if (catalog.length > 0 && (typeof value === "string" || typeof value === "number")) {
     const hit = catalog.find((o) => o.value === String(value));
-    if (hit) return lang === "en" ? hit.labelEn : hit.labelKo;
+    if (hit) return pickByLanguage(lang, hit.labelKo, hit.labelEn);
   }
   const text = adminTradeClearOnlyValueText(value);
   return text && text.kind === "text" ? text.text : null;

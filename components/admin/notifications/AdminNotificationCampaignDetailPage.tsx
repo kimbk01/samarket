@@ -37,6 +37,7 @@ import {
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminRouteAction, useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -198,7 +199,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
   const params = useParams();
   const router = useRouter();
   const id = typeof params?.campaignId === "string" ? params.campaignId : "";
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
 
   const [camp, setCamp] = useState<Record<string, unknown> | null>(null);
   const [summary, setSummary] = useState<CampaignSummary | null>(null);
@@ -393,7 +394,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
    * 이미 간 푸시는 회수 대상 아님 (확인창 안내).
    */
   const recallFromInbox = async () => {
-    if (busy || !recallGuard.guard()) return;
+    if (busy || !recallGuard.allowed) return;
     const ko = lang !== "en";
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("delete"),
@@ -611,7 +612,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     ? parseCustomerCenterContentType(linkedContent.content_type, "notice")
     : null;
   const boardLabel =
-    linkedType != null ? BOARD_LABEL[linkedType][language === "en" ? "en" : "ko"] : "";
+    linkedType != null ? BOARD_LABEL[linkedType][language] : "";
   const pushImage =
     typeof camp?.push_image_url === "string" && camp.push_image_url.trim()
       ? String(camp.push_image_url).trim()
@@ -656,7 +657,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
               <div className="space-y-2 rounded-ui-rect border border-sam-warning bg-sam-warning-soft/60 p-3">
                 <div className="flex flex-wrap items-start gap-3">
                   {linkedContent.hero_image_url ? (
-                    <SamarketThumbnail
+                    <SamarketThumbnail roundedClassName="rounded-ui-rect"
                       src={String(linkedContent.hero_image_url)}
                       alt=""
                       className="h-14 w-14 shrink-0 rounded-ui-rect object-cover"
@@ -721,7 +722,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                   {pushImage ? (
                     <div className="space-y-1">
                       <p className="text-[12px] text-sam-muted">{t("admin_notif_label_push_image")}</p>
-                      <SamarketThumbnail
+                      <SamarketThumbnail roundedClassName="rounded-ui-rect"
                         src={pushImage}
                         alt=""
                         className="h-16 w-16 rounded-ui-rect object-cover"
@@ -732,7 +733,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                   {inAppImage ? (
                     <div className="space-y-1">
                       <p className="text-[12px] text-sam-muted">{t("admin_notif_label_in_app_image")}</p>
-                      <SamarketThumbnail
+                      <SamarketThumbnail roundedClassName="rounded-ui-rect"
                         src={inAppImage}
                         alt=""
                         className="h-16 w-16 rounded-ui-rect object-cover"
@@ -944,14 +945,17 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
               </AdminActionButton>
             ) : null}
             {camp.sent_at ? (
-              <AdminActionButton variant="danger" size="sm"
-                disabled={busy || !recallGuard.allowed}
-                title={recallGuard.reason ?? undefined}
+              <AdminGuardedButton
+                guardPath="/admin/notifications"
+                showReason
+                variant="danger"
+                size="sm"
+                disabled={busy}
                 onClick={() => void recallFromInbox()}
                 data-admin-campaign-recall-inbox="1"
               >
                 {t("admin_campaign_recall_btn")}
-              </AdminActionButton>
+              </AdminGuardedButton>
             ) : null}
             {can("archive") ? (
               <AdminActionButton variant="secondary" size="sm"

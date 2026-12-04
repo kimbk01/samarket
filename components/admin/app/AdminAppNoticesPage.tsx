@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useState } from "react";
 import type { AppNoticeRow } from "@/lib/types/settings-db";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -339,7 +340,7 @@ export function AdminAppNoticesPage() {
         )
       ) : (
         <>
-          <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+          <AdminManagementTableViewport>
             <table className="min-w-full text-left text-[13px]">
               <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
                 <tr>
@@ -466,7 +467,7 @@ export function AdminAppNoticesPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           <AdminPagination
             ko={ko}
             page={lq.query.page}

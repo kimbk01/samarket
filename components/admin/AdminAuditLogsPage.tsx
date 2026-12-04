@@ -6,6 +6,7 @@
  * 서버 페이지네이션(exact total) · 20/50/100 · 행 클릭 → 상세 드로어(변경 전·후 JSON 은 「기술 정보」).
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -249,7 +250,7 @@ export function AdminAuditLogsPage() {
           onReset={lq.isFiltered ? lq.reset : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[760px] border-collapse text-[14px]" data-admin-audit-table="1">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app text-left text-[13px] text-sam-muted">
@@ -278,7 +279,7 @@ export function AdminAuditLogsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {state.status === "ok" && state.total > 0 ? (

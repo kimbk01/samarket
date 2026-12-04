@@ -96,7 +96,10 @@ describe("화면 접근표 — API 와 같은 판정", () => {
     ]) {
       const src = read(f);
       expect(src, f).toContain('useAdminWriteGuard("/admin/finance/money-actions")');
-      expect(src, f).toContain("if (!moneyGuard.guard()) return;");
+      // 재감사 v2 §6-11 S6: 꺼진 버튼 + 이유(AdminGuardedButton·buttonProps), 핸들러는 조용한 확인
+      expect(src, f).toContain("if (!moneyGuard.allowed) return;");
+      expect(src, f).toMatch(/guardPath="\/admin\/finance\/money-actions"|moneyGuard\.buttonProps/);
+      expect(src, f).not.toContain(".guard()");
     }
   });
 

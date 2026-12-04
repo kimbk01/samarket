@@ -334,7 +334,7 @@ export function AdminCommunitySectionsPage({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-sam-muted">{t("admin_community_sections_slug_hint")}</span>
-            <input className={INPUT} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="dongnae" />
+            <input className={INPUT} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={t("admin_rv2_community_section_slug_placeholder")} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-sam-muted">{t("admin_community_sections_col_order")}</span>

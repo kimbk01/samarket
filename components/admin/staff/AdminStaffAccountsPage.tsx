@@ -7,6 +7,7 @@
  * 권한 변경 PATCH /api/admin/staff/[id] · 권한 해제 POST /api/admin/users/[id]/privilege (op=revoke, 사유).
  */
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -24,7 +25,8 @@ import {
 } from "@/components/admin/ui/AdminStateViews";
 import { MemberOpsListBody } from "@/components/admin/member-ops/MemberOpsListBody";
 import { useMemberOpsPagedFetch } from "@/lib/admin/member-ops-list/use-member-ops-paged-fetch";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
+import { ADMIN_CTA_KEY } from "@/lib/admin/ui-standard/admin-cta";
 import { AdminPermissionToggles } from "@/components/admin/users/AdminPermissionToggles";
 import { CreateAdminForm } from "@/components/admin/users/CreateAdminForm";
 import { PromoteMemberToAdminSheet } from "@/components/admin/users/PromoteMemberToAdminSheet";
@@ -107,6 +109,7 @@ function PromoteMemberPicker({
       title={t("admin_staff_find_member_promote")}
       subtitle={t("admin_staff_search_nickname_login_id_member_id")}
       onClose={onClose}
+      footer={<AdminFormSheetSaveBar onCancel={onClose} cancelLabel={t(ADMIN_CTA_KEY.close)} />}
     >
       <form
         className="flex gap-2"
@@ -324,7 +327,7 @@ export function AdminStaffAccountsPage() {
         isFiltered={lq.isFiltered}
         onReset={lq.reset}
       >
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[820px] border-collapse text-[14px]" data-admin-staff-table="1">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app text-left text-[13px] text-sam-muted">
@@ -374,7 +377,7 @@ export function AdminStaffAccountsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </MemberOpsListBody>
       <AdminDetailDrawer
         open={openRow != null}

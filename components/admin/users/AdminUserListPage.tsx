@@ -577,7 +577,7 @@ export function AdminUserListPage() {
       wave="w2"
       className={`${ADMIN_USERS_LITE_PAGE_BG} space-y-4 pb-6${showBottomFixedScroll ? " pb-[4.5rem]" : ""}`}
     >
-      <nav className="text-xs font-medium text-sam-muted" aria-label="Breadcrumb">
+      <nav className="text-xs font-medium text-sam-muted" aria-label={t("admin_shell_breadcrumb")}>
         <span>{t(MEMBER_ADMIN_COPY_KEY.member_management)}</span>
       </nav>
 

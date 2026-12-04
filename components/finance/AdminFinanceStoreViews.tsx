@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { formatReliefEndInclusive, formatReliefStart } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminStoreCashIntegritySection } from "@/components/admin/finance/AdminStoreCashIntegritySection";
@@ -187,7 +188,7 @@ export function AdminFinanceStoresIndexView() {
       ) : null}
 
       {!loading && !error && rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[52rem] text-left sam-text-body-secondary" data-finance-stores-ops-list="1">
             <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
               <tr>
@@ -240,7 +241,7 @@ export function AdminFinanceStoresIndexView() {
                 ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       ) : null}
 
       {!loading && !error && total > 0 ? (
@@ -270,10 +271,10 @@ export function AdminFinanceStoresIndexView() {
         >
           <input
             className="min-w-[16rem] flex-1 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2"
-            placeholder="Store ID"
+            placeholder={t("admin_rv2_finance_store_id_placeholder")}
             value={storeId}
             onChange={(e) => setStoreId(e.target.value)}
-            aria-label="Store ID lookup"
+            aria-label={t("admin_rv2_finance_store_id_lookup")}
           />
           <AdminActionButton type="submit" variant="secondary">
             {adminCta("search", ko)}
@@ -598,7 +599,7 @@ export function AdminFinanceStoreDetailView() {
             </Link>
           </div>
           {daily.length > 0 ? (
-            <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+            <AdminManagementTableViewport>
               <table className="w-full min-w-[64rem] text-left sam-text-body-secondary">
                 <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
                   <tr>
@@ -652,7 +653,7 @@ export function AdminFinanceStoreDetailView() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           ) : null}
         </>
       ) : null}

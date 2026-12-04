@@ -30,7 +30,7 @@ export function promotionOperatorStatusLabel(
     PAUSED: "admin_promotion_status_paused",
     ENDED: "admin_promotion_status_ended",
   };
-  return translate(lang === "en" ? "en" : "ko", keys[status]);
+  return translate(lang, keys[status]);
 }
 
 export type PromotionOperatorStatusTone =
@@ -198,7 +198,7 @@ export function notificationDeliveryLabel(
     cancelled: "admin_promotion_notification_delivery_cancelled",
     failed: "admin_promotion_notification_delivery_failed",
   };
-  return translate(lang === "en" ? "en" : "ko", keys[delivery]);
+  return translate(lang, keys[delivery]);
 }
 
 /**
@@ -251,14 +251,14 @@ export function ownerRequestOperatorStatusLabel(
     REJECTED: "admin_promotion_owner_request_rejected",
     CANCELLED: "admin_promotion_owner_request_cancelled",
   };
-  return translate(lang === "en" ? "en" : "ko", keys[status]);
+  return translate(lang, keys[status]);
 }
 
 export function formatPromotionAdminSchedule(
   iso: string | null | undefined,
   lang: PromotionOperatorStatusLabelLang = "ko"
 ): string {
-  if (!iso) return lang === "en" ? "—" : "—";
+  if (!iso) return "—";
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return String(iso);
   return formatAdminManilaDateTime(new Date(ms).toISOString());

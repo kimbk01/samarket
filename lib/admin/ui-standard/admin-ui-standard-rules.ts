@@ -6,12 +6,13 @@
  * | 규칙 | 내용 | 표준 부품 | 강제 |
  * | S1  | 페이지 머리 1개: 제목·설명·오른쪽 주 버튼 ≤1·보조 ≤2 (600 미만 폭은 제목 아래) | `components/admin/AdminPageHeader.tsx` (`actions`) | 전수 래칫 `rawPageTitle`·`missingPageHeader` · 버튼 개수 시험 |
  * | S2  | 목록 = 상태 칩 → 거름 줄 → 표준 표 → 쪽 넘김 · 줄 누르면 상세 서랍 | `AdminFilterBar`·`AdminManagementTableViewport`·`AdminDetailDrawer`·`AdminPagination` | 기존 |
- * | S3  | 등록·수정 = 시트 + 아래 고정 「취소 / 저장」(저장 초록 1개) | `AdminFormSheet` + `AdminFormSheetSaveBar` (기존 고정 바 부품이 없어 이것을 표준으로) | 2부 |
+ * | S2  | (표) 원시 `<table>` 은 표준 틀 `AdminManagementTableViewport` 안에서만 | 〃 | 전수 래칫 `rawTable` (재감사 v2 §6-11 — 기준선 고정, 늘면 실패) |
+ * | S3  | 등록·수정 = 시트 + 아래 고정 「취소 / 저장」(저장 초록 1개) | `AdminFormSheet` + `AdminFormSheetSaveBar` (기존 고정 바 부품이 없어 이것을 표준으로) | 전수 래칫 `inlineSaveButton` (재감사 v2 §6-11) |
  * | S4  | 위험 동작 = 빨간 버튼 + 사유 확인창 + 감사 기록 | `confirmAdminAction`·`useAdminConfirmDialog` | 기존 `directConfirm`·`confirmPath`·`literalConfirmLevel` |
  * | S5  | 결과 안내 = 공용 토스트 1개 (왼쪽 아래 3초 · 오류는 닫을 때까지 · 최대 3개) | `components/admin/ui/AdminToastHost.tsx` (`useAdminToast` · 셸에 1개) | 전수 래칫 `localNoticeState` |
- * | S6  | 권한 없는 버튼 = 숨기지 않고 꺼서 이유 표시 (링크는 `useCanOpenAdminRoute` 로 숨김 유지) | `AdminGuardedButton` · `useAdminWriteGuard().buttonProps` | 이유 표시 시험 |
- * | S7  | 문구는 키로만 · CTA 어휘는 `ADMIN_CTA` | `admin-cta.ts` · 카탈로그 | 기존 `forbiddenCta` + 전수 래칫 `inlineKo` |
- * | S8  | 모서리 4px(`rounded-ui-rect`) · 떠 있는 시트·대화상자만 12~24px · 원·pill 만 `rounded-full` | 토큰 | 전수 래칫 `nonstandardRadius` |
+ * | S6  | 권한 없는 버튼 = 숨기지 않고 꺼서 이유 표시 (링크는 `useCanOpenAdminRoute` 로 숨김 유지) | `AdminGuardedButton` · `useAdminWriteGuard().buttonProps` | 이유 표시 시험 + 전수 래칫 `clickTimeGuard` (재감사 v2 §6-11·§4-5) |
+ * | S7  | 문구는 키로만 · CTA 어휘는 `ADMIN_CTA` | `admin-cta.ts` · 카탈로그 | 기존 `forbiddenCta` + 전수 래칫 `inlineKo`·`inlineEn`·`langTernary` (재감사 v2 §6-12) |
+ * | S8  | 모서리 4px(`rounded-ui-rect`) · 떠 있는 시트·대화상자만 12~24px · 원·pill 만 `rounded-full` | 토큰 | 전수 래칫 `nonstandardRadius` (`rounded-3xl`·`rounded-[Npx]`·`SamarketThumbnail` 기본 12px 포함 · 재감사 v2 §6-12) |
  * | S9  | 숫자·시간 형식 | `admin-format.ts`·`formatAdminManilaDateTime` | 기존 `localeFormat` |
  * | S10 | 4종 상태 | `AdminStateViews` | 기존 `missingStateViews` |
  * | S11 | 태블릿·폰 표 (1024 미만 가로 스크롤 · 600 미만 카드) | `AdminTableCardModeHost` | 기존 |
@@ -57,6 +58,25 @@ export const ADMIN_PAGE_HEADER_FILE = "components/admin/AdminPageHeader.tsx";
 /** 화면이 스스로 들고 있는 결과 안내 state 이름 (S5 — 공용 토스트 `useAdminToast` 로 옮길 대상). */
 const LOCAL_NOTICE_STATE_NAME =
   /^(?:notice|toast|flash|feedback|msg|message|banner|success|actionError|actionErr|saveError|saveErr|actionResult|saveResult|\w+(?:Notice|Msg|Message|Toast|Flash|Feedback))$/;
+/**
+ * 재감사 v2 §6-12 — 오류 state 이름(`error`·`err`·`errorMsg`…). 읽기 오류는 `AdminErrorState` 로 그리는 정상 사용이라,
+ * **변경 요청(POST·PATCH·PUT·DELETE)을 보내면서 공용 토스트를 쓰지 않는** 파일에서만 결과 안내 state 로 센다.
+ */
+const LOCAL_ERROR_STATE_NAME = /^(?:error|err|errorMsg|errMsg|errorText|errText|saveErrorText)$/;
+const SENDS_MUTATION = /method:\s*["'](?:POST|PATCH|PUT|DELETE)["']/;
+
+/** 표준 저장 바·시트 부품 자체. */
+export const ADMIN_FORM_SHEET_FILE = "components/admin/AdminFormSheet.tsx";
+/** 막힘 버튼 부품·판정 훅 자체 (`guard()` 를 정의하는 곳). */
+const WRITE_GUARD_DEFINITION = /^components\/admin\/(?:ui\/AdminGuardedButton\.tsx|access\/use-admin-route-access\.ts)$/;
+/** 표준 표 틀 자체. */
+const TABLE_VIEWPORT_DEFINITION = /AdminManagementTableViewport\.tsx$/;
+/** 시트 안 저장 CTA (CTA 어휘 `save` 또는 `*_save` 키 · 「저장」 글자). */
+const SAVE_CTA = /adminCta\(\s*["']save["']|\bt\(\s*["'][a-z0-9_]*_save["']\s*\)|>\s*\uC800\uC7A5\s*</g;
+/** 사용자에게 보이는 영어 문장 (JSX 글자 · placeholder/title/aria-label/label 속성). 약어(PHP·ID·URL·CSV·API·OK)는 제외. */
+const INLINE_EN_TEXT = />\s*[A-Za-z][A-Za-z']+(?:\s+[A-Za-z'.,!?]+){1,}\s*</g;
+const INLINE_EN_ATTR = /\b(?:placeholder|title|aria-label|label)=\s*"[A-Za-z][A-Za-z ,.'!?-]{2,}"/g;
+const INLINE_EN_ABBR = /^(?:>\s*(?:PHP|ID|URL|CSV|API|OK)\s*<|\w[\w-]*=\s*"(?:URL|PHP|CSV|API|ID)")$/;
 
 /**
  * 어드민 감사 7단계 (화면 통일 · §4 S1·S5·S7·S8) — 전수 래칫에만 넣는 규칙 (기준선에서 시작해 0 까지 줄인다).
@@ -74,11 +94,69 @@ export const ADMIN_UI_UNIFY_RULES: Record<string, (src: string, file: string) =>
     [...s.matchAll(/const\s*\[\s*(\w+)\s*,\s*set\w+\s*\]\s*=\s*useState\b(<[^>(]*>?)?/g)]
       .filter((m) => LOCAL_NOTICE_STATE_NAME.test(m[1]) && !/^<\s*AdminBanner\b/.test(m[2] ?? ""))
       .map((m) => m[1]),
+  /**
+   * S5 (재감사 v2 §6-12) — 결과 안내를 오류 state(`error`·`err`…)로 보이는 곳. 변경 요청을 보내면서 공용 토스트를 쓰지 않는
+   * 파일에서만 센다(읽기 오류는 `AdminErrorState` 정상 사용). `localNoticeState` 이름 검사가 빠뜨리던 형태 — 기준선 감소만.
+   */
+  localErrorState: (s) =>
+    SENDS_MUTATION.test(s) && !/\buseAdminToast\b/.test(s)
+      ? [...s.matchAll(/const\s*\[\s*(\w+)\s*,\s*set\w+\s*\]\s*=\s*useState\b/g)]
+          .filter((m) => LOCAL_ERROR_STATE_NAME.test(m[1]))
+          .map((m) => m[1])
+      : [],
   /** S7 — 화면 코드 안 한국어 (주석 제외, 한글이 있는 줄 수). 문구는 카탈로그 키로만. */
   inlineKo: (s) => s.split("\n").filter((line) => /[가-힣]/.test(line)).map((line) => line.trim().slice(0, 40)),
-  /** S8 — 시트·대화상자 밖의 Tailwind 기본 둥글기(6~16px). 화면 모서리는 `rounded-ui-rect`(4px). */
-  nonstandardRadius: (s, file) => (ADMIN_UI_OVERLAY_FILE.test(file) ? [] : (s.match(/\brounded-(?:md|lg|xl|2xl)\b/g) ?? [])),
+  /**
+   * S8 — 시트·대화상자 밖의 비표준 둥글기. 화면 모서리는 `rounded-ui-rect`(4px).
+   * Tailwind 기본(md·lg·xl·2xl·3xl) + 임의 값 `rounded-[Npx]`(4px·`var(--ui-radius-rect)` 제외)
+   * + 회원 앱 썸네일(`SamarketThumbnail`, 기본 12px)을 둥글기 지정 없이 쓰는 곳 (재감사 v2 §6-12).
+   */
+  nonstandardRadius: (s, file) =>
+    ADMIN_UI_OVERLAY_FILE.test(file)
+      ? []
+      : [
+          ...(s.match(/\brounded-(?:md|lg|xl|2xl|3xl)\b/g) ?? []),
+          ...(s.match(/\brounded-\[[^\]]+\]/g) ?? []).filter((h) => !/^rounded-\[(?:4px|var\(--ui-radius-rect\)|length:var\(--overlay-radius-[a-z]+\))\]$/.test(h)),
+          ...[...s.matchAll(/<SamarketThumbnail\b[^>]*?\/?>/g)]
+            .filter((m) => !/\broundedClassName=/.test(m[0]))
+            .map(() => "SamarketThumbnail(12px)"),
+        ],
+  /**
+   * S3 (재감사 v2 §6-11) — 시트 안 저장 버튼을 직접 그림. 등록·수정 시트(`<AdminFormSheet`)와 떠 있는 시트·대화상자 파일은
+   * 아래 고정 바 `AdminFormSheetSaveBar` 를 쓴다. 바 없이 시트를 쓰면 1, 바 없이 저장 CTA 를 그리면 CTA 마다 1.
+   */
+  inlineSaveButton: (s, file) => {
+    if (file === ADMIN_FORM_SHEET_FILE || /AdminFormSheetSaveBar/.test(s)) return [];
+    const out: string[] = [];
+    if (/<AdminFormSheet\b/.test(s)) out.push("AdminFormSheet without AdminFormSheetSaveBar");
+    if (ADMIN_UI_OVERLAY_FILE.test(file) || /<AdminFormSheet\b/.test(s)) out.push(...(s.match(SAVE_CTA) ?? []));
+    return out;
+  },
+  /**
+   * S6 (재감사 v2 §6-11) — 버튼을 켜 둔 채 누를 때 `guard()` 로 막고 대화상자를 띄움(이유가 눌러야 보임).
+   * 권한이 없으면 `AdminGuardedButton`(꺼짐 + 이유)으로 그린다.
+   */
+  clickTimeGuard: (s, file) =>
+    WRITE_GUARD_DEFINITION.test(file) ? [] : (s.match(/\.guard\(\)|=\{\s*\w+\.guard\s*\}/g) ?? []),
+  /** S2 (재감사 v2 §6-11) — 표준 표 틀 없이 `<table>` 을 그림 (기준선 고정 — 늘면 실패). */
+  rawTable: (s, file) =>
+    TABLE_VIEWPORT_DEFINITION.test(file) || /AdminManagementTableViewport/.test(s) ? [] : (s.match(/<table\b/g) ?? []),
+  /** S7 (재감사 v2 §6-12) — 화면 코드 안 영어 문장(JSX 글자·placeholder·title·aria-label·label). 문구는 키로. */
+  inlineEn: (s, file) =>
+    file.endsWith(".tsx")
+      ? [...(s.match(INLINE_EN_TEXT) ?? []), ...(s.match(INLINE_EN_ATTR) ?? [])].filter((h) => !INLINE_EN_ABBR.test(h.trim()))
+      : [],
+  /**
+   * S7 (재감사 v2 §6-12) — 언어 삼항 `language === "en" ? … : …`. 문구는 `t("키")`, 서버가 준 두 언어 값은
+   * `pickByLanguage(language, ko, en)`, 언어 코드는 `language` 그대로(이미 `AppLanguageCode`) · `appLanguageOf(x)`,
+   * 날짜 로캘은 `adminDateLocaleTag(language)` (`lib/i18n/pick-by-language.ts` · `components/admin/i18n/admin-date-locale.ts`).
+   */
+  langTernary: (s, file) =>
+    file === ADMIN_DATE_LOCALE_FILE ? [] : (s.match(/\b(?:language|lang)\s*===\s*["']en["']\s*\?/g) ?? []),
 };
+
+/** 날짜 로캘 태그 단일 정의 (`adminDateLocaleTag`) — 언어 삼항이 정의 그 자체. */
+export const ADMIN_DATE_LOCALE_FILE = "components/admin/i18n/admin-date-locale.ts";
 
 /** S1 — 화면(page.tsx + import 한 관리자 파일) 어디에도 `AdminPageHeader` 가 없음 (화면당 1). */
 export function adminScreenMissingPageHeader(closureSources: readonly string[]): boolean {

@@ -39,7 +39,7 @@ export function AdminDestinationResolvedHint({
   className?: string;
 }) {
   const d = describeDestinationForAdmin(href);
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   if (!d.ok) {
     return (
       <p className={className} data-admin-destination-kind="invalid">

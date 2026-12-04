@@ -5,6 +5,7 @@
  * 검색·필터·정렬·페이지는 전부 URL 상태. 페이지 = 쪽 번호(`page`·`size` 20/50/100 → API limit/offset + 「총 N건」, R7 목록 표준).
  * 행 동작 없음 — 조치는 방 상세(시트 S1~S6)에서만.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -390,7 +391,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
           />
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[880px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -522,7 +523,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {view ? (

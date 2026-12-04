@@ -9,12 +9,11 @@
  * - 404 → 「대상 없음」 후 `onSettled("gone")` · 409 → 「다른 관리자가 먼저 처리」 후 `onSettled("stale")`
  * - 그 외 → 오류 안내 + 입력 유지(다시 실행 가능) · 성공 → `onSettled("done")`
  * - 실패 결과에 `message`(화면 문장)가 있으면 그 문장을 그대로 보인다 (모임 어드민 R5 D §1-1 · 채팅 어드민 기존 호출은 넣지 않음 = 화면 그대로)
- * 버튼: 하단 고정 `DibayOverlayButton` 취소(왼쪽)·실행(오른쪽) 균등폭 (설계 §4-2).
+ * 버튼: 하단 고정 `AdminFormSheetSaveBar` 취소(왼쪽)·실행(오른쪽) (설계 §4-2 · 재감사 v2 §6-11 표준 저장 바).
  */
 import { useState, type ReactNode } from "react";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminForbiddenState, isAdminForbiddenCode } from "@/components/admin/ui/AdminStateViews";
-import { DibayOverlayButton } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -147,41 +146,30 @@ export function AdminChatActionSheet({
   );
 
   const footer = forbidden ? (
-    <div className={OverlayUi.actionsRow}>
-      <DibayOverlayButton roleTone="secondary" onClick={onClose}>
-        {t("admin_chat_sheet_close")}
-      </DibayOverlayButton>
-    </div>
+    <AdminFormSheetSaveBar onCancel={onClose} cancelLabel={t("admin_chat_sheet_close")} />
   ) : step === 1 ? (
-    <div className={OverlayUi.actionsRow}>
-      <DibayOverlayButton roleTone="secondary" disabled={pending} onClick={onClose}>
-        {t("admin_chat_sheet_cancel")}
-      </DibayOverlayButton>
-      <DibayOverlayButton
-        roleTone={destructive ? "destructive" : "primary"}
-        disabled={!canNext}
-        onClick={() => {
-          setError(null);
-          setStep(2);
-        }}
-      >
-        {t("admin_chat_sheet_next")}
-      </DibayOverlayButton>
-    </div>
+    <AdminFormSheetSaveBar
+      onCancel={onClose}
+      cancelLabel={t("admin_chat_sheet_cancel")}
+      cancelDisabled={pending}
+      saveVariant={destructive ? "danger" : "primary"}
+      saveDisabled={!canNext}
+      saveLabel={t("admin_chat_sheet_next")}
+      onSave={() => {
+        setError(null);
+        setStep(2);
+      }}
+    />
   ) : (
-    <div className={OverlayUi.actionsRow}>
-      <DibayOverlayButton roleTone="secondary" disabled={pending} onClick={() => setStep(1)}>
-        {t("admin_chat_sheet_back")}
-      </DibayOverlayButton>
-      <DibayOverlayButton
-        roleTone={destructive ? "destructive" : "primary"}
-        disabled={!canRun}
-        loading={pending}
-        onClick={() => void run()}
-      >
-        {pending ? t("admin_chat_sheet_processing") : confirmLabel}
-      </DibayOverlayButton>
-    </div>
+    <AdminFormSheetSaveBar
+      onCancel={() => setStep(1)}
+      cancelLabel={t("admin_chat_sheet_back")}
+      saving={pending}
+      saveVariant={destructive ? "danger" : "primary"}
+      saveDisabled={!canRun}
+      saveLabel={pending ? t("admin_chat_sheet_processing") : confirmLabel}
+      onSave={() => void run()}
+    />
   );
 
   return (

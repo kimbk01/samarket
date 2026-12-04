@@ -9,6 +9,7 @@
  * 옛 주소(`/admin/point-charges`·`/admin/trade/point-charges`·`/admin/community/point-charges`·`/admin/delivery-ads/cash-charges`)는
  * 이 화면으로 넘긴다(`?charge=`·`?status=`·`?requestId=`·`?store_id=` 유지). 보류는 포인트 신청 상세 화면에서.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import type { PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -403,7 +404,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
       ) : !data || data.rows.length === 0 ? (
         <AdminEmptyState ko={ko} message={t("ads_v4_f_charge_empty")} />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[52rem] border-collapse text-left text-[13px]" data-ads-console-charges-table={tab}>
             <thead className="bg-sam-app text-[12px] text-sam-muted">
               <tr>
@@ -557,7 +558,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
       {allView && data?.overflow?.length ? (
         <p className="text-[13px] text-sam-muted" data-ads-console-charges-overflow="1">

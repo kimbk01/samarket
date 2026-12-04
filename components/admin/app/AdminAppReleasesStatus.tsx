@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -139,7 +140,7 @@ export function AdminAppReleasesStatus() {
   }
 
   async function runNotify(row: Row, label: string) {
-    if (!notifyGuard.guard()) return;
+    if (!notifyGuard.allowed) return;
     const releaseId = row.id;
     setBusy("notify");
     const preview = await loadNotifyPreview(releaseId);
@@ -246,9 +247,9 @@ export function AdminAppReleasesStatus() {
                     <td className={`${TD} text-sam-muted`}>{r.notified_at ? t("admin_app_notified") : t("admin_app_pending")}</td>
                     <td className={`${TD} text-right`}>
                       {canConfirm ? (
-                        <AdminActionButton variant="ghost" size="sm" disabled={busy != null} onClick={() => void runNotify(r, label)}>
+                        <AdminGuardedButton guardPath="/admin/notifications" variant="ghost" size="sm" disabled={busy != null} onClick={() => void runNotify(r, label)}>
                           {t("admin_app_confirm_notify")}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                       ) : null}
                     </td>
                   </tr>

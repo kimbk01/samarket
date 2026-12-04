@@ -488,7 +488,7 @@ export function AdminDataResetPage() {
                 className="mt-1 w-full rounded border border-sam-border bg-sam-app px-2 py-1.5 font-mono text-xs"
                 value={entityId}
                 onChange={(e) => setEntityId(e.target.value)}
-                placeholder="uuid"
+                placeholder={t("admin_rv2_data_reset_entity_id_placeholder")}
               />
             </label>
           ) : null}

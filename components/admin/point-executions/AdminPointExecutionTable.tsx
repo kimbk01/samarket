@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   pointActionTypeLabel,
@@ -29,7 +30,7 @@ export function AdminPointExecutionTable({ executions }: AdminPointExecutionTabl
   const { t } = useI18n();
 
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+    <AdminManagementTableViewport>
       <table className="w-full min-w-[800px] border-collapse sam-text-body">
         <thead>
           <tr className="border-b border-sam-border bg-sam-app">
@@ -80,6 +81,6 @@ export function AdminPointExecutionTable({ executions }: AdminPointExecutionTabl
           ))}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

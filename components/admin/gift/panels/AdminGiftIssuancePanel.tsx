@@ -981,7 +981,7 @@ export function AdminGiftIssuancePanel({
                     <td className="px-2 py-2">
                       <div className="relative h-10 w-10 overflow-hidden rounded-ui-rect border border-sam-border bg-sam-app">
                         {p.image_url ? (
-                          <SamarketThumbnail src={p.image_url} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
+                          <SamarketThumbnail roundedClassName="rounded-ui-rect" src={p.image_url} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
                         ) : (
                           <span className="flex h-full items-center justify-center text-[12px] text-sam-muted">—</span>
                         )}
@@ -1058,7 +1058,7 @@ export function AdminGiftIssuancePanel({
                 <div className="flex gap-3">
                   <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-ui-rect border border-sam-border bg-sam-app">
                     {p.image_url ? (
-                      <SamarketThumbnail src={p.image_url} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
+                      <SamarketThumbnail roundedClassName="rounded-ui-rect" src={p.image_url} alt="" fill className="relative h-full w-full" imageClassName="object-cover" />
                     ) : null}
                   </div>
                   <div className="min-w-0 flex-1">

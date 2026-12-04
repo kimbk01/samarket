@@ -7,13 +7,12 @@ import {
 } from "@/lib/auth/admin-set-password-policy";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminStaffFailureText } from "@/lib/admin-users/admin-staff-error-text";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import type { AdminRole } from "@/lib/admin-menu-config";
 import type { AdminPermissionKey, CreateAdminInput } from "@/lib/types/admin-staff";
 import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import { createAdminStaffApi } from "@/lib/admin-users/admin-staff-api";
 import { useAdminMe } from "@/hooks/useAdminMe";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { AdminPermissionToggles } from "./AdminPermissionToggles";
 import type { MessageKey } from "@/lib/i18n/messages";
 
@@ -100,14 +99,13 @@ export function CreateAdminForm({ onClose, onSuccess }: CreateAdminFormProps) {
       subtitle={t("admin_users_form_create_admin_hint")}
       onClose={onClose}
       footer={
-        <div className="flex justify-end gap-2">
-          <AdminActionButton variant="quiet" onClick={onClose}>
-            {t("common_cancel")}
-          </AdminActionButton>
-          <AdminActionButton type="submit" form="create-admin-form" variant="primary" disabled={submitting}>
-            {t("admin_users_create")}
-          </AdminActionButton>
-        </div>
+        <AdminFormSheetSaveBar
+          onCancel={onClose}
+          cancelLabel={t("common_cancel")}
+          formId="create-admin-form"
+          saving={submitting}
+          saveLabel={t("admin_users_create")}
+        />
       }
     >
         <form id="create-admin-form" onSubmit={handleSubmit} className="space-y-4">

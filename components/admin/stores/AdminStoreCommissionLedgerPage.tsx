@@ -504,7 +504,7 @@ export function AdminStoreCommissionLedgerPage() {
    */
   const changeGate = async (mode: StoreCashOrderGateMode) => {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
-    if (!moneyGuard.guard()) return;
+    if (!moneyGuard.allowed) return;
     if (busyRef.current) return;
     setGateError(null);
     const ko = lang === "ko";
@@ -875,12 +875,20 @@ export function AdminStoreCommissionLedgerPage() {
                 <AdminChipButton
                   selected={gateMode === mode}
                   key={mode}
-                  disabled={busy || loading || gateMode === mode}
+                  disabled={busy || loading || gateMode === mode || moneyGuard.buttonProps.disabled}
+                  title={moneyGuard.buttonProps.title}
+                  aria-description={moneyGuard.buttonProps["aria-description"]}
+                  data-admin-permission-denied={moneyGuard.buttonProps["data-admin-permission-denied"]}
                   onClick={() => void changeGate(mode)}
                 >
                   {STORE_CASH_ORDER_GATE_LABEL[mode][lang]}
                 </AdminChipButton>
               ))}
+              {moneyGuard.buttonProps.title ? (
+                <span className="text-[12px] text-sam-muted" data-admin-permission-reason="1">
+                  {moneyGuard.buttonProps.title}
+                </span>
+              ) : null}
             </div>
             {gateError ? (
               <p className="mt-1 sam-text-helper text-sam-danger" role="alert" data-gate-error="1">

@@ -6,6 +6,7 @@
  * 대시보드 「통화 연결 실패」「수신 대기 정체」「최근 7일」 링크가 같은 조건으로 열린다.
  * 진행 중 행 「강제 종료」 → 시트 S4 (방 상세와 같은 시트). 강제 종료 분석은 `/admin/chats/calls/analysis`.
  */
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -328,7 +329,7 @@ export function AdminChatCallsPage() {
           <AuditTable rows={view.rows} returnTo={returnTo} />
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full min-w-[900px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app">
@@ -401,7 +402,7 @@ export function AdminChatCallsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {view ? (
@@ -477,7 +478,7 @@ function ForceEndSummaryCard({ summary }: { summary: NonNullable<Extract<CallsPa
 function AuditTable({ rows, returnTo }: { rows: AdminChatCallAuditRow[]; returnTo: string }) {
   const { t, language } = useI18n();
   return (
-    <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+    <AdminManagementTableViewport>
       <table className="w-full min-w-[760px] border-collapse sam-text-body">
         <thead>
           <tr className="border-b border-sam-border bg-sam-app">
@@ -516,6 +517,6 @@ function AuditTable({ rows, returnTo }: { rows: AdminChatCallAuditRow[]; returnT
           ))}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

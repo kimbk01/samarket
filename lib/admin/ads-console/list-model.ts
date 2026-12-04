@@ -3,6 +3,7 @@
  * 거름 · 광고 현황 집계 (설계 §4 「광고 현황」「전체 광고」 · impl-spec §3 list).
  * 순수 함수 (서버·시험 공용). DB 읽기는 `server/load-ads-console.ts`.
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { isAdsLedgerKind } from "@/lib/admin/ads-ledger/ad-ledger-presentation";
 import type { HomeBannerConfig } from "@/lib/home/home-layout-contract";
 import {
@@ -144,7 +145,7 @@ export function adsConsoleRowsFromHomeBanners(
     const status = homeBannerStatus(b, nowMs);
     const position = status === "deleted" ? null : String(++liveIndex);
     const e = b.endsAt ? Date.parse(b.endsAt) : NaN;
-    const title = (language === "en" ? b.title?.en || b.title?.ko : b.title?.ko || b.title?.en) ?? "";
+    const title = pickByLanguage(language, b.title?.ko || b.title?.en, b.title?.en || b.title?.ko) ?? "";
     return {
       kind: "home_banner" as const,
       group: "home_banner" as const,

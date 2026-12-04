@@ -71,7 +71,7 @@ const TD = "px-3 py-2 align-top";
  */
 export function AdminPlatformEventOwnerRequestQueueClient() {
   const { safeT, language, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const ko = lang !== "en";
   const lq = useAdminListQuery(OWNER_REQUEST_LIST_QUERY_CONFIG);
   const searchParams = useSearchParams();

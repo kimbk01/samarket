@@ -26,8 +26,7 @@ import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-a
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { formatAdminPointBucketLine, type AdminPointBucketSums } from "@/lib/admin/points/admin-point-bucket-line";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
-import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
-import { DibayOverlayButton } from "@/components/ui/dibay-overlay";
+import { AdminFormSheet, AdminFormSheetSaveBar } from "@/components/admin/AdminFormSheet";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -382,28 +381,23 @@ export function TradePointAdjustSheet({
 
   const footer =
     step === 1 ? (
-      <div className={OverlayUi.actionsRow}>
-        <DibayOverlayButton roleTone="secondary" onClick={onClose}>
-          {t("admin_trade_points_wizard_cancel")}
-        </DibayOverlayButton>
-        <DibayOverlayButton roleTone={op === "debit" ? "destructive" : "primary"} disabled={!canNext} onClick={goConfirm}>
-          {t("admin_trade_points_wizard_next")}
-        </DibayOverlayButton>
-      </div>
+      <AdminFormSheetSaveBar
+        onCancel={onClose}
+        cancelLabel={t("admin_trade_points_wizard_cancel")}
+        saveVariant={op === "debit" ? "danger" : "primary"}
+        saveDisabled={!canNext}
+        saveLabel={t("admin_trade_points_wizard_next")}
+        onSave={goConfirm}
+      />
     ) : (
-      <div className={OverlayUi.actionsRow}>
-        <DibayOverlayButton roleTone="secondary" disabled={pending} onClick={() => setStep(1)}>
-          {t("admin_trade_points_wizard_prev")}
-        </DibayOverlayButton>
-        <DibayOverlayButton
-          roleTone={op === "debit" ? "destructive" : "primary"}
-          disabled={pending}
-          loading={pending}
-          onClick={() => void run()}
-        >
-          {pending ? t("admin_trade_flow_processing") : op === "credit" ? t("admin_trade_points_op_credit") : t("admin_trade_points_op_debit")}
-        </DibayOverlayButton>
-      </div>
+      <AdminFormSheetSaveBar
+        onCancel={() => setStep(1)}
+        cancelLabel={t("admin_trade_points_wizard_prev")}
+        saving={pending}
+        saveVariant={op === "debit" ? "danger" : "primary"}
+        saveLabel={pending ? t("admin_trade_flow_processing") : op === "credit" ? t("admin_trade_points_op_credit") : t("admin_trade_points_op_debit")}
+        onSave={() => void run()}
+      />
     );
 
   return (

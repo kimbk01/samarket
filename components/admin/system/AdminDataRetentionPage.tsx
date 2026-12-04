@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -147,7 +148,7 @@ export function AdminDataRetentionPage() {
           </AdminToneBadge>
           <span className="sam-text-helper text-sam-muted">{lastRunText(data.runs.cleanup)}</span>
         </div>
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-sam-app">
@@ -181,13 +182,13 @@ export function AdminDataRetentionPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         <p className="sam-text-helper text-sam-muted">{t("admin_data_retention_backup_note")}</p>
       </section>
 
       <section className="space-y-2" data-retention-section="excluded">
         <h2 className="text-base font-semibold text-sam-fg">{t("admin_data_retention_section_excluded")}</h2>
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-sam-app">
@@ -204,12 +205,12 @@ export function AdminDataRetentionPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </section>
 
       <section className="space-y-2" data-retention-section="jobs">
         <h2 className="text-base font-semibold text-sam-fg">{t("admin_data_retention_section_jobs")}</h2>
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-sam-app">
@@ -267,7 +268,7 @@ export function AdminDataRetentionPage() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </section>
     </div>
   );

@@ -40,7 +40,6 @@ import {
   DATA_RESET_PLAN_CREATED_AT_MAX_SKEW_MS,
   DATA_RESET_PLAN_TTL_MS,
   DATA_RESET_SCOPES,
-  hashDataResetPayload,
   type DataResetDomain,
   type DataResetMode,
   type DataResetPlan,
@@ -50,6 +49,9 @@ import {
   type DataResetStorageTarget,
   type DataResetTableAction,
 } from "@/lib/admin/data-reset/types";
+import {
+  hashDataResetPayload,
+} from "@/lib/admin/data-reset/plan-hash.server";
 import { loadProtectedAdminUserIds } from "@/lib/admin/prelaunch-reset/protection";
 
 function phraseFor(domain: DataResetDomain, risk: DataResetRiskLevel, hash: string): string {

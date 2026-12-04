@@ -38,6 +38,7 @@ import { AdminTechId, formatAdminShortId } from "@/components/admin/ui/AdminTech
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { supportAssigneeDisplayName, type SupportAssigneeCandidate } from "@/lib/support/support-assignee-display";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -1139,41 +1140,39 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                   {activeOpen ? (
                     <>
                       {activeCase.assigned_admin_id === selfAdminId ? (
-                        <AdminActionButton
+                        <AdminGuardedButton
+                          guardPath="/admin/support"
                           variant="secondary"
                           size="sm"
                           disabled={busy}
-                          onClick={() => {
-                            if (!writeGuard.guard()) return;
-                            void patchCase({ action: "assign", assigneeAdminId: null }, activeCase.id);
-                          }}
+                          onClick={() => void patchCase({ action: "assign", assigneeAdminId: null }, activeCase.id)}
                         >
                           {safeT("admin_support_unassign")}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                       ) : (
-                        <AdminActionButton
+                        <AdminGuardedButton
+                          guardPath="/admin/support"
                           variant="secondary"
                           size="sm"
                           disabled={busy || !selfAdminId}
                           data-admin-support-assign-self="1"
-                          onClick={() => {
-                            if (!writeGuard.guard()) return;
-                            void patchCase({ action: "assign", assigneeAdminId: selfAdminId }, activeCase.id);
-                          }}
+                          onClick={() => void patchCase({ action: "assign", assigneeAdminId: selfAdminId }, activeCase.id)}
                         >
                           {safeT("admin_support_assign_self")}
-                        </AdminActionButton>
+                        </AdminGuardedButton>
                       )}
                       {/* NS7: 다른 관리자에게 지정 — 후보 = support 권한 활성 관리자 (서버가 다시 판정) */}
                       {assignees && assignees.length > 0 ? (
                         <select
                           value={activeCase.assigned_admin_id ?? ""}
-                          disabled={busy}
+                          disabled={busy || writeGuard.buttonProps.disabled}
+                          title={writeGuard.buttonProps.title}
+                          data-admin-permission-denied={writeGuard.buttonProps["data-admin-permission-denied"]}
                           data-admin-support-assignee-select="1"
                           aria-label={t("admin_support_assignee_pick")}
                           className="h-8 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-xs"
                           onChange={(e) => {
-                            if (!writeGuard.guard()) return;
+                            if (!writeGuard.allowed) return;
                             void patchCase({ action: "assign", assigneeAdminId: e.target.value || null }, activeCase.id);
                           }}
                         >

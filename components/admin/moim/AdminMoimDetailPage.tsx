@@ -5,6 +5,7 @@
  * 모든 쓰기는 사유 필수(조치 시트 2단계 확인) · 기본정보 수정은 낙관적 잠금(다른 관리자가 먼저 바꾸면 409 → 새로 불러오기).
  * 모임 종료는 권한 키 `moim`(위험 L2 · 사유 · 409), 모임 삭제·복구는 최고관리자만 (버튼도 최고관리자에게만).
  */
+import { pickByLanguage } from "@/lib/i18n/pick-by-language";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -278,7 +279,7 @@ function InfoPanel({ info, onSettled }: { info: InfoResponse; onSettled: (k: Com
   const introMax = info.limits?.introMax ?? 2000;
   const cat = (id: string) => {
     const c = info.categories.find((x) => x.id === id);
-    return c ? (language === "en" ? c.labelEn : c.labelKo) : "—";
+    return c ? (pickByLanguage(language, c.labelKo, c.labelEn)) : "—";
   };
 
   return (
@@ -327,7 +328,7 @@ function InfoPanel({ info, onSettled }: { info: InfoResponse; onSettled: (k: Com
             <select className={MOIM_ADMIN_FIELD} value={draft.categoryId} disabled={!editable} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
               {info.categories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {(language === "en" ? c.labelEn : c.labelKo) + (c.isActive ? "" : ` (${t("admin_moim_category_inactive")})`)}
+                  {(pickByLanguage(language, c.labelKo, c.labelEn)) + (c.isActive ? "" : ` (${t("admin_moim_category_inactive")})`)}
                 </option>
               ))}
             </select>

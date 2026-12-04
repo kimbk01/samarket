@@ -224,7 +224,7 @@ export function AdminNotificationCampaignCreatePage({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { adminMe } = useAdminShell();
-  const lang = language === "en" ? "en" : "ko";
+  const lang = language;
   const tx = (key: MessageKey, vars?: Record<string, unknown>) => translateBy(lang, key, vars);
 
   const [category, setCategory] = useState<CampaignNoticeCategory>("notice");
@@ -1175,7 +1175,7 @@ export function AdminNotificationCampaignCreatePage({
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-ui-rect border border-dashed border-sam-border bg-sam-app">
                   {imageUrl ? (
-                    <SamarketThumbnail src={imageUrl} alt="" className="h-24 w-24 object-cover" size={96} />
+                    <SamarketThumbnail roundedClassName="rounded-ui-rect" src={imageUrl} alt="" className="h-24 w-24 object-cover" size={96} />
                   ) : (
                     <span className="text-xs text-sam-meta">{tx("admin_notifications_none")}</span>
                   )}
@@ -1385,7 +1385,7 @@ export function AdminNotificationCampaignCreatePage({
                 <p className="line-clamp-3 text-xs text-sam-muted">{presentation.pushPayload.body}</p>
               </div>
               {presentation.pushImageUrl ? (
-                <SamarketThumbnail
+                <SamarketThumbnail roundedClassName="rounded-ui-rect"
                   src={presentation.pushImageUrl}
                   alt=""
                   className="h-36 w-full rounded-ui-rect object-cover"
@@ -1410,7 +1410,7 @@ export function AdminNotificationCampaignCreatePage({
                 </p>
               </div>
               {(inAppImageOverride ?? imageUrl).trim().startsWith("https://") ? (
-                <SamarketThumbnail
+                <SamarketThumbnail roundedClassName="rounded-ui-rect"
                   src={(inAppImageOverride ?? imageUrl).trim()}
                   alt=""
                   className="h-12 w-12 shrink-0 rounded-ui-rect object-cover"
@@ -1427,7 +1427,7 @@ export function AdminNotificationCampaignCreatePage({
                   </p>
                   <p className="text-sm font-bold text-sam-fg">{post.title}</p>
                   {post.hero_image_url ? (
-                    <SamarketThumbnail src={post.hero_image_url} alt="" className="h-24 w-full rounded-ui-rect object-cover" size={240} />
+                    <SamarketThumbnail roundedClassName="rounded-ui-rect" src={post.hero_image_url} alt="" className="h-24 w-full rounded-ui-rect object-cover" size={240} />
                   ) : null}
                   <p className="text-xs text-sam-muted">
                     {tx("admin_notifications_bottom_button")}{" "}

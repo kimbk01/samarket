@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { deliveryAdsAdminHubHref } from "@/lib/stores/advertising/delivery-ad-placement-language";
@@ -39,6 +40,11 @@ export function AdminDeliveryAdHomePolicyPanel({
   /** v4 UI-07 — 조회·저장 실패를 화면에 표시 (예전: 실패해도 조용히 「불러오는 중」·체크 원복) */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const toast = useAdminToast();
+  /**
+   * 재감사 v2 §4-5 — 배달 화면 구성(관리자 전원 화면) 안의 쓰기 스위치. 저장 API(`stores-home-before-rest-banner` PUT)는
+   * business 키 — 접근표 `/admin/delivery-ads` action(business)으로 끄고 이유를 보인다.
+   */
+  const bannerWriteGuard = useAdminWriteGuard("/admin/delivery-ads");
   const [reloadKey, setReloadKey] = useState(0);
   const shareFeedCounts = feedCounts !== undefined;
   const counts = shareFeedCounts ? feedCounts : ownCounts;
@@ -136,7 +142,7 @@ export function AdminDeliveryAdHomePolicyPanel({
   const bannerHubHref = deliveryAdsAdminHubHref({ inventory: "STORES_HOME_INLINE_1" });
 
   const onToggleBanner = async (next: boolean) => {
-    if (bannerRevision == null || bannerSaving) return;
+    if (bannerRevision == null || bannerSaving || !bannerWriteGuard.allowed) return;
     setBannerSaving(true);
     try {
       const res = await fetch("/api/admin/stores-home-before-rest-banner", {
@@ -243,12 +249,19 @@ export function AdminDeliveryAdHomePolicyPanel({
           <input
             type="checkbox"
             className="h-4 w-4"
-            disabled={bannerEnabled == null || bannerSaving || bannerRevision == null}
+            disabled={bannerEnabled == null || bannerSaving || bannerRevision == null || bannerWriteGuard.buttonProps.disabled}
+            title={bannerWriteGuard.buttonProps.title}
+            data-admin-permission-denied={bannerWriteGuard.buttonProps["data-admin-permission-denied"]}
             checked={bannerEnabled === true}
             onChange={(e) => void onToggleBanner(e.target.checked)}
             data-admin-home-before-rest-banner-toggle="1"
           />
         </label>
+        {bannerWriteGuard.buttonProps.title ? (
+          <p className="mt-1 text-[12px] text-sam-muted" data-admin-permission-reason="1">
+            {bannerWriteGuard.buttonProps.title}
+          </p>
+        ) : null}
         <Link href={bannerHubHref} className="mt-2 inline-block text-[12px] font-semibold text-signature underline">
           {safeT("admin_delivery_ads_open_banner_campaigns")}
         </Link>

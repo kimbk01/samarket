@@ -20,11 +20,13 @@ import {
 } from "@/lib/admin/data-reset/planner";
 import {
   DATA_RESET_FORBIDDEN_OPS,
-  issueDataResetOneTimeToken,
   type DataResetExecuteResult,
   type DataResetPhaseResult,
   type DataResetRequest,
 } from "@/lib/admin/data-reset/types";
+import {
+  issueDataResetOneTimeToken,
+} from "@/lib/admin/data-reset/plan-hash.server";
 import { POST_IMAGES_BUCKET } from "@/lib/media/post-images-storage-ownership";
 import { storageTargetsHashIdentity } from "@/lib/admin/data-reset/resolve-storage-objects-for-reset";
 import { syncTradeRoomItemStateLabelsForPosts } from "@/lib/trade/listing-visibility/listing-visibility-room-sync";

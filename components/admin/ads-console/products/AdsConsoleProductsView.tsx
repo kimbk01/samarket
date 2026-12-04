@@ -292,13 +292,16 @@ function ProductsInner({
     return cashWrite;
   };
 
+  /** S6 — 바뀐 항목 중 하나라도 쓰기 권한이 없으면 저장을 끄고 그 권한 이유를 보인다 (서버 처리기와 같은 키) */
+  const blockedWrite = changes.map(guardForChange).find((g) => !g.allowed) ?? null;
+
   const save = async () => {
     if (busy || changes.length === 0) return;
     if (errors.length) {
       setResult({ ok: false, code: "invalid_input", message: t("ads_v4_e_err_fix_first") });
       return;
     }
-    for (const c of changes) if (!guardForChange(c).guard()) return;
+    if (blockedWrite) return;
     const ordered = orderProductChanges(changes);
     const confirmed = await confirmAdminAction({
       ko,
@@ -399,7 +402,15 @@ function ProductsInner({
             ))}
             <div className="flex flex-col gap-1" data-ads-products-save-bar="1">
               <div className="flex flex-wrap items-center gap-2">
-                <AdminActionButton variant="primary" disabled={busy || changes.length === 0} onClick={() => void save()} data-ads-products-save="1">
+                <AdminActionButton
+                  variant="primary"
+                  disabled={busy || changes.length === 0 || Boolean(blockedWrite)}
+                  title={blockedWrite?.buttonProps.title}
+                  aria-description={blockedWrite?.buttonProps["aria-description"]}
+                  data-admin-permission-denied={blockedWrite?.buttonProps["data-admin-permission-denied"]}
+                  onClick={() => void save()}
+                  data-ads-products-save="1"
+                >
                   {t("ads_v4_e_btn_save", { n: changes.length })}
                 </AdminActionButton>
                 <AdminActionButton variant="secondary" disabled={busy || changes.length === 0} onClick={() => setDraft(initialProductsDraft(cards))}>
@@ -407,6 +418,11 @@ function ProductsInner({
                 </AdminActionButton>
               </div>
               {changes.length === 0 ? <p className="text-[12px] text-sam-muted">{t("ads_v4_e_save_disabled_reason")}</p> : null}
+              {blockedWrite?.buttonProps.title ? (
+                <p className="text-[12px] text-sam-muted" data-admin-permission-reason="1">
+                  {blockedWrite.buttonProps.title}
+                </p>
+              ) : null}
               {errors.length ? <p className="text-[12px] text-sam-danger">{t("ads_v4_e_err_fix_first")}</p> : null}
             </div>
           </div>

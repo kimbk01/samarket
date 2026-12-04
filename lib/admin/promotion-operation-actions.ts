@@ -145,7 +145,7 @@ export function promotionAdminActionLabel(
   action: PromotionAdminAction,
   lang: "ko" | "en"
 ): string {
-  return translate(lang === "en" ? "en" : "ko", PROMOTION_ADMIN_ACTION_META[action].labelKey);
+  return translate(lang, PROMOTION_ADMIN_ACTION_META[action].labelKey);
 }
 
 /** Invariant: saving a push draft must never equal send. */

@@ -4,6 +4,7 @@
  * (클라이언트 안전 — 서버 전용 모듈 import 금지)
  */
 
+import { appLocaleTag } from "@/lib/i18n/pick-by-language";
 import {
   formatManilaDateTime,
   resolveStoreCommissionPeriod,
@@ -113,7 +114,7 @@ export function formatAdminManilaDate(value: AdminDateInput): string {
  */
 export function formatAdminHeaderClock(now: Date, language: "ko" | "en" = "ko"): string {
   const p = manilaParts(now);
-  const locale = language === "en" ? "en-US" : "ko-KR";
+  const locale = appLocaleTag(language);
   let wf = manilaWeekdayFormatters.get(locale);
   if (!wf) {
     wf = new Intl.DateTimeFormat(locale, { timeZone: ADMIN_METRICS_TIMEZONE, weekday: "short" });

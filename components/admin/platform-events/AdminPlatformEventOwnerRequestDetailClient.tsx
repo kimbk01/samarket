@@ -290,7 +290,7 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
         </div>
         <PlatformEventDetailContent
           event={previewFromRequest(request)}
-          language={language === "en" ? "en" : "ko"}
+          language={language}
         />
       </div>
     </div>

@@ -123,7 +123,7 @@ export function CommunityPostPhotoStrip({
                 }`}
                 title={isLocked ? t("admin_info_share_e_photos_body_locked") : undefined}
               >
-                <SamarketThumbnail src={url} alt="" className="h-full w-full" size={96} />
+                <SamarketThumbnail roundedClassName="rounded-ui-rect" src={url} alt="" className="h-full w-full" size={96} />
                 <span className="sam-text-xxs absolute left-1 top-1 rounded-ui-rect bg-sam-surface px-1 text-sam-fg">{i + 1}</span>
                 {isNew?.(url) ? (
                   <span className="sam-text-xxs absolute bottom-1 left-1 rounded-ui-rect bg-sam-primary px-1 text-sam-on-primary">
