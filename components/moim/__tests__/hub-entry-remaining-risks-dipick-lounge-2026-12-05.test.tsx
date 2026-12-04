@@ -39,7 +39,10 @@ vi.mock("@/components/addresses/MandatoryAddressGate", () => ({
   SAMARKET_ADDRESSES_UPDATED_EVENT: "samarket:addresses-updated",
 }));
 vi.mock("@/lib/auth/require-auth-action", () => ({ requireAuthAction: () => {} }));
-vi.mock("@/lib/delivery/launch/use-delivery-store-owner-entry", () => ({ useDeliveryStoreOwnerEntry: () => null }));
+vi.mock("@/lib/delivery/launch/use-delivery-store-owner-entry", () => ({
+  useDeliveryStoreOwnerEntry: () => null,
+  useRememberedDeliveryStoreOwnerEntry: () => null,
+}));
 vi.mock("@/lib/addresses/fetch-address-defaults-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/addresses/fetch-address-defaults-client")>(
     "@/lib/addresses/fetch-address-defaults-client"

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { DeliveryRecruitingHeroLayout } from "@/components/delivery/launch/DeliveryRecruitingHeroLayout";
-import { DeliveryRecruitingPrimaryPending } from "@/components/delivery/launch/DeliveryRecruitingSurface";
+import { DeliveryRecruitingPrimary } from "@/components/delivery/launch/DeliveryRecruitingSurface";
+import { useRememberedDeliveryStoreOwnerEntry } from "@/lib/delivery/launch/use-delivery-store-owner-entry";
 import { StoresHomeBoardPlaceholder, StoresHomeFeedCardsPlaceholder } from "@/components/layout/hub-skeleton-parts";
 import { StoresHomeRecruitingDim } from "@/components/stores/home/hub/StoresHomeRecruitingDim";
 import type { DeliveryLaunchPublicState } from "@/lib/delivery/launch/delivery-launch-contract";
@@ -10,7 +11,8 @@ import { STORES_HOME_CONTENT_COLUMN_CLASS, STORES_HOME_STACK } from "@/lib/store
 
 /**
  * 매장 모집 중 DIPICK 첫 화면 자리 — 실제 화면(`StoresHomeHub` 모집 분기)과 **같은 부품·같은 순서**:
- * 모집 배너(`DeliveryRecruitingHeroLayout`, 주 버튼은 매장 상태 확인 전과 같은 보이지 않는 자리) → 안내 띠 + 흐린 판
+ * 모집 배너(`DeliveryRecruitingHeroLayout`, 주 버튼은 실제 화면과 같은 `DeliveryRecruitingPrimary` — 이 계정이 마지막으로 받은
+ * 매장 상태로 같은 글자·쿠폰 칩, 모르면 보이지 않는 같은 높이 자리) → 안내 띠 + 흐린 판
  * (`StoresHomeRecruitingDim`) 안에 업종판 자리(이 기기가 마지막으로 그린 높이) → 매장 카드 자리.
  * 예전 자리는 초록 상자 하나(`min(58dvh,480px)`)라 안내 띠·흐린 판·카드 자리가 없고 배너 높이도 달랐다
  * (결함 D2 · 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` §3-1 · Owner 「승인, 구현」 2026-12-05).
@@ -31,6 +33,7 @@ export function StoresHomeRecruitingFirstFold({
   /** 주소 필요 예측이면 실제 화면처럼 매장 카드 자리 대신 안내 판 */
   gatePanel?: ReactNode;
 }) {
+  const owner = useRememberedDeliveryStoreOwnerEntry();
   return (
     <>
       <div
@@ -38,7 +41,7 @@ export function StoresHomeRecruitingFirstFold({
         aria-hidden
         data-stores-home-recruiting-placeholder=""
       >
-        <DeliveryRecruitingHeroLayout state={state} primaryAction={<DeliveryRecruitingPrimaryPending />} fitViewport />
+        <DeliveryRecruitingHeroLayout state={state} primaryAction={<DeliveryRecruitingPrimary state={state} owner={owner} inert />} fitViewport />
       </div>
       <StoresHomeRecruitingDim state={state}>
         <StoresHomeBoardPlaceholder heightPx={boardHeightPx} measure={false} />
