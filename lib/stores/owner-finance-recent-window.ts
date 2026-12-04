@@ -5,6 +5,7 @@
  * - Coin 기간 합계는 lib/finance/wallet-period-history (고른 기간 전체 · 「최근 N건 기준」 폐지 2026-11-03).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** FIN-11 — single SQL source shared with the settlement / admin screens. */
 export const STORE_CASH_POSITION_RPC = "store_cash_position" as const;
@@ -25,7 +26,7 @@ export async function loadOpenSaleFeeTotalsFromCashPosition(
   const sid = storeId.trim();
   if (!sid) return { ok: false, error: "missing_store_id" };
   const { data, error } = await sb.rpc(STORE_CASH_POSITION_RPC, { p_store_id: sid });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[owner-finance-recent-window]", error) };
   const pos = (data ?? null) as Record<string, unknown> | null;
   if (!pos || pos.outstanding_minor == null) return { ok: false, error: "store_cash_position_empty" };
   return {

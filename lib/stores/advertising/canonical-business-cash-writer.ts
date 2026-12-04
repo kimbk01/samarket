@@ -27,6 +27,7 @@ import {
   type InsufficientBusinessCashPayload,
 } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import type { DeliveryAdFundingStatus } from "@/lib/stores/advertising/delivery-ad-business-cash-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * P0-1 — balance read. `null` = 조회 실패 (0 과 구분, 0 으로 대체 금지).
@@ -269,7 +270,7 @@ export async function createBusinessCashTopUpRequest(
     p_proof_file_path: proof || null,
     p_idempotency_key: key,
   });
-  if (error) return { ok: false, error: "rpc_failed", detail: error.message };
+  if (error) return { ok: false, error: "rpc_failed", detail: dbErrorCode("save_failed", "[canonical-business-cash-writer]", error) };
   const payload = (data ?? null) as Record<string, unknown> | null;
   if (!payload || payload.ok !== true) {
     return { ok: false, error: typeof payload?.error === "string" ? payload.error : "topup_request_failed" };
@@ -407,7 +408,7 @@ export async function debitBusinessCashForDeliveryAd(
     p_product_kind: input.productKind,
     p_amount_minor: input.amountMinor ?? null,
   });
-  if (error) return { ok: false, error: "rpc_failed", detail: error.message };
+  if (error) return { ok: false, error: "rpc_failed", detail: dbErrorCode("save_failed", "[canonical-business-cash-writer]", error) };
   const payload = (data ?? null) as Record<string, unknown> | null;
   if (!payload || payload.ok !== true) {
     const insufficient = parseInsufficientBusinessCashRpc(payload);
@@ -554,7 +555,7 @@ export async function refundBusinessCashForRejectedDeliveryAd(
     p_application_id: input.applicationId,
     p_product_kind: input.productKind,
   });
-  if (error) return { ok: false, error: "rpc_failed", detail: error.message };
+  if (error) return { ok: false, error: "rpc_failed", detail: dbErrorCode("save_failed", "[canonical-business-cash-writer]", error) };
   const payload = (data ?? null) as Record<string, unknown> | null;
   if (!payload || payload.ok !== true) {
     return {

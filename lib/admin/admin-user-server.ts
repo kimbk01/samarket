@@ -8,6 +8,7 @@ import {
 } from "@/lib/types/admin-staff";
 import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import type { AdminRole } from "@/lib/admin-menu-config";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const MODERATION_ACTIONS = [
   "warn",
@@ -299,7 +300,7 @@ async function insertModerationEventRow(
     .select("id")
     .maybeSingle();
   if (error) {
-    return { id: null, error: { message: error.message } };
+    return { id: null, error: { message: dbErrorCode("save_failed", "[admin-user-server]", error) } };
   }
   return { id: (data as { id?: string } | null)?.id ?? null, error: null };
 }

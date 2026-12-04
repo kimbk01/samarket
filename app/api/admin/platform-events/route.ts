@@ -39,6 +39,7 @@ import {
 import { loadPlatformEventIdsForDomainScope } from "@/lib/platform-events/admin-event-domain-scope";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 /**
  * 목록 상태 거름 (플랫폼 감사 v3 §3-1) — 저장 상태(draft|published|unpublished) + 기간 + 보관(archived_at) 으로 판정.
@@ -111,7 +112,7 @@ export async function GET(req: NextRequest) {
   if (page && domain) {
     const scoped = await loadPlatformEventIdsForDomainScope(sb, domain);
     if (!scoped.ok) {
-      return NextResponse.json({ ok: false, error: scoped.error }, { status: 500 });
+      return adminErrorResponse(scoped.error, 500);
     }
     domainIds = scoped.ids.length ? scoped.ids : [NO_EVENT_ID];
   }

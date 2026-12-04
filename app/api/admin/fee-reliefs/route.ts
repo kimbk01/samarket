@@ -26,6 +26,7 @@ import {
   storeCommissionPeriodInputError,
   type StoreCommissionPeriod,
 } from "@/lib/stores/commission/store-commission-ledger-query";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -152,7 +153,7 @@ export async function POST(req: NextRequest) {
   const res = await createFeeReliefRule(sb, draft, gate.actor.userId);
   if (!res.ok) {
     if (!(res.error in FEE_RELIEF_ERROR_KEYS)) console.error("[admin fee-reliefs POST]", res.error);
-    return NextResponse.json({ ok: false, error: feeReliefPublicError(res.error) }, { status: feeReliefHttpStatus(res.error) });
+    return adminErrorResponse(feeReliefPublicError(res.error), feeReliefHttpStatus(res.error));
   }
 
   // 오픈 기념 약속 = 배너·입점 신청·서명의 「~까지 무료」 출처 — 저장본(60초)을 바로 비운다

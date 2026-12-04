@@ -18,6 +18,7 @@ import {
   type PlatformPopupOwnerRequestRow,
   type PlatformPopupOwnerRequestStatus,
 } from "@/lib/platform-popup/owner-request-types";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const PLATFORM_POPUP_OWNER_REQUEST_TABLE = "platform_popup_owner_requests" as const;
 export const PLATFORM_POPUP_AD_PACKAGE_TABLE = "platform_popup_ad_packages" as const;
@@ -215,7 +216,7 @@ export async function listPlatformPopupOwnerRequestsForAdmin(
     q = q.eq("request_status", filters.status);
   }
   const { data, error } = await q;
-  if (error) return { items: [], error: error.message };
+  if (error) return { items: [], error: dbErrorCode("load_failed", "[owner-request-loader]", error) };
   const items = (data ?? [])
     .map((r) => mapPlatformPopupOwnerRequestRow(r as unknown as Record<string, unknown>))
     .filter((r): r is PlatformPopupOwnerRequestRow => r != null);

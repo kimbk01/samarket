@@ -16,6 +16,7 @@ import {
   deleteDeliveryAdPackage,
   deletePopupAdPackage,
 } from "@/lib/admin/ads-console/c2/product-periods-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       titleKo: feedAdProductTitle("ko", { domain, durationDays: days }),
       titleEn: feedAdProductTitle("en", { domain, durationDays: days }),
     });
-    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: statusOf(result.error) });
+    if (!result.ok) return adminErrorResponse(result.error, statusOf(result.error));
     await appendAdminRouteAudit(sb, req, {
       actorId: gate.actor.userId,
       targetType: "feed_ad_product",
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       priceMinor: Number(body.priceMinor),
       isActive: body.isActive === true,
     });
-    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: statusOf(result.error) });
+    if (!result.ok) return adminErrorResponse(result.error, statusOf(result.error));
     await appendAdminRouteAudit(sb, req, {
       actorId: gate.actor.userId,
       targetType: "platform_popup_ad_package",

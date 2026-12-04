@@ -27,6 +27,7 @@ import {
   type MoimAdminSanctionFilter,
   type MoimAdminSanctionKind,
 } from "@/lib/admin/moim/moim-admin-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 모임 어드민 읽기 (서버 전용 · service_role · 설계 moim §8). 쓰기는 `lib/moim/server/moim-rpc.server.ts` 의 어드민 RPC 만.
@@ -278,7 +279,7 @@ export async function listAdminMoims(
   const base = sb.from("moims").select(LIST_COLS, { count: "exact" });
   const q = applyMoimListCommon(applyMoimListTab(base as unknown as MoimFilterQ, f.tab), f, pre, now) as unknown as typeof base;
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   const rows = (data ?? []) as ListRow[];
   const [people, cats, reports] = await Promise.all([
     loadAdminPeople(sb, rows.map((r) => r.host_user_id)),
@@ -342,7 +343,7 @@ export function manilaDateRangeIso(from: string | null, to: string | null): { fr
 
 export async function loadAdminMoimInfo(sb: Sb, moimId: string) {
   const { data: m, error } = await sb.from("moims").select("*").eq("id", moimId).maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   if (!m) return { ok: false as const, error: "moim_not_found" };
   const moim = m as Record<string, unknown> & {
     id: string;
@@ -506,7 +507,7 @@ export async function loadAdminMoimSection(
         .order("status", { ascending: true })
         .order("joined_at", { ascending: false, nullsFirst: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { user_id: string }[];
       const [people, bans] = await Promise.all([
         loadAdminPeople(sb, rows.map((r) => r.user_id)),
@@ -539,7 +540,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("created_at", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { user_id: string; decided_by: string | null }[];
       const [people, nick] = await Promise.all([
         loadAdminPeople(sb, rows.flatMap((r) => [r.user_id, r.decided_by])),
@@ -558,7 +559,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("created_at", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { author_id: string; board_id: string }[];
       const [nick, boards] = await Promise.all([
         loadMemberNicknames(sb, moimId, rows.map((r) => r.author_id)),
@@ -578,7 +579,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId);
       if (opts.postId) q = q.eq("post_id", opts.postId);
       const { data, error, count } = await q.order("created_at", { ascending: false }).range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { author_id: string }[];
       const nick = await loadMemberNicknames(sb, moimId, rows.map((r) => r.author_id));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, authorNickname: nick.get(r.author_id)?.nickname ?? null })) };
@@ -590,7 +591,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("starts_at", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { host_user_id: string }[];
       const nick = await loadMemberNicknames(sb, moimId, rows.map((r) => r.host_user_id));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, hostNickname: nick.get(r.host_user_id)?.nickname ?? null })) };
@@ -602,7 +603,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("created_at", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { uploader_id: string }[];
       const nick = await loadMemberNicknames(sb, moimId, rows.map((r) => r.uploader_id));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, uploaderNickname: nick.get(r.uploader_id)?.nickname ?? null })) };
@@ -633,7 +634,7 @@ export async function loadAdminMoimSection(
       /** R5 D15: 직접 제재에 연결할 신고 = 처리 전(접수·검토 중)만 */
       if (opts.open) q = q.in("status", [...MOIM_REPORT_ADMIN_ACTIONABLE]);
       const { data, error, count } = await q.order("created_at", { ascending: false }).range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { reporter_id: string }[];
       const people = await loadAdminPeople(sb, rows.map((r) => r.reporter_id));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, reporter: person(people, r.reporter_id) })) };
@@ -646,7 +647,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("created_at", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as unknown as SanctionViewRow[];
       const [people, targets] = await Promise.all([loadAdminPeople(sb, rows.flatMap((r) => [r.actor_id, r.revoked_by])), loadAdminMoimSanctionTargets(sb, rows)]);
       return {
@@ -662,7 +663,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId)
         .order("id", { ascending: false })
         .range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { actor_id: string | null; target_id: string | null }[];
       const people = await loadAdminPeople(sb, rows.flatMap((r) => [r.actor_id]));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, actor: person(people, r.actor_id) })) };
@@ -674,7 +675,7 @@ export async function loadAdminMoimSection(
         .eq("moim_id", moimId);
       if (opts.userId) q = q.eq("user_id", opts.userId);
       const { data, error, count } = await q.order("changed_at", { ascending: false }).range(...range);
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
       const rows = (data ?? []) as { user_id: string }[];
       const people = await loadAdminPeople(sb, rows.map((r) => r.user_id));
       return { ok: true, total: count ?? null, rows: rows.map((r) => ({ ...r, account: person(people, r.user_id) })) };
@@ -764,7 +765,7 @@ export async function listAdminMoimReports(
   if (f.search) q = q.or(moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS));
   q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   const rows = (data ?? []) as { reporter_id: string; moim_id: string }[];
   const [people, moims] = await Promise.all([loadAdminPeople(sb, rows.map((r) => r.reporter_id)), loadMoimNames(sb, rows.map((r) => r.moim_id))]);
   return {
@@ -788,7 +789,7 @@ export async function groupAdminMoimReports(
   if (f.search) q = q.or(moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS));
   q = applyCreatedRange(q, f);
   const { data, error } = await q.order("created_at", { ascending: false });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   const groups = new Map<string, { moimId: string; count: number; latestAt: string; types: Record<string, number> }>();
   for (const r of (data ?? []) as { moim_id: string; target_type: string; created_at: string }[]) {
     const g = groups.get(r.moim_id) ?? { moimId: r.moim_id, count: 0, latestAt: r.created_at, types: {} };
@@ -811,7 +812,7 @@ export async function groupAdminMoimReports(
 /** 신고 상세 — 대상 미리보기 · 신고자 · 같은 대상 신고 이력 */
 export async function loadAdminMoimReportDetail(sb: Sb, reportId: string) {
   const { data: r, error } = await sb.from("moim_reports").select("*").eq("id", reportId).maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   /** R5 D17: 다른 모임 어드민 코드와 같은 이름 (화면은 404 문장) */
   if (!r) return { ok: false as const, error: "moim_report_not_found" };
   const report = r as {
@@ -939,7 +940,7 @@ export async function listAdminMoimMessengerReports(
   if (searchOr) q = q.or(searchOr);
   q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   type Row = {
     id: string;
     report_type: string;
@@ -1100,7 +1101,7 @@ export async function listAdminMoimHostRequests(sb: Sb, f: { status: MoimAdminHo
   if (f.status !== "all") q = q.eq("status", f.status);
   q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: f.status === "requested" }).range(f.offset, f.offset + f.limit - 1);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   const rows = (data ?? []) as { id: string; moim_id: string; from_user_id: string; to_user_id: string; actor_id: string | null }[];
   const [people, moims, members] = await Promise.all([
     loadAdminPeople(sb, rows.flatMap((r) => [r.from_user_id, r.to_user_id, r.actor_id])),
@@ -1161,7 +1162,7 @@ export async function listAdminMoimSanctions(
   q = applyCreatedRange(q, f);
   const order = f.filter === "expiring" ? { col: "ends_at", asc: true } : { col: "created_at", asc: false };
   const { data, error, count } = await q.order(order.col, { ascending: order.asc }).range(f.offset, f.offset + f.limit - 1);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   const rows = (data ?? []) as unknown as SanctionViewRow[];
   const [people, moims, targets] = await Promise.all([
     loadAdminPeople(sb, rows.flatMap((r) => [r.actor_id, r.revoked_by])),
@@ -1219,7 +1220,7 @@ export async function listAdminMoimTopicRank(sb: Sb, limit = 20): Promise<MoimAd
 
 export async function loadAdminMoimPolicies(sb: Sb) {
   const { data, error } = await sb.from("moim_policies").select("*").eq("id", 1).maybeSingle();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: dbErrorCode("load_failed", "[moim-admin-queries.server]", error) };
   if (!data) return { ok: false as const, error: "policies_missing" };
   return { ok: true as const, policies: data as MoimAdminPoliciesRow };
 }

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFeedAdRequestOwner, notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 피드 광고 신청 거절 — 단일 구현 (H-2).
@@ -38,7 +39,7 @@ export async function adminRejectFeedAdRequest(
     p_reason: reason,
     p_actor: input.actorId,
   });
-  if (rpcErr) return { ok: false, error: rpcErr.message, httpStatus: 500 };
+  if (rpcErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-reject-feed-ad-request]", rpcErr), httpStatus: 500 };
 
   const out = (rpcData ?? {}) as {
     ok?: boolean;

@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PLATFORM_POPUP_AD_PACKAGE_TABLE } from "@/lib/platform-popup/owner-request-loader";
 import { DELIVERY_AD_PACKAGE_TABLE } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { isAdPhpPriceOverCap } from "@/lib/admin/ads-commercial/ad-price-change-guard";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 type Fail = { ok: false; error: string };
 
@@ -29,7 +30,7 @@ export async function createPopupAdPackage(
   if (price % 100 !== 0) return { ok: false, error: "amount_not_whole_php" };
   if (isAdPhpPriceOverCap(price)) return { ok: false, error: "price_over_cap" };
   const { data: rows, error: listErr } = await sb.from(PLATFORM_POPUP_AD_PACKAGE_TABLE).select("id, code, duration_days");
-  if (listErr) return { ok: false, error: listErr.message || "popup_packages_load_failed" };
+  if (listErr) return { ok: false, error: dbErrorCode("popup_packages_load_failed", "[product-periods-server]", listErr) };
   const list = (rows ?? []) as Array<{ code?: unknown; duration_days?: unknown }>;
   if (list.some((r) => Number(r.duration_days) === days)) return { ok: false, error: "duplicate_days" };
   let code = popupAdPackageCodeFor(days);
@@ -39,7 +40,7 @@ export async function createPopupAdPackage(
     .insert({ code, name: code, price_minor: price, duration_days: days, is_active: Boolean(input.isActive), sort_order: days })
     .select("id, code, name, price_minor, duration_days, is_active, sort_order, updated_at")
     .maybeSingle();
-  if (error || !data) return { ok: false, error: error?.message || "insert_failed" };
+  if (error || !data) return { ok: false, error: dbErrorCode("insert_failed", "[product-periods-server]", error) };
   return { ok: true, row: data as Record<string, unknown> };
 }
 
@@ -58,17 +59,17 @@ async function deleteGuarded(
   if (!id) return { ok: false, error: "missing_id" };
   if (!expected) return { ok: false, error: "expected_updated_at_required" };
   const { data: row, error } = await sb.from(input.table).select("*").eq("id", id).maybeSingle();
-  if (error) return { ok: false, error: error.message || "load_failed" };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[product-periods-server]", error) };
   if (!row) return { ok: false, error: "not_found" };
   const before = row as Record<string, unknown>;
   if (String(before.updated_at ?? "") !== expected) return { ok: false, error: "stale_updated_at" };
   for (const ref of input.refs) {
     const { count, error: refErr } = await sb.from(ref.table).select("id", { count: "exact", head: true }).eq(ref.column, id);
-    if (refErr) return { ok: false, error: refErr.message || "refs_load_failed" };
+    if (refErr) return { ok: false, error: dbErrorCode("refs_load_failed", "[product-periods-server]", refErr) };
     if ((count ?? 0) > 0) return { ok: false, error: "in_use" };
   }
   const { data: gone, error: delErr } = await sb.from(input.table).delete().eq("id", id).eq("updated_at", expected).select("id");
-  if (delErr) return { ok: false, error: delErr.code === "23503" ? "in_use" : delErr.message || "delete_failed" };
+  if (delErr) return { ok: false, error: delErr.code === "23503" ? "in_use" : dbErrorCode("delete_failed", "[product-periods-server]", delErr) };
   if (!gone || gone.length === 0) return { ok: false, error: "stale_updated_at" };
   return { ok: true, before };
 }

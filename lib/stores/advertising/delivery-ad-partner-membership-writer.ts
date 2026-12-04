@@ -24,6 +24,7 @@ import {
   parseInsufficientBusinessCashRpc,
 } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type PartnerMembershipWriterError =
   | "not_found"
@@ -205,7 +206,7 @@ export async function listPartnerMembershipsForAdmin(
     q = q.eq("status", filters.status);
   }
   const { data, error } = await q;
-  if (error) return { items: [], error: error.message };
+  if (error) return { items: [], error: dbErrorCode("load_failed", "[delivery-ad-partner-membership-writer]", error) };
   const items = (data ?? [])
     .map((r) => mapDeliveryAdPartnerMembershipRow(r as Record<string, unknown>))
     .filter((r): r is DeliveryAdPartnerMembershipRow => r != null);
@@ -255,7 +256,7 @@ export async function ownerApplyPartnerMembership(
     p_expected_fee_minor:
       input.expectedFeeMinor != null && Number.isInteger(input.expectedFeeMinor) ? input.expectedFeeMinor : null,
   });
-  if (error) return { ok: false, error: "db_error", detail: error.message };
+  if (error) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   const payload = rpcPayload(data);
   if (!payload || payload.ok !== true) {
     const insufficient = parseInsufficientBusinessCashRpc(payload);
@@ -312,7 +313,7 @@ export async function ownerRequestPartnerMembershipCancel(
     .select("*")
     .maybeSingle();
   if (error || !data) {
-    return { ok: false, error: "db_error", detail: error?.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   }
   const membership = mapDeliveryAdPartnerMembershipRow(data as Record<string, unknown>);
   if (!membership) return { ok: false, error: "db_error" };
@@ -354,7 +355,7 @@ async function callAdminPartnerDecide(
     /** C-DB SA-09: DB 가 기간 30일 고정 — 이 값은 옛 함수 서명 호환용으로만 보내고 쓰이지 않는다 */
     p_period_days: input.action === "approve" ? days : null,
   });
-  if (error) return { ok: false, error: "db_error", detail: error.message };
+  if (error) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   const payload = rpcPayload(data);
   if (!payload || payload.ok !== true) {
     return {
@@ -421,7 +422,7 @@ export async function runPartnerMembershipExpiryBatch(
   const { data, error } = await sb.rpc(PARTNER_MEMBERSHIP_EXPIRE_DUE_RPC, {
     p_limit: Math.min(Math.max(Math.trunc(input.limit ?? 200), 1), 1000),
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   const payload = rpcPayload(data);
   if (!payload || payload.ok !== true) return { ok: false, error: "expire_failed" };
   return { ok: true, ended: Math.trunc(Number(payload.ended) || 0) };
@@ -446,7 +447,7 @@ export async function listOrphanPartnerFundingsForAdmin(
     .eq("product_kind", "partner")
     .order("secured_at", { ascending: false })
     .limit(500);
-  if (error) return { items: [], error: error.message };
+  if (error) return { items: [], error: dbErrorCode("load_failed", "[delivery-ad-partner-membership-writer]", error) };
   const rows = (data ?? []) as Array<{
     id: string;
     application_id: string;
@@ -461,7 +462,7 @@ export async function listOrphanPartnerFundingsForAdmin(
     .from(DELIVERY_AD_PARTNER_MEMBERSHIP_TABLE)
     .select("id")
     .in("id", ids);
-  if (memErr) return { items: [], error: memErr.message };
+  if (memErr) return { items: [], error: dbErrorCode("load_failed", "[delivery-ad-partner-membership-writer]", memErr) };
   const known = new Set((mem ?? []).map((m) => String((m as { id: string }).id)));
   return {
     items: rows
@@ -506,7 +507,7 @@ export async function adminEndPartnerMembership(
     .select("*")
     .maybeSingle();
   if (error || !data) {
-    return { ok: false, error: "db_error", detail: error?.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   }
   const membership = mapDeliveryAdPartnerMembershipRow(data as Record<string, unknown>);
   if (!membership) return { ok: false, error: "db_error" };

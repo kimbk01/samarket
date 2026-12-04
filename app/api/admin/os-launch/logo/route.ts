@@ -16,6 +16,7 @@ import {
   uploadOsLaunchLogo,
 } from "@/lib/os-launch/server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,14 +46,14 @@ export async function POST(req: NextRequest) {
   if (!check.ok) return NextResponse.json({ ok: false, error: check.error }, { status: 400 });
 
   const loaded = await loadOsLaunchPending(sb);
-  if (!loaded.ok) return NextResponse.json({ ok: false, error: loaded.error }, { status: 500 });
+  if (!loaded.ok) return adminErrorResponse(loaded.error, 500);
   const build = getOsLaunchBuildConfig();
   const backgroundColor = loaded.pending?.backgroundColor ?? build.backgroundColor;
 
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const path = `pending/${randomUUID()}.png`;
   const uploaded = await uploadOsLaunchLogo(sb, path, bytes);
-  if (!uploaded.ok) return NextResponse.json({ ok: false, error: uploaded.error }, { status: 500 });
+  if (!uploaded.ok) return adminErrorResponse(uploaded.error, 500);
 
   const saved = await saveOsLaunchPending(
     sb,

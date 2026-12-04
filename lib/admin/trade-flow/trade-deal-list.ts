@@ -27,6 +27,7 @@ import {
   TRADE_DEAL_AWAITING_BUYER_STAGE,
   type TradeDealStage,
 } from "@/lib/admin/trade-flow/trade-deal-links";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 이름이 맞는 거래 참여 회원 상한 — 거래 채팅 조회 주소(`in` 조건) 길이 한도. 넘으면 화면 안내 (F3·B4) */
 export const MEMBER_MATCH_LIMIT = 150;
@@ -171,7 +172,7 @@ async function memberIdsOf(
     p_role: role,
     p_limit: MEMBER_MATCH_LIMIT,
   });
-  if (error) return { ids: [], capped: false, error: String(error.message ?? error) };
+  if (error) return { ids: [], capped: false, error: dbErrorCode("save_failed", "[trade-deal-list]", error) };
   const ids = (Array.isArray(data) ? data : []).map((v: unknown) => String(v)).filter(Boolean);
   if (ids.length > MEMBER_MATCH_LIMIT) return { ids: ids.slice(0, MEMBER_MATCH_LIMIT), capped: true };
   return { ids, capped: false };
@@ -191,7 +192,7 @@ async function postIdsOf(
   if (categoryId) query = query.eq("trade_category_id", categoryId);
   if (q) query = query.ilike("title", `%${escapeAdminIlike(q)}%`);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(POST_MATCH_LIMIT + 1);
-  if (error) return { ids: [], capped: false, error: String(error.message ?? error) };
+  if (error) return { ids: [], capped: false, error: dbErrorCode("load_failed", "[trade-deal-list]", error) };
   const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
   if (ids.length > POST_MATCH_LIMIT) return { ids: ids.slice(0, POST_MATCH_LIMIT), capped: true };
   return { ids, capped: false };
@@ -213,7 +214,7 @@ export async function loadTradeDealMembers(
     .from("profiles")
     .select("id, display_name, nickname, username, status, deleted_at")
     .in("id", uniq);
-  if (error) return { ok: false, error: String(error.message ?? error) };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[trade-deal-list]", error) };
   for (const p of (data ?? []) as Record<string, unknown>[]) {
     const id = String(p.id ?? "");
     if (!id) continue;
@@ -298,14 +299,14 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
       base(TRADE_DEAL_AWAITING_BUYER_FLOWS, true),
       ...TRADE_DEAL_TABS.map((t) => base(tabFlows(t), true)),
     ]);
-    if (list.error) return { ok: false, error: String(list.error.message ?? list.error) };
+    if (list.error) return { ok: false, error: dbErrorCode("save_failed", "[trade-deal-list]", list.error) };
     for (let i = 0; i < TRADE_DEAL_TABS.length; i++) {
       const h = heads[i] as { error?: { message?: string } | null; count?: number | null };
-      if (h?.error) return { ok: false, error: String(h.error.message ?? h.error) };
+      if (h?.error) return { ok: false, error: dbErrorCode("save_failed", "[trade-deal-list]", h.error) };
       counts[TRADE_DEAL_TABS[i]] = typeof h?.count === "number" ? h.count : 0;
     }
     const ah = awaitingHead as { error?: { message?: string } | null; count?: number | null };
-    if (ah?.error) return { ok: false, error: String(ah.error.message ?? ah.error) };
+    if (ah?.error) return { ok: false, error: dbErrorCode("save_failed", "[trade-deal-list]", ah.error) };
     awaitingBuyerCount = typeof ah?.count === "number" ? ah.count : 0;
     sessList = (list.data ?? []) as Record<string, unknown>[];
     sessionsTotal = typeof list.count === "number" ? list.count : sessList.length;
@@ -313,7 +314,7 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
   } else {
     trustRes = await trustReq;
   }
-  if (trustRes?.error) return { ok: false, error: String(trustRes.error.message ?? trustRes.error) };
+  if (trustRes?.error) return { ok: false, error: dbErrorCode("save_failed", "[trade-deal-list]", trustRes.error) };
   const rawTrust = (trustRes?.data ?? []) as Record<string, unknown>[];
 
   const str = (v: unknown) => (typeof v === "string" && v ? v : null);

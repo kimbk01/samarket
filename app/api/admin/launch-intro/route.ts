@@ -6,6 +6,7 @@ import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operat
 import { launchIntroAdminSnapshot, launchIntroPublicationsLimitFromUrl } from "@/lib/launch-intro/admin-snapshot";
 import { deleteLaunchIntroDraft, saveLaunchIntroDraft, type Sb } from "@/lib/launch-intro/server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export async function PUT(req: NextRequest) {
     document: body.document,
     actor: admin.userId ?? null,
   });
-  if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: saved.status ?? 500 });
+  if (!saved.ok) return adminErrorResponse(saved.error, saved.status ?? 500);
   await appendAdminRouteAudit(s.sb, req, {
     actorId: admin.userId,
     targetType: "launch_intro_draft",
@@ -77,7 +78,7 @@ export async function DELETE(req: NextRequest) {
   const reason = parseAdminReason(delBody.reason);
   if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   const res = await deleteLaunchIntroDraft(s.sb, id);
-  if (!res.ok) return NextResponse.json({ ok: false, error: res.error }, { status: res.status ?? 500 });
+  if (!res.ok) return adminErrorResponse(res.error, res.status ?? 500);
   await appendAdminRouteAudit(s.sb, req, {
     actorId: admin.userId,
     targetType: "launch_intro_draft",

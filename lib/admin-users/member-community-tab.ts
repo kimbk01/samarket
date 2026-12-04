@@ -17,6 +17,7 @@ import {
   countMemberCommunityReportsReceived,
   loadMemberCommunityReportTargetIds,
 } from "@/lib/admin-users/member-community-report-counts";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type MemberCommunitySection = "posts" | "comments" | "reports" | "ads";
 
@@ -171,7 +172,7 @@ export async function loadMemberCommunityTab(
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-community-tab]", error) } };
     return {
       ...empty,
       total,
@@ -201,7 +202,7 @@ export async function loadMemberCommunityTab(
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-community-tab]", error) } };
     const rows = (data ?? []) as Record<string, unknown>[];
     const titles = await loadTitlesById(
       sb,
@@ -233,7 +234,7 @@ export async function loadMemberCommunityTab(
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .range(opts.from, opts.to);
-    if (error) return { ...empty, total: { ok: false, error: error.message } };
+    if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-community-tab]", error) } };
     return {
       ...empty,
       total,
@@ -255,7 +256,7 @@ export async function loadMemberCommunityTab(
     .eq("user_id", uid)
     .order("created_at", { ascending: false })
     .range(opts.from, opts.to);
-  if (error) return { ...empty, total: { ok: false, error: error.message } };
+  if (error) return { ...empty, total: { ok: false, error: dbErrorCode("load_failed", "[member-community-tab]", error) } };
   return {
     ...empty,
     total,

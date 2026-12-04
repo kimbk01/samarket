@@ -55,7 +55,7 @@ describe("D4 point balance display", () => {
   it("잔액 읽기: 음수 그대로, 실패는 ok:false (0 아님)", async () => {
     expect(await readUserPointBalanceResult(fakeSb() as never, "u1")).toEqual({ ok: true, balance: -38 });
     profilesRes = { data: null, error: { message: "db down" } };
-    expect(await readUserPointBalanceResult(fakeSb() as never, "u1")).toEqual({ ok: false, error: "db down" });
+    expect(await readUserPointBalanceResult(fakeSb() as never, "u1")).toEqual({ ok: false, error: "points_read_failed" });
   });
 
   it("원장 쓰기 경로용 readUserPointBalance 는 기존 동작(실패 시 0) 유지", async () => {

@@ -25,6 +25,7 @@ import {
 import type { PlatformEventSection } from "@/lib/platform-events/types";
 import { normalizePlatformEventSections } from "@/lib/platform-events/sections";
 import { escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 function buildSectionsFromRequest(row: PlatformEventOwnerRequestRow): PlatformEventSection[] {
   const sections: PlatformEventSection[] = [];
@@ -89,7 +90,7 @@ export async function adminApproveOwnerEventPromoRequest(
     .select("*")
     .eq("id", input.requestId)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-review]", error), httpStatus: 500 };
   if (!data) return { ok: false, error: "not_found", httpStatus: 404 };
   const raw = data as PlatformEventOwnerRequestDbRow;
   const request = mapPlatformEventOwnerRequestDbRow(raw);
@@ -165,7 +166,7 @@ export async function adminApproveOwnerEventPromoRequest(
           };
         }
       }
-      return { ok: false, error: eventErr.message, httpStatus: 500 };
+      return { ok: false, error: dbErrorCode("save_failed", "[admin-review]", eventErr), httpStatus: 500 };
     }
     platformEventId = String(eventRow.id);
   }
@@ -194,7 +195,7 @@ export async function adminApproveOwnerEventPromoRequest(
   if (upErr) {
     return {
       ok: false,
-      error: upErr.message,
+      error: dbErrorCode("load_failed", "[admin-review]", upErr),
       httpStatus: 500,
     };
   }
@@ -258,7 +259,7 @@ export async function adminActOnOwnerEventPromoRequest(
     .select("*")
     .eq("id", input.requestId)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-review]", error), httpStatus: 500 };
   if (!data) return { ok: false, error: "not_found", httpStatus: 404 };
   const request = mapPlatformEventOwnerRequestDbRow(data as PlatformEventOwnerRequestDbRow);
   const nextStatus = nextStatusForEventPromoAdminAction(input.action);
@@ -294,7 +295,7 @@ export async function adminActOnOwnerEventPromoRequest(
     .eq("request_status", request.requestStatus)
     .select("*")
     .maybeSingle();
-  if (upErr) return { ok: false, error: upErr.message, httpStatus: 500 };
+  if (upErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-review]", upErr), httpStatus: 500 };
   if (!updated) return { ok: false, error: "stale_updated_at", httpStatus: 409 };
 
   const next = mapPlatformEventOwnerRequestDbRow(updated as PlatformEventOwnerRequestDbRow);

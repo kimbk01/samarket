@@ -5,6 +5,7 @@ import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operat
 import { launchIntroAdminSnapshot, launchIntroPublicationsLimitFromUrl } from "@/lib/launch-intro/admin-snapshot";
 import { publishLaunchIntroDraft } from "@/lib/launch-intro/server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     eligibility: body.eligibility ?? null,
     actor: admin.userId ?? null,
   });
-  if (!res.ok) return NextResponse.json({ ok: false, error: res.error }, { status: res.status ?? 500 });
+  if (!res.ok) return adminErrorResponse(res.error, res.status ?? 500);
   await appendAdminRouteAudit(sb, req, {
     actorId: admin.userId,
     targetType: "launch_intro",

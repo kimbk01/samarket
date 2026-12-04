@@ -42,6 +42,7 @@ import { listChatReportQueue } from "@/lib/admin-chat-reports/list-chat-report-q
 import { parseChatReportQueueQuery } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 function sectionDefs(...sections: ChatMetricSection[]): ChatMetricDefinition[] {
   return CHAT_METRIC_DEFINITIONS.filter((d) => sections.includes(d.section));
@@ -124,7 +125,7 @@ async function buildReportAction(
         en: translate("en", "admin_telring_dash_reports_by_domain", vars),
       };
     } catch (e) {
-      sectionErrors.push(`messenger_reports_by_domain:${e instanceof Error ? e.message : "error"}`);
+      sectionErrors.push(`messenger_reports_by_domain:${internalErrorCode("load_failed", "[load-messenger-domain-dashboard]", e)}`);
     }
   }
   return {
@@ -171,7 +172,7 @@ async function buildStateMatrix(
         if (error) throw new Error(error.message);
         return typeof count === "number" ? count : null;
       } catch (e) {
-        sectionErrors.push(`messenger_room_total:${domain}:${e instanceof Error ? e.message : "error"}`);
+        sectionErrors.push(`messenger_room_total:${domain}:${internalErrorCode("load_failed", "[load-messenger-domain-dashboard]", e)}`);
         return null;
       }
     })
@@ -252,7 +253,7 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
       });
     }
   } catch (e) {
-    sectionErrors.push(`messenger_recent:${e instanceof Error ? e.message : "error"}`);
+    sectionErrors.push(`messenger_recent:${internalErrorCode("load_failed", "[load-messenger-domain-dashboard]", e)}`);
   }
 
   /** 신고 카드·상태 표도 동시에 */

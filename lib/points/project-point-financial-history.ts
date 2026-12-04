@@ -37,6 +37,7 @@ import {
   pointChargeSubtitle,
 } from "@/lib/finance/finance-display-labels";
 import type { PointPromotionOrder } from "@/lib/types/point";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 const DELETED_POST_KO = "삭제된 게시물";
 const DELETED_POST_EN = "Deleted post";
@@ -626,7 +627,7 @@ export async function loadPointFinancialHistory(
     if (isMissingPointsTable(error.message ?? "", "point_ledger")) {
       return { ok: false, error: "table_missing", code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[project-point-financial-history]", error) };
   }
   const total =
     totalRes && !totalRes.error && typeof totalRes.count === "number" ? totalRes.count : null;
@@ -699,7 +700,7 @@ export async function loadPointFinancialHistoryOffsetPage(
     if (isMissingPointsTable(error.message ?? "", "point_ledger")) {
       return { ok: false, error: "table_missing", code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[project-point-financial-history]", error) };
   }
   const pageRows = (data ?? []) as LedgerRow[];
   const items = await projectPointLedgerRows(sb, pageRows, filter);
@@ -770,7 +771,7 @@ export async function loadPointFinancialHistoryChainPage(
     if (isMissingPointsTable(error.message ?? "", "point_ledger")) {
       return { ok: false, error: "table_missing", code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[project-point-financial-history]", error) };
   }
   const windowRows = (data ?? []) as unknown as (LedgerRow & PointPeriodLedgerRow)[];
   const pageRows = slicePointLedgerChainPage(windowRows, win.start, offset, limit);

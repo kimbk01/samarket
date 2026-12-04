@@ -14,6 +14,7 @@ import {
 } from "@/lib/points/point-policy-admin-change";
 import type { BoardPointPolicy } from "@/lib/types/point-policy";
 import { loadAllCommunityTopicsForAdmin } from "@/lib/community-topics/server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const topics = rows.map((t) => ({ id: t.id, slug: t.slug, name: t.name, is_feed_sort: t.is_feed_sort === true }));
     return NextResponse.json({ ok: true, policies, topics });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }
 

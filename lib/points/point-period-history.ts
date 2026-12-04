@@ -22,6 +22,7 @@ import {
   resolveStoreCommissionPeriod,
   type StoreCommissionPeriod,
 } from "@/lib/stores/commission/store-commission-ledger-query";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 합계 상한 — 이 줄 수까지 1,000줄씩 나눠 읽는다 (재감사 R3-h) */
 export const POINT_PERIOD_SUMMARY_ROW_CAP = 50_000;
@@ -262,7 +263,7 @@ export async function loadCapturedPointHoldKeys(
       const { data, error } = await sb.from(table).select(`${column}, status`).in(column, ids.slice(i, i + 200));
       if (error) {
         if (isMissingPointsTable(error.message ?? "", table)) break;
-        return { ok: false, error: error.message };
+        return { ok: false, error: dbErrorCode("load_failed", "[point-period-history]", error) };
       }
       for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
         if (POINT_HOLD_CAPTURED_STATUSES.has(String(row.status ?? "").toLowerCase())) {
@@ -293,7 +294,7 @@ export async function readAllRowsInPages<T>(
   for (let start = 0; start < cap; start += pageSize) {
     const end = Math.min(start + pageSize, cap) - 1;
     const { data, error, count: c } = await build(start === 0).range(start, end);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("load_failed", "[point-period-history]", error) };
     const chunk = (data ?? []) as T[];
     if (start === 0 && typeof c === "number") count = c;
     rows.push(...chunk);
@@ -319,7 +320,7 @@ export async function loadPointPeriodSummary(
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(10);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbErrorCode("load_failed", "[point-period-history]", error) };
     const tail = pickPointLedgerChainTail((data ?? []) as PointPeriodLedgerRow[]);
     openingBalance = tail ? toInt(tail.balance_after) : 0;
   }
@@ -447,7 +448,7 @@ export async function loadPointChargeRequestsPage(
     if (isMissingPointsTable(error.message ?? "", "point_charge_requests")) {
       return { ok: true, page: { items: [], total: 0, offset, limit, hasMore: false } };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[point-period-history]", error) };
   }
   const items = (data ?? []).map((row) =>
     normalizeChargeRequest(row as Record<string, unknown>, input.userId, input.userNickname)

@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseServer, type SupabaseServer } from "@/lib/chat/supabase-server";
 import { moimErrorFromRpcError, toMoimErrorCode, type MoimErrorCode } from "@/lib/moim/moim-error-codes";
 import type { MoimAction, MoimRole } from "@/lib/moim/moim-permission-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 모임 RPC 호출 (서버 전용, service_role). 모든 쓰기는 이 파일의 함수만 쓴다.
@@ -24,8 +25,8 @@ async function callMoimRpc<T extends Record<string, unknown>>(
   const client = sb ?? getSupabaseServer();
   const { data, error } = await client.rpc(fn, args);
   if (error) {
-    /** R5 E20: 메시지에 모임 코드가 없으면 Postgres 오류 번호로 고른다 (원래 메시지는 detail — 서버 로그용) */
-    return { ok: false, error: moimErrorFromRpcError(error), detail: error.message };
+    /** R5 E20: 메시지에 모임 코드가 없으면 Postgres 오류 번호로 고른다 (원래 메시지는 서버 로그로만 — 재감사 v2 §4-9) */
+    return { ok: false, error: moimErrorFromRpcError(error), detail: dbErrorCode("save_failed", "[moim-rpc.server]", error) };
   }
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok === false) {

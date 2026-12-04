@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAdminMemberListPage } from "@/lib/admin-users/admin-member-list-query";
 import type { OverviewMetric } from "@/lib/admin-users/member-overview-aggregates";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type { OverviewMetric };
 
@@ -38,13 +39,13 @@ export function maxIso(...values: Array<string | null | undefined>): string | nu
 
 export async function asCount(q: CountResult): Promise<OverviewMetric<number>> {
   const { count, error } = await q;
-  if (error) return { ok: false, error: error.message ?? "count_failed" };
+  if (error) return { ok: false, error: dbErrorCode("count_failed", "[member-tab-query]", error) };
   return { ok: true, value: count ?? 0 };
 }
 
 export async function asLatest(q: LatestResult, column: string): Promise<OverviewMetric<string | null>> {
   const { data, error } = await q;
-  if (error) return { ok: false, error: error.message ?? "latest_failed" };
+  if (error) return { ok: false, error: dbErrorCode("latest_failed", "[member-tab-query]", error) };
   const row = data?.[0];
   const value = row ? String(row[column] ?? "").trim() : "";
   return { ok: true, value: value || null };

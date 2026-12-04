@@ -19,6 +19,7 @@ import {
   MOIM_ROOM_READONLY_MANAGED_BY_MOIM,
   MOIM_ROOM_READONLY_MANAGED_BY_MOIM_MESSAGE_KEY,
 } from "@/lib/admin-community-messenger/moim-room-admin-guard";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -241,7 +242,7 @@ export async function POST(
         { status: 500 }
       );
     }
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return adminErrorResponse("action_failed", 500, e);
   }
 
   await appendAdminRouteAudit(admin.sb, req, {

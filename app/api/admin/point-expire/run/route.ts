@@ -4,6 +4,7 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { manilaDateKey } from "@/lib/admin/metrics/manila-period";
 import { runPointExpireDb } from "@/lib/points/point-expire-db";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (!outcome.ok) {
       const status =
         outcome.error === "as_of_date_in_future" || outcome.error === "invalid_as_of_date" ? 400 : 500;
-      return NextResponse.json({ ok: false, error: outcome.error }, { status });
+      return adminErrorResponse(outcome.error, status);
     }
     const { ok: _ok, ...result } = outcome;
     await appendAdminRouteAudit(gate.sb, req, {
@@ -53,6 +54,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

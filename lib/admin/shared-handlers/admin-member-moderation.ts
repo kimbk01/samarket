@@ -20,6 +20,8 @@ import {
   safePauseAdvertiserRunningAds,
   type PauseAdvertiserAdsResult,
 } from "@/lib/ads/sanctions/pause-advertiser-ads";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
+import { adminErrorKey } from "@/lib/admin/ui/admin-error-message";
 
 
 const ACTIONS = ["warn", "suspend", "ban", "restore"] as const;
@@ -48,7 +50,7 @@ export async function handleAdminMemberModerationGet(
     if (error.message?.includes("user_moderation_events") && error.message.includes("does not exist")) {
       return NextResponse.json({ ok: true, events: [] });
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, error);
   }
 
   return NextResponse.json({ ok: true, events: data ?? [] });
@@ -91,7 +93,7 @@ export async function handleAdminMemberModerationPost(
     .eq("id", userId)
     .maybeSingle();
   if (profileErr) {
-    return NextResponse.json({ ok: false, error: profileErr.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, profileErr);
   }
   if (!targetProfile) {
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -162,6 +164,8 @@ export async function handleAdminMemberModerationPost(
    */
 
   const failAudit = (errorCode: string, detail: string, after: Record<string, unknown>) => {
+    // 원문은 서버 로그·감사 기록으로만 — 응답에는 싣지 않는다 (재감사 v2 §4-9)
+    console.error("[admin-member-moderation]", errorCode, detail);
     void appendAuditLog(sb, {
       actor_type: "admin",
       actor_id: actor.userId,
@@ -189,7 +193,6 @@ export async function handleAdminMemberModerationPost(
           error: "auth_block_failed",
           result: "FAILED",
           message: translate("ko", "admin_member_moderation_auth_block_failed"),
-          detail,
         },
         { status: 500 }
       );
@@ -239,7 +242,6 @@ export async function handleAdminMemberModerationPost(
             error: "profile_block_failed",
             result: "FAILED",
             message: translate("ko", "admin_member_moderation_block_profile_failed_compensated"),
-            detail: updateErr.message,
           },
           { status: 500 }
         );
@@ -304,7 +306,6 @@ export async function handleAdminMemberModerationPost(
             error: "profile_unblock_failed",
             result: "FAILED",
             message: translate("ko", "admin_member_moderation_unblock_profile_failed"),
-            detail: updateErr.message,
           },
           { status: 500 }
         );
@@ -350,7 +351,6 @@ export async function handleAdminMemberModerationPost(
           error: "auth_unblock_failed",
           result: "FAILED",
           message: translate("ko", "admin_member_moderation_unblock_auth_failed"),
-          detail,
         },
         { status: 500 }
       );
@@ -396,7 +396,8 @@ export async function handleAdminMemberModerationPost(
       return NextResponse.json(
         {
           ok: false,
-          error: updateErr.message,
+          error: "profile_update_failed",
+          errorKey: adminErrorKey("profile_update_failed"),
           result: "FAILED",
         },
         { status: 500 }

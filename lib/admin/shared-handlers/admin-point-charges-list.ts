@@ -31,6 +31,7 @@ import {
 } from "@/lib/admin/finance/admin-request-period-summary";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
 import { parsePointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 /** 포인트 충전 신청 텍스트 검색 DB 페이지 (마이그레이션 20270601165000) */
 const POINT_CHARGE_SEARCH_RPC = "admin_point_charge_requests_search_page";
@@ -160,7 +161,7 @@ export async function handleAdminPointChargesListGet(
     if (isMissingPointsTable(error.message ?? "", "point_charge_requests")) {
       return empty(statusCounts);
     }
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, error);
   }
 
   const list = rows ?? [];

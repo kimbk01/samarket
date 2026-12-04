@@ -20,6 +20,7 @@ import type {
   PlatformPopupCampaignStatus,
 } from "@/lib/platform-popup/types";
 import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type PlatformPopupAdminTransitionInput = {
   campaignId: string;
@@ -58,7 +59,7 @@ async function transitionPlatformPopupCampaignImpl(
     .eq("id", campaignId)
     .maybeSingle();
 
-  if (fetchErr) return { ok: false, error: fetchErr.message, httpStatus: 500 };
+  if (fetchErr) return { ok: false, error: dbErrorCode("load_failed", "[admin-transitions]", fetchErr), httpStatus: 500 };
   if (!row) return { ok: false, error: "not_found", httpStatus: 404 };
 
   const current = row as CampaignRow;
@@ -141,7 +142,7 @@ async function transitionPlatformPopupCampaignImpl(
     .select("id, status, approval_status")
     .maybeSingle();
 
-  if (updErr) return { ok: false, error: updErr.message, httpStatus: 500 };
+  if (updErr) return { ok: false, error: dbErrorCode("save_failed", "[admin-transitions]", updErr), httpStatus: 500 };
   if (!updated) return { ok: false, error: "stale_state", httpStatus: 409 };
 
   await appendAuditLog(sb, {
@@ -188,7 +189,7 @@ async function adminApprovePlatformPopupCampaignImpl(
     .select("id, status, approval_status")
     .eq("id", input.campaignId.trim())
     .maybeSingle();
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-transitions]", error), httpStatus: 500 };
   if (!row) return { ok: false, error: "not_found", httpStatus: 404 };
 
   let status = (row as CampaignRow).status;

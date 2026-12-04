@@ -36,6 +36,7 @@ import {
 
 import { auditReasonFromAfterJson, loadActorLabels } from "@/lib/admin-business/load-store-hub-summary";
 import { manilaDateKey, manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type { BusinessCcKpiSummary };
 
@@ -251,7 +252,7 @@ export async function loadBusinessControlCenterDetail(
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return { ok: false, error: "load_failed", message: error.message };
+  if (error) return { ok: false, error: "load_failed", message: dbErrorCode("load_failed", "[load-business-control-center-detail]", error) };
   if (!store) return { ok: false, error: "store_not_found" };
 
   const row = store as Record<string, unknown>;

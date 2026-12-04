@@ -16,6 +16,7 @@ import { listAdminNotificationCampaigns } from "@/lib/admin/notification-campaig
 import { parseCampaignListQuery } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { resolveCommunityPostAuthorTarget } from "@/lib/admin/notification-campaigns/campaign-post-author.server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
   const query = parseCampaignListQuery(searchParams);
   const result = await listAdminNotificationCampaigns(svc, query);
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+    return adminErrorResponse(result.error, 500);
   }
   return NextResponse.json({ ...result, tab: query.tab });
 }
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.status ?? 500 });
+    return adminErrorResponse(result.error, result.status ?? 500);
   }
 
   if (!result.replay) {

@@ -14,6 +14,7 @@ import {
 } from "./contract";
 import type { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { ADMIN_STALE_UPDATED_AT } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 type Sb = ReturnType<typeof getSupabaseServer>;
 
@@ -69,7 +70,7 @@ export async function loadOsLaunchPending(sb: Sb): Promise<LoadPendingResult> {
     )
     .eq("id", OS_LAUNCH_ROW_ID)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[server]", error) };
   return { ok: true, pending: data ? rowToPending(data as Row) : null };
 }
 
@@ -147,7 +148,7 @@ export async function uploadOsLaunchLogo(
     contentType: "image/png",
     upsert: false,
   });
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: dbErrorCode("load_failed", "[server]", error) } : { ok: true };
 }
 
 export async function removeOsLaunchLogo(sb: Sb, path: string): Promise<void> {

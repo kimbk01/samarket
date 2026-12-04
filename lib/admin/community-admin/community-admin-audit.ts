@@ -6,6 +6,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CommunityAdminAuditInput = {
   actorId: string;
@@ -38,7 +39,7 @@ export async function appendCommunityAdminAudit(
     });
     if (error) {
       console.error("[communityAdminAudit]", input.action, error.message);
-      return { ok: false, error: error.message };
+      return { ok: false, error: dbErrorCode("save_failed", "[community-admin-audit]", error) };
     }
     return { ok: true };
   } catch (e) {

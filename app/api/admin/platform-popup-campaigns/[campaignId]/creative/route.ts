@@ -26,6 +26,7 @@ import { adminServerLanguage, adminServerText } from "@/lib/i18n/admin-server-la
 import { checkPopupCreativeSourceSize } from "@/lib/platform-popup/creative-size-spec";
 import { parsePlatformPopupCropRectFields } from "@/lib/platform-popup/creative-pipeline-geometry";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -274,10 +275,7 @@ export async function POST(
   if (!replaced.ok) {
     // 진입 감사 PO-9: 연결에 실패한 새 파일은 지운다(예전에는 남아 저장소에 쌓였다)
     await removeUnreferencedPopupCreativeFiles(sb, [path], "admin_replace_failed");
-    return NextResponse.json(
-      { ok: false, error: replaced.error },
-      { status: replaced.httpStatus ?? 400 }
-    );
+    return adminErrorResponse(replaced.error, replaced.httpStatus ?? 400);
   }
 
   return NextResponse.json({
@@ -335,7 +333,7 @@ export async function DELETE(
     reason,
   });
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.httpStatus ?? 400 });
+    return adminErrorResponse(result.error, result.httpStatus ?? 400);
   }
   return NextResponse.json({ ok: true, removed: result.removed, revertedToReview: result.revertedToReview });
 }

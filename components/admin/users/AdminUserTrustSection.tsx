@@ -10,6 +10,7 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
  * History SSOT: GET /api/admin/users/:id/trust → reputation_logs.
  */
 import { useCallback, useEffect, useState } from "react";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { ADMIN_USERS_LITE_CARD } from "@/lib/ui/admin-users-lite-styles";
 import type { AdminTrustHistoryEntry } from "@/lib/trust/admin-trust-history";
@@ -64,8 +65,7 @@ export function AdminUserTrustSection({
       };
       if (!res.ok || !data.ok) {
         setLoadError(
-          data.error ||
-            safeT("admin_users_trust_history_load_error"),
+          adminErrorMessage({ json: data, status: res.status, fallbackKey: "admin_users_trust_history_load_error" }, t),
         );
         setHistory([]);
         return;
@@ -82,7 +82,7 @@ export function AdminUserTrustSection({
     } finally {
       setLoading(false);
     }
-  }, [userId, safeT]);
+  }, [userId, safeT, t]);
 
   useEffect(() => {
     void load();

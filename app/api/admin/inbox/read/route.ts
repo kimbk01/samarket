@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiActor } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { markAdminNotificationsRead } from "@/lib/admin/notifications/admin-notification-service";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     all: body.all === true,
   });
   if (!r.ok) {
-    return NextResponse.json({ ok: false, error: r.error }, { status: r.error === "nothing_to_mark" ? 400 : 500 });
+    return adminErrorResponse(r.error, r.error === "nothing_to_mark" ? 400 : 500);
   }
   await appendAdminRouteAudit(gate.sb, req, {
     actorId: gate.actor.userId,

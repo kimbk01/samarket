@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_DOMAINS, type ChatDomain } from "@/lib/chat-domain/four-domain-freeze";
 import { sumUserPointLedger } from "@/lib/points/user-point-ledger";
 import { readMemberMannerBattery } from "@/lib/trust/member-trust-read";
+import { dbErrorCode, internalErrorCode } from "@/lib/security/internal-error-code";
 
 export type OverviewMetric<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -60,13 +61,13 @@ type LatestResult = PromiseLike<{ data: Array<Record<string, unknown>> | null; e
 
 async function asCount(q: CountResult): Promise<OverviewMetric<number>> {
   const { count, error } = await q;
-  if (error) return { ok: false, error: error.message ?? "count_failed" };
+  if (error) return { ok: false, error: dbErrorCode("count_failed", "[member-overview-aggregates]", error) };
   return { ok: true, value: count ?? 0 };
 }
 
 async function asLatest(q: LatestResult, column: string): Promise<OverviewMetric<string | null>> {
   const { data, error } = await q;
-  if (error) return { ok: false, error: error.message ?? "latest_failed" };
+  if (error) return { ok: false, error: dbErrorCode("latest_failed", "[member-overview-aggregates]", error) };
   const row = data?.[0];
   const value = row ? String(row[column] ?? "").trim() : "";
   return { ok: true, value: value || null };
@@ -247,7 +248,7 @@ export async function loadMemberOverviewAggregates(
       }))
       .catch((err: unknown) => ({
         ok: false as const,
-        error: err instanceof Error ? err.message : "trust_read_failed",
+        error: internalErrorCode("trust_read_failed", "[member-overview-aggregates] trust", err),
       })),
   ]);
 

@@ -14,6 +14,7 @@ import {
   readPointPolicyRow,
 } from "@/lib/points/point-policy-admin-change";
 import type { PointEventPolicy } from "@/lib/types/point-policy";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(): Promise<NextResponse> {
     const policies = await listPointEventPolicies(gate.sb);
     return NextResponse.json({ ok: true, policies });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }
 

@@ -7,6 +7,7 @@
  *   글·댓글은 최근 각 `MEMBER_COMMUNITY_REPORT_TARGET_CAP` 건 기준 (PostgREST 주소 길이 보호).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 받은 신고 조회 시 대상 id 목록 상한 (글·댓글 각각) */
 export const MEMBER_COMMUNITY_REPORT_TARGET_CAP = 200;
@@ -46,8 +47,8 @@ export async function loadMemberCommunityReportTargetIds(
       .order("created_at", { ascending: false })
       .limit(MEMBER_COMMUNITY_REPORT_TARGET_CAP),
   ])) as unknown as [Res<{ id: string }[]>, Res<{ id: string }[]>];
-  if (posts.error) return { ok: false, error: posts.error.message ?? "post_ids_failed" };
-  if (comments.error) return { ok: false, error: comments.error.message ?? "comment_ids_failed" };
+  if (posts.error) return { ok: false, error: dbErrorCode("post_ids_failed", "[member-community-report-counts]", posts.error) };
+  if (comments.error) return { ok: false, error: dbErrorCode("comment_ids_failed", "[member-community-report-counts]", comments.error) };
   return {
     ok: true,
     postIds: (posts.data ?? []).map((r) => String(r.id)),
@@ -65,6 +66,6 @@ export async function countMemberCommunityReportsReceived(
     .from("community_reports")
     .select("id", { count: "exact", head: true })
     .or(memberCommunityReportsReceivedOr(userId, targets.postIds, targets.commentIds));
-  if (error) return { ok: false, error: error.message ?? "reports_received_failed" };
+  if (error) return { ok: false, error: dbErrorCode("reports_received_failed", "[member-community-report-counts]", error) };
   return { ok: true, value: typeof count === "number" ? count : 0 };
 }

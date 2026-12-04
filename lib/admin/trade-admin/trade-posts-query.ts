@@ -29,6 +29,7 @@ import {
   communityAdminUuidOrNull,
   parseCommunityAdminPeriodFromSearch,
 } from "@/lib/admin/community-admin/community-admin-period";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 대기 신고 상태 = 거래 신고 목록 「대기」 탭 (`admin-metric-filters` 단일 정의) */
 export const TRADE_ADMIN_OPEN_REPORT_STATUSES = TRADE_REPORT_OPEN_STATUSES;
@@ -128,7 +129,7 @@ export async function loadTradePostsContext(
   } = {}
 ): Promise<{ ok: true; ctx: TradePostsContext } | { ok: false; error: string }> {
   const { data: cats, error: cErr } = await sb.from("categories").select("id, is_active").eq("type", "trade");
-  if (cErr) return { ok: false, error: cErr.message };
+  if (cErr) return { ok: false, error: dbErrorCode("load_failed", "[trade-posts-query]", cErr) };
   const rows = (cats ?? []) as { id: string; is_active: boolean | null }[];
 
   const legacyLguPairs: { regionId: string; cityIds: string[] }[] = [];
@@ -137,7 +138,7 @@ export async function loadTradePostsContext(
       .from("trade_local_area_lgu_map")
       .select("region_id, city_id")
       .eq("canonical_id", opts.lguId);
-    if (mErr) return { ok: false, error: mErr.message };
+    if (mErr) return { ok: false, error: dbErrorCode("load_failed", "[trade-posts-query]", mErr) };
     const byRegion = new Map<string, string[]>();
     for (const m of (map ?? []) as { region_id: string; city_id: string }[]) {
       const arr = byRegion.get(m.region_id) ?? [];
@@ -174,7 +175,7 @@ async function loadTradeDisputePostIds(
     .select("post_id")
     .eq("trade_flow_status", TRADE_POST_DISPUTE_FLOW_STATUS)
     .limit(DISPUTE_POST_LIMIT + 1);
-  if (error) return { ok: false, error: String(error.message ?? error) };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[trade-posts-query]", error) };
   const rows = (data ?? []) as { post_id: string | null }[];
   if (rows.length > DISPUTE_POST_LIMIT) return { ok: false, error: "dispute_list_too_large" };
   return { ok: true, ids: [...new Set(rows.map((r) => r.post_id).filter((x): x is string => Boolean(x)))] };
@@ -355,7 +356,7 @@ export async function listTradePosts(
   q = applyTradePostsWhere(q, input.tab, input.filter, ctx);
   q = applyTradePostsSort(q, input.sort);
   const { data, error, count } = await q.range(input.offset, input.offset + input.limit - 1);
-  if (error) return { ok: false, error: String(error.message ?? error) };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[trade-posts-query]", error) };
   const rows = (data ?? []) as Record<string, unknown>[];
   return { ok: true, rows, total: typeof count === "number" ? count : rows.length };
 }

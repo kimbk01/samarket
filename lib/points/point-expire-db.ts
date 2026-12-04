@@ -8,6 +8,7 @@ import type { PointLedgerEntry } from "@/lib/types/point";
 import { POINT_LEDGER_ROW_SELECT } from "@/lib/points/point-query-select";
 import { isEntryExpirable } from "@/lib/points/point-expire-utils";
 import { isMissingPointsTable, normalizeLedgerRow } from "@/lib/points/admin-user-points-shared";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 function rowToExpirePolicy(row: Record<string, unknown>): PointExpirePolicy {
   const exclude = row.exclude_entry_types;
@@ -331,7 +332,7 @@ export async function runPointExpireDb(
     p_actor_id: actor.id,
     p_actor_nickname: actor.nickname,
   });
-  if (error) return { ok: false, error: error.message || "rpc_failed" };
+  if (error) return { ok: false, error: dbErrorCode("rpc_failed", "[point-expire-db]", error) };
   const res = (data ?? {}) as {
     ok?: boolean;
     error?: string;

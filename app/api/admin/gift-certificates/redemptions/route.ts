@@ -10,6 +10,7 @@ import {
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 import { isRedemptionRecognizedFromLedger } from "@/lib/gift-certificate/gift-revenue-recognition";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -107,7 +108,7 @@ export async function GET(req: NextRequest) {
   }
   const result = await loadAdminGiftLedgerRedemptions(sb, { redemptionIds: pageIds });
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+    return adminErrorResponse(result.error, 500);
   }
   return NextResponse.json({ ok: true, redemptions: result.redemptions, total, page: page.page, size: page.size });
 }

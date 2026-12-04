@@ -80,6 +80,7 @@ import { assertSupportGuidanceForCaseOpen } from "@/lib/support/support-guidance
 import { translateBy } from "@/lib/i18n/translate-by";
 import { assertSupportGenericHubCategoryPolicy } from "@/lib/support/support-generic-hub-policy";
 import type { SupportGuidanceOutcome } from "@/lib/support/support-guidance-authority";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 function isMissingSupportTable(message: string): boolean {
   const m = message.toLowerCase();
@@ -171,7 +172,7 @@ async function recordCaseEvent(
     console.error("[support] case_event_insert_failed", {
       caseId: input.caseId,
       eventType: input.eventType,
-      error: error.message,
+      error: dbErrorCode("save_failed", "[support-case-service]", error),
     });
   }
 }
@@ -1108,7 +1109,7 @@ export async function appendSupportMessage(
     console.error("[support] append_message_failed", {
       caseId: input.caseId,
       senderType,
-      error: error?.message ?? "insert_failed",
+      error: dbErrorCode("insert_failed", "[support-case-service]", error),
     });
     return { ok: false, error: "message_save_failed" };
   }
@@ -1899,7 +1900,7 @@ export async function autoCloseStaleAnsweredSupportCases(
     .limit(Math.min(Math.max(opts?.limit ?? 100, 1), 500));
   if (error) {
     if (isMissingSupportTable(error.message ?? "")) return { ok: true, closed: 0 };
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[support-case-service]", error) };
   }
   let closed = 0;
   for (const row of (data ?? []) as { id: string; last_message_at: string }[]) {

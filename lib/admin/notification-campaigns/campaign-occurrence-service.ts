@@ -8,6 +8,7 @@ import type {
 } from "@/lib/admin/notification-campaigns/campaign-occurrence-types";
 import type { AdminNotificationCampaignRow } from "@/lib/admin/notification-campaigns/campaign-types";
 import { randomUUID } from "node:crypto";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export function newOccurrenceIdempotencyKey(prefix = "occ"): string {
   return `${prefix}:${randomUUID()}`;
@@ -67,7 +68,7 @@ export async function ensureCampaignOccurrence(
   });
 
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[campaign-occurrence-service]", error) };
   }
 
   const row = (Array.isArray(data) ? data[0] : data) as AdminNotificationCampaignOccurrenceRow | null;
@@ -136,7 +137,7 @@ export async function cancelQueuedOccurrence(
     .eq("status", "queued")
     .select("id");
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[campaign-occurrence-service]", error) };
   if (!data?.length) return { ok: false, error: "occurrence_not_cancellable" };
   return { ok: true };
 }
@@ -182,7 +183,7 @@ export async function claimOccurrenceSend(
   });
 
   if (error) {
-    return { claimed: false, alreadyRunning: false, occurrence: null, error: error.message };
+    return { claimed: false, alreadyRunning: false, occurrence: null, error: dbErrorCode("save_failed", "[campaign-occurrence-service]", error) };
   }
 
   const row = Array.isArray(data) ? data[0] : data;

@@ -13,6 +13,7 @@ import {
   POINT_PLAN_RATE_FIELDS,
   POINT_PLAN_ROW_SELECT,
 } from "@/lib/points/point-plan-shared";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type MemberPointPlanMutationResult =
   | { ok: true; plan: PointPlan }
@@ -52,9 +53,9 @@ export async function listMemberPointPlans(
   const { data, error } = await q.order("created_at", { ascending: true });
   if (error) {
     if (isMissingPointPlansTable(error.message ?? "")) {
-      return { ok: false, error: error.message, code: "table_missing" };
+      return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", error), code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", error) };
   }
   return {
     ok: true,
@@ -100,9 +101,9 @@ export async function createMemberPointPlan(
 
   if (error) {
     if (isMissingPointPlansTable(error.message ?? "")) {
-      return { ok: false, error: error.message, code: "table_missing" };
+      return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", error), code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", error) };
   }
   if (!data) return { ok: false, error: "insert_failed" };
   return { ok: true, plan: normalizePointPlanRow(data as Record<string, unknown>, language) };
@@ -124,9 +125,9 @@ export async function updateMemberPointPlan(
     .maybeSingle();
   if (fetchErr) {
     if (isMissingPointPlansTable(fetchErr.message ?? "")) {
-      return { ok: false, error: fetchErr.message, code: "table_missing" };
+      return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", fetchErr), code: "table_missing" };
     }
-    return { ok: false, error: fetchErr.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[member-point-plans]", fetchErr) };
   }
   if (!existing) return { ok: false, error: "not_found", code: "not_found" };
 
@@ -179,9 +180,9 @@ export async function updateMemberPointPlan(
 
   if (error) {
     if (isMissingPointPlansTable(error.message ?? "")) {
-      return { ok: false, error: error.message, code: "table_missing" };
+      return { ok: false, error: dbErrorCode("save_failed", "[member-point-plans]", error), code: "table_missing" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[member-point-plans]", error) };
   }
   if (!data) return { ok: false, error: "update_failed" };
   return { ok: true, plan: normalizePointPlanRow(data as Record<string, unknown>, language) };

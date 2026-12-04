@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { updatePointExpirePolicyDb, type PointExpirePolicyPatch } from "@/lib/points/point-expire-db";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,8 +47,7 @@ export async function PATCH(
     });
     return NextResponse.json({ ok: true, policy });
   } catch (e) {
-    const msg = String(e instanceof Error ? e.message : e);
-    const status = msg === "not_found" ? 404 : 500;
-    return NextResponse.json({ ok: false, error: msg }, { status });
+    if (e instanceof Error && e.message === "not_found") return adminErrorResponse("not_found", 404);
+    return adminErrorResponse("save_failed", 500, e);
   }
 }

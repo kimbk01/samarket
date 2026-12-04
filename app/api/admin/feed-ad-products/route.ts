@@ -10,6 +10,7 @@ import {
 } from "@/lib/ads/feed-ad-products";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export async function PATCH(req: NextRequest) {
   if (!result.ok) {
     const status =
       result.error === "not_found" ? 404 : result.error === "stale_updated_at" ? 409 : 400;
-    return NextResponse.json({ ok: false, error: result.error }, { status });
+    return adminErrorResponse(result.error, status);
   }
 
   // Refetch from DB — never trust client-only state as persisted.

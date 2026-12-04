@@ -20,6 +20,7 @@ import {
   feedAdExtendMaxDaysOf,
   readFeedAdRequestExtendMaxDays,
 } from "@/lib/admin/ads-console/extend-limits";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type FeedAdProduct = {
   id: string;
@@ -227,7 +228,7 @@ export async function updateFeedAdProduct(
     .eq("updated_at", expected)
     .select("*")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[feed-ad-products]", error) };
   if (!data) {
     const { data: exists } = await sb.from("feed_ad_products").select("id").eq("id", key).maybeSingle();
     return { ok: false, error: exists ? "stale_updated_at" : "not_found" };
@@ -293,7 +294,7 @@ export async function createFeedAdProduct(
   }
 
   const { data: rows, error: listErr } = await sb.from("feed_ad_products").select("*").eq("domain", domain);
-  if (listErr) return { ok: false, error: listErr.message || "feed_ad_products_load_failed" };
+  if (listErr) return { ok: false, error: dbErrorCode("feed_ad_products_load_failed", "[feed-ad-products]", listErr) };
   const group = (rows ?? [])
     .map((r) => mapFeedAdProductRow(r as Record<string, unknown>))
     .filter((p): p is FeedAdProduct => p != null)
@@ -317,7 +318,7 @@ export async function createFeedAdProduct(
   if (scope) insert.community_scope = scope;
   if (extendMax != null) insert.extend_max_days = extendMax;
   const { data, error } = await sb.from("feed_ad_products").insert(insert).select("*").maybeSingle();
-  if (error || !data) return { ok: false, error: error?.message || "insert_failed" };
+  if (error || !data) return { ok: false, error: dbErrorCode("insert_failed", "[feed-ad-products]", error) };
   const product = mapFeedAdProductRow(data as Record<string, unknown>);
   if (!product) return { ok: false, error: "invalid_row" };
   return { ok: true, product };
@@ -337,7 +338,7 @@ export async function deleteFeedAdProduct(
   if (!key) return { ok: false, error: "missing_id" };
   if (!expected) return { ok: false, error: "expected_updated_at_required" };
   const { data: row, error } = await sb.from("feed_ad_products").select("*").eq("id", key).maybeSingle();
-  if (error) return { ok: false, error: error.message || "feed_ad_product_load_failed" };
+  if (error) return { ok: false, error: dbErrorCode("feed_ad_product_load_failed", "[feed-ad-products]", error) };
   if (!row) return { ok: false, error: "not_found" };
   const before = mapFeedAdProductRow(row as Record<string, unknown>);
   if (!before) return { ok: false, error: "invalid_row" };
@@ -346,7 +347,7 @@ export async function deleteFeedAdProduct(
     .from("feed_ad_requests")
     .select("id", { count: "exact", head: true })
     .eq("product_id", key);
-  if (refErr) return { ok: false, error: refErr.message || "feed_ad_requests_load_failed" };
+  if (refErr) return { ok: false, error: dbErrorCode("feed_ad_requests_load_failed", "[feed-ad-products]", refErr) };
   if ((count ?? 0) > 0) return { ok: false, error: "in_use" };
   const { data: gone, error: delErr } = await sb
     .from("feed_ad_products")
@@ -354,7 +355,7 @@ export async function deleteFeedAdProduct(
     .eq("id", key)
     .eq("updated_at", expected)
     .select("id");
-  if (delErr) return { ok: false, error: delErr.code === "23503" ? "in_use" : delErr.message || "delete_failed" };
+  if (delErr) return { ok: false, error: delErr.code === "23503" ? "in_use" : dbErrorCode("delete_failed", "[feed-ad-products]", delErr) };
   if (!gone || gone.length === 0) return { ok: false, error: "stale_updated_at" };
   return { ok: true, before };
 }

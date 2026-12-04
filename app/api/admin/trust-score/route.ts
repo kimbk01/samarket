@@ -14,6 +14,7 @@ import { recordTrustEvent, recomputeMemberTrustSnapshot } from "@/lib/trust/trus
 import { buildManualAdjustmentIdempotencyKey } from "@/lib/trust/manner-battery-policy-v1";
 import { randomUUID } from "node:crypto";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+    return adminErrorResponse(result.error, 500);
   }
 
   const calc = await recomputeMemberTrustSnapshot(sbAny, targetUserId);

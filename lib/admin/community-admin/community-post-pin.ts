@@ -6,6 +6,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type CommunityPinScope = "feed" | "topic";
 
@@ -46,7 +47,7 @@ export async function setCommunityPostPin(
     p_rank: input.rank,
     p_reason: input.reason,
   });
-  if (error) return { ok: false, error: error.message, httpStatus: 500 };
+  if (error) return { ok: false, error: dbErrorCode("save_failed", "[community-post-pin]", error), httpStatus: 500 };
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.ok !== true) {
     const code = String(r.error ?? "rpc_failed");

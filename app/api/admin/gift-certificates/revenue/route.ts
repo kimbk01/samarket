@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { loadAdminGiftLedgerRedemptions } from "@/lib/gift-certificate/admin-gift-ledger-loaders";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
       : { productId: productId || null, instanceId: instanceId || null, limit: 500 }
   );
   if (!ledger.ok) {
-    return NextResponse.json({ ok: false, error: ledger.error }, { status: 500 });
+    return adminErrorResponse(ledger.error, 500);
   }
 
   const details = ledger.redemptions.map((r) => ({

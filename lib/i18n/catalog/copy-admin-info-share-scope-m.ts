@@ -8,11 +8,9 @@ export const copyAdminInfoShareScopeMMessages = {
     admin_info_share_scope_m_charge_scope_notice:
       "정보 공유 상위노출 화면에서 시작한 충전만 보여 줍니다. 그 전에 들어온 충전(시작한 곳 기록 없음)은 공통 충전 승인 화면에 있습니다.",
     // 범위판에서 범위 밖 건을 처리하려 할 때 (서버 403 out_of_scope)
-    admin_info_share_scope_m_err_out_of_scope: "정보 공유 건이 아니라서 여기서 보거나 처리할 수 없습니다.",
   },
   en: {
     admin_info_share_scope_m_charge_scope_notice:
       "Shows only top-ups started from a FEED boost. Older top-ups (no record of where they started) are on the main top-up approval page.",
-    admin_info_share_scope_m_err_out_of_scope: "This isn't a FEED item, so you can't view or handle it here.",
   },
 } as const;

@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { memberOpsListRange, parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-list-page";
 import { listPointReclaimPolicies, listPointRewardLogsPage } from "@/lib/points/point-execution-db";
 import type { PointRewardExecution } from "@/lib/types/point-execution";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,6 +81,6 @@ export async function GET(req: Request): Promise<NextResponse> {
       reclaimPolicies,
     });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return adminErrorResponse("load_failed", 500, e);
   }
 }

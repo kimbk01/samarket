@@ -18,6 +18,7 @@ import {
   updateFeeReliefRule,
 } from "@/lib/stores/fee-relief/fee-relief.server";
 import { feeReliefHttpStatus, feeReliefPublicError, parseFeeReliefPatchBody } from "../fee-relief-route-helpers";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,7 +89,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   // 감사 기록의 이전 값 — 규칙 한 줄만 (변경 기록은 읽지 않는다)
   const before = await getFeeReliefRuleRow(sb, id);
   if (!before.ok) {
-    return NextResponse.json({ ok: false, error: feeReliefPublicError(before.error) }, { status: feeReliefHttpStatus(before.error) });
+    return adminErrorResponse(feeReliefPublicError(before.error), feeReliefHttpStatus(before.error));
   }
 
   const res = await updateFeeReliefRule(sb, {
@@ -101,10 +102,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   });
   if (!res.ok) {
     if (!(res.error in FEE_RELIEF_ERROR_KEYS)) console.error("[admin fee-reliefs/[id] PATCH]", res.error);
-    return NextResponse.json(
-      { ok: false, error: feeReliefPublicError(res.error), signedPromiseEnd: res.signedPromiseEnd ?? null },
-      { status: feeReliefHttpStatus(res.error) }
-    );
+    return adminErrorResponse(feeReliefPublicError(res.error), feeReliefHttpStatus(res.error), undefined, { extra: { signedPromiseEnd: res.signedPromiseEnd ?? null } });
   }
 
   // 오픈 기념 약속 = 배너·입점 신청·서명의 「~까지 무료」 출처 — 저장본(60초)을 바로 비운다

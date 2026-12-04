@@ -16,6 +16,7 @@ import {
   type AdminOrderOpsPeriod,
 } from "@/lib/admin/store-orders/admin-store-order-ops-contract";
 import { loadAdminUserLabels } from "@/lib/admin/store-orders/load-admin-store-order-detail";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_AUDIT_FILTER_CATEGORIES = ["all", "admin", "owner", "buyer", "system", "other", "qa"] as const;
 export type AdminAuditFilterCategory = (typeof ADMIN_AUDIT_FILTER_CATEGORIES)[number];
@@ -125,7 +126,7 @@ export async function loadAdminOrderAuditPage(sb: SupabaseClient, q: AdminOrderA
   let orderIds: string[] | null = null;
   if (q.q) {
     const resolved = await resolveAuditOrderIds(sb, q.q);
-    if (!resolved.ok) return { ok: false, error: "query_failed", message: resolved.message };
+    if (!resolved.ok) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[load-admin-store-order-audit]", resolved) };
     if (resolved.overLimit) return { ok: true, total: 0, rows: [], orderMatchesOverLimit: true };
     if (resolved.ids.length === 0) return { ok: true, total: 0, rows: [] };
     orderIds = resolved.ids;
@@ -154,7 +155,7 @@ export async function loadAdminOrderAuditPage(sb: SupabaseClient, q: AdminOrderA
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + q.pageSize - 1);
-  if (error) return { ok: false, error: "query_failed", message: error.message };
+  if (error) return { ok: false, error: "query_failed", message: dbErrorCode("save_failed", "[load-admin-store-order-audit]", error) };
 
   const raw = (data ?? []) as Record<string, unknown>[];
   const ids = [...new Set(raw.map((r) => String(r.target_id ?? "")).filter((v) => UUID_RE.test(v)))];
@@ -162,7 +163,7 @@ export async function loadAdminOrderAuditPage(sb: SupabaseClient, q: AdminOrderA
     ids.length ? sb.from("store_orders").select("id, order_no").in("id", ids) : Promise.resolve({ data: [], error: null }),
     loadAdminUserLabels(sb, raw.map((r) => String(r.actor_id ?? ""))),
   ]);
-  if (ordersRes.error) return { ok: false, error: "query_failed", message: ordersRes.error.message };
+  if (ordersRes.error) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[load-admin-store-order-audit]", ordersRes.error) };
   const orderNo = new Map((ordersRes.data ?? []).map((o) => [String((o as { id: string }).id), String((o as { order_no: string }).order_no ?? "")]));
 
   return {

@@ -28,6 +28,7 @@ import type {
 } from "@/lib/admin/domain-dashboard/types";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 export type CommunityDashboardInput = {
   /** today | 7d | 30d | custom (from,to = 마닐라 YYYY-MM-DD) — 기간 통계에만 적용 */
@@ -122,8 +123,8 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
         .order("created_at", { ascending: false })
         .limit(10),
     ]);
-    if (auditRes.error) sectionErrors.push(`community_recent_actions:${auditRes.error.message}`);
-    if (reportRes.error) sectionErrors.push(`community_recent_reports:${reportRes.error.message}`);
+    if (auditRes.error) sectionErrors.push(`community_recent_actions:${internalErrorCode("load_failed", "[load-community-domain-dashboard]", auditRes.error)}`);
+    if (reportRes.error) sectionErrors.push(`community_recent_reports:${internalErrorCode("load_failed", "[load-community-domain-dashboard]", reportRes.error)}`);
     const actorIds = [...new Set(((auditRes.data ?? []) as { actor_id?: string }[]).map((r) => r.actor_id).filter(Boolean))];
     const names = new Map<string, string>();
     if (actorIds.length) {
@@ -155,7 +156,7 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
       });
     }
   } catch (e) {
-    sectionErrors.push(`community_recent:${e instanceof Error ? e.message : "error"}`);
+    sectionErrors.push(`community_recent:${internalErrorCode("load_failed", "[load-community-domain-dashboard]", e)}`);
   }
 
   return {

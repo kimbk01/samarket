@@ -44,6 +44,7 @@ import { applyCommunityPointReclaimOnPostAdminRemove } from "@/lib/points/commun
 import { COMMUNITY_MEMBER_POST_MAX_IMAGES, mergePostBodyImages } from "@/lib/philife/post-body-images";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const COMMUNITY_POST_ADMIN_ROW_SELECT =
   "id, user_id, origin_kind, status, is_reported, title, content, content_blocks, images, thumbnail_url, topic_id, topic_slug, category, " +
@@ -422,7 +423,7 @@ export async function applyCommunityPostAdminPatch(
       .eq("updated_at", String(before.updated_at))
       .select(COMMUNITY_POST_ADMIN_ROW_SELECT)
       .maybeSingle();
-    if (error) return { status: 500, body: { ok: false, error: error.message } };
+    if (error) return { status: 500, body: { ok: false, error: dbErrorCode("save_failed", "[community-post-admin-patch]", error) } };
     if (!data) {
       const fresh = await loadPostRow(sb, postId);
       return { status: 409, body: { ok: false, error: "conflict", post: fresh } };

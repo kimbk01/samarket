@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope";
 import { loadPlatformPopupDomainCampaignIds } from "@/lib/platform-popup/admin-campaign-loader";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * 재감사 B (G-06 · 2026-10-30 Owner 승인): 이벤트 목록 `?domain=` — 이벤트 원장에는 도메인 열이 없으므로
@@ -30,8 +31,8 @@ export async function loadPlatformEventIdsForDomainScope(
       .eq("content_type", "platform_event"),
     loadPlatformPopupDomainCampaignIds(sb, scope),
   ]);
-  if (eventsRes.error) return { ok: false, error: eventsRes.error.message };
-  if (distRes.error) return { ok: false, error: distRes.error.message };
+  if (eventsRes.error) return { ok: false, error: dbErrorCode("load_failed", "[admin-event-domain-scope]", eventsRes.error) };
+  if (distRes.error) return { ok: false, error: dbErrorCode("load_failed", "[admin-event-domain-scope]", distRes.error) };
   if (!popupInScope.ok) return popupInScope;
   const popupIdsInScope = new Set(popupInScope.ids);
 

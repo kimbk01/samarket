@@ -17,6 +17,7 @@ import {
   type TrustDomain,
   type TrustSeverity,
 } from "@/lib/trust/manner-battery-policy-v1";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 type Sb = SupabaseClient<any>;
 
@@ -340,9 +341,9 @@ export async function recordTrustEvent(sb: Sb, input: RecordTrustEventInput): Pr
         await recomputeMemberTrustSnapshot(sb, memberId, undefined, { cause: "event", causeEventId: id });
         return { ok: true, inserted: false, eventId: id, duplicate: true };
       }
-      return { ok: false, error: error.message };
+      return { ok: false, error: dbErrorCode("load_failed", "[trust-event-ledger]", error) };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[trust-event-ledger]", error) };
   }
 
   const eventId = (data as { id?: string } | null)?.id;
@@ -377,7 +378,7 @@ export async function reverseTrustEvent(
     .select("id, member_id, status, metadata")
     .eq("id", originalEventId)
     .maybeSingle();
-  if (error || !orig) return { ok: false, error: error?.message ?? "event not found" };
+  if (error || !orig) return { ok: false, error: error ? dbErrorCode("load_failed", "[trust-event-ledger]", error) : "not_found" };
 
   const row = orig as {
     id: string;
@@ -398,7 +399,7 @@ export async function reverseTrustEvent(
         },
       } as never)
       .eq("id", row.id);
-    if (upErr) return { ok: false, error: upErr.message };
+    if (upErr) return { ok: false, error: dbErrorCode("save_failed", "[trust-event-ledger]", upErr) };
   }
 
   await recomputeMemberTrustSnapshot(sb, row.member_id, undefined, { cause: "reversal", causeEventId: row.id });

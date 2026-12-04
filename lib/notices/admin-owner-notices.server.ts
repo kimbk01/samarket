@@ -21,6 +21,7 @@ import {
   type AdminOwnerNoticeListRow,
   type AdminOwnerNoticeNotifyResult,
 } from "@/lib/notices/admin-owner-notices-model";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const OWNER_NOTICE_AUDIENCES: readonly OwnerAnnouncementAudience[] = ["store_owners", "store_owners_approved"];
 export const OWNER_NOTICE_NOTIFY_AUDIT_ACTION = "app_notice.notify_store_owners" as const;
@@ -129,7 +130,7 @@ export async function loadAdminOwnerNoticeList(
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
     .limit(ADMIN_OWNER_NOTICES_LIST_MAX + 1);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: dbErrorCode("load_failed", "[admin-owner-notices.server]", error) };
 
   const all = ((data ?? []) as unknown as NoticeRow[]).filter((r) => isOwnerAnnouncementAudience(r.audience));
   const truncated = all.length > ADMIN_OWNER_NOTICES_LIST_MAX;

@@ -26,6 +26,7 @@ import {
 } from "@/lib/ads/feed-ad-placement";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -333,7 +334,7 @@ export async function PATCH(
       actorId: admin.userId,
     });
     if (!out.ok) {
-      return NextResponse.json({ ok: false, error: out.error }, { status: out.httpStatus });
+      return adminErrorResponse(out.error, out.httpStatus);
     }
     return NextResponse.json({ ok: true, status: "rejected" });
   }

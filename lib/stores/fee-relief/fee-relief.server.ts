@@ -23,6 +23,7 @@ import {
   feeReliefDraftToRpc,
   manilaEndDayToExclusiveIso,
 } from "@/lib/stores/fee-relief/fee-relief-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type FeeReliefResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -44,7 +45,7 @@ export async function listFeeReliefRules(
     query = query.is("cancelled_at", null).lte("starts_at", nowIso).gt("ends_at", nowIso);
   }
   const { data, error } = await query.order("starts_at", { ascending: false }).limit(200);
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   const rules = (data ?? []).map(normalizeFeeReliefRule).filter((r): r is FeeReliefRule => r != null);
   const ids = rules.map((r) => r.id);
   const stopped = new Map<string, string>();
@@ -62,7 +63,7 @@ export async function listFeeReliefRules(
 /** 규칙 한 줄만 (변경 기록 없음) — 쓰기 전 감사 기록의 이전 값용 */
 export async function getFeeReliefRuleRow(sb: SupabaseClient, id: string): Promise<FeeReliefResult<FeeReliefRule>> {
   const { data, error } = await sb.from("store_fee_reliefs").select("*").eq("id", id).maybeSingle();
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   const rule = normalizeFeeReliefRule(data);
   return rule ? { ok: true, value: rule } : { ok: false, error: "not_found" };
 }
@@ -98,7 +99,7 @@ export async function createFeeReliefRule(
   actorId: string
 ): Promise<FeeReliefResult<FeeReliefRule>> {
   const { data, error } = await sb.rpc(FEE_RELIEF_RPC.createV2, { p: feeReliefDraftToRpc(draft), p_actor: actorId });
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("save_failed", "[fee-relief.server]", error) };
   const o = (data ?? {}) as Record<string, unknown>;
   if (o.ok !== true) return { ok: false, error: String(o.error ?? "invalid_input") };
   const rule = normalizeFeeReliefRule(o.relief);
@@ -117,7 +118,7 @@ export async function updateFeeReliefRule(
     p_reason: input.reason,
     p_actor: input.actorId,
   });
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("save_failed", "[fee-relief.server]", error) };
   const o = (data ?? {}) as Record<string, unknown>;
   if (o.ok !== true) {
     return { ok: false, error: String(o.error ?? "invalid_input"), signedPromiseEnd: o.signed_promise_end ? String(o.signed_promise_end) : null };
@@ -131,7 +132,7 @@ export async function previewFeeReliefDraft(
   draft: FeeReliefDraft
 ): Promise<FeeReliefResult<FeeReliefPreview>> {
   const { data, error } = await sb.rpc(FEE_RELIEF_RPC.preview, { p: feeReliefDraftToRpc(draft) });
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   return { ok: true, value: normalizeFeeReliefPreview(data) };
 }
 
@@ -146,13 +147,13 @@ export async function loadFeeReliefSummary(
     p_from: input.fromIso,
     p_to: input.toIso,
   });
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   return { ok: true, value: normalizeFeeReliefSummary(data) };
 }
 
 export async function loadFeeReliefSchedule(sb: SupabaseClient, storeId: string): Promise<FeeReliefResult<FeeReliefSchedule>> {
   const { data, error } = await sb.rpc(FEE_RELIEF_RPC.schedule, { p_store_id: storeId });
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   const v = normalizeFeeReliefSchedule(data);
   return v ? { ok: true, value: v } : { ok: false, error: "not_found" };
 }
@@ -160,7 +161,7 @@ export async function loadFeeReliefSchedule(sb: SupabaseClient, storeId: string)
 /** 오픈 기념 무료 약속 규칙 (없거나 끝났으면 null) — 모집 배너·신청서·인트로·서약의 「~까지 무료」 단일 출처 */
 export async function loadFeeReliefLaunchPromise(sb: SupabaseClient): Promise<FeeReliefResult<FeeReliefRef | null>> {
   const { data, error } = await sb.rpc(FEE_RELIEF_RPC.launchPromise);
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   return { ok: true, value: normalizeFeeReliefRef(data) };
 }
 
@@ -201,7 +202,7 @@ export async function ensureStoreLaunchFreeRelief(
     .gt("ends_at", now.toISOString())
     .order("created_at", { ascending: false })
     .limit(1);
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   const cur = normalizeFeeReliefRule((existing ?? [])[0]);
 
   if (promiseCovers) {
@@ -253,7 +254,7 @@ export async function ensureStoreLaunchFreeRelief(
     },
     p_actor: input.actorId,
   });
-  if (rpcErr) return { ok: false, error: rpcErr.message };
+  if (rpcErr) return { ok: false, error: dbErrorCode("save_failed", "[fee-relief.server]", rpcErr) };
   const o = (data ?? {}) as Record<string, unknown>;
   if (o.ok !== true) return { ok: false, error: String(o.error ?? "invalid_input") };
   const rule = normalizeFeeReliefRule(o.relief);
@@ -284,7 +285,7 @@ export async function loadLaunchFreeReliefCoverage(
     .is("cancelled_at", null)
     .gt("ends_at", now.toISOString())
     .limit(5000);
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   for (const r of (data ?? []) as Array<{ id: string; reason: string; ends_at: string }>) {
     const sid = String(r.reason).slice(STORE_LAUNCH_FREE_REASON_PREFIX.length);
     if (!wanted.has(sid)) continue;

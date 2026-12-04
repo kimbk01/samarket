@@ -3,6 +3,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type ReorderHeroBannersResult =
   | { ok: true; orderedIds: string[] }
@@ -35,7 +36,7 @@ export async function reorderDeliveryHeroBannerSlides(
     p_admin_user_id: input.adminUserId,
     p_ordered_ids: ids,
   });
-  if (error) return { ok: false, error: "db_error", detail: error.message };
+  if (error) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[reorder-hero-banners]", error) };
   const result = data as { ok?: boolean; error?: string } | null;
   if (!result?.ok) {
     return { ok: false, error: String(result?.error ?? "reorder_failed") };

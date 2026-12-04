@@ -28,6 +28,7 @@ import {
   bucketPolicyCampaignCounts,
   type PolicyCampaignCounts,
 } from "@/lib/stores/advertising/delivery-ad-policy-campaign-counts";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 function embedSlug(
   rel: { slug?: string | null } | { slug?: string | null }[] | null | undefined
@@ -203,7 +204,7 @@ export async function loadAdminDeliveryAdCampaignList(
       items: [],
       summary: emptySummary(),
       policyCounts: null,
-      error: sponsoredRes.error.message,
+      error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", sponsoredRes.error),
     };
   }
   if (bannerRes.error) {
@@ -211,7 +212,7 @@ export async function loadAdminDeliveryAdCampaignList(
       items: [],
       summary: emptySummary(),
       policyCounts: null,
-      error: bannerRes.error.message,
+      error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", bannerRes.error),
     };
   }
 
@@ -500,7 +501,7 @@ export async function loadAdminDeliveryAdCampaignsByIds(
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
   const err = sponsoredRes.error ?? bannerRes.error;
-  if (err) return { items: [], error: err.message };
+  if (err) return { items: [], error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", err) };
   const hydrated = await hydrateAdminDeliveryAdRows(
     sb,
     (sponsoredRes.data ?? []) as unknown as Record<string, unknown>[],
@@ -534,7 +535,7 @@ export async function loadAdminDeliveryAdCampaignsByLifecycles(
   }
   const [sponsoredRes, bannerRes] = await Promise.all([sponsoredQ, bannerQ]);
   const err = sponsoredRes.error ?? bannerRes.error;
-  if (err) return { items: [], error: err.message };
+  if (err) return { items: [], error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", err) };
   const hydrated = await hydrateAdminDeliveryAdRows(
     sb,
     (sponsoredRes.data ?? []) as unknown as Record<string, unknown>[],
@@ -590,7 +591,7 @@ export async function loadAdminDeliveryAdCampaignPage(
     p_offset: input.offset,
   });
   if (error) {
-    return { items: [], total: 0, summary: emptySummary(), policyCounts: null, todayCounts: null, error: error.message };
+    return { items: [], total: 0, summary: emptySummary(), policyCounts: null, todayCounts: null, error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", error) };
   }
   const payload = (data ?? {}) as {
     total?: unknown;
@@ -651,7 +652,7 @@ export async function loadAdminDeliveryAdCampaignDetail(
     const table = product === "banner" ? BANNER_AD_CAMPAIGN_TABLE : STORE_SPONSORED_CAMPAIGN_TABLE;
     const select = product === "banner" ? BANNER_SELECT : SPONSORED_SELECT;
     const { data, error } = await sb.from(table).select(select).eq("id", campaignId).maybeSingle();
-    if (error) return { error: error.message as string, row: null as Record<string, unknown> | null };
+    if (error) return { error: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", error), row: null as Record<string, unknown> | null };
     return { error: null as string | null, row: data as Record<string, unknown> | null };
   };
 
@@ -716,7 +717,7 @@ async function loadDetailExtras(sb: SupabaseClient, item: AdminDeliveryAdListIte
   ]);
 
   if (auditsRes.error) {
-    return { ok: false as const, error: "db_error" as const, detail: auditsRes.error.message };
+    return { ok: false as const, error: "db_error" as const, detail: dbErrorCode("load_failed", "[admin-delivery-ad-loader]", auditsRes.error) };
   }
 
   const audits: AdminDeliveryAdAuditRow[] = ((auditsRes.data ?? []) as Record<string, unknown>[]).map(

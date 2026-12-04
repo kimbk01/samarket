@@ -11,6 +11,7 @@ import {
   buildStoreOrderPaymentEventDedupeKey,
   createStoreOrderEvent,
 } from "@/lib/stores/store-order-events";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type RecordPaidOk = {
   ok: true;
@@ -51,7 +52,7 @@ export async function resolveStorePaymentUniqueConflict(
     .eq("order_id", orderId)
     .maybeSingle();
   if (byOrder.error) {
-    return { ok: false, error: byOrder.error.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("load_failed", "[record-store-order-payment]", byOrder.error), httpStatus: 500 };
   }
   if (byOrder.data) {
     return { ok: true, payment: byOrder.data as PaymentConflictRow };
@@ -64,7 +65,7 @@ export async function resolveStorePaymentUniqueConflict(
       .eq("provider_payment_id", providerPaymentId)
       .maybeSingle();
     if (byProvider.error) {
-      return { ok: false, error: byProvider.error.message, httpStatus: 500 };
+      return { ok: false, error: dbErrorCode("load_failed", "[record-store-order-payment]", byProvider.error), httpStatus: 500 };
     }
     if (byProvider.data) {
       const row = byProvider.data as PaymentConflictRow;
@@ -166,7 +167,7 @@ export async function recordStoreOrderPaid(
 
       const { error: uOnly } = await sb.from("store_orders").update({ payment_status: "paid" }).eq("id", oid);
       if (uOnly) {
-        return { ok: false, error: uOnly.message, httpStatus: 500 };
+        return { ok: false, error: dbErrorCode("save_failed", "[record-store-order-payment]", uOnly), httpStatus: 500 };
       }
       await ensureStoreSettlementForPaidOrder(sb, oid);
       const storeId = order.store_id as string;
@@ -242,14 +243,14 @@ export async function recordStoreOrderPaid(
       };
     }
     console.error("[recordStoreOrderPaid insert]", { code: (insErr as { code?: string }).code, message: insErr.message });
-    return { ok: false, error: insErr.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("save_failed", "[record-store-order-payment]", insErr), httpStatus: 500 };
   }
 
   const { error: uErr } = await sb.from("store_orders").update({ payment_status: "paid" }).eq("id", oid);
 
   if (uErr) {
     console.error("[recordStoreOrderPaid update order]", uErr);
-    return { ok: false, error: uErr.message, httpStatus: 500 };
+    return { ok: false, error: dbErrorCode("save_failed", "[record-store-order-payment]", uErr), httpStatus: 500 };
   }
 
   await ensureStoreSettlementForPaidOrder(sb, oid);
@@ -380,7 +381,7 @@ export async function recordStoreOrderPaymentFailed(
       .eq("id", oid)
       .eq("payment_status", "pending");
     if (uErr) {
-      return { ok: false, error: uErr.message, httpStatus: 500 };
+      return { ok: false, error: dbErrorCode("save_failed", "[record-store-order-payment]", uErr), httpStatus: 500 };
     }
   }
 

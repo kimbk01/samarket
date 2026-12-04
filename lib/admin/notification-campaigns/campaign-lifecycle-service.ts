@@ -29,6 +29,7 @@ import {
   type CampaignActionContext,
 } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import type { CampaignChannel } from "@/lib/admin/notification-campaigns/campaign-types";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * ADM-03 / ADM-04 / archive / duplicate — campaign lifecycle mutations.
@@ -93,7 +94,7 @@ export async function loadCampaignForAction(
     .select("*")
     .eq("id", campaignId)
     .maybeSingle();
-  if (error) return { ok: false, status: 500, error: error.message ?? "campaign_lookup_failed" };
+  if (error) return { ok: false, status: 500, error: dbErrorCode("campaign_lookup_failed", "[campaign-lifecycle-service]", error) };
   if (!data) return { ok: false, status: 404, error: "not_found" };
   const { data: occ, error: occErr } = await svc
     .from("admin_notification_campaign_occurrences")
@@ -144,7 +145,7 @@ async function updateCampaignStatus(
     .eq("id", campaignId)
     .eq("status", from)
     .select("id");
-  if (error) return { ok: false, status: 500, error: error.message ?? "update_failed" };
+  if (error) return { ok: false, status: 500, error: dbErrorCode("update_failed", "[campaign-lifecycle-service]", error) };
   if (!Array.isArray(data) || data.length === 0) {
     return { ok: false, status: 409, error: "campaign_status_changed" };
   }
@@ -392,7 +393,7 @@ export async function setCampaignArchived(
   const { data, error } = await q.select("id");
   if (error) {
     if (isMissingRelationError(error)) return { ok: false, status: 503, error: "archive_migration_pending" };
-    return { ok: false, status: 500, error: error.message ?? "update_failed" };
+    return { ok: false, status: 500, error: dbErrorCode("update_failed", "[campaign-lifecycle-service]", error) };
   }
   if (!Array.isArray(data) || data.length === 0) return { ok: false, status: 409, error: "campaign_status_changed" };
   return {
@@ -471,7 +472,7 @@ export async function duplicateCampaign(
     .select("id")
     .maybeSingle();
   const newId = String((data as { id?: string } | null)?.id ?? "");
-  if (error || !newId) return { ok: false, status: 500, error: error?.message ?? "duplicate_failed" };
+  if (error || !newId) return { ok: false, status: 500, error: dbErrorCode("duplicate_failed", "[campaign-lifecycle-service]", error) };
   return {
     ok: true,
     action: "duplicate",
@@ -647,7 +648,7 @@ export async function editCampaign(
     .eq("id", campaignId)
     .eq("status", status)
     .select("id");
-  if (error) return { ok: false, status: 500, error: error.message ?? "update_failed" };
+  if (error) return { ok: false, status: 500, error: dbErrorCode("update_failed", "[campaign-lifecycle-service]", error) };
   if (!Array.isArray(data) || data.length === 0) return { ok: false, status: 409, error: "campaign_status_changed" };
 
   const queued = loaded.occurrences.filter((o) => o.status === "queued" && o.trigger_type !== "test");

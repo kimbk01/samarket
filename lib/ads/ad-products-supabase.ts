@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdProduct, AdType } from "@/lib/ads/types";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 type AdProductRow = {
   id: string;
@@ -151,7 +152,7 @@ export async function updateAdProductInDb(
     .maybeSingle();
 
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("save_failed", "[ad-products-supabase]", error) };
   }
   if (!data) {
     return { ok: false, notFound: true };

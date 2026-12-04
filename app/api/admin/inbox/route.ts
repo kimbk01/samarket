@@ -7,6 +7,7 @@ import {
   type AdminRecipientAuthority,
 } from "@/lib/admin/notifications/admin-notification-service";
 import { loadAdminInboxSummary } from "@/lib/admin/notifications/admin-inbox-summary";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +62,6 @@ export async function GET(req: NextRequest) {
     before,
     unreadOnly: sp.get("unread") === "1",
   });
-  if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 500 });
+  if (!r.ok) return adminErrorResponse(r.error, 500);
   return NextResponse.json({ ok: true, items: r.items, unread: r.unread, hasMore: r.hasMore });
 }

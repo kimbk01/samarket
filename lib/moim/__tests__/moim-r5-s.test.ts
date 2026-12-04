@@ -105,7 +105,7 @@ describe("E20 RPC 오류 → 코드 · HTTP 번호", () => {
   });
   it("RPC 래퍼가 Postgres 오류 번호를 코드로 바꾼다", async () => {
     const sb = { rpc: vi.fn(async () => ({ data: null, error: { message: "check failed", code: "23514" } })) };
-    expect(await moimMemberRemove("a", "m", "t", false, null, sb as never)).toEqual({ ok: false, error: "moim_invalid_input", detail: "check failed" });
+    expect(await moimMemberRemove("a", "m", "t", false, null, sb as never)).toEqual({ ok: false, error: "moim_invalid_input", detail: "save_failed" });
   });
 });
 

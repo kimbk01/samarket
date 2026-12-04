@@ -22,9 +22,15 @@ import {
   MEMBER_COMMUNITY_REPORT_TARGET_CAP,
   memberCommunityReportsReceivedOr,
 } from "@/lib/admin-users/member-community-report-counts";
+import { internalErrorCode } from "@/lib/security/internal-error-code";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** 구역 읽기 실패 표시 — `구역:load_failed` (DB 원문은 서버 로그로만 · 재감사 v2 §4-9) */
+function sectionLoadError(name: string, err: unknown): string {
+  return `${name}:${internalErrorCode("load_failed", `[admin community member] ${name}`, err)}`;
+}
 
 /** 받은 신고 조회 시 대상 id 목록 상한 — 회원 탭과 같은 단일 정의 (G8) */
 const TARGET_ID_CAP = MEMBER_COMMUNITY_REPORT_TARGET_CAP;
@@ -62,14 +68,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
       ok: true,
       userId,
       account: communityMemberAccountState(row.status, row.deleted_at, mem.error ? undefined : (mem.data?.role ?? null)),
-      ...(mem.error ? { sectionErrors: [`admin_membership:${mem.error.message ?? "error"}`] } : {}),
+      ...(mem.error ? { sectionErrors: [sectionLoadError("admin_membership", mem.error)] } : {}),
     });
   }
 
   const sectionErrors: string[] = [];
   const take = <T,>(name: string, r: Res<T>): T | null => {
     if (r.error) {
-      sectionErrors.push(`${name}:${r.error.message ?? "error"}`);
+      sectionErrors.push(sectionLoadError(name, r.error));
       return null;
     }
     return r.data;
@@ -78,12 +84,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
     try {
       const { count, error } = await run();
       if (error) {
-        sectionErrors.push(`${name}:${error.message ?? "error"}`);
+        sectionErrors.push(sectionLoadError(name, error));
         return null;
       }
       return typeof count === "number" ? count : 0;
     } catch (e) {
-      sectionErrors.push(`${name}:${e instanceof Error ? e.message : "error"}`);
+      sectionErrors.push(sectionLoadError(name, e));
       return null;
     }
   };
@@ -205,7 +211,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
         );
   const comments = take("comments", commentsRes as Res<Record<string, unknown>[]>);
   const membership = membershipRes as Res<{ role?: string | null }>;
-  if (membership.error) sectionErrors.push(`admin_membership:${membership.error.message ?? "error"}`);
+  if (membership.error) sectionErrors.push(sectionLoadError("admin_membership", membership.error));
   const account = profile
     ? communityMemberAccountState(
         profile.status as string | null | undefined,

@@ -18,6 +18,7 @@ import {
   STORE_ORDER_DELIVERY_ROW_SELECT,
 } from "@/lib/stores/store-order-delivery-service";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 
 
@@ -197,7 +198,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ order
 
     if (!result.ok) {
 
-      return NextResponse.json({ ok: false, error: result.error }, { status: result.httpStatus });
+      return adminErrorResponse(result.error, result.httpStatus);
 
     }
 
@@ -258,7 +259,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ order
 
   if (!result.ok) {
 
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.httpStatus });
+    return adminErrorResponse(result.error, result.httpStatus);
 
   }
 

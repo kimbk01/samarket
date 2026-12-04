@@ -18,6 +18,7 @@ import {
   type DeliveryAdExtensionPolicyRow,
 } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import type { AdminDeliveryAdProduct } from "@/lib/stores/advertising/admin-delivery-ad-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type AdminDeliveryAdExtendKind = Extract<
   DeliveryAdExtensionKind,
@@ -114,7 +115,7 @@ export async function adminExtendDeliveryAdCampaign(
     )
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", httpStatus: 500, detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", httpStatus: 500, detail: dbErrorCode("load_failed", "[admin-delivery-ad-extension-writer]", loadErr) };
   if (!row?.id) return { ok: false, error: "campaign_not_found", httpStatus: 404 };
   if (String((row as { updated_at?: string }).updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at", httpStatus: 409 };
@@ -157,7 +158,7 @@ export async function adminExtendDeliveryAdCampaign(
     .limit(1)
     .maybeSingle();
   if (policyErr) {
-    return { ok: false, error: "policy_unavailable", httpStatus: 503, detail: policyErr.message };
+    return { ok: false, error: "policy_unavailable", httpStatus: 503, detail: dbErrorCode("load_failed", "[admin-delivery-ad-extension-writer]", policyErr) };
   }
   const policy = mapPolicy((policyRaw as Record<string, unknown> | null) ?? null);
   if (!policy) {
@@ -202,7 +203,7 @@ export async function adminExtendDeliveryAdCampaign(
     p_reason: reason,
     p_idempotency_key: (input.idempotencyKey ?? "").trim() || null,
   });
-  if (rpcErr) return { ok: false, error: "db_error", httpStatus: 500, detail: rpcErr.message };
+  if (rpcErr) return { ok: false, error: "db_error", httpStatus: 500, detail: dbErrorCode("save_failed", "[admin-delivery-ad-extension-writer]", rpcErr) };
   const r = (rpcData ?? {}) as {
     ok?: boolean;
     error?: string;

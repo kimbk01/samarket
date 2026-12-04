@@ -59,7 +59,9 @@ export async function POST(req: NextRequest) {
   if (plan.deleteChatRoomIds.length > 0) {
     const { error: delErr } = await sb.from("chat_rooms").delete().in("id", plan.deleteChatRoomIds);
     if (delErr) {
-      for (const id of plan.deleteChatRoomIds) errors.push({ id, message: delErr.message });
+      // 재감사 v2 §4-9 — DB 원문은 로그로만, 응답·감사에는 코드
+      console.error("[admin chat bulk-delete] chat_rooms", delErr.message);
+      for (const id of plan.deleteChatRoomIds) errors.push({ id, message: "delete_failed" });
     } else {
       deleted.push(...plan.deleteChatRoomIds);
     }
@@ -68,8 +70,9 @@ export async function POST(req: NextRequest) {
   if (plan.deleteProductChatIds.length > 0) {
     const { error: pcErr } = await sb.from("product_chats").delete().in("id", plan.deleteProductChatIds);
     if (pcErr) {
+      console.error("[admin chat bulk-delete] product_chats", pcErr.message);
       for (const id of plan.deleteProductChatIds) {
-        if (!errors.some((e) => e.id === id)) errors.push({ id, message: pcErr.message });
+        if (!errors.some((e) => e.id === id)) errors.push({ id, message: "delete_failed" });
       }
     } else {
       for (const id of plan.deleteProductChatIds) {

@@ -19,6 +19,7 @@ import {
   reconcileUserPointBalance,
 } from "@/lib/points/user-point-ledger";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
+import { adminErrorResponse } from "@/lib/admin/admin-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,7 +112,7 @@ export async function GET(
       offset: chargeOffset,
       limit: chargeLimit,
     });
-    if (!pageRes.ok) return NextResponse.json({ ok: false, error: pageRes.error }, { status: 500 });
+    if (!pageRes.ok) return adminErrorResponse(pageRes.error, 500);
     const { items, ...chargeRequestsPage } = pageRes.page;
     return NextResponse.json({ ok: true, chargeRequests: items, chargeRequestsPage });
   }
@@ -123,7 +124,7 @@ export async function GET(
       if (pageRes.code === "table_missing") {
         return NextResponse.json({ ok: true, history: { items: [], hasMore: false, nextCursor: null, total: 0 } });
       }
-      return NextResponse.json({ ok: false, error: pageRes.error }, { status: 500 });
+      return adminErrorResponse(pageRes.error, 500);
     }
     return NextResponse.json({ ok: true, history: serializePointHistoryChainPage(pageRes) });
   }

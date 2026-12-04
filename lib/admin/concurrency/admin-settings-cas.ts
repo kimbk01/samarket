@@ -15,6 +15,7 @@ import {
   ADMIN_STALE_UPDATED_AT,
   sameUpdatedAtInstant,
 } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_SETTING_ROW_WITHOUT_TIMESTAMP = "present" as const;
 
@@ -34,7 +35,7 @@ export async function loadAdminSettingVersions(
 ): Promise<{ ok: true; versions: Record<string, AdminSettingVersionToken> } | { ok: false; error: string }> {
   if (keys.length === 0) return { ok: true, versions: {} };
   const { data, error } = await sb.from("admin_settings").select("key, updated_at").in("key", [...keys]);
-  if (error) return { ok: false, error: isTableMissing(error.message) ? "table_missing" : error.message };
+  if (error) return { ok: false, error: isTableMissing(error.message) ? "table_missing" : dbErrorCode("load_failed", "[admin-settings-cas]", error) };
   return { ok: true, versions: adminSettingVersionsFromRows(keys, (data ?? []) as AdminSettingVersionRow[]) };
 }
 

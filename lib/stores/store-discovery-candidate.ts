@@ -12,6 +12,7 @@ import {
   flattenStoreListSalesPermission,
   STORE_LIST_SALES_PERMISSION_EMBED,
 } from "@/lib/stores/store-list-sales-permission";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /**
  * Post-rank response cap for HOME feed payload (not a pre-rank candidate gate).
@@ -123,7 +124,7 @@ export async function loadBrowseDiscoveryCandidateRows(
 
     if (error) {
       console.error("[loadBrowseDiscoveryCandidateRows]", error.message);
-      return { data: null, error: { message: error.message } };
+      return { data: null, error: { message: dbErrorCode("load_failed", "[store-discovery-candidate]", error) } };
     }
 
     const mapped = mapBrowseEmbedRows((data ?? []) as unknown[]);
@@ -202,7 +203,7 @@ export async function loadHomeDiscoveryCandidateRows(
 
     if (error) {
       console.error("[loadHomeDiscoveryCandidateRows]", error.message);
-      return { data: null, error: { message: error.message } };
+      return { data: null, error: { message: dbErrorCode("load_failed", "[store-discovery-candidate]", error) } };
     }
 
     const mapped = (data ?? []).map((r) => {

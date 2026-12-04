@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import {
@@ -171,7 +172,7 @@ export function AdminPlatformEventDistributionPanel({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(json.error || "load_failed");
+        setError(adminErrorMessage({ json, status: res.status, fallbackKey: "admin_err_load_failed" }, t));
         return;
       }
       if (json.toggles) setToggles(json.toggles);
@@ -225,11 +226,11 @@ export function AdminPlatformEventDistributionPanel({
       setBellChannelRefId(nextBellRef);
       setChannelStatuses(nextStatuses);
     } catch {
-      setError("load_failed");
+      setError(adminErrorMessage({ code: "load_failed" }, t));
     } finally {
       setLoading(false);
     }
-  }, [eventId]);
+  }, [eventId, t]);
 
   useEffect(() => {
     void load();
@@ -319,7 +320,7 @@ export function AdminPlatformEventDistributionPanel({
         setBellChannelRefId(String(bellResult.channelRefId));
       }
       if (json.pushDispatchCount !== 0 && json.pushDispatchCount != null) {
-        setError("push_dispatch_on_save_forbidden");
+        setError(safeT("admin_err_push_dispatch_on_save_forbidden"));
         return;
       }
       if (!res.ok || !json.ok) {
@@ -334,14 +335,17 @@ export function AdminPlatformEventDistributionPanel({
             ? t("admin_feed_err_community_creative_pair_required")
             : json.error === "event_inline_banner_disabled" || bannerErr === "event_inline_banner_disabled"
               ? t("admin_event_banner_inline_disabled")
-              : json.error || safeT("admin_platform_events_distribution_partial_fail")
+              : adminErrorMessage(
+                  { json, status: res.status, fallbackKey: "admin_platform_events_distribution_partial_fail" },
+                  t
+                )
         );
         return;
       }
       setInfo(safeT("admin_platform_events_distribution_saved"));
       await load();
     } catch {
-      setError("save_failed");
+      setError(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setSaving(false);
     }
@@ -400,7 +404,7 @@ export function AdminPlatformEventDistributionPanel({
             ? json.error === "event_source_unpublished"
               ? safeT("admin_platform_events_push_publish_required")
               : safeT("admin_platform_events_push_source_blocked")
-            : json.error || "push_send_blocked"
+            : adminErrorMessage({ json, status: res.status, fallbackKey: "admin_err_push_send_blocked" }, t)
         );
         return;
       }
@@ -417,9 +421,9 @@ export function AdminPlatformEventDistributionPanel({
         safeT("admin_platform_events_distribution_push_handoff")
       );
     } catch {
-      setError("push_send_blocked");
+      setError(adminErrorMessage({ code: "network_error" }, t));
     }
-  }, [eventId, pushChannelRefId, router, safeT, lockedDomain]);
+  }, [eventId, pushChannelRefId, router, safeT, t, lockedDomain]);
 
   if (loading) {
     return <p className="text-sm text-sam-muted">…</p>;

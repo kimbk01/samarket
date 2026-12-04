@@ -45,6 +45,7 @@ import {
   isDeliveryBannerDestinationReady,
 } from "@/lib/stores/advertising/delivery-ad-banner-creative-readiness";
 import { OWNER_BANNER_ADMIN_PRODUCTION_PENDING_ASSET } from "@/lib/stores/advertising/owner-delivery-ad-commercial-bind";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const CUT_F_ADMIN_TRANSACTIONAL_MUTATION = {
   authority: "admin_delivery_ad_transition",
@@ -176,7 +177,7 @@ async function loadBannerPublishGate(
     .select("id, image_url, cta_href, creative_id")
     .eq("id", campaignId)
     .maybeSingle();
-  if (error) return { ok: false, error: "db_error", detail: error.message };
+  if (error) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", error) };
   if (!row) return { ok: false, error: "campaign_not_found" };
 
   let assetPath = String((row as { image_url?: string }).image_url ?? "").trim();
@@ -329,7 +330,10 @@ export async function adminTransitionDeliveryAdCampaign(
     return {
       ok: false,
       error: "rpc_failed",
-      detail: atomicReject && isMissingRpcError(error) ? `${ADMIN_DELIVERY_AD_REJECT_WITH_REFUND_RPC}_missing` : error.message,
+      detail:
+        atomicReject && isMissingRpcError(error)
+          ? `${ADMIN_DELIVERY_AD_REJECT_WITH_REFUND_RPC}_missing`
+          : dbErrorCode("save_failed", "[admin-delivery-ad-writer]", error),
     };
   }
   const payload = data as Record<string, unknown> | null;
@@ -458,9 +462,9 @@ export async function adminRefundOrphanDeliveryAdFunding(
   });
   if (error) {
     if (/does not exist|Could not find the function|schema cache/i.test(String(error.message))) {
-      return { ok: false, error: "rpc_missing", detail: error.message };
+      return { ok: false, error: "rpc_missing", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", error) };
     }
-    return { ok: false, error: "rpc_failed", detail: error.message };
+    return { ok: false, error: "rpc_failed", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", error) };
   }
   const row = (data ?? {}) as { ok?: unknown; error?: unknown; idempotent?: unknown; refunded_minor?: unknown };
   if (row.ok !== true) {
@@ -503,7 +507,7 @@ export async function adminUpdateDeliveryAdSchedule(
     .select("id, lifecycle_status, start_at, end_at, updated_at")
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", loadErr) };
   if (!row) return { ok: false, error: "campaign_not_found" };
   if (String(row.updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at" };
@@ -560,7 +564,7 @@ export async function adminUpdateDeliveryAdSchedule(
     })
     .eq("id", input.campaignId)
     .eq("updated_at", input.expectedUpdatedAt);
-  if (updErr) return { ok: false, error: "db_error", detail: updErr.message };
+  if (updErr) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", updErr) };
 
   await sb.from(DELIVERY_AD_AUDIT_LOG_TABLE).insert({
     product_kind: input.productKind,
@@ -608,7 +612,7 @@ export async function adminUpdateDeliveryAdInventory(
     .select("id, updated_at")
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", loadErr) };
   if (!row) return { ok: false, error: "campaign_not_found" };
   if (String(row.updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at" };
@@ -633,7 +637,7 @@ export async function adminUpdateDeliveryAdInventory(
     inventory_id: inv.id,
     priority: 0,
   });
-  if (jErr) return { ok: false, error: "db_error", detail: jErr.message };
+  if (jErr) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", jErr) };
 
   if (input.productKind === "banner") {
     const surface =
@@ -702,7 +706,7 @@ export async function adminReplaceBannerCreative(
     .select("id, store_id, owner_user_id, creative_id, updated_at, lifecycle_status, image_url")
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", loadErr) };
   if (!row) return { ok: false, error: "campaign_not_found" };
   if (String(row.updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at" };
@@ -758,7 +762,7 @@ export async function adminReplaceBannerCreative(
     })
     .select("id, version")
     .single();
-  if (cErr || !created) return { ok: false, error: "db_error", detail: cErr?.message };
+  if (cErr || !created) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", cErr) };
 
   const { error: uErr } = await sb
     .from(BANNER_AD_CAMPAIGN_TABLE)
@@ -772,7 +776,7 @@ export async function adminReplaceBannerCreative(
     .eq("updated_at", input.expectedUpdatedAt);
   if (uErr) {
     // Failed campaign attach — keep prior creative pointer; new row is orphan supersede only.
-    return { ok: false, error: "db_error", detail: uErr.message };
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", uErr) };
   }
 
   await sb.from(DELIVERY_AD_AUDIT_LOG_TABLE).insert({
@@ -818,7 +822,7 @@ export async function adminUpdateBannerDestination(
     .select("id, store_id, creative_id, cta_href, updated_at, campaign_source")
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", loadErr) };
   if (!row) return { ok: false, error: "campaign_not_found" };
   if (String(row.updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at" };
@@ -841,7 +845,7 @@ export async function adminUpdateBannerDestination(
       .select("slug")
       .eq("id", storeId)
       .maybeSingle();
-    if (storeErr) return { ok: false, error: "db_error", detail: storeErr.message };
+    if (storeErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", storeErr) };
     storeSlug = String((store as { slug?: string } | null)?.slug ?? "").trim() || null;
     if (!storeSlug) return { ok: false, error: "destination_not_ready", detail: "store_slug_missing" };
   }
@@ -879,7 +883,7 @@ export async function adminUpdateBannerDestination(
     })
     .eq("id", input.campaignId)
     .eq("updated_at", input.expectedUpdatedAt);
-  if (uErr) return { ok: false, error: "db_error", detail: uErr.message };
+  if (uErr) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", uErr) };
 
   if (row.creative_id && resolvedCtaType) {
     await sb
@@ -926,7 +930,7 @@ export async function adminRemoveBannerCreative(
     .select("id, store_id, owner_user_id, creative_id, updated_at, image_url")
     .eq("id", input.campaignId)
     .maybeSingle();
-  if (loadErr) return { ok: false, error: "db_error", detail: loadErr.message };
+  if (loadErr) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", loadErr) };
   if (!row) return { ok: false, error: "campaign_not_found" };
   if (String(row.updated_at) !== input.expectedUpdatedAt) {
     return { ok: false, error: "stale_updated_at" };
@@ -969,7 +973,7 @@ export async function adminRemoveBannerCreative(
     })
     .select("id, version")
     .single();
-  if (cErr || !created) return { ok: false, error: "db_error", detail: cErr?.message };
+  if (cErr || !created) return { ok: false, error: "db_error", detail: dbErrorCode("load_failed", "[admin-delivery-ad-writer]", cErr) };
 
   const { error: uErr } = await sb
     .from(BANNER_AD_CAMPAIGN_TABLE)
@@ -981,7 +985,7 @@ export async function adminRemoveBannerCreative(
     })
     .eq("id", input.campaignId)
     .eq("updated_at", input.expectedUpdatedAt);
-  if (uErr) return { ok: false, error: "db_error", detail: uErr.message };
+  if (uErr) return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[admin-delivery-ad-writer]", uErr) };
 
   await sb.from(DELIVERY_AD_AUDIT_LOG_TABLE).insert({
     product_kind: "banner",

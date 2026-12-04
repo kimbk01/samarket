@@ -11,6 +11,7 @@ import {
 } from "@/lib/delivery/launch/delivery-launch-contract";
 import { loadFeeReliefLaunchPromise } from "@/lib/stores/fee-relief/fee-relief.server";
 import { formatReliefEndInclusive } from "@/lib/stores/fee-relief/fee-relief-contract";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 배달 오픈 관리 — 서버 읽기·저장 (Owner 2026-11-10). 계약: `delivery-launch-contract.ts` */
 
@@ -47,7 +48,7 @@ export async function readDeliveryLaunchSettings(
     if (isMissingTableError(error.message)) {
       return { ok: true, settings: DEFAULT_DELIVERY_LAUNCH_SETTINGS, tableMissing: true, rawFreeUntil: null, freeUntilSource: "settings" };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: dbErrorCode("load_failed", "[delivery-launch-settings.server]", error) };
   }
   const settings = deliveryLaunchSettingsFromRow((data as Record<string, unknown> | null) ?? null);
   const rawFreeUntil = settings.freeUntil;

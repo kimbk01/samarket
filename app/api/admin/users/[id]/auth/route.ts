@@ -10,6 +10,7 @@ import { resolveAdminAuthProvider } from "@/lib/admin-users/resolve-admin-auth-p
 import { manualLoginIdFromAuthEmail } from "@/lib/admin-users/member-sns-account";
 import { checkAdminSetPassword, mapSupabaseWeakPasswordError } from "@/lib/auth/admin-set-password-policy";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { adminErrorKey } from "@/lib/admin/ui/admin-error-message";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,9 @@ export async function GET(
   }
 
   const authUser = authRes.data?.user ?? null;
-  const authError = authRes.error?.message ?? null;
+  /** 재감사 v2 §4-9 — Auth 오류 원문은 로그로만, 응답은 코드 */
+  if (authRes.error) console.error("[/api/admin/users/[id]/auth GET]", "auth_load_failed", authRes.error.message);
+  const authError = authRes.error ? "auth_load_failed" : null;
 
   // SNS 계정 기준 = user_auth_identities (설계안 ④). Supabase identities 는 네이티브 SNS 도 「email」 이라 SNS 판정에 쓰지 않는다.
   const linkedIdentities =
@@ -205,8 +208,9 @@ export async function PATCH(
 
   const { data: authData, error: loadErr } = await gate.sb.auth.admin.getUserById(userId);
   if (loadErr || !authData?.user) {
+    if (loadErr) console.error("[/api/admin/users/[id]/auth]", "auth_user_not_found", loadErr.message);
     return NextResponse.json(
-      { ok: false, error: "auth_user_not_found", message: loadErr?.message ?? "Auth user not found" },
+      { ok: false, error: "auth_user_not_found", errorKey: adminErrorKey("auth_user_not_found") },
       { status: 404 }
     );
   }

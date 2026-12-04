@@ -3,6 +3,7 @@
  * 같은 번호가 여러 매장에 있으면 모두(상한 20) 돌려주고 화면이 고르게 한다. 매장 선택이 있으면 그 매장만.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const ADMIN_ORDER_NO_RESOLVE_LIMIT = 20;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,13 +31,13 @@ export async function resolveAdminStoreOrderNo(
     : sb.from("store_orders").select("id, order_no, store_id, created_at").eq("order_no", orderNo);
   if (storeId) q = q.eq("store_id", storeId);
   const { data, error } = await q.order("created_at", { ascending: false }).limit(ADMIN_ORDER_NO_RESOLVE_LIMIT);
-  if (error) return { ok: false, error: "query_failed", message: error.message };
+  if (error) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[resolve-admin-store-order-no]", error) };
   const rows = (data ?? []) as Record<string, unknown>[];
   const storeIds = [...new Set(rows.map((r) => s(r.store_id)).filter(Boolean))];
   const names = new Map<string, string>();
   if (storeIds.length) {
     const st = await sb.from("stores").select("id, store_name").in("id", storeIds);
-    if (st.error) return { ok: false, error: "query_failed", message: st.error.message };
+    if (st.error) return { ok: false, error: "query_failed", message: dbErrorCode("load_failed", "[resolve-admin-store-order-no]", st.error) };
     for (const r of (st.data ?? []) as Record<string, unknown>[]) names.set(s(r.id), s(r.store_name));
   }
   return {
