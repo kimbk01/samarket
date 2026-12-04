@@ -4,6 +4,8 @@ export type DeviceRegisterIdentity = {
   pushToken: string;
   platform: string;
   pushProvider: string;
+  /** 「버전 (빌드)」 — 앱 업데이트 직후 바로 다시 등록해 user_devices.app_version 을 맞춘다 */
+  appVersion?: string;
 };
 
 export type DeviceRegisterPath = "native_http" | "js_fetch";
@@ -20,7 +22,8 @@ export function deviceRegisterIdentityKey(identity: DeviceRegisterIdentity): str
   const pushToken = identity.pushToken.trim();
   const platform = identity.platform.trim().toLowerCase();
   const pushProvider = identity.pushProvider.trim().toLowerCase();
-  return `${userId}|${deviceId}|${platform}|${pushProvider}|${pushToken}`;
+  const appVersion = identity.appVersion?.trim() ?? "";
+  return `${userId}|${deviceId}|${platform}|${pushProvider}|${pushToken}|${appVersion}`;
 }
 
 export function deviceRegisterLogPayload(
