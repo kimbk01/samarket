@@ -78,15 +78,9 @@ if (!supportPage.includes("data-admin-support-context-links")) {
   fail("AdminSupportPage missing context links marker");
 }
 
-const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-if (!detail.includes("data-admin-delivery-ads-support-link")) {
-  fail("Delivery Ad detail must link related Support");
-}
-if (!detail.includes("data-admin-delivery-ads-support-ops-split")) {
-  fail("Delivery Ad detail must keep Support vs Ops split");
-}
-if (!detail.includes("DeliveryAdOperationsPanel")) {
-  fail("Ops thread panel must remain");
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+if (existsSync(resolve(root, "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"))) {
+  fail("AdminDeliveryAdDetailWorkspace was deleted (9단계 L4) and must not return");
 }
 
 const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");

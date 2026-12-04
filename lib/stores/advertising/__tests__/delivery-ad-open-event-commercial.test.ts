@@ -33,15 +33,7 @@ describe("Delivery ads open-event commercial CUT", () => {
     expect(DELIVERY_AD_OPEN_EVENT_PARTNER.advertisingDiscountPercent).toBe(15);
   });
 
-  it("Admin commercial shows open-event + grandfather + unset warning", () => {
-    const src = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(src).toContain("DELIVERY_AD_OPEN_EVENT_COMMERCIAL");
-    expect(src).toContain("data-commercial-open-event-notice");
-    expect(src).toContain("data-commercial-unset-warning-count");
-    expect(src).toContain("가격 미설정");
-    expect(src).toContain("판매 불가");
-    expect(src).toContain("grandfatherKo");
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 상품 설정 부품(AdminDeliveryAdCommercialSettingsView) 삭제 — 그 시험 삭제
 
   it("countUnsetSellablePackageSlots treats null/disabled as unset", () => {
     expect(

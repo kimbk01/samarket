@@ -158,9 +158,7 @@ describe("§2 문의 참조 종류 추가 · 반대 방향 링크", () => {
   });
   it("포인트 충전 상세 · 캐시 충전 대기열에 같은 링크 1줄", () => {
     expect(read("components/admin/points/AdminPointChargeDetailPage.tsx")).toContain("data-admin-charge-advertiser-ads");
-    expect(read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx")).toContain(
-      "data-admin-cash-charge-advertiser-ads"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 캐시 충전 대기열 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 그 확인 삭제
   });
 });
 

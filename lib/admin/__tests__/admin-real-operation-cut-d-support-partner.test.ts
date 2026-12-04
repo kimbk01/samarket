@@ -92,10 +92,7 @@ describe("CUT D Support + Partner context linkage", () => {
     expect(support).toContain("resolveSupportCaseContextLinks");
     expect(support).not.toContain("admin_delivery_ad_transition");
 
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("data-admin-delivery-ads-support-link");
-    expect(detail).toContain("data-admin-delivery-ads-support-ops-split");
-    expect(detail).toContain("DeliveryAdOperationsPanel");
+    // 어드민 감사 9단계 L4: 옛 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
 
     const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
     expect(partner).toContain("data-partner-finance-link");

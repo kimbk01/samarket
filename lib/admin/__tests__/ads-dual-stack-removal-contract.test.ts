@@ -35,9 +35,7 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");
     expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/delivery-ads");
     expect(existsSync(resolve(process.cwd(), "app/admin/delivery-ads/manage/page.tsx"))).toBe(true);
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("/api/admin/delivery-ads/");
-    expect(detail).toContain("DELIVERY_AD_ADMIN_ROUTES.hub");
+    // 어드민 감사 9단계 L4: 옛 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
   });
 
   it("T3/T4: Control Plane is not a Delivery lifecycle writer UI; hub does not remount CP", () => {
@@ -47,8 +45,8 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     expect(loader).toContain("projectDeliveryCampaignToActionItem");
     expect(loader).not.toContain("delivery:${item.caseId}");
 
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).not.toContain("AdminAdsExposureControlPlane");
+    // 어드민 감사 9단계 L4: 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 페이지가 없어 삭제
+    expect(existsSync(resolve(process.cwd(), "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"))).toBe(false);
 
     // Owner Policy LOCK: PUBLIC /admin/delivery-ads hub → 전체 광고
     const controlPage = read("app/admin/delivery-ads/page.tsx");
@@ -110,8 +108,5 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     expect(existsSync(resolve(process.cwd(), "app/admin/feed-ads/page.tsx"))).toBe(true);
     expect(existsSync(resolve(process.cwd(), "app/admin/platform-popup/page.tsx"))).toBe(true);
     expect(existsSync(resolve(process.cwd(), "app/admin/ad-applications/page.tsx"))).toBe(true);
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).not.toContain("/admin/feed-ads");
-    expect(hub).not.toContain("platform-popup");
   });
 });

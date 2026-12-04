@@ -33,9 +33,7 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     expect(read("app/admin/delivery-ads/commercial-settings/page.tsx")).toContain(
       'adsConsoleLegacyRedirectHref("/admin/delivery-ads/commercial-settings"'
     );
-    expect(
-      read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx")
-    ).toContain("/api/admin/delivery-ads/commercial");
+    // 어드민 감사 9단계 L4: 붙은 화면이 없던 옛 상업 설정 부품(AdminDeliveryAdCommercialSettingsView) 삭제 — 설정 API 는 그대로
   });
 
   it("T2/T3 — package price & duration go through admin writer API ops", () => {
@@ -49,9 +47,6 @@ describe("P0-B Admin delivery ad commercial settings", () => {
 
   it("T4 — custom package create supported", () => {
     expect(read("app/api/admin/delivery-ads/commercial/route.ts")).toContain("create_package");
-    expect(
-      read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx")
-    ).toContain("create_package");
   });
 
   it("T5 — disabled package not sellable", () => {
@@ -95,24 +90,13 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     expect(api).toContain("adminSetPlacementSellable");
   });
 
-  it("T7 — max/interval exposure authority untouched", () => {
-    const ui = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(ui).not.toMatch(/intervalEvery|maxInsertion|max_insertion/);
-    expect(ui).toContain("Exposure (max/interval) policy");
-  });
-
+  // 어드민 감사 9단계 L4: T7·T10·T15·화면 import 검사는 삭제된 상업 설정 부품만 보던 시험이라 정리
   it("T8/T9 — Partner fee + discount validation path", () => {
     const api = read("app/api/admin/delivery-ads/commercial/route.ts");
     expect(api).toContain("update_partner");
     expect(api).toContain("advertisingDiscountPercent");
     const writer = read("lib/stores/advertising/delivery-ad-commercial-admin-writer.ts");
     expect(writer).toContain("invalid_discount");
-  });
-
-  it("T10 — organic ranking untouched", () => {
-    const ui = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(ui).toMatch(/organic ranking/i);
-    expect(ui).not.toMatch(/boostOrganic|rankingScore/);
   });
 
   it("T11 — historical snapshot not mutated by catalog helpers", () => {
@@ -167,12 +151,6 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     expect(DELIVERY_AD_COMMERCIAL_PLACEMENT_LABELS.STORES_SEARCH_TOP.ko).toContain("검색");
   });
 
-  it("T15 — responsive / tablet contract markers", () => {
-    const ui = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(ui).toMatch(/sm:grid-cols/);
-    expect(ui).toContain("min-w-0");
-  });
-
   it("extension calculator still fail-closed when disabled", () => {
     expect(
       calculateDeliveryAdExtensionQuote({
@@ -190,11 +168,6 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     ).toEqual({ ok: false, error: "extension_disabled" });
   });
 
-  it("Owner ads UI files not imported by commercial settings", () => {
-    const ui = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
-    expect(ui).not.toContain("OwnerDeliveryAdsHubView");
-    expect(ui).not.toContain("OwnerBannerCreateView");
-  });
 });
 
 import { applyPartnerAdvertisingDiscountMinor } from "@/lib/stores/advertising/delivery-ad-commercial-contract";

@@ -57,17 +57,7 @@ describe("H-4 어드민 버튼 권한 = 서버 가드 키", () => {
     expect(canActOnAdminRoute(path, allowed)).toBe(true);
     expect(canActOnAdminRoute(path, denied)).toBe(false);
   });
-  it("쓰기 함수 맨 앞에서 확인한다 (사유 입력 전에 멈춤)", () => {
-    // 어드민 감사 9단계 L4: 안 쓰여 삭제된 부품은 목록에서 뺌
-    for (const [f, path] of [
-      ["components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx", "/admin/delivery-ads"],
-      ["components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx", "/admin/delivery-ads"],
-    ] as const) {
-      const src = read(f);
-      expect(src, f).toContain(`useAdminWriteGuard("${path}")`);
-      expect(src, f).toMatch(/if \(!(?:writeGuard|slotWriteGuard)\.guard\(\)\) return/);
-    }
-  });
+  // 어드민 감사 9단계 L4: 이 시험이 보던 부품이 모두 안 쓰여 삭제됨
   // 어드민 감사 9단계 L4: 이 시험이 보던 부품이 모두 안 쓰여 삭제됨
 });
 
