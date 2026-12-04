@@ -131,6 +131,9 @@ describe("한 번 허용한 브라우저 — 새로고침마다 띠 없음", () 
   it("첫 클릭 뒤 점이 사라진다 (소리 없는 잠금 해제)", async () => {
     localStorage.setItem(ADMIN_SOUND_ALLOWED_ONCE_KEY, "1");
     await render(shell());
+    /** 재감사 v2 §1-3 — 클릭 전에 점이 실제로 있었는지 먼저 확인(예전 시험은 이 확인이 없어 옛 코드에서도 통과했다) */
+    expect(dot()).toBeTruthy();
+    expect(speaker().getAttribute("title")).toBe(translate("ko", "admin_sound_blocked_dot_title" as never));
     await act(async () => {
       window.dispatchEvent(new Event("pointerdown"));
     });
@@ -226,6 +229,68 @@ describe("잠긴 채 운영 알림이 와서 소리를 못 냄 — 띠 + 탭 제
     });
     expect(banner()).toBeNull();
     expect(document.title).toBe("DIBAY 관리자");
+  });
+});
+
+describe("재감사 v2 §1-3 — 놓침은 모든 관리자 탭에 전해진다", () => {
+  /** 같은 이름 채널끼리 주고받는 가짜 BroadcastChannel */
+  function bus() {
+    const chans = new Set<{ name: string; ls: Set<(ev: MessageEvent) => void> }>();
+    const create = (name: string) => {
+      const me = { name, ls: new Set<(ev: MessageEvent) => void>() };
+      chans.add(me);
+      return {
+        postMessage: (data: unknown) => {
+          for (const c of chans) if (c !== me && c.name === name) c.ls.forEach((l) => l({ data } as MessageEvent));
+        },
+        addEventListener: (_t: string, l: (ev: MessageEvent) => void) => me.ls.add(l),
+        removeEventListener: (_t: string, l: (ev: MessageEvent) => void) => me.ls.delete(l),
+        close: () => chans.delete(me),
+      } as unknown as BroadcastChannel;
+    };
+    return create;
+  }
+
+  it("다른 탭(담당)에서 잠긴 채 놓치면 이 탭에도 띠 + 제목 깜빡임 · 이 탭에서 잠금이 풀리면 다른 탭의 놓침도 지운다", async () => {
+    const create = bus();
+    __resetAdminOpsSoundMissedForTests({ createChannel: create });
+    /** 다른 탭(담당) — 같은 채널 이름으로 연 다른 채널 */
+    const otherTab = create("samarket:admin-ops-leader-state");
+    const otherTabGot: unknown[] = [];
+    otherTab.addEventListener("message", (ev) => otherTabGot.push((ev as MessageEvent).data));
+    localStorage.setItem(ADMIN_SOUND_ALLOWED_ONCE_KEY, "1");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await render(shell());
+    expect(banner()).toBeNull();
+    await act(async () => {
+      otherTab.postMessage({ v: 1, type: "sound-missed" });
+      await flush();
+    });
+    expect(banner()).toBeTruthy();
+    expect(document.title).toBe(missedTitle);
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(document.title).toBe("DIBAY 관리자");
+    await act(async () => {
+      window.dispatchEvent(new Event("pointerdown"));
+    });
+    expect(banner()).toBeNull();
+    expect(document.title).toBe("DIBAY 관리자");
+    expect(otherTabGot).toContainEqual({ v: 1, type: "sound-missed-clear" });
+  });
+
+  it("이 탭(담당)에서 놓치면 다른 탭에 알린다", async () => {
+    const create = bus();
+    __resetAdminOpsSoundMissedForTests({ createChannel: create });
+    const otherTab = create("samarket:admin-ops-leader-state");
+    const otherTabGot: unknown[] = [];
+    otherTab.addEventListener("message", (ev) => otherTabGot.push((ev as MessageEvent).data));
+    localStorage.setItem(ADMIN_SOUND_ALLOWED_ONCE_KEY, "1");
+    await render(shell());
+    await act(async () => {
+      ingestAdminOpsSound({ sourceTable: "delivery_operation_alert_events", canonicalEventId: "miss-x" });
+      await flush();
+    });
+    expect(otherTabGot).toContainEqual({ v: 1, type: "sound-missed" });
   });
 });
 

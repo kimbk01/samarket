@@ -40,6 +40,12 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import {
+  ADMIN_OPS_QUEUE_RESULT_CHANNEL,
+  adminSharedPollDue,
+  type AdminCrossTabResultShare,
+  openAdminCrossTabResultShare,
+} from "@/lib/admin/sound/admin-cross-tab-result-share";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -348,23 +354,65 @@ function AdminOpsConsolePageInner() {
 
   /** 요약(KPI·차트·점검)은 60초마다만 — 대기열은 15초 (감사 C-1). 직접 누른 새로고침·처리 직후는 둘 다. */
   const summaryAtRef = useRef(0);
-  const load = useCallback(async (opts?: { summary?: boolean }) => {
+  /**
+   * 재감사 v2 §5-3 — 대기열 15초 주기를 탭 N개 = 1번으로. 한 탭이 읽은 대기열을 같은 조건(주소 쿼리)의 다른 관리자 탭에
+   * BroadcastChannel 로 넘기고(`admin-cross-tab-result-share`), 받은 탭은 15초 안에 받은 결과가 있으면 자기 주기 조회를 건너뛴다.
+   * 주기 조회는 서버 15초 공유 캐시를 쓰고, 처음 열기·직접 새로고침·처리 직후는 `fresh=1` 로 바로 읽는다.
+   */
+  const queueShareRef = useRef<AdminCrossTabResultShare<QueuePayload> | null>(null);
+  /** 마지막으로 반영한 대기열 결과의 조회 시작 시각(이 탭·다른 탭) — 늦게 시작한 결과만 반영 */
+  const queueAppliedStartedAtRef = useRef(0);
+  /** 마지막으로 대기열 결과를 반영한 시각(이 탭 시계) — 주기 차례 판정 */
+  const queueAppliedAtRef = useRef(0);
+  const queueApiQueryRef = useRef(queueApiQuery);
+  queueApiQueryRef.current = queueApiQuery;
+
+  const applyQueuePayload = useCallback((j: QueuePayload, startedAt: number): boolean => {
+    if (startedAt < queueAppliedStartedAtRef.current) return false;
+    queueAppliedStartedAtRef.current = startedAt;
+    queueAppliedAtRef.current = Date.now();
+    setQueueErr(null);
+    const rows = Array.isArray(j.rows) ? j.rows.filter((x) => x != null && typeof x === "object") : [];
+    setQueueRows(rows);
+    setQueueTotal(typeof j.total === "number" && Number.isFinite(j.total) ? j.total : rows.length);
+    setTabCountsRaw(j.tab_counts ?? null);
+    setQueueCounts(j.queue_counts ?? null);
+    return true;
+  }, []);
+
+  useEffect(() => {
+    const share = openAdminCrossTabResultShare<QueuePayload>(ADMIN_OPS_QUEUE_RESULT_CHANNEL);
+    queueShareRef.current = share;
+    const off = share.listen((msg) => {
+      if (msg.key !== queueApiQueryRef.current || !msg.payload || msg.payload.ok !== true) return;
+      applyQueuePayload(msg.payload, msg.startedAt);
+    });
+    return () => {
+      off();
+      share.close();
+      if (queueShareRef.current === share) queueShareRef.current = null;
+    };
+  }, [applyQueuePayload]);
+
+  const load = useCallback(async (opts?: { summary?: boolean; periodic?: boolean }) => {
     const withSummary = opts?.summary !== false;
+    const periodic = opts?.periodic === true;
     const loadQueue = async () => {
+      /** 주기 조회 — 다른 탭이 15초 안에 같은 조건 대기열을 나눠 줬으면 건너뜀 */
+      if (periodic && !adminSharedPollDue({ now: Date.now(), lastResultAt: queueAppliedAtRef.current, intervalMs: 15_000 })) {
+        return;
+      }
+      const startedAt = Date.now();
+      const query = queueApiQuery;
       try {
-        const r = await fetch(`/api/admin/ops-console/queue?${queueApiQuery}`, { cache: "no-store" });
+        const r = await fetch(`/api/admin/ops-console/queue?${query}${periodic ? "" : "&fresh=1"}`, { cache: "no-store" });
         const j = (await r.json().catch(() => null)) as QueuePayload | null;
         if (!r.ok || !j?.ok) {
           // 실패해도 직전 목록은 지우지 않는다 (§8-5).
           setQueueErr({ code: apiErrorCode(r.status, j, "load_failed"), status: r.status });
           return;
         }
-        setQueueErr(null);
-        const rows = Array.isArray(j.rows) ? j.rows.filter((x) => x != null && typeof x === "object") : [];
-        setQueueRows(rows);
-        setQueueTotal(typeof j.total === "number" && Number.isFinite(j.total) ? j.total : rows.length);
-        setTabCountsRaw(j.tab_counts ?? null);
-        setQueueCounts(j.queue_counts ?? null);
+        if (applyQueuePayload(j, startedAt)) queueShareRef.current?.post(query, j, startedAt);
       } catch {
         setQueueErr({ code: "network_error" });
       }
@@ -388,10 +436,10 @@ function AdminOpsConsolePageInner() {
       }
     };
     await Promise.all([withSummary ? loadSummary() : Promise.resolve(), loadQueue()]);
-  }, [queueApiQuery]);
+  }, [queueApiQuery, applyQueuePayload]);
 
   const autoRefreshTick = useCallback(
-    () => load({ summary: Date.now() - summaryAtRef.current >= OPS_CONSOLE_SUMMARY_REFRESH_MS }),
+    () => load({ summary: Date.now() - summaryAtRef.current >= OPS_CONSOLE_SUMMARY_REFRESH_MS, periodic: true }),
     [load]
   );
 

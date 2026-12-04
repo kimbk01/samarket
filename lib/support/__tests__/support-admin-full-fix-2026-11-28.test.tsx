@@ -12,6 +12,7 @@ import "@/lib/i18n/admin-catalog";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetSharedOpsStatusTrackerForTests } from "@/lib/admin/sound/admin-ops-realtime-relay";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -179,6 +180,8 @@ const onInbox = () => {
 };
 
 beforeEach(() => {
+  // 재감사 v2 §6-2: 상태·중복 거르기는 모듈 단위로 이어진다 — 시험마다 새 탭처럼 비운다
+  __resetSharedOpsStatusTrackerForTests();
   meState.fail = false;
   calls = [];
   bindings.length = 0;
