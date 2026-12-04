@@ -947,6 +947,8 @@ export async function getNeighborhoodPostDetail(
     lang?: AppLanguageCode;
     /** 글 수정 화면 — 공유 캐시를 건너뛰고 DB 를 직접 읽는다 */
     fresh?: boolean;
+    /** 게시물 번역(2026-12-04) — 보기 자격·차단만 필요하고 좋아요·저장 등 보는 사람 상태(조회 약 6회)는 읽지 않는다 */
+    skipViewerState?: boolean;
   }
 ): Promise<NeighborhoodFeedPostDTO | null> {
   let sb: ReturnType<typeof getSupabaseServer>;
@@ -1134,7 +1136,7 @@ export async function getNeighborhoodPostDetail(
   const isQuestion = Boolean(row.is_question);
   const defaultSkin = normalizeCommunityFeedListSkin(undefined);
   const authorProfile = profileMap.get(uid);
-  const viewer = v ? await fetchCommunityPostViewerState(sb, v, postId, uid) : undefined;
+  const viewer = v && !options?.skipViewerState ? await fetchCommunityPostViewerState(sb, v, postId, uid) : undefined;
   const author = resolveCommunityAuthorForFeedRow(
     {
       origin_kind: row.origin_kind,

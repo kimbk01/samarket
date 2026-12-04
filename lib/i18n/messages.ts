@@ -92,6 +92,7 @@ import { cmMonitoringSloMessages } from "./catalog/cm-monitoring-slo";
 import { communityMessengerUiMessages } from "./catalog/community-messenger-ui";
 import { communityUiMessages } from "./catalog/community-ui";
 import { shareMessages } from "./catalog/share";
+import { postTranslationMessages } from "./catalog/post-translation";
 import { seoLandingMessages } from "./catalog/seo-landing";
 import { shareInviteMessages } from "./catalog/share-invite";
 import { philifeMessages } from "./catalog/philife";
@@ -214,6 +215,7 @@ function buildKoMessages(): LocaleMessageBag {
   ...communityMessengerUiMessages.ko,
   ...communityUiMessages.ko,
   ...shareMessages.ko,
+  ...postTranslationMessages.ko,
   ...seoLandingMessages.ko,
   ...shareInviteMessages.ko,
   ...philifeMessages.ko,
@@ -346,6 +348,7 @@ function buildEnMessages(): LocaleMessageBag {
   ...communityMessengerUiMessages.en,
   ...communityUiMessages.en,
   ...shareMessages.en,
+  ...postTranslationMessages.en,
   ...seoLandingMessages.en,
   ...shareInviteMessages.en,
   ...philifeMessages.en,
