@@ -8,6 +8,8 @@
  *   refresh token 회전이 겹치는 경합(`proxy.ts` 주석)을 만들지 않는다.
  */
 import { runSingleFlight, forgetSingleFlightsWhere } from "@/lib/http/run-single-flight";
+import { ENTRY_SHARED_FLIGHT_DEADLINE_MS, runWithSharedFlightDeadline } from "@/lib/http/shared-flight-deadline";
+import { storesApiAcceptLanguageHeader } from "@/lib/i18n/language-preference";
 import {
   isAccessTokenWithinRefreshMargin,
   readAccessTokenFromCookies,
@@ -21,12 +23,25 @@ import {
 
 const FLIGHT_PREFIX = "home-stores-shelf:";
 
+/**
+ * 공유 요청 마감 — 예전 홈 선반 요청(`fetchStoresHomeFeedDeduped`)과 같은 12초. 마감이 없으면 멈춘 응답이 단일 비행 키를
+ * 계속 잡아 선반이 뼈대로 남고, 연결 복귀 다시 시도(「오류」 상태에서만 돎)도 돌지 않았다
+ * (설계 `app-entry-reaudit-2026-12-04` 설계 5 · #863 보완). 마감·실패는 「오류」 → 화면의 다시 시도가 맡는다.
+ * 언어 머리글도 예전처럼 보낸다(서버 안내 문구 언어 = 화면 언어).
+ */
 export function fetchHomeStoresShelfDeduped(url: string, language: string): Promise<HomeStoresShelfFetchOutcome> {
   return runSingleFlight(`${FLIGHT_PREFIX}${language}:${url}`, async () => {
     try {
-      const res = await fetch(url, { credentials: "include", cache: "no-store" });
-      const json = await res.json().catch(() => null);
-      return classifyHomeStoresShelfResponse(res.status, json);
+      return await runWithSharedFlightDeadline("home_stores_shelf", ENTRY_SHARED_FLIGHT_DEADLINE_MS, async (signal) => {
+        const res = await fetch(url, {
+          credentials: "include",
+          cache: "no-store",
+          signal,
+          headers: storesApiAcceptLanguageHeader(language === "ko" ? "ko" : "en"),
+        });
+        const json = await res.json().catch(() => null);
+        return classifyHomeStoresShelfResponse(res.status, json);
+      });
     } catch {
       return classifyHomeStoresShelfResponse(null, null);
     }

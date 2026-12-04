@@ -67,10 +67,12 @@ describe("scheduleChunkReloadOncePerBuild", () => {
 });
 
 describe("호출처 계약", () => {
-  it("비통화 경로 3곳은 빌드당 1회 함수를 쓴다", () => {
+  it("오류 화면 2곳은 빌드당 1회 함수 · 전역 거부는 다음 복귀로 미룸(설계 app-entry-reaudit-2026-12-04 설계 2)", () => {
     expect(readFileSync("app/error.tsx", "utf8")).toContain("scheduleChunkReloadOncePerBuild()");
     expect(readFileSync("app/global-error.tsx", "utf8")).toContain("scheduleChunkReloadOncePerBuild()");
-    expect(readFileSync("components/app/AppBootProvider.tsx", "utf8")).toContain("scheduleChunkReloadOncePerBuild()");
+    const boot = readFileSync("components/app/AppBootProvider.tsx", "utf8");
+    expect(boot).toContain("noteBackgroundChunkLoadFailure()");
+    expect(boot).not.toContain("scheduleChunkReloadOncePerBuild()");
   });
   it("통화 경계는 기존 함수 그대로 (통화 규정 — 이번 변경 범위 밖)", () => {
     expect(readFileSync("components/layout/providers/IncomingCallOverlayChunkBoundary.tsx", "utf8")).toContain(

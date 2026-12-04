@@ -160,3 +160,41 @@ describe("구조 확인 — 홈 선반 배선", () => {
     expect(readFileSync("components/home-hub/HomeScreen.tsx", "utf8")).toContain("memberPending={memberPending}");
   });
 });
+
+/** 설계 app-entry-reaudit-2026-12-04 설계 5 (#863 보완) — 고치기 전: 마감 없음 → 멈춘 응답이 영원히 「불러오는 중」 */
+describe("공유 요청 마감", () => {
+  const url = "/api/home/stores-shelf?mode=rotate";
+  it("응답이 멈추면 12초 뒤 「오류」 · 다음 요청은 새로 나간다", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementationOnce(
+        (_u: string, init?: RequestInit) =>
+          new Promise((_r, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+          )
+      );
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, okBody()));
+      const ref: HomeStoresShelfEarlyRef = { current: null };
+      const p = loadHomeStoresShelfForPhase({ url, language: "ko", phase: "member", earlyRef: ref });
+      await vi.advanceTimersByTimeAsync(11_999);
+      let settled = false;
+      void p.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(p).resolves.toEqual({ action: "apply", outcome: { kind: "error" } });
+      const again = await loadHomeStoresShelfForPhase({ url, language: "ko", phase: "member", earlyRef: ref });
+      expect(again.action === "apply" && again.outcome.kind).toBe("ok");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("화면 언어 머리글을 보낸다", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, okBody()));
+    await loadHomeStoresShelfForPhase({ url, language: "en", phase: "member", earlyRef: { current: null } });
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)["Accept-Language"]).toMatch(/^en-US/);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+});

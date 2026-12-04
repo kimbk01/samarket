@@ -232,3 +232,56 @@ describe("방치 후 멈춤 S3 (2026-11-22) — 연타해도 첫 누름부터 �
     expect(order).toEqual(["report", "navigate"]);
   });
 });
+
+/** 설계 app-entry-reaudit-2026-12-04 설계 1 — 인터넷 없음이면 문서 이동하지 않는다(고치기 전: 8초 뒤 location.replace → 네이티브 오류 화면) */
+describe("인터넷 없음 — 감시가 문서 이동하지 않고 기다림", () => {
+  it("기다리는 동안 문서 이동 0 · 연결 돌아온 뒤 8초 지나면 지금처럼 1회", () => {
+    let waiting = true;
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => waiting,
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS * 4);
+    expect(navigated).toEqual([]);
+    expect(isBottomNavShowing()).toBe(true);
+    waiting = false;
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS);
+    expect(navigated).toEqual(["/home"]);
+  });
+
+  it("기다리는 중 경로가 목표로 확정되면 문서 이동 없음", () => {
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => true,
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS * 2);
+    settleBottomNavForLocation("/home");
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS * 2);
+    expect(navigated).toEqual([]);
+    expect(isBottomNavShowing()).toBe(false);
+  });
+
+  it("연결이 돌아온 순간부터 다시 8초 — 독립 재감사 3", () => {
+    let waiting = true;
+    let onReconnect: (() => void) | null = null;
+    __resetBottomNavControllerForTest({
+      documentNavigate: (h) => navigated.push(h),
+      isWaitingForConnectivity: () => waiting,
+      subscribeReconnectOnce: (l) => {
+        onReconnect = l;
+      },
+    });
+    beginBottomNavShowing({ tabId: "home", href: "/home" });
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS + 7_000);
+    expect(onReconnect).not.toBeNull();
+    waiting = false;
+    onReconnect!();
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS - 1);
+    expect(navigated).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(navigated).toEqual(["/home"]);
+  });
+});
+

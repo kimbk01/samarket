@@ -26,8 +26,8 @@ import { clearAuthSessionClientCache } from "@/lib/auth/fetch-auth-session-clien
 import {
   clearChunkReloadSessionFlag,
   isWebpackChunkLoadError,
-  scheduleChunkReloadOncePerBuild,
 } from "@/lib/next/import-with-chunk-retry";
+import { noteBackgroundChunkLoadFailure } from "@/lib/next/background-chunk-failure.client";
 import { isWebDocumentWithServerContent } from "@/lib/startup/server-content-guard";
 import { showPartialLoadNotice } from "@/lib/startup/partial-load-notice.client";
 import { logAppBuildFingerprintOnce } from "@/lib/build/app-build-fingerprint";
@@ -129,8 +129,11 @@ export function AppBootProvider({ children }: { children: ReactNode }) {
           showPartialLoadNotice();
           return;
         }
-        // R2-b: 빌드당 1회 — 마운트마다 지워지는 「1회」 표시로는 반복 새로고침을 막지 못했다 (통화 경계는 무변경).
-        scheduleChunkReloadOncePerBuild();
+        /**
+         * 화면 밖 조각 실패(화면은 이미 그려짐) — 지금 새로고침하지 않고 다음 복귀 순간 안전할 때 1번
+         * (설계 app-entry-reaudit-2026-12-04 설계 2: 연결 복귀 순간 보던 화면이 통째로 다시 열리던 결함). 통화 경계는 무변경.
+         */
+        noteBackgroundChunkLoadFailure();
         return;
       }
       if (reason instanceof TypeError && /NetworkError|Failed to fetch/i.test(reason.message)) {
