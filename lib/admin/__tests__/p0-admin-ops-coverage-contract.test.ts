@@ -42,7 +42,8 @@ describe("P0-D report Q statuses", () => {
   it("trade reports include pending|reviewing", () => {
     const queue = read("lib/admin/admin-action-queue.ts");
     expect(queue).toContain('from("reports")');
-    expect(queue).toContain("TRADE_REPORT_ADMIN_ACTIONABLE");
+    // 재감사 v2 §3: 신고 표별 처리 대기 상태 = 등록부 REPORT_TABLE_ADMIN_ACTIONABLE (reports = TRADE_REPORT_ADMIN_ACTIONABLE)
+    expect(queue).toContain("REPORT_TABLE_ADMIN_ACTIONABLE.reports");
   });
 
   it("reports/store_reports/community_reports are RT_REQUIRED + soundEligible", () => {

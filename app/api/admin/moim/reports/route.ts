@@ -1,6 +1,6 @@
 /**
  * GET /api/admin/moim/reports — 모임 신고 큐 (설계 moim §8 「모임 신고 처리」). 권한 키 `moim`. 처리는 `[reportId]/review`·`[reportId]/decision`.
- * query: status=received|reviewing|actioned|dismissed · type(대상 유형) · moimId · view=group(같은 모임 묶음) · limit · offset
+ * query: status=open(처리 대기 = 접수+검토 중)|received|reviewing|actioned|dismissed · type(대상 유형) · moimId · view=group(같은 모임 묶음) · limit · offset
  *  view=messenger — 모임 채팅방(owner_domain='moim')의 메신저 신고 (설계 P11 · M6, 읽기 전용 — 처리는 기존 메신저 신고 화면)
  *  period=today|7d|30d|custom|all (+from,to = YYYY-MM-DD PHT, 둘 다 포함) — 접수 시각 기준 (정보 공유 단독 운영 2단계 E11)
  *  tabCounts=1 — 상태 탭별 건수를 같은 조건(상태 제외)으로 함께 준다 (탭 건수 표준 E10, 목록과 병렬)
@@ -8,7 +8,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
-import { MOIM_ADMIN_MESSENGER_STATUS_BY_TAB, MOIM_ADMIN_REPORT_STATUSES, MOIM_ADMIN_REPORT_TARGET_TYPES, type MoimAdminReportStatus, type MoimAdminReportTargetType } from "@/lib/admin/moim/moim-admin-contract";
+import { MOIM_ADMIN_MESSENGER_STATUS_BY_TAB, MOIM_ADMIN_REPORT_TABS, MOIM_ADMIN_REPORT_TARGET_TYPES, moimAdminReportRawStatuses, type MoimAdminReportTab, type MoimAdminReportTargetType } from "@/lib/admin/moim/moim-admin-contract";
 import {
   countAdminMoimReportTabs,
   groupAdminMoimReports,
@@ -32,7 +32,9 @@ export async function GET(req: NextRequest) {
   const range = { createdFromIso: period.fromIso, createdToIso: period.toIso };
   const statusRaw = sp.get("status");
   const typeRaw = sp.get("type");
-  const status = (MOIM_ADMIN_REPORT_STATUSES as readonly string[]).includes(statusRaw ?? "") ? (statusRaw as MoimAdminReportStatus) : null;
+  const status = (MOIM_ADMIN_REPORT_TABS as readonly string[]).includes(statusRaw ?? "") ? (statusRaw as MoimAdminReportTab) : null;
+  /** 탭 → 원시 상태 (open = 처리 대기 = 처리 대기 칸과 같은 상수) */
+  const statuses = status ? moimAdminReportRawStatuses(status) : null;
   const targetType = (MOIM_ADMIN_REPORT_TARGET_TYPES as readonly string[]).includes(typeRaw ?? "") ? (typeRaw as MoimAdminReportTargetType) : null;
   const moimId = moimAdminUuid(sp.get("moimId"));
   const page = parseMoimAdminPage(sp);
@@ -61,11 +63,11 @@ export async function GET(req: NextRequest) {
   }
   if (view === "group") {
     /** R5 신규3: 묶음 보기에도 모임 필터 */
-    const res = await groupAdminMoimReports(gate.sb, { status, targetType, moimId, search, ...range, ...page });
+    const res = await groupAdminMoimReports(gate.sb, { statuses, targetType, moimId, search, ...range, ...page });
     if (!res.ok) return moimAdminReadError(res.error);
     return withCounts(res);
   }
-  const res = await listAdminMoimReports(gate.sb, { status, targetType, moimId, search, ...range, ...page });
+  const res = await listAdminMoimReports(gate.sb, { statuses, targetType, moimId, search, ...range, ...page });
   if (!res.ok) return moimAdminReadError(res.error);
   return withCounts(res);
 }

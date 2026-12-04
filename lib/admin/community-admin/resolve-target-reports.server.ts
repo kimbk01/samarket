@@ -11,6 +11,7 @@ import "server-only";
  *   (targetType `community_report` · action `community_report.decision` · after.via = `content_moderation` + 조치 대상).
  * - 실패해도 콘텐츠 조치는 되돌리지 않는다 — 호출처가 `warning` 을 결과 배너 경고로 보인다.
  */
+import { COMMUNITY_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyCommunityReportProcessed } from "@/lib/notifications/notify-community-moderation";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
@@ -25,7 +26,8 @@ export type ResolveTargetReportsResult = {
   warning: boolean;
 };
 
-const OPEN_REPORT_STATUSES = ["open", "reviewing"] as const;
+/** 처리 대기 신고 = 처리 대기 단일 정의 (재감사 v2 §3) */
+const OPEN_REPORT_STATUSES = COMMUNITY_REPORT_ADMIN_ACTIONABLE;
 
 export async function resolveOpenReportsForTargets(
   sb: SupabaseClient,

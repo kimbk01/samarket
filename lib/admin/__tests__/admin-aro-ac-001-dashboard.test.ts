@@ -69,7 +69,8 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
       expect(ADMIN_ACTION_QUEUE_CARD_CATEGORIES).toContain(key);
     }
     expect(getAdminActionQueueCategoryDef("settlements_actionable").listHref).toBe(
-      "/admin/store-settlements?state=review_required"
+      // 재감사 v2 §3-5: 환불 검토 배지 → 「환불 검토」 탭
+      "/admin/store-settlements?tab=review"
     );
     expect(getAdminActionQueueCategoryDef("community_reports").listHref).toContain("/admin/community/reports");
     expect(getAdminActionQueueCategoryDef("coin_withdrawals").listHref).toBe(
@@ -89,7 +90,7 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     // 감사 v3 6-1: 팝업 승인 대기 = 승인 대기 원장(popup_owner) · 사장님 이벤트 신청 칸 추가
     expect(q).toContain("ADMIN_QUEUE_LEDGER_POPUP_KIND");
     expect(q).toContain("platform_event_owner_requests");
-    expect(q).toContain("PENDING_REVIEW");
+    expect(q).toContain("PARTNER_MEMBERSHIP_ADMIN_ACTIONABLE");
     expect(q).toContain("unavailable");
     expect(q).toContain("countOutcome");
     expect(q).toContain("isMissingRelationError");

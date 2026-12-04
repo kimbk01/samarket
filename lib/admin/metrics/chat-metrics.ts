@@ -26,6 +26,12 @@ import { adminChatLabel, type AdminChatLabelDomain } from "@/lib/admin/status-la
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { withCatalogLabels } from "@/lib/admin/metrics/catalog-labels";
+import {
+  LEGACY_CHAT_REPORT_ADMIN_ACTIONABLE,
+  MESSENGER_REPORT_ADMIN_ACTIONABLE,
+  TRADE_REPORT_ADMIN_ACTIONABLE,
+} from "@/lib/admin/admin-ops-actionable-status";
+import { reportTargetTypesFor } from "@/lib/admin/reports/report-target-registry";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -51,20 +57,20 @@ export const CHAT_RISK_WINDOW_HOURS = 24;
  */
 export const CHAT_CALL_STUCK_RINGING_SECONDS = 600;
 
-/** 열린(관리자 처리 대기) 신고 상태 — 출처 테이블별. */
+/** 열린(관리자 처리 대기) 신고 상태 — 출처 테이블별. 값은 처리 대기 단일 정의(`admin-ops-actionable-status`)만 가리킨다. */
 export const CHAT_REPORT_OPEN_STATUSES = {
   /** community_messenger_reports (처리 대기 레지스트리 `messenger_actionable` 과 동일) */
-  messenger: ["received", "reviewing"],
-  /** 레거시 거래 채팅 신고 `chat_reports` (`ChatReportStatus`) */
-  trade_chat: ["received", "triaging", "escalated"],
-  /** 거래 신고 `reports.target_type ∈ chat_room|chat_message` (`TRADE_REPORT_ADMIN_ACTIONABLE`) */
-  trade_report: ["pending", "reviewing"],
+  messenger: MESSENGER_REPORT_ADMIN_ACTIONABLE,
+  /** 레거시 거래 채팅 신고 `chat_reports` (`ChatReportStatus`) — 처리 대기 `trade_chat_reports` */
+  trade_chat: LEGACY_CHAT_REPORT_ADMIN_ACTIONABLE,
+  /** 거래 신고 `reports.target_type ∈ chat_room|chat_message` — 처리 대기 `trade_chat_reports` */
+  trade_report: TRADE_REPORT_ADMIN_ACTIONABLE,
 } as const;
 
 export type ChatReportType = keyof typeof CHAT_REPORT_OPEN_STATUSES;
 
-/** 통합 `reports` 중 채팅 신고로 보는 대상 유형 — 대시보드 지표·신고 큐 공통. */
-export const CHAT_REPORT_TARGET_TYPES = ["chat_room", "chat_message"] as const;
+/** 통합 `reports` 중 채팅 신고로 보는 대상 유형 = 신고 대상 등록부의 거래 채팅 칸 — 대시보드 지표·신고 큐·처리 대기 공통. */
+export const CHAT_REPORT_TARGET_TYPES: readonly string[] = reportTargetTypesFor("reports", "trade_chat_reports");
 
 /** 채팅 푸시 이벤트 그룹 — `notification_deliveries.event_type`. prefix 는 `like 'prefix%'`. */
 export const CHAT_PUSH_EVENT_GROUPS = {

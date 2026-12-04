@@ -12,6 +12,8 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminTabs, adminTabButtonId, adminTabPanelId, resolveAdminTabValue } from "@/components/admin/ui/AdminTabs";
+import { useAdminStorePointPendingCount } from "@/components/admin/store-points/admin-store-point-pending-context";
+import { sumAdminQueueCountsForCategories } from "@/lib/admin/admin-action-queue-registry";
 import { AdminActionButton, actionClassName } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -72,9 +74,12 @@ async function getJson<T>(url: string): Promise<{ ok: true; data: T } | { ok: fa
 export function AdminAdsSanctionsPage() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
+  // 「신고된 광고」 배지 = 처리 대기 칸 `feed_ad_reports` (종·사이드바와 같은 숫자 · 재감사 v2 §3)
+  const { queueCategories } = useAdminStorePointPendingCount();
+  const reportedCount = sumAdminQueueCountsForCategories(["feed_ad_reports"], queueCategories);
   const tabs = [
     { id: "restrictions", label: t("ads_sanction_tab_restrictions") },
-    { id: "reported", label: t("ads_sanction_tab_reported") },
+    { id: "reported", label: t("ads_sanction_tab_reported"), count: reportedCount || null },
     { id: "events", label: t("ads_sanction_tab_events") },
   ] as const;
   // 선택 탭 = 주소 `?tab=` (AdminTabs 가 바꿈) — 새로고침·링크로 들어와도 같은 탭

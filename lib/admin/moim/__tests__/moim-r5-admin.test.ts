@@ -238,7 +238,7 @@ describe("어드민 읽기 쿼리 (D2·D15·D25·신규1·신규3·E1·D17)", ()
   });
   it("신규3 묶음 보기에 모임 필터", async () => {
     const f = fakeSb({ moim_reports: () => ({ data: [] }) });
-    await groupAdminMoimReports(f.sb as never, { status: null, targetType: null, moimId: "m1", limit: 50, offset: 0 });
+    await groupAdminMoimReports(f.sb as never, { statuses: null, targetType: null, moimId: "m1", limit: 50, offset: 0 });
     expect(has(f.calls.find((x) => x.table === "moim_reports")!, "eq", "moim_id", "m1")).toBe(true);
   });
   it("D17 신고 없음 코드 = moim_report_not_found · E1 같은 대상 열린 신고 수는 같은 모임만", async () => {

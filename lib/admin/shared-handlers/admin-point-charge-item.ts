@@ -19,9 +19,11 @@ import {
 } from "@/lib/notifications/notify-user-points";
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
 import { isPointChargeInAdminScope, parsePointChargeAdminScope, type PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
+import { POINT_CHARGE_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 
-const ACTIONABLE_STATUSES = ["pending", "waiting_confirm", "on_hold"] as const;
+/** = 처리 대기 단일 정의 (재감사 v2 §3) */
+const ACTIONABLE_STATUSES = POINT_CHARGE_ADMIN_ACTIONABLE;
 
 interface PatchBody {
   action?: "approve" | "reject" | "hold";

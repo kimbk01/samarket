@@ -149,11 +149,13 @@ function financeFakeSb(obligations: Obl[]) {
   const rpc = vi.fn(async (name: string, args?: Record<string, unknown>) => {
     if (name !== "store_commission_ledger_page") return { data: null, error: null };
     const out = obligations.filter(outstandingDef);
-    const recent = [...out].sort((x, y) => y.created_at.localeCompare(x.created_at));
+    // 함수 순서 = created_at 최신 순 · id (store_commission_ledger_page) · offset·limit 그대로
+    const recent = [...out].sort((x, y) => y.created_at.localeCompare(x.created_at) || x.id.localeCompare(y.id));
+    const off = Number(args?.p_offset ?? 0);
     return {
       data: {
         total: out.length,
-        rows: recent.slice(0, Number(args?.p_limit ?? 100)).map((r) => ({ ...r, store_name: r.store_id })),
+        rows: recent.slice(off, off + Number(args?.p_limit ?? 100)).map((r) => ({ ...r, store_name: r.store_id })),
         summary: {
           count: out.length,
           net_commission_minor: 0,
@@ -195,11 +197,12 @@ describe("④ 재무 관제 미납 목록 = 함수의 미납 정의 · 오래된
     expect(model.obligations.rows.some((r) => r.storeId === "s-review" || r.storeId === "s-paid")).toBe(false);
     // 합계 = 함수 합계 (44×10 + 70)
     expect(model.obligations.outstandingMinor).toBe(510);
-    // 요청 수: 목록 1 + 함수 1 (함수는 합계만 — 줄 1개)
-    expect(fromCalls.filter((t) => t === "store_sale_fee_obligations")).toHaveLength(1);
+    // 재감사 v2 §3: 미납 줄도 같은 함수로만 읽는다 — 합계 1번 + 가장 오래된 40줄(끝에서 offset) 1번 · 원천 표 직접 읽기 0
+    expect(fromCalls.filter((t) => t === "store_sale_fee_obligations")).toHaveLength(0);
     const ledgerCalls = sb.rpc.mock.calls.filter((c) => c[0] === "store_commission_ledger_page");
-    expect(ledgerCalls).toHaveLength(1);
+    expect(ledgerCalls).toHaveLength(2);
     expect(ledgerCalls[0]![1]).toMatchObject({ p_state: "outstanding", p_store_ids: null, p_limit: 1 });
+    expect(ledgerCalls[1]![1]).toMatchObject({ p_state: "outstanding", p_store_ids: null, p_limit: 40, p_offset: 5 });
   });
 });
 

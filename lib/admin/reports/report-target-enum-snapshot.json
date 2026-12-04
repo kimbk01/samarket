@@ -1,0 +1,116 @@
+{
+  "capturedAt": "2026-12-04T11:40:00Z",
+  "project": "ckdosyydvgzqwpbwuhon",
+  "how": "begin read only; select c.relname, pg_get_constraintdef(con.oid) from pg_class c join pg_constraint con on con.conrelid = c.oid and con.contype = 'c' where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname ilike '%report%'; rollback;",
+  "note": "운영 신고 표 전부(이름에 report 가 들어간 표 · report_actions 는 처리 기록이라 제외). 대상 칸이 없는 표는 targets = [null]. 대상 칸이 NULL 을 허용하면 null 을 넣는다. targetColumn = 대상 칸 이름 (information_schema.columns · 2026-12-04).",
+  "tables": {
+    "reports": {
+      "targets": [
+        "user",
+        "product",
+        "chat_room",
+        "chat_message",
+        "post",
+        "comment",
+        "feed_ad"
+      ],
+      "statuses": [
+        "pending",
+        "reviewing",
+        "resolved",
+        "rejected",
+        "sanctioned"
+      ],
+      "targetColumn": "target_type"
+    },
+    "chat_reports": {
+      "targets": [
+        "room",
+        "message",
+        "user",
+        "item"
+      ],
+      "statuses": [
+        "received",
+        "triaging",
+        "actioned",
+        "dismissed",
+        "escalated"
+      ],
+      "targetColumn": "report_type"
+    },
+    "community_messenger_reports": {
+      "targets": [
+        "room",
+        "message",
+        "user"
+      ],
+      "statuses": [
+        "received",
+        "reviewing",
+        "resolved",
+        "rejected",
+        "sanctioned"
+      ],
+      "targetColumn": "report_type"
+    },
+    "community_reports": {
+      "targets": [
+        "post",
+        "comment",
+        "user",
+        null
+      ],
+      "statuses": [
+        "open",
+        "reviewing",
+        "resolved",
+        "dismissed"
+      ],
+      "targetColumn": "target_type"
+    },
+    "moim_reports": {
+      "targets": [
+        "moim",
+        "member",
+        "post",
+        "comment",
+        "schedule",
+        "album",
+        "chat_message"
+      ],
+      "statuses": [
+        "received",
+        "reviewing",
+        "actioned",
+        "dismissed"
+      ],
+      "targetColumn": "target_type"
+    },
+    "post_reports": {
+      "targets": [
+        null
+      ],
+      "statuses": [
+        "pending",
+        "reviewed",
+        "resolved",
+        "dismissed"
+      ],
+      "targetColumn": null
+    },
+    "store_reports": {
+      "targets": [
+        "store",
+        "product",
+        "review"
+      ],
+      "statuses": [
+        "open",
+        "dismissed",
+        "actioned"
+      ],
+      "targetColumn": "target_type"
+    }
+  }
+}

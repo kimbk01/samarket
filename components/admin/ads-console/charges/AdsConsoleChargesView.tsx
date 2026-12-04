@@ -42,7 +42,10 @@ import {
   useAdsConsoleUrlParams,
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 import {
+  CHARGE_ALL_VIEW_PER_SOURCE,
   CHARGE_STATUS_FILTERS,
+  mergeChargeRowsByTime,
+  type ChargeViewTab,
   chargeFocusApiUrl,
   chargeListApiUrl,
   chargeRowOfCash,
@@ -110,14 +113,17 @@ export function AdsConsoleChargesView({ pointScope }: { pointScope?: AdsConsoleC
   );
 }
 
-type ListState = { rows: ChargeRow[]; total: number };
+type ListState = { rows: ChargeRow[]; total: number; overflow?: ChargeTab[] };
 
 function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   const { sp, setParams } = useAdsConsoleUrlParams();
-  const tab: ChargeTab = pointScope ? "point" : parseChargeTab(sp.get(TAB_PARAM));
+  const viewTab: ChargeViewTab = pointScope ? "point" : parseChargeTab(sp.get(TAB_PARAM));
+  /** 한 표 탭(포인트·Cash)일 때의 표 — 「전체」 탭은 두 표를 함께 읽는다 */
+  const tab: ChargeTab = viewTab === "cash" ? "cash" : "point";
+  const allView = viewTab === "all";
   const status: ScopedStatus =
     pointScope && sp.get("status") === "on_hold" ? "on_hold" : parseChargeStatusFilter(sp.get("status"));
   const statusFilters: readonly ScopedStatus[] = pointScope ? SCOPED_STATUS_FILTERS : CHARGE_STATUS_FILTERS;
@@ -125,13 +131,21 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   const sizeParam = Number(sp.get("size")) as AdminListPageSize;
   const size: AdminListPageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 50;
   const requestId = (sp.get("requestId") ?? "").trim() || null;
-  const storeId = tab === "cash" ? (sp.get("store_id") ?? "").trim() || null : null;
+  const storeId = viewTab === "cash" ? (sp.get("store_id") ?? "").trim() || null : null;
   const serviceScope = pointScope?.serviceScope ?? null;
 
   // 권한은 옛 화면과 같은 판정 (포인트 = point · Cash = business) — 서버 가드는 각 API 그대로
   const pointAction = useAdminRouteAction("/admin/point-charges");
   const cashAction = useAdminRouteAction("/admin/delivery-ads/cash-charges");
-  const action = tab === "cash" ? cashAction : pointAction;
+  const actionOf = (r: ChargeRow) => (r.tab === "cash" ? cashAction : pointAction);
+  /** 화면 안내용 — 「전체」 탭은 두 권한이 모두 없을 때만 안내 */
+  const viewAction = allView
+    ? pointAction.allowed || cashAction.allowed
+      ? { allowed: true, reason: null }
+      : pointAction
+    : tab === "cash"
+      ? cashAction
+      : pointAction;
 
   const [data, setData] = useState<ListState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -141,6 +155,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   const [nonce, setNonce] = useState(0);
 
   const tabs: AdminTabItem[] = [
+    { id: "all", label: t("ads_console_c2_charges_tab_all") },
     { id: "point", label: t("ads_console_c2_charges_tab_point") },
     { id: "cash", label: t("ads_console_c2_charges_tab_cash") },
   ];
@@ -154,6 +169,35 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
     setLoading(true);
     setError(null);
     try {
+      if (allView) {
+        // 「전체」 — 같은 상태 거름으로 두 표를 각각 읽어 합친다 (보류 상태는 포인트 범위판 전용이라 여기 없음)
+        const st = status === "on_hold" ? "open" : status;
+        const fetchSource = async (src: ChargeTab) => {
+          const res = await fetch(chargeListApiUrl({ tab: src, status: st, page: 1, size: CHARGE_ALL_VIEW_PER_SOURCE }), {
+            credentials: "include",
+            cache: "no-store",
+            signal: ctrl.signal,
+          });
+          const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; total?: number; requests?: unknown[] };
+          return { res, j };
+        };
+        const [p, c] = await Promise.all([fetchSource("point"), fetchSource("cash")]);
+        if (ctrl.signal.aborted) return;
+        const failed = [p, c].find((x) => !x.res.ok || x.j.ok === false);
+        if (failed) {
+          setError({ code: failed.j.error ?? null, httpStatus: failed.res.status });
+          return;
+        }
+        const pointRows = (p.j.requests ?? []).map((r) => chargeRowOfPoint(r as PointChargeRequest));
+        const cashRows = (c.j.requests ?? []).map((r) => chargeRowOfCash(r as CashChargeApiRow));
+        const pt = typeof p.j.total === "number" ? p.j.total : pointRows.length;
+        const ct = typeof c.j.total === "number" ? c.j.total : cashRows.length;
+        const overflow: ChargeTab[] = [];
+        if (pt > pointRows.length) overflow.push("point");
+        if (ct > cashRows.length) overflow.push("cash");
+        setData({ rows: mergeChargeRowsByTime(pointRows, cashRows), total: pt + ct, overflow });
+        return;
+      }
       const listUrl = chargeListApiUrl({ tab, status, page, size, storeId, pointScope: serviceScope });
       const [res, focusRes] = await Promise.all([
         fetch(listUrl, { credentials: "include", cache: "no-store", signal: ctrl.signal }),
@@ -186,7 +230,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
         setLoading(false);
       }
     }
-  }, [tab, status, page, size, storeId, requestId, serviceScope]);
+  }, [allView, tab, status, page, size, storeId, requestId, serviceScope]);
 
   useEffect(() => {
     void load();
@@ -243,7 +287,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   };
 
   const act = async (r: ChargeRow, op: "approve" | "reject" | "hold") => {
-    if (busyId || !action.allowed) return;
+    if (busyId || !actionOf(r).allowed) return;
     if (r.tab === "point") {
       setBusyId(r.id);
       try {
@@ -322,7 +366,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
             tabs={tabs}
             param={TAB_PARAM}
             ariaLabel={t("ads_console_c2_charges_title")}
-            defaultValue="point"
+            defaultValue="all"
             resetParams={["page", "status", "requestId", "store_id"]}
           />
         </>
@@ -346,9 +390,9 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
         ) : null}
       </AdsConsoleFilterPanel>
 
-      {!action.allowed && action.reason ? (
+      {!viewAction.allowed && viewAction.reason ? (
         <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
-          {t("ads_v4_f_charge_no_permission", { reason: action.reason })}
+          {t("ads_v4_f_charge_no_permission", { reason: viewAction.reason })}
         </p>
       ) : null}
 
@@ -374,7 +418,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
             <tbody>
               {data.rows.map((r) => {
                 const method = methodLabel(r);
-                const disabled = busyId != null || !action.allowed;
+                const disabled = busyId != null || !actionOf(r).allowed;
                 return (
                   <tr
                     key={r.id}
@@ -515,7 +559,17 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
           </table>
         </div>
       )}
-      {data && data.total > 0 ? (
+      {allView && data?.overflow?.length ? (
+        <p className="text-[13px] text-sam-muted" data-ads-console-charges-overflow="1">
+          {t("ads_console_c2_charges_all_overflow", { count: CHARGE_ALL_VIEW_PER_SOURCE })}{" "}
+          {data.overflow.map((src) => (
+            <AdminActionButton key={src} size="sm" variant="secondary" onClick={() => setParams({ [TAB_PARAM]: src, page: null })}>
+              {t(src === "point" ? "ads_console_c2_charges_tab_point" : "ads_console_c2_charges_tab_cash")}
+            </AdminActionButton>
+          ))}
+        </p>
+      ) : null}
+      {!allView && data && data.total > 0 ? (
         <AdminPagination
           ko={ko}
           page={page}

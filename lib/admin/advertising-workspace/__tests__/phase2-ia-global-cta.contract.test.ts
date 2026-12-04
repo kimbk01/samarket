@@ -5,6 +5,7 @@ import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { collectAdminMenuPathEntries } from "@/components/admin/admin-menu";
 
 function read(rel: string): string {
   return readFileSync(resolve(process.cwd(), rel), "utf8");
@@ -20,7 +21,8 @@ describe("PHASE 2 Admin Ads IA / global CTA normalization", () => {
   });
 
   it("sidebar owns the 10 PUBLIC ads leaves (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
-    const menu = read("components/admin/admin-menu.ts");
+    // 배지 메뉴 주소는 처리 대기 등록부(adminQueueBadgeLandingHref)에서 온다 → 실제 메뉴 주소로 본다 (재감사 v2 §3)
+    const paths = new Set(collectAdminMenuPathEntries().map((e) => e.path));
     for (const p of [
       "/admin/advertising",
       "/admin/advertising/ads",
@@ -33,10 +35,10 @@ describe("PHASE 2 Admin Ads IA / global CTA normalization", () => {
       "/admin/advertising/charges",
       "/admin/advertising/history",
     ]) {
-      expect(menu).toContain(`path: "${p}"`);
+      expect(paths.has(p), p).toBe(true);
     }
     for (const p of ["/admin/advertising/boosts", "/admin/advertising/applications", "/admin/advertising/operations"]) {
-      expect(menu).not.toContain(`path: "${p}"`);
+      expect(paths.has(p), p).toBe(false);
     }
   });
 });

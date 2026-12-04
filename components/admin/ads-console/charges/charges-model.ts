@@ -13,8 +13,27 @@ export const CHARGE_TABS: readonly ChargeTab[] = ["point", "cash"] as const;
 export type ChargeStatusFilter = "open" | "approved" | "rejected" | "all";
 export const CHARGE_STATUS_FILTERS: readonly ChargeStatusFilter[] = ["open", "approved", "rejected", "all"] as const;
 
-export function parseChargeTab(raw: string | null | undefined): ChargeTab {
-  return raw === "cash" ? "cash" : "point";
+/**
+ * 화면 탭 — 포인트 · Cash · 전체 (재감사 v2 §3: 「충전 승인」 배지 = 포인트 + Cash 처리 대기 합 → 메뉴는 「전체」 탭으로 연다).
+ * 「전체」 = 두 목록 API 를 같은 상태 거름으로 각각 읽어 시간순으로 합친다 (표 행은 각자 `ChargeTab`).
+ */
+export type ChargeViewTab = ChargeTab | "all";
+export const CHARGE_VIEW_TABS: readonly ChargeViewTab[] = ["all", "point", "cash"] as const;
+/** 「전체」 탭에서 표마다 읽는 최대 줄 (목록 API 쪽 크기 상한 100) — 넘으면 화면이 그 탭으로 가는 안내를 보인다 */
+export const CHARGE_ALL_VIEW_PER_SOURCE = 100;
+
+/** 기본(주소에 탭 없음) = 「전체」 — 충전 승인 배지(포인트 + Cash)와 같은 범위 (재감사 v2 §3-6) */
+export function parseChargeTab(raw: string | null | undefined): ChargeViewTab {
+  return raw === "cash" ? "cash" : raw === "point" ? "point" : "all";
+}
+
+/** 「전체」 탭 두 표 합치기 — 신청 시각 최신 순 (같은 시각이면 포인트 먼저) */
+export function mergeChargeRowsByTime(point: readonly ChargeRow[], cash: readonly ChargeRow[]): ChargeRow[] {
+  return [...point, ...cash].sort((a, b) => {
+    const d = Date.parse(b.requestedAt) - Date.parse(a.requestedAt);
+    if (Number.isFinite(d) && d !== 0) return d;
+    return a.tab === b.tab ? 0 : a.tab === "point" ? -1 : 1;
+  });
 }
 
 export function parseChargeStatusFilter(raw: string | null | undefined): ChargeStatusFilter {

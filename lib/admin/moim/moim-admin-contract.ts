@@ -7,6 +7,7 @@
  */
 
 import { MOIM_POLICY_CODE_RE } from "@/lib/moim/moim-report-reasons";
+import { MESSENGER_REPORT_ADMIN_ACTIONABLE, MOIM_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 export const MOIM_ADMIN_LIST_TABS = ["all", "normal", "unlisted", "warned", "blocked", "closed", "deleted"] as const;
 export type MoimAdminListTab = (typeof MOIM_ADMIN_LIST_TABS)[number];
@@ -39,6 +40,18 @@ export type MoimAdminDetailSection = (typeof MOIM_ADMIN_DETAIL_SECTIONS)[number]
 export const MOIM_ADMIN_REPORT_STATUSES = ["received", "reviewing", "actioned", "dismissed"] as const;
 export type MoimAdminReportStatus = (typeof MOIM_ADMIN_REPORT_STATUSES)[number];
 
+/**
+ * 목록 탭 = 「처리 대기」(접수 + 검토 중 · 처리 대기 칸 `moim_reports` 와 같은 상태 `MOIM_REPORT_ADMIN_ACTIONABLE`) + 상태 하나씩.
+ * 재감사 v2 1-1: 종·사이드바 숫자가 검토 중(reviewing) 신고도 세므로 숫자를 누르면 같은 거름(`?status=open`)으로 연다.
+ */
+export const MOIM_ADMIN_REPORT_TABS = ["open", ...MOIM_ADMIN_REPORT_STATUSES] as const;
+export type MoimAdminReportTab = (typeof MOIM_ADMIN_REPORT_TABS)[number];
+
+/** 탭 → 모임 신고 표 원시 상태 */
+export function moimAdminReportRawStatuses(tab: MoimAdminReportTab): readonly string[] {
+  return tab === "open" ? MOIM_REPORT_ADMIN_ACTIONABLE : [tab];
+}
+
 export const MOIM_ADMIN_REPORT_TARGET_TYPES = ["moim", "member", "post", "comment", "schedule", "album", "chat_message"] as const;
 export type MoimAdminReportTargetType = (typeof MOIM_ADMIN_REPORT_TARGET_TYPES)[number];
 
@@ -55,11 +68,12 @@ export const MOIM_ADMIN_RESTRICT_DAYS_MAX = 3650;
 /** 콘텐츠 숨김을 줄 수 없는 대상 (모임·멤버는 모임 제재·이용 제한으로 처리) */
 export const MOIM_ADMIN_NO_CONTENT_HIDE_TARGETS: readonly MoimAdminReportTargetType[] = ["moim", "member"];
 export function isMoimAdminOpenReportStatus(v: unknown): v is "received" | "reviewing" {
-  return v === "received" || v === "reviewing";
+  return typeof v === "string" && (MOIM_REPORT_ADMIN_ACTIONABLE as readonly string[]).includes(v);
 }
 
 /** 모임 신고 큐의 「모임 채팅방 메신저 신고」 보기 — 메신저 신고 상태 → 모임 큐 탭 */
-export const MOIM_ADMIN_MESSENGER_STATUS_BY_TAB: Record<MoimAdminReportStatus, readonly string[]> = {
+export const MOIM_ADMIN_MESSENGER_STATUS_BY_TAB: Record<MoimAdminReportTab, readonly string[]> = {
+  open: MESSENGER_REPORT_ADMIN_ACTIONABLE,
   received: ["received"],
   reviewing: ["reviewing"],
   actioned: ["resolved", "sanctioned"],

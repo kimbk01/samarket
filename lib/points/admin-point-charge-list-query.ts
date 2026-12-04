@@ -6,6 +6,7 @@
  * - 쉼표 목록 허용 (`pending,waiting_confirm`). 화이트리스트 밖 값은 버린다.
  * - 유효 값이 하나도 없으면 null — 잘못된 링크는 전체 목록.
  */
+import { POINT_CHARGE_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import type { PointChargeRequestStatus } from "@/lib/types/point";
 
 export const POINT_CHARGE_REQUEST_STATUSES = [
@@ -17,7 +18,8 @@ export const POINT_CHARGE_REQUEST_STATUSES = [
   "cancelled",
 ] as const satisfies readonly PointChargeRequestStatus[];
 
-export const POINT_CHARGE_OPEN_STATUSES = ["pending", "waiting_confirm", "on_hold"] as const satisfies readonly PointChargeRequestStatus[];
+/** 처리 대기 = 처리 대기 단일 정의 `POINT_CHARGE_ADMIN_ACTIONABLE` (종·충전 승인 목록 같은 값 · 재감사 v2 §3) */
+export const POINT_CHARGE_OPEN_STATUSES = POINT_CHARGE_ADMIN_ACTIONABLE satisfies readonly PointChargeRequestStatus[];
 
 export function isPointChargeRequestStatus(v: string): v is PointChargeRequestStatus {
   return (POINT_CHARGE_REQUEST_STATUSES as readonly string[]).includes(v);

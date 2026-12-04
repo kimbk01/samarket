@@ -6,10 +6,9 @@
  * categories, hrefs, or "is it in the total" anywhere else.
  *
  * Ownership rule (dedupe): every source row belongs to exactly one category.
- *   - `reports` 중 거래글(product·post) → `reports` (거래 신고 화면 「거래글」 탭 = scope 없음 기본),
- *     회원(user) → `trade_user_reports` (「회원」 탭 `?scope=user`) — 화면 탭과 1:1 (감사 3단계 재감사).
- *     채팅 대상 거래 신고(chat_room·chat_message)는 채팅 신고 큐(`/admin/chats/reported`)가 보여 준다.
- *   - `community_messenger_reports` → `messenger_actionable` (/admin/chats/messenger).
+ *   - 신고 표 × 대상 종류 → 칸 = 신고 대상 등록부 `lib/admin/reports/report-target-registry.ts` (재감사 v2 §3).
+ *     거래글·댓글 → `reports` · 회원 → `trade_user_reports` · 거래 채팅(reports 채팅 대상 + 옛 chat_reports) → `trade_chat_reports` ·
+ *     피드 광고 → `feed_ad_reports` · 메신저 → `messenger_actionable` · 모임 → `moim_reports`.
  *
  * Total rule: includeInTotal = nextActor === "admin" && active category.
  * Owner/system workload (e.g. store_inquiry_open — owner answers) stays observable
@@ -17,6 +16,10 @@
  *
  * Permission rule: requiredPermission mirrors the permission the category's admin
  * list/mutation API enforces (requireAdminPermission). null = any active admin.
+ *
+ * Landing rule (재감사 v2 §3): 숫자를 누르면 가는 곳 = `listHref`(종·처리 대기 카드) · `ADMIN_QUEUE_BADGE_LANDINGS`(사이드바 배지 메뉴).
+ * 사이드바 배지 메뉴의 주소는 `adminQueueBadgeLandingHref(menuKey)` 로 만든다(메뉴 파일에 손으로 적지 않음).
+ * 도착 화면의 목록 거름 = 숫자 정의 — `lib/admin/metrics/__tests__/dashboard-link-filter-contract.test.ts` 가 끝까지 따라가 대조한다.
  */
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
@@ -45,7 +48,13 @@ export type AdminActionQueueCategory =
   | "platform_popup_pending"
   | "event_owner_requests"
   | "partner_pending"
-  | "messenger_actionable";
+  | "messenger_actionable"
+  | "moim_reports"
+  | "trade_chat_reports"
+  | "feed_ad_reports"
+  | "operator_popup_pending"
+  | "gift_payout_pending"
+  | "platform_coupon_payable";
 
 export type AdminActionQueuePriority = "P0_CRITICAL" | "P1_ACTION_REQUIRED" | "P2_INFORMATIONAL" | "P3_SILENT";
 
@@ -135,7 +144,8 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: "business",
-    listHref: "/admin/store-settlements?state=review_required",
+    // 「환불 검토」 탭 (탭 기본 거름 = review_required · 재무 처리 대기 「수수료 검토」와 같은 곳)
+    listHref: "/admin/store-settlements?tab=review",
     sidebarMenuKeys: ["store-settlements-admin"],
     titleKey: "admin_queue_settlements_actionable_title",
     domainKey: "admin_queue_settlements_actionable_domain",
@@ -432,6 +442,110 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     group: "stores",
   },
   {
+    // 재감사 v2 1-1: 모임 신고 (received·reviewing) = 신고함 「모임 신고」 탭 「처리 대기」
+    key: "moim_reports",
+    sources: ["moim_reports"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: "moim",
+    listHref: "/admin/community/moims/reports?status=open",
+    sidebarMenuKeys: ["community-feed-reports"],
+    titleKey: "admin_queue_moim_reports_title",
+    domainKey: "admin_queue_moim_reports_domain",
+    ctaKey: "admin_queue_moim_reports_cta",
+    group: "reports",
+  },
+  {
+    // 재감사 v2 §3-2: 거래 채팅 신고 = reports(chat_room·chat_message) + 옛 chat_reports — 채팅 신고 「거래 채팅」 탭
+    key: "trade_chat_reports",
+    sources: ["reports", "chat_reports"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    // 채팅 신고 화면(/admin/chats/reported) 목록 API = requireChatAdmin (chats)
+    requiredPermission: "chats",
+    listHref: "/admin/chats/reported?type=trade",
+    sidebarMenuKeys: ["chat-reported"],
+    titleKey: "admin_queue_trade_chat_reports_title",
+    domainKey: "admin_queue_trade_chat_reports_domain",
+    ctaKey: "admin_queue_trade_chat_reports_cta",
+    group: "reports",
+  },
+  {
+    // 재감사 v2 §3-3: 피드 광고 신고 = 광고·배너 › 제재 「신고된 광고」 (처리 대기 신고가 있는 광고 수 — 목록 한 줄 = 광고 1개)
+    key: "feed_ad_reports",
+    sources: ["reports"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: "ads",
+    listHref: "/admin/advertising/sanctions?tab=reported",
+    sidebarMenuKeys: ["ads-console-sanctions"],
+    titleKey: "admin_queue_feed_ad_reports_title",
+    domainKey: "admin_queue_feed_ad_reports_domain",
+    ctaKey: "admin_queue_feed_ad_reports_cta",
+    group: "reports",
+  },
+  {
+    // 재감사 v2 §3-4: 운영자 팝업(popup_admin)·당겨서 새로고침(ptr) 검토 요청 — 승인 대기 화면이 보이는 6종류 중 빠졌던 2종
+    key: "operator_popup_pending",
+    sources: ["platform_popup_campaigns"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: null,
+    listHref: "/admin/advertising/approvals?kind=popup_admin,ptr",
+    sidebarMenuKeys: ["ads-console-approvals"],
+    titleKey: "admin_queue_operator_popup_pending_title",
+    domainKey: "admin_queue_operator_popup_pending_domain",
+    ctaKey: "admin_queue_operator_popup_pending_cta",
+    group: "ads",
+  },
+  {
+    // 재감사 v2 결정 5: 재무 「처리 대기」의 상품권 지급 — 종에도 (지급할 상품권 매출이 남은 매장 수)
+    key: "gift_payout_pending",
+    sources: ["stores"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: "business",
+    // 재무 「처리 대기」 상품권 지급 줄과 같은 처리 화면 (상품권 › 정산 장부)
+    listHref: "/admin/gift-certificates?tab=ledger&ledger=settlement",
+    sidebarMenuKeys: [],
+    titleKey: "admin_queue_gift_payout_pending_title",
+    domainKey: "admin_queue_gift_payout_pending_domain",
+    ctaKey: "admin_queue_gift_payout_pending_cta",
+    group: "finance",
+  },
+  {
+    // 재감사 v2 결정 5: 재무 「처리 대기」의 플랫폼 쿠폰 지급 — 종에도 (지급할 주문 수 = store_platform_payable_page payable)
+    key: "platform_coupon_payable",
+    sources: ["store_orders"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: "business",
+    listHref: "/admin/store-settlements?tab=payable",
+    sidebarMenuKeys: [],
+    titleKey: "admin_queue_platform_coupon_payable_title",
+    domainKey: "admin_queue_platform_coupon_payable_domain",
+    ctaKey: "admin_queue_platform_coupon_payable_cta",
+    group: "finance",
+  },
+  {
     key: "store_charges",
     sources: ["store_point_charge_requests"],
     // AST-002 archived store-credit requests — NOT Cash. Mutations 410 (CUT E).
@@ -595,4 +709,86 @@ export function menuKeysHaveUnavailableAdminQueue(
 /** Bell digit: "99+" only when the VALID total is ≥ 100. */
 export function formatAdminBellBadge(total: number): string {
   return total > 99 ? "99+" : String(total);
+}
+
+/**
+ * 사이드바 배지 메뉴 → 도착 화면 (재감사 v2 §3 「배지 등록부 항목마다 도착 화면」).
+ * - `href` = 메뉴 주소 (admin-menu.ts 가 `adminQueueBadgeLandingHref` 로 가져다 쓴다 — 손으로 적지 않음).
+ * - `tabs` = 같은 화면 안 탭으로 나눠 보이는 칸 (탭마다 그 칸 숫자를 배지로 붙인다).
+ * - 이 메뉴에 묶인 칸(`sidebarMenuKeys`)은 `href` 의 목록 또는 `tabs` 중 정확히 한 곳에서 같은 거름으로 보여야 한다
+ *   (`dashboard-link-filter-contract.test.ts`).
+ */
+export type AdminQueueBadgeLanding = {
+  href: string;
+  /** href 가 바로 보이는 칸 */
+  categories: readonly AdminActionQueueCategory[];
+  tabs?: readonly { categories: readonly AdminActionQueueCategory[]; href: string }[];
+};
+
+const listHrefOf = (key: AdminActionQueueCategory): string => {
+  const href = ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY.get(key)?.listHref;
+  if (!href) throw new Error(`admin_queue_landing_without_list:${key}`);
+  return href;
+};
+
+export const ADMIN_QUEUE_BADGE_LANDINGS: Readonly<Record<string, AdminQueueBadgeLanding>> = {
+  "delivery-operation-alerts": { href: listHrefOf("delivery_alerts"), categories: ["delivery_alerts"] },
+  "delivery-orders-action-queue": { href: listHrefOf("orders_attention"), categories: ["orders_attention"] },
+  // 매장 정산 배지 = 환불 검토 → 「환불 검토」 탭으로 연다 (재감사 v2 §3-5)
+  "store-settlements-admin": { href: listHrefOf("settlements_actionable"), categories: ["settlements_actionable"] },
+  // 충전 승인 배지 = 포인트 + Cash → 「전체」 탭(화면 기본 탭) · 기본 상태 = 처리 대기 (재감사 v2 §3-6)
+  "ads-authority-charge-inquiry": {
+    href: "/admin/advertising/charges",
+    categories: ["user_charges", "cash_charges"],
+  },
+  "finance-withdrawals": { href: listHrefOf("coin_withdrawals"), categories: ["coin_withdrawals"] },
+  // 거래 신고 화면 기본 탭(scope 없음) = 거래글 · 기본 상태 = 처리 대기
+  "reports-posts": { href: "/admin/trade/reports", categories: ["reports"] },
+  // 신고함: 정보 공유 신고 탭(기본 = 처리 대기) + 모임 신고 탭
+  "community-feed-reports": {
+    href: "/admin/community/reports",
+    categories: ["community_reports"],
+    tabs: [{ categories: ["moim_reports"], href: listHrefOf("moim_reports") }],
+  },
+  // 매장 신고 화면 기본 상태 = 처리 대기(open) — 메뉴 주소는 그대로
+  "store-reports-admin": { href: "/admin/store-reports", categories: ["store_reports"] },
+  // 채팅 신고: 메신저 탭 + 거래 채팅 탭 (재감사 v2 §3)
+  "chat-reported": {
+    href: listHrefOf("messenger_actionable"),
+    categories: ["messenger_actionable"],
+    tabs: [{ categories: ["trade_chat_reports"], href: listHrefOf("trade_chat_reports") }],
+  },
+  // 승인 대기 = 승인 받는 6종류 전부 (재감사 v2 §3-4)
+  "ads-console-approvals": {
+    href: "/admin/advertising/approvals",
+    categories: ["delivery_ad_ops", "feed_ad_requests", "platform_popup_pending", "operator_popup_pending"],
+  },
+  "ads-console-sanctions": {
+    href: "/admin/advertising/sanctions",
+    categories: [],
+    tabs: [{ categories: ["feed_ad_reports"], href: listHrefOf("feed_ad_reports") }],
+  },
+  "cp-support-center": { href: "/admin/support", categories: ["support_actionable"] },
+  // 사장님 이벤트 신청 배지 = 제출·심사 중 → 「심사 대기」 거름 (재감사 v2 §3-7)
+  "promotion-owner-requests": { href: listHrefOf("event_owner_requests"), categories: ["event_owner_requests"] },
+  "stores-commerce": { href: "/admin/stores", categories: ["store_applications"] },
+};
+
+/** 배지 메뉴 주소 — admin-menu.ts 전용 (등록되지 않은 메뉴 키면 즉시 실패) */
+export function adminQueueBadgeLandingHref(menuKey: string): string {
+  const l = ADMIN_QUEUE_BADGE_LANDINGS[menuKey];
+  if (!l) throw new Error(`admin_queue_badge_landing_missing:${menuKey}`);
+  return l.href;
+}
+
+/** 화면 안 탭 배지 — 탭 주소에 묶인 칸들의 숫자 합 (ok 인 것만) */
+export function sumAdminQueueCountsForCategories(
+  keys: readonly AdminActionQueueCategory[],
+  categories: readonly AdminActionQueueCategoryResult[]
+): number {
+  let n = 0;
+  for (const c of categories) {
+    if (c.status === "ok" && c.count != null && keys.includes(c.key)) n += c.count;
+  }
+  return n;
 }
