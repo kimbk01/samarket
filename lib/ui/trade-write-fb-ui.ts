@@ -36,8 +36,21 @@ export const TRADE_FB_DETAIL_META_DT =
 export const TRADE_FB_DETAIL_META_DD =
   "min-w-0 text-right text-[15px] font-semibold text-sam-fg";
 export const TRADE_FB_DETAIL_META_HELP = "text-[13px] font-normal leading-snug text-sam-muted";
+/**
+ * 사진 칸 — 화면 끝까지 (읽기 감사 2026-12-05 결함 3).
+ * 상세 칸 묶음의 좌우 여백 `PHILIFE_FEED_INSET_X_CLASS`(pl-[10px] pr-2)을 같은 값으로 되돌린다.
+ * 태블릿·맥·윈도우에서 사진 틀(4:3) 밖은 칸 바탕색 — 검정·크림 띠 없음.
+ */
 export const TRADE_FB_DETAIL_IMAGE_SECTION =
-  "overflow-hidden border-b border-sam-border-soft bg-sam-surface";
+  "-ml-[10px] -mr-2 overflow-hidden bg-sam-surface";
+/**
+ * 거래 상세(읽기) 칸 — 칸 사이 8px 회색 간격 (읽기 감사 2026-12-05 결함 7).
+ * 글쓰기 칸(`TRADE_WRITE_FB_SECTION`)과 나눈다 — 글쓰기 화면은 그대로.
+ */
+export const TRADE_FB_DETAIL_SECTION = "border-b-8 border-sam-border-soft bg-sam-surface px-4 py-3";
+/** 거래 상세(읽기) 칸 제목 — 모든 칸 같은 크기·굵기 + 왼쪽 초록 막대, 본문(15px)보다 작지 않게 */
+export const TRADE_FB_DETAIL_SECTION_HEAD =
+  "mb-2.5 flex items-center gap-1.5 text-[15px] font-bold leading-tight text-sam-fg before:block before:h-3.5 before:w-[3px] before:shrink-0 before:rounded-sm before:bg-sam-primary before:content-['']";
 export const TRADE_FB_DETAIL_SELLER_NAME =
   "truncate text-[15px] font-semibold leading-[1.2] text-sam-fg";
 export const TRADE_FB_DETAIL_PLACEHOLDER_TEXT = "text-sm text-sam-meta";

@@ -452,7 +452,11 @@ export function measureDetailComposition(root: HTMLElement | null): {
     return { mediaRect: null, priceRect: null, titleRect: null, metaRect: null };
   }
   return {
-    mediaRect: readTradeMarketCompositionRect(root.querySelector('[data-ui5-slot="photos"]')),
+    /** 사진 틀(태블릿·맥 4:3 가운데) — 칸 전체가 아니라 실제 사진 틀 (2026-12-05). 틀이 없으면 칸 */
+    mediaRect: readTradeMarketCompositionRect(
+      root.querySelector('[data-ui5-slot="photos"] [data-trade-detail-gallery]') ??
+        root.querySelector('[data-ui5-slot="photos"]')
+    ),
     priceRect: readTradeMarketCompositionRect(root.querySelector('[data-ui5-slot="price"]')),
     titleRect: readTradeMarketCompositionRect(root.querySelector('[data-ui5-slot="title"]')),
     metaRect: readTradeMarketCompositionRect(root.querySelector('[data-ui5-slot="location"]')),

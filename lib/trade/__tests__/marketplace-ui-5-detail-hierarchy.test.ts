@@ -34,7 +34,8 @@ describe("marketplace UI-5 DETAIL visual hierarchy", () => {
     }
   });
 
-  it("does not keep status/intent chips between title and location", () => {
+  /** 읽기 감사 2026-12-05 결함 9 (Owner 시안 승인 「구현 진행」): 거래 글 상태·구분 칩 = 금액 위. 구인 칩은 정보 칸 그대로 */
+  it("does not keep status/intent chips between title and location; trade chips sit above price", () => {
     const view = src("components/post/PostDetailView.tsx");
     const title = slotIndex(view, "title");
     const location = slotIndex(view, "location");
@@ -43,10 +44,14 @@ describe("marketplace UI-5 DETAIL visual hierarchy", () => {
     expect(between).not.toContain("getCarTradeLabel");
     expect(between).not.toContain("TradeListingStatusBadge");
     expect(between).not.toContain("JobDetailTypeStatusChips");
+    const chips = view.indexOf("data-trade-detail-status-chips");
+    const priceAfterChips = view.indexOf('data-ui5-slot="price"', chips);
+    const chipBlock = view.slice(chips, priceAfterChips);
+    expect(chipBlock).toContain("getCarTradeLabel");
+    expect(chipBlock).toContain("TradeListingStatusBadge");
     const facts = view.slice(item, slotIndex(view, "description"));
-    expect(facts).toContain("getCarTradeLabel");
-    expect(facts).toContain("TradeListingStatusBadge");
     expect(facts).toContain("JobDetailTypeStatusChips");
+    expect(facts).not.toContain("TradeListingStatusBadge");
   });
 
   it("real estate keeps item facts before description and uses a dedicated location slot", () => {

@@ -56,6 +56,7 @@ import {
 } from "@/lib/image";
 import { TRADE_POST_DETAIL_BOTTOM_PRIMARY_CTA } from "@/components/product/detail/product-detail-bottom-constants";
 import { TradeListingStatusBadge } from "@/components/post/TradeListingStatusBadge";
+import { resolveMarketplacePublicListingStatus } from "@/lib/trade/marketplace/public-listing-status";
 import { getCarTradeLabel } from "@/lib/posts/car-trade-label";
 import {
   isReDealTypeRent,
@@ -69,9 +70,9 @@ import {
 import { resolveTradeCompositionProfileId } from "@/lib/trade/category-form/composition-seeds";
 import { resolveTradeCompositionRootRow } from "@/lib/trade/category-form/resolve-for-category";
 import {
-  REAL_ESTATE_HERO_SKIP_FIELD_IDS,
   detailSpecSectionTitleKey,
   resolveDetailSpecProfileId,
+  resolveTradeDetailSpecSkipFieldIds,
 } from "@/lib/trade/category-form/detail-spec-route";
 import { resolveTradeDetailCtaPolicy } from "@/lib/trade/category-form/cta-policy";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -132,14 +133,14 @@ import { buildShareUrl } from "@/lib/share/share-url";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { PHILIFE_FEED_INSET_X_CLASS } from "@/lib/philife/philife-flat-ui-classes";
 import {
-  TRADE_WRITE_FB_SECTION,
-  TRADE_WRITE_FB_FIELD_HEAD,
   TRADE_FB_DETAIL_HERO_TITLE,
   TRADE_FB_DETAIL_PRICE,
   TRADE_FB_DETAIL_BODY,
   TRADE_FB_DETAIL_FOOTNOTE,
   TRADE_FB_DETAIL_META_HELP,
   TRADE_FB_DETAIL_IMAGE_SECTION,
+  TRADE_FB_DETAIL_SECTION,
+  TRADE_FB_DETAIL_SECTION_HEAD,
   TRADE_FB_DETAIL_SELLER_NAME,
   TRADE_FB_DETAIL_CHIP,
 } from "@/lib/ui/trade-write-fb-ui";
@@ -156,7 +157,10 @@ import { PostTranslationToggle } from "@/components/post-translation/PostTransla
 const TRADE_POST_DETAIL_FB_STACK_CLASS = `${PHILIFE_FEED_INSET_X_CLASS} space-y-0 pt-0`;
 /** 상세 제목 줄 `TradeListingStatusBadge` — 목록·상세 규격 단일화 */
 const TRADE_DETAIL_STATUS_BADGE_CLASS =
-  `!inline-flex !h-6 !items-center !rounded-[4px] !border-0 !bg-sam-surface-muted !px-2 !py-0 !text-[12px] !font-medium !leading-none !text-sam-muted`;
+  `!inline-flex !h-6 !items-center !rounded-[4px] !border-0 !px-2 !py-0 !text-[12px] !leading-none`;
+/** 읽기 감사 2026-12-05 시안: 금액 위 상태 칩 — 거래 가능(판매중 등) = 초록, 끝난 글 = 회색 */
+const TRADE_DETAIL_STATUS_BADGE_LIVE_CLASS = `${TRADE_DETAIL_STATUS_BADGE_CLASS} !bg-sam-primary-soft !font-bold !text-sam-primary`;
+const TRADE_DETAIL_STATUS_BADGE_DONE_CLASS = `${TRADE_DETAIL_STATUS_BADGE_CLASS} !bg-sam-surface-muted !font-medium !text-sam-muted`;
 /** 댓글·오버플로 잠금 해제 — `sam-card` 단일 규격 */
 const POST_DETAIL_COMMUNITY_CARD_CLASS = "sam-card !overflow-visible";
 
@@ -1038,6 +1042,11 @@ export function PostDetailView({
   }, [post.id, router, backHref, t]);
 
   const isSold = post.status === "sold";
+  /** 금액 위 상태 칩 색 — 배지 글자와 같은 판정(공개 상태 sold·숨김류 = 끝난 글) */
+  const statusChipDone =
+    ["hidden", "blinded", "deleted"].includes(String(post.status ?? "").toLowerCase()) ||
+    resolveMarketplacePublicListingStatus(post) === "sold" ||
+    isAdminModeratedTradePost(ownerMenuPost);
   const showPrice =
     (post.type === "trade" || post.price != null || post.is_free_share === true) &&
     (category == null || category.settings?.has_price !== false);
@@ -1469,7 +1478,7 @@ export function PostDetailView({
       ? jobDetailDirection === "hiring"
         ? t("ui_jobs_detail_recruit_section")
         : t("ui_jobs_detail_seek_section")
-      : t(detailSpecSectionTitleKey(detailSpecProfileId, compositionOwner?.icon_key ?? category?.icon_key));
+      : t(detailSpecSectionTitleKey(detailSpecProfileId));
 
   const specMeta =
     isRealEstateSpec && post.price != null ? { ...reMeta, price: String(post.price) } : (post.meta as Record<string, unknown>) ?? {};
@@ -1479,6 +1488,35 @@ export function PostDetailView({
     ...(isRealEstateSpec && post.region ? { region: post.region } : {}),
     ...(isRealEstateSpec && post.city ? { city: post.city } : {}),
   };
+
+  const detailSpecSkipFieldIds = resolveTradeDetailSpecSkipFieldIds({
+    profileId: detailSpecProfileId,
+    heroShowsPrice: showPrice,
+    meta: post.meta as Record<string, unknown> | undefined,
+  });
+  const detailSpecSection =
+    compositionOwner &&
+    (detailSpecProfileId !== "general" ||
+      Boolean(compositionOwner.icon_key && post.meta && Object.keys(post.meta).length > 0)) ? (
+      <TradeCompositionDetailSection
+        iconKey={detailSpecProfileId}
+        categorySlug={compositionOwner.slug}
+        fieldComposition={compositionOwner.settings?.field_composition}
+        title={specTitle}
+        meta={specMeta}
+        post={specPost}
+        currency={defaultCurrency}
+        skipFieldIds={detailSpecSkipFieldIds}
+        adapterCtx={
+          isJobsSpec
+            ? {
+                listingKind: jobDetailListingKind,
+                workCategory: String(detailMetaJob.work_category ?? "").trim() || null,
+              }
+            : undefined
+        }
+      />
+    ) : null;
 
   const jobsDescriptionHeading =
     jobDetailDirection === "hiring" ? t("ui_jobs_detail_description_heading") : t("ui_jobs_detail_intro_heading");
@@ -1521,7 +1559,7 @@ export function PostDetailView({
           </section>
         ) : null}
 
-        <section className={TRADE_WRITE_FB_SECTION}>
+        <section className={TRADE_FB_DETAIL_SECTION}>
           {/* Owner 결정 O-3: 지금 광고 중(유료 상위노출)인 글은 상세에도 「광고」 — 서버가 `meta.promotion_projection` 으로 표시 */}
           {/* 판매완료·숨김 글은 상위노출 대상이 아니다 — 판매 상태를 새로 받으면 배지도 그 자리에서 사라진다 (실기 2026-11-04 F-F) */}
           {postHasTradePromotionOverlay(post) && isPostEligibleForPromotionBoost(post.status, post.seller_listing_state) ? (
@@ -1549,6 +1587,26 @@ export function PostDetailView({
             </>
           ) : (
             <>
+              {/* 읽기 감사 2026-12-05 결함 9: 판매 상태·구분 칩 = 금액 바로 위 (Owner 시안 승인 「구현 진행」) */}
+              <div data-trade-detail-status-chips="" className="mb-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+                <TradeListingStatusBadge
+                  post={post}
+                  size="detail"
+                  surface="marketplace"
+                  className={statusChipDone ? TRADE_DETAIL_STATUS_BADGE_DONE_CLASS : TRADE_DETAIL_STATUS_BADGE_LIVE_CLASS}
+                />
+                {isUsedCarDetailUi
+                  ? (() => {
+                      const lab = getCarTradeLabel(t, post.meta as Record<string, unknown> | undefined);
+                      if (!lab) return null;
+                      return <span className={TRADE_FB_DETAIL_CHIP}>{lab}</span>;
+                    })()
+                  : null}
+                {post.is_free_share ? <span className={TRADE_FB_DETAIL_CHIP}>{t("trade_050")}</span> : null}
+                {(post.meta as Record<string, unknown> | undefined)?.direct_deal === true ? (
+                  <span className={TRADE_FB_DETAIL_CHIP}>{t("trade_108")}</span>
+                ) : null}
+              </div>
               {/* 「번역 보기」 시안 v3 (2026-12-04): 가격 줄 오른쪽 끝 — 가격이 없는 글도 같은 줄 오른쪽 */}
               <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -1605,7 +1663,7 @@ export function PostDetailView({
          * 설명·스펙 아래에 두면 중고차처럼 스펙이 긴 카테고리에서 첫 화면 밖(iPhone 940px > 932px)으로 밀렸다.
          */}
         {showInlineChatCard ? (
-          <section data-ui5-slot="inline-chat" className={`${TRADE_WRITE_FB_SECTION} min-w-0`}>
+          <section data-ui5-slot="inline-chat" className={`${TRADE_FB_DETAIL_SECTION} min-w-0`}>
             <TradeDetailInlineChatCard
               sellerName={inlineChatSellerName}
               continueChat={Boolean(existingTradeRoomId)}
@@ -1621,77 +1679,36 @@ export function PostDetailView({
           </section>
         ) : null}
 
-        <section data-ui5-slot="item" className={TRADE_WRITE_FB_SECTION}>
-          <div className={`flex flex-col ${isJobsSpec ? "gap-2" : "gap-3"}`}>
+        {/* 읽기 감사 2026-12-05 결함 5·6·9: 일반 거래 글은 상태 칩을 금액 위로 옮겼고, 정보 줄이 하나도 안 남으면 칸 자체를 숨긴다(empty:hidden) */}
+        <section data-ui5-slot="item" className={isJobsSpec ? TRADE_FB_DETAIL_SECTION : `${TRADE_FB_DETAIL_SECTION} empty:hidden`}>
+          {isJobsSpec ? (
+          <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {isJobsSpec ? (
-                <JobDetailTypeStatusChips
-                  post={post}
-                  meta={(post.meta as Record<string, unknown>) ?? {}}
-                  direction={jobDetailDirection}
-                />
-              ) : (
-                <>
-                  <TradeListingStatusBadge
-                    post={post}
-                    size="detail"
-                    surface="marketplace"
-                    className={TRADE_DETAIL_STATUS_BADGE_CLASS}
-                  />
-                  {isUsedCarDetailUi
-                    ? (() => {
-                        const lab = getCarTradeLabel(t, post.meta as Record<string, unknown> | undefined);
-                        if (!lab) return null;
-                        return <span className={TRADE_FB_DETAIL_CHIP}>{lab}</span>;
-                      })()
-                    : null}
-                  {post.is_free_share ? <span className={TRADE_FB_DETAIL_CHIP}>{t("trade_050")}</span> : null}
-                  {(post.meta as Record<string, unknown> | undefined)?.direct_deal === true ? (
-                    <span className={TRADE_FB_DETAIL_CHIP}>{t("trade_108")}</span>
-                  ) : null}
-                </>
-              )}
-            </div>
-
-            {isJobsSpec ? <JobDetailContextNote direction={jobDetailDirection} /> : null}
-
-            {compositionOwner &&
-            (detailSpecProfileId !== "general" ||
-              Boolean(compositionOwner.icon_key && post.meta && Object.keys(post.meta).length > 0)) ? (
-              <TradeCompositionDetailSection
-                iconKey={detailSpecProfileId}
-                categorySlug={compositionOwner.slug}
-                fieldComposition={compositionOwner.settings?.field_composition}
-                title={specTitle}
-                meta={specMeta}
-                post={specPost}
-                currency={defaultCurrency}
-                framed={isRealEstateSpec}
-                skipFieldIds={isRealEstateSpec ? REAL_ESTATE_HERO_SKIP_FIELD_IDS : undefined}
-                adapterCtx={
-                  isJobsSpec
-                    ? {
-                        listingKind: jobDetailListingKind,
-                        workCategory: String(detailMetaJob.work_category ?? "").trim() || null,
-                      }
-                    : undefined
-                }
-              />
-            ) : null}
-
-            {isJobsSpec ? (
-              <JobsExtendedDetailExtras
-                variant={jobDetailListingKind}
+              <JobDetailTypeStatusChips
                 post={post}
                 meta={(post.meta as Record<string, unknown>) ?? {}}
+                direction={jobDetailDirection}
               />
-            ) : null}
+            </div>
+
+            <JobDetailContextNote direction={jobDetailDirection} />
+
+            {detailSpecSection}
+
+            <JobsExtendedDetailExtras
+              variant={jobDetailListingKind}
+              post={post}
+              meta={(post.meta as Record<string, unknown>) ?? {}}
+            />
           </div>
+          ) : (
+            detailSpecSection
+          )}
         </section>
 
-        <section data-ui5-slot="description" className={TRADE_WRITE_FB_SECTION}>
-          <h3 className={TRADE_WRITE_FB_FIELD_HEAD}>{descriptionHeading}</h3>
-          <p data-user-content="" className={`mt-0.5 ${TRADE_FB_DETAIL_BODY}`}>{descriptionBody || (isJobsSpec ? "—" : "")}</p>
+        <section data-ui5-slot="description" className={TRADE_FB_DETAIL_SECTION}>
+          <h3 className={TRADE_FB_DETAIL_SECTION_HEAD}>{descriptionHeading}</h3>
+          <p data-user-content="" className={TRADE_FB_DETAIL_BODY}>{descriptionBody || (isJobsSpec ? "—" : "")}</p>
           {detailFooterMetaParts.length > 0 ? (
             <p className={`mt-3 ${TRADE_FB_DETAIL_FOOTNOTE}`}>{detailFooterMetaParts.join(" · ")}</p>
           ) : null}
@@ -1701,7 +1718,7 @@ export function PostDetailView({
           <section
             data-ui5-slot="promote"
             data-post-detail-action-bar="true"
-            className={`${TRADE_WRITE_FB_SECTION} min-w-0`}
+            className={`${TRADE_FB_DETAIL_SECTION} min-w-0`}
           >
             <TradePostDetailInlinePromoteCta onTradeAdOpen={() => setPromoteSheetOpen(true)} />
           </section>
@@ -1711,13 +1728,13 @@ export function PostDetailView({
           id={POST_DETAIL_SELLER_ANCHOR_ID}
           data-post-detail-seller="true"
           data-ui5-slot="seller"
-          className={`scroll-mt-14 ${TRADE_WRITE_FB_SECTION}`}
+          className={`scroll-mt-14 ${TRADE_FB_DETAIL_SECTION}`}
         >
           <PostDetailSellerProfileRow author={author} regionLine={null} />
         </section>
 
         {promoteBuyerPrimaryActions ? (
-          <section data-ui5-slot="actions" className={TRADE_WRITE_FB_SECTION}>
+          <section data-ui5-slot="actions" className={TRADE_FB_DETAIL_SECTION}>
             <div className="-mx-4 -my-3 flex">
                 <button type="button" onClick={() => void handleFavorite()} className={ui5ActionBtnClass}>
                   <span className={isFavorite ? "text-red-500" : "text-sam-muted"}>{isFavorite ? "♥" : "♡"}</span>
