@@ -43,6 +43,14 @@ function validEvent(over: Record<string, unknown> = {}): Record<string, unknown>
 }
 
 describe("sanitizeEntryTelemetryEvent", () => {
+  it("update_skip 은 이유를 남기고, 다른 이벤트·모르는 이유는 null (재감사 10-4 6번)", () => {
+    const skip = sanitizeEntryTelemetryEvent(validEvent({ kind: "resume", ev: "update_skip", skipReason: "not_hub", hiddenMs: 61_000 }));
+    expect(skip?.ev).toBe("update_skip");
+    expect(skip?.skipReason).toBe("not_hub");
+    expect(skip?.hiddenMs).toBe(61_000);
+    expect(sanitizeEntryTelemetryEvent(validEvent({ ev: "update_skip", skipReason: "/chats/abc" }))?.skipReason).toBeNull();
+    expect(sanitizeEntryTelemetryEvent(validEvent({ skipReason: "not_hub" }))?.skipReason).toBeNull();
+  });
   it("계약 필드만 남기고 숫자는 정수로 반올림한다", () => {
     const out = sanitizeEntryTelemetryEvent(validEvent());
     expect(out).not.toBeNull();

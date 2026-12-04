@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryFailure: vi.fn() }));
+vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryFailure: vi.fn(), noteEntryUpdateReload: vi.fn(), noteEntryUpdateSkip: vi.fn() }));
 
 import {
   clearChunkReloadSessionFlag,

@@ -130,8 +130,8 @@ export function AppBootProvider({ children }: { children: ReactNode }) {
           return;
         }
         /**
-         * 화면 밖 조각 실패(화면은 이미 그려짐) — 지금 새로고침하지 않고 다음 복귀 순간 안전할 때 1번
-         * (설계 app-entry-reaudit-2026-12-04 설계 2: 연결 복귀 순간 보던 화면이 통째로 다시 열리던 결함). 통화 경계는 무변경.
+         * 화면 밖 조각 실패(화면은 이미 그려짐) — 인터넷이 있고 지금 안전하면 바로 1번, 아니면 다음 복귀 순간 안전할 때 1번
+         * (설계 app-entry-reaudit-2026-12-04 설계 2·10-4 5번: 연결 복귀 순간 보던 화면이 통째로 다시 열리던 결함). 통화 경계는 무변경.
          */
         noteBackgroundChunkLoadFailure();
         return;
