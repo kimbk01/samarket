@@ -215,7 +215,7 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/platform-events", requirement: ANY, action: perm("ads") },
   // 재감사 D-5: 서버 쓰기 가드와 같은 키 — 조회는 전원 그대로
   //   사장님 이벤트 신청 심사 = `platform-event-owner-requests/[id]/actions` (business, 사장님 팝업 신청 심사와 같음)
-  //   운영자 직접 팝업 만들기 = `advertising/direct-popup` (ads) · 배달 홈 상단 배너 순서 = `advertising/reorder-hero-banners` (business)
+  //   (옛 직접 팝업 만들기·배달 홈 상단 배너 순서 API 는 부르는 화면이 없어 삭제 — 어드민 감사 9단계 재감사)
   { path: "/admin/platform-event-owner-requests", requirement: ANY, action: perm("business") },
   { path: "/admin/advertising/direct/popup", requirement: ANY, action: perm("ads") },
   // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4) — 광고·배너 10개 메뉴 + 광고 상세.

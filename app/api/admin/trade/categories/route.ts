@@ -70,6 +70,17 @@ function pick(src: unknown, allowed: Set<string>): Record<string, unknown> {
   return out;
 }
 
+/**
+ * DB 오류 → 원인별 고정 코드 (어드민 감사 9단계 재감사 · 2026-12-04). DB 원문은 서버 로그로만.
+ * 23505 = 같은 주소(slug) 등 unique 위반, 23503 = 연결된 글·하위 카테고리(FK) 때문에 막힘.
+ */
+function categoryDbErrorCode(error: { code?: string } | null | undefined, fallback: string): string {
+  const pg = String(error?.code ?? "");
+  if (pg === "23505") return "slug_taken";
+  if (pg === "23503") return "category_in_use";
+  return fallback;
+}
+
 function settingsRow(categoryId: string, raw: unknown): { ok: true; row: Record<string, unknown> } | { ok: false; error: string } {
   const s = pick(raw, SETTINGS_COLUMNS);
   const row: Record<string, unknown> = { ...SETTINGS_DEFAULTS, ...s, category_id: categoryId, updated_at: new Date().toISOString() };
@@ -131,8 +142,9 @@ export async function POST(req: NextRequest) {
       .select("*")
       .single();
     if (error || !data) {
-      if (error) console.error("[/api/admin/trade/categories POST]", "create_failed", error.message);
-      return NextResponse.json({ ok: false, error: "create_failed" }, { status: 400 });
+      const code = categoryDbErrorCode(error, "create_failed");
+      if (error) console.error("[/api/admin/trade/categories POST]", code, error.message);
+      return NextResponse.json({ ok: false, error: code }, { status: code === "create_failed" ? 400 : 409 });
     }
     const id = String((data as { id: string }).id);
     const st = settingsRow(id, body.settings);
@@ -184,8 +196,9 @@ export async function POST(req: NextRequest) {
         .eq("id", id)
         .select("id");
       if (error) {
-        console.error("[/api/admin/trade/categories]", "update_failed", error.message);
-        return NextResponse.json({ ok: false, error: "update_failed" }, { status: 400 });
+        const code = categoryDbErrorCode(error, "update_failed");
+        console.error("[/api/admin/trade/categories]", code, error.message);
+        return NextResponse.json({ ok: false, error: code }, { status: code === "update_failed" ? 400 : 409 });
       }
       if (!data || data.length === 0) return NextResponse.json({ ok: false, error: "not_saved" }, { status: 409 });
     }
@@ -227,8 +240,9 @@ export async function POST(req: NextRequest) {
     const { data, error } = await sb.from("categories").delete().eq("id", id).select("id");
     if (error) {
       // FK(posts.trade_category_id) 등으로 삭제가 막힘 — 원문은 로그만
-      console.error("[/api/admin/trade/categories DELETE]", "delete_blocked", error.message);
-      return NextResponse.json({ ok: false, error: "delete_blocked" }, { status: 409 });
+      const code = categoryDbErrorCode(error, "delete_blocked");
+      console.error("[/api/admin/trade/categories DELETE]", code, error.message);
+      return NextResponse.json({ ok: false, error: code }, { status: 409 });
     }
     if (!data || data.length === 0) return NextResponse.json({ ok: false, error: "not_deleted" }, { status: 409 });
     return NextResponse.json({ ok: true });

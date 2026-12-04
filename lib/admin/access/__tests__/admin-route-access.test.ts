@@ -164,9 +164,10 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/community/points", route: "points/adjust/route.ts", method: "POST" },
   // R2 정렬 (Owner 승인 2026-10-30) — IA-06 의 feed-emergency·runtime-health·delivery-release-gate 는 화면 자체가 최고관리자라 action 없음
   { page: "/admin/notifications", route: "notification-campaigns/[campaignId]/send/route.ts", method: "POST" },
+  // 어드민 감사 9단계 재감사: 옛 direct-popup·reorder-hero-banners API 삭제 — 지금 그 화면이 실제로 쓰는 쓰기 API
+  { page: "/admin/advertising/direct/popup", route: "platform-popup-campaigns/route.ts", method: "POST" },
+  { page: "/admin/advertising/placements", route: "feed-ads/lounge-slots/route.ts", method: "PATCH" },
   // 재감사 D-5 (Owner 「D-5 진행」 2026-11-03) — 활성 관리자 전원이 쓸 수 있던 광고 쓰기 3경로
-  { page: "/admin/advertising/direct/popup", route: "advertising/direct-popup/route.ts", method: "POST" },
-  { page: "/admin/advertising/placements", route: "advertising/reorder-hero-banners/route.ts", method: "POST" },
   // 광고 어드민 통합 (2026-12-01): 광고 상세 조치 = ads (배달·매장 팝업은 처리기 안 business)
   { page: "/admin/advertising/ads", route: "ads-console/action/route.ts", method: "POST" },
   // 라운지 배너 자리 상한 저장 (2026-11-30)

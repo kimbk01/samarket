@@ -206,15 +206,14 @@ describe("CUT R7 ads history ledger", () => {
     expect(row.legacy).toBe(false);
   });
 
-  it("history page and API are read-only (no mutation writer)", () => {
+  it("history page is read-only (no mutation writer)", () => {
     const page = read("app/admin/advertising/history/page.tsx");
     // 어드민 감사 9단계 L4: 옛 이력 화면 부품(AdminAdsHistoryLedgerView)은 광고 설계 v4 뒤 쓰는 페이지가 없어 삭제
-    const api = read("app/api/admin/advertising/history/route.ts");
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (옛 광고 이력 API — 화면은 ads-console/history 를 읽는다)
+    expect(() => read("app/api/admin/advertising/history/route.ts")).toThrow();
     expect(page).toContain("AdsConsoleHistoryView");
     expect(page).not.toContain('mode="history"');
     expect(() => read("components/admin/ads/AdminAdsHistoryLedgerView.tsx")).toThrow();
-    expect(api).toContain("export async function GET");
-    expect(api).not.toMatch(/export async function (POST|PATCH|PUT|DELETE)/);
     expect(ADS_HISTORY_EXPORT_AVAILABLE).toBe(false);
   });
 

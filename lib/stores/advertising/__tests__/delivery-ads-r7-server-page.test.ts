@@ -203,9 +203,7 @@ describe("처리 Case — R7 서버 페이지", () => {
     expect(calls.find((c) => c.kind === "rpc")?.args).toMatchObject({ p_limit: 100, p_offset: 0 });
   });
 
-  it("panel pages through the exact total", () => {
-    // 어드민 감사 9단계 L4: 처리 대기 패널 부품(AdminDeliveryAdActionQueuePanel)은 쓰는 페이지가 없어 삭제 — API 계약만 본다
-    const route = read("app/api/admin/delivery-ads/action-queue/route.ts");
-    expect(route).toContain("listDeliveryAdAdminActionQueue(sb, { productKind, limit, offset })");
+  it("처리 대기 패널·API 는 삭제 (어드민 감사 9단계 L4·재감사 — 부르는 화면 없음)", () => {
+    expect(() => read("app/api/admin/delivery-ads/action-queue/route.ts")).toThrow();
   });
 });

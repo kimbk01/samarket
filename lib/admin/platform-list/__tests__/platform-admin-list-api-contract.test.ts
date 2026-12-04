@@ -103,25 +103,7 @@ describe("GET /api/admin/platform-events", () => {
   });
 });
 
-describe("GET /api/admin/platform-promotion/banners", () => {
-  it("항상 서버 페이지 — 기본 20건, total = count, 고정 200 상한 없음", async () => {
-    const { sb, log } = fakeSb({
-      platform_promotion_distributions: { data: [], count: 45 },
-    });
-    tryCreateSupabaseServiceClient.mockReturnValue(sb);
-    const { GET } = await import("@/app/api/admin/platform-promotion/banners/route");
-    const j = (await (await GET(req("/api/admin/platform-promotion/banners"))).json()) as Record<string, unknown>;
-    expect(j).toMatchObject({ ok: true, total: 45, limit: 20, offset: 0 });
-    const calls = callsOf(log, "platform_promotion_distributions");
-    expect(argsOf(calls, "range")).toEqual([0, 19]);
-    expect(has(calls, "limit")).toBe(false);
-
-    const second = fakeSb({ platform_promotion_distributions: { data: [], count: 45 } });
-    tryCreateSupabaseServiceClient.mockReturnValue(second.sb);
-    await GET(req("/api/admin/platform-promotion/banners?limit=100&offset=100"));
-    expect(argsOf(callsOf(second.log, "platform_promotion_distributions"), "range")).toEqual([100, 199]);
-  });
-});
+// 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (옛 이벤트 배너 목록 `/api/admin/platform-promotion/banners`)
 
 describe("GET /api/admin/platform-event-owner-requests", () => {
   it("서버 페이지 + total (예전: 상한 없이 전부)", async () => {

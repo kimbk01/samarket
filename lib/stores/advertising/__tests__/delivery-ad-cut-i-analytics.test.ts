@@ -143,17 +143,13 @@ describe("CUT I Delivery Ads performance analytics", () => {
       join(process.cwd(), "app/api/me/delivery-ads/[campaignId]/performance/route.ts"),
       "utf8"
     );
-    const adminPerf = readFileSync(
-      join(process.cwd(), "app/api/admin/delivery-ads/performance/route.ts"),
-      "utf8"
-    );
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (관리자 성과 `delivery-ads/performance` — 사장님 성과 API 는 그대로)
     expect(ownerCamp).toContain("forbidden");
     expect(ownerCamp).toContain("owned.has");
-    expect(adminPerf).toContain("requireAdminApiUser");
     expect(mig()).toMatch(/REVOKE ALL ON FUNCTION public\.get_delivery_ad_performance[\s\S]*FROM anon, authenticated/);
     expect(mig()).toContain("GRANT EXECUTE ON FUNCTION public.get_delivery_ad_performance");
     expect(mig()).toContain("TO service_role");
-    expect(adminPerf).not.toContain("viewer_session_hash");
+    expect(ownerCamp).not.toContain("viewer_session_hash");
   });
 
   it("I22–I26 breakdown + date range + timezone", () => {

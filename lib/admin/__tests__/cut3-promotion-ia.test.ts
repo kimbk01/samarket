@@ -167,10 +167,8 @@ describe("CUT3 button contrast contract + no new writer", () => {
     expect(VARIANT_CLASS_PROBE.primaryFgLocked).toBe(true);
   });
 
-  it("banner list API is GET-only; no customer runtime host changes in this CUT", () => {
-    const api = read("app/api/admin/platform-promotion/banners/route.ts");
-    expect(api).toContain("export async function GET");
-    expect(api).not.toMatch(/export async function (POST|PUT|PATCH|DELETE)/);
+  it("no customer runtime host changes in this CUT", () => {
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (옛 이벤트 배너 목록 API)
     const feed = read("components/community/CommunityFeed.tsx");
     expect(feed).toContain("EventPromotionHeroBanner");
     const hero = read("components/platform-events/EventPromotionHeroBanner.tsx");

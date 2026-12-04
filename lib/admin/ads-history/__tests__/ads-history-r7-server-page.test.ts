@@ -151,12 +151,7 @@ describe("광고 이력 — R7 서버 페이지", () => {
     expect(src).not.toContain("delivery_ad_impression_events");
   });
 
-  it("API: limit default 20 / max 100 · ledger envelope keeps rows + adds total/limit/offset", () => {
-    const route = read("app/api/admin/advertising/history/route.ts");
-    expect(route).toMatch(/parseAdminListPage\(url\.searchParams, \{ defaultLimit: 20, maxLimit: 100 \}\)/);
-    expect(route).toContain("return NextResponse.json({ ok: true, ledger });");
-    // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 이력 부품(AdminAdsHistoryLedgerView) 삭제 — 화면 쪽 확인 삭제
-  });
+  // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 — 옛 광고 이력 API(`/api/admin/advertising/history`) 쪽 계약 삭제
 
   it("migration: service_role only, exact count, deterministic order, status regex = filterAdsHistoryRows", () => {
     const sql = read("supabase/migrations/20270601100200_r7_admin_ads_history_page.sql");
