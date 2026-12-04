@@ -57,25 +57,58 @@ export function isSafeMomentForWebUpdateReload(input: SafeReloadInput): boolean 
 }
 
 /**
- * 채팅 목록 화면 주소에 붙는 값 — 하단 탭 채팅 주소가 `/community-messenger?section=chats&inbox=unread` 라 값이 늘 붙는다.
- * 목록(대화·친구·통화·보관함)과 받은함 거르기만 허용하고, 하위 화면(`pick`·`settings`·`search`)이나 다른 값은 안전하지 않다.
+ * 허브 주소에 붙는 목록 거르기 값 — 하단 탭 주소에 값이 늘 붙는다(채팅 `/community-messenger?section=chats&inbox=unread`,
+ * 라운지 `/market?location=all`). 새로고침해도 주소가 그대로라 잃는 것이 없는 목록 값만 허용하고,
+ * 겹쳐 뜨는 화면·하위 화면 값(메신저 `section=pick|settings|search`, 내정보 `edit`·`tab=settings` 등 내정보의 모든 값, 마켓 `locSheet` 등)이나 모르는 값은 안전하지 않다.
+ * (재감사 2026-12-04 · 운영 시험폰 16:59 라운지 탭 주소 확인)
  */
-const MESSENGER_HUB_PATH = "/community-messenger";
+const HUB_LIST_QUERY_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
+  // 마켓 목록 거르기 값 = trade-market-pull-refresh-surface 와 같은 묶음 (+ `filters[...]` 는 아래 앞글자 규칙)
+  "/market": new Set([
+    "location",
+    "lgu",
+    "category",
+    "categoryIds",
+    "topic",
+    "topicByRoot",
+    "radius",
+    "fs",
+    "priceMin",
+    "priceMax",
+    "sort",
+    "q",
+    "tradeState",
+    "region",
+    "tab",
+  ]),
+  "/philife": new Set(["category", "topic", "tag", "tab", "nav", "mode", "sort", "q", "from"]),
+  "/community": new Set(["category", "topic", "tag", "tab", "nav", "mode", "sort", "q", "from"]),
+  "/stores": new Set(["tab", "category", "sort"]),
+  "/community-messenger": new Set(["section", "inbox", "tab", "from"]),
+};
+/** 마켓 상세 거르기 `filters[키]` */
+const MARKET_FILTER_KEY_PREFIX = "filters[";
 const MESSENGER_LIST_SECTIONS = new Set(["chats", "friends", "calls", "archive"]);
-const MESSENGER_LIST_QUERY_KEYS = new Set(["section", "inbox"]);
 
-/** `?` 뒤 값이 없거나, 채팅 목록 화면의 목록 값뿐이면 true (재감사 2026-12-04) */
+/** `?` 뒤 값이 없거나, 그 허브의 목록 거르기 값뿐이면 true */
 export function isListOnlyQuery(pathname: string, search: string | undefined): boolean {
   const raw = typeof search === "string" ? search.replace(/^\?/, "") : "";
   if (raw.length === 0) return true;
-  if ((pathname.replace(/\/+$/, "") || "/") !== MESSENGER_HUB_PATH) return false;
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const allowed = HUB_LIST_QUERY_KEYS[path];
+  if (!allowed) return false;
   try {
     const qs = new URLSearchParams(raw);
     for (const key of qs.keys()) {
-      if (!MESSENGER_LIST_QUERY_KEYS.has(key)) return false;
+      if (allowed.has(key)) continue;
+      if (path === "/market" && key.startsWith(MARKET_FILTER_KEY_PREFIX)) continue;
+      return false;
     }
-    const section = qs.get("section");
-    return section == null || MESSENGER_LIST_SECTIONS.has(section.trim());
+    if (path === "/community-messenger") {
+      const section = qs.get("section");
+      return section == null || MESSENGER_LIST_SECTIONS.has(section.trim());
+    }
+    return true;
   } catch {
     return false;
   }

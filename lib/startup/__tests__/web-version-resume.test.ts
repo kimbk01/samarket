@@ -176,6 +176,31 @@ describe("하위 화면·파일 고르기 (재감사 2026-12-04)", () => {
     expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/market", search: "?section=chats" })).toBe(false);
   });
 
+  it("라운지 탭 주소(/market?location=all)·목록 거르기 값은 안전 (시험폰 16:59)", () => {
+    for (const [p, q] of [
+      ["/market", "?location=all"],
+      ["/market", "?category=abc&sort=new"],
+      ["/philife", "?category=golf"],
+      ["/philife", "?nav=all&sort=latest"],
+      ["/stores", "?tab=all"],
+      ["/stores", "?sort=near"],
+      ["/market", "?radius=5&priceMin=0&priceMax=100&filters%5Bbrand%5D=x"],
+      ["/philife", "?mode=local&q=visa"],
+      ["/community-messenger", "?tab=friends&from=home"],
+    ] as const) {
+      expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: p, search: q })).toBe(true);
+    }
+  });
+
+  it("겹쳐 뜨는 화면 값(내정보 edit·마켓 locSheet)·홈의 값은 안전하지 않음", () => {
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/mypage", search: "?edit=profile" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/mypage", search: "?tab=settings&section=region-language" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/market", search: "?location=all&locSheet=1" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/home", search: "?x=1" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/community-messenger", search: "?section=chats&open=r1" })).toBe(false);
+    expect(isSafeMomentForWebUpdateReload({ ...SAFE, pathname: "/philife", search: "?filters%5Bx%5D=1" })).toBe(false);
+  });
+
   it("파일 고르기 창이 열려 있으면 안전하지 않음", () => {
     expect(isSafeMomentForWebUpdateReload({ ...SAFE, fileChooserOpen: true })).toBe(false);
   });
