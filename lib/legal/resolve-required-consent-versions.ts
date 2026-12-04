@@ -21,6 +21,7 @@
  * STORE_* fallback applies only when no published row of that kind exists. A failed CMS read is NOT
  * "no row": it keeps the last successfully read value, and strict callers fail closed.
  */
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { AppLegalDocumentRow } from "@/lib/legal/app-legal-documents";
 import { resolveConsentVersionBasis } from "@/lib/legal/consent-version-basis";
 import { loadPublishedAppLegalDocumentResult } from "@/lib/legal/load-published-legal-document";
@@ -44,7 +45,94 @@ function acceptedList(raw: unknown, current: string): readonly string[] | undefi
 }
 
 const CACHE_TTL_MS = 30_000;
-let cache: { at: number; value: RequiredConsentVersions } | null = null;
+/** 서버 한 대 기억 — `expiresAt` = min(읽은 시각 + 30초, 다음 시행 시각) */
+let cache: { expiresAt: number; value: RequiredConsentVersions } | null = null;
+
+/**
+ * 서버 공유 기억 (2026-12-05 · 설계 request-overhead-shared-cache-design-2026-12-04 §4-2 · Auth Amendment 2026-12-05).
+ * 운영 근거: `rpc/required_consent_versions` 하루 2,294번 — 값은 모든 회원이 같은데 서버 한 대에 30초만 기억해
+ * Vercel 이 서버를 새로 띄울 때마다 다시 읽었다.
+ * - DB 함수 결과의 `next_change_at`(아직 시행 전인 게시 문서의 가장 이른 시행 시각, 마이그레이션 20271205120000)이
+ *   지나면 공유 값을 쓰지 않고 다시 읽는다 → 시행 시각 반영이 지금(30초)보다 늦어지지 않는다.
+ * - 결과에 `next_change_at` 키가 없으면(예전 DB 함수) 공유 기억을 쓰지 않는다 — 지금 동작 그대로.
+ * - 약관 저장(관리자 라우트 2곳)은 `clearRequiredConsentVersionsCacheAfterCommit()` 로 태그를 지운다.
+ *   저장 직전에 시작된 다시 읽기가 지운 뒤에 옛 값을 써 넣는 경우를 막으려고, 저장 뒤 1.5초 기다렸다가 지운다.
+ * - 시행 시각이 지난 값의 태그 지우기는 라우트 핸들러에서만 실제로 된다(렌더·proxy 에서는 무시됨).
+ *   그래도 시행 시각이 지난 값은 쓰지 않으므로 반영은 늦지 않다 — 다시 읽는 비용만 남는다.
+ * - 공유 기억 키에 Supabase 주소를 넣는다(다른 프로젝트 값과 섞이지 않게).
+ * - 공유 기억 실패(요청 밖·캐시 없음·DB 오류) → 아래 지금 경로(DB 함수 → 문서 읽기 → lastGood → strict 실패 시 닫힘).
+ */
+export const REQUIRED_CONSENT_VERSIONS_SHARED_TAG = "legal-required-consent-versions";
+export const REQUIRED_CONSENT_VERSIONS_SHARED_REVALIDATE_SEC = 600;
+
+type SharedConsentVersions = { value: RequiredConsentVersions; nextChangeAtMs: number | null };
+
+class SharedConsentVersionsUnavailable extends Error {}
+
+/** `next_change_at` 키 — 없음/모양 틀림 = undefined(공유 기억 안 씀), null = 시행 대기 문서 없음 */
+export function parseRequiredConsentNextChangeAt(data: unknown): number | null | undefined {
+  if (!data || typeof data !== "object" || !("next_change_at" in data)) return undefined;
+  const raw = (data as { next_change_at?: unknown }).next_change_at;
+  if (raw === null) return null;
+  if (typeof raw !== "string") return undefined;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+let sharedLoader: (() => Promise<SharedConsentVersions>) | null = null;
+
+function getSharedLoader(): () => Promise<SharedConsentVersions> {
+  if (!sharedLoader) {
+    const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+    sharedLoader = unstable_cache(
+      async (): Promise<SharedConsentVersions> => {
+        const sb = tryCreateSupabaseServiceClient();
+        if (!sb || typeof (sb as { rpc?: unknown }).rpc !== "function") {
+          throw new SharedConsentVersionsUnavailable("no_service_client");
+        }
+        const rpcClient = sb as unknown as {
+          rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+        };
+        const { data, error } = await rpcClient.rpc("required_consent_versions", { p_locale: "ko" });
+        if (error) throw new SharedConsentVersionsUnavailable("rpc_failed");
+        const value = parseRequiredConsentVersionsRpc(data);
+        const nextChangeAtMs = parseRequiredConsentNextChangeAt(data);
+        // 판정 불가·예전 함수(키 없음)는 기억하지 않는다 (throw → 저장 안 됨)
+        if (!value || nextChangeAtMs === undefined) throw new SharedConsentVersionsUnavailable("not_cacheable");
+        return { value, nextChangeAtMs };
+      },
+      ["legal-required-consent-versions:v2", supabaseUrl],
+      { revalidate: REQUIRED_CONSENT_VERSIONS_SHARED_REVALIDATE_SEC, tags: [REQUIRED_CONSENT_VERSIONS_SHARED_TAG] }
+    );
+  }
+  return sharedLoader;
+}
+
+function invalidateRequiredConsentVersionsShared(): void {
+  try {
+    revalidateTag(REQUIRED_CONSENT_VERSIONS_SHARED_TAG, { expire: 0 });
+  } catch {
+    /* 요청 밖·렌더 중 — 자연 만료(600초) 또는 다음 시행 시각 검사가 막는다 */
+  }
+}
+
+/** 지금 쓸 수 있는 공유 값 — 실패·시행 시각 지남·모양 틀림이면 null (→ 지금 경로) */
+async function readSharedRequiredConsentVersions(nowMs: number): Promise<SharedConsentVersions | null> {
+  try {
+    const shared = await getSharedLoader()();
+    if (!shared || !shared.value || typeof shared.value.termsVersion !== "string") return null;
+    if (typeof shared.value.privacyVersion !== "string") return null;
+    if (shared.nextChangeAtMs !== null && typeof shared.nextChangeAtMs !== "number") return null;
+    if (shared.nextChangeAtMs !== null && shared.nextChangeAtMs <= nowMs) {
+      // 시행 시각이 지났다 — 옛 값을 쓰지 않고 다시 읽는다. 공유 값도 지워 다음 요청이 새 값을 기억하게 한다.
+      invalidateRequiredConsentVersionsShared();
+      return null;
+    }
+    return shared;
+  } catch {
+    return null;
+  }
+}
 /** Last successfully read value — survives TTL; used only when a fresh read fails. */
 let lastGood: RequiredConsentVersions | null = null;
 
@@ -55,14 +143,32 @@ export class RequiredConsentVersionsUnavailableError extends Error {
   }
 }
 
+/** 약관 저장 성공 뒤 — 서버 한 대 기억과 서버 공유 기억을 함께 지운다 */
 export function clearRequiredConsentVersionsCache(): void {
   cache = null;
+  invalidateRequiredConsentVersionsShared();
+}
+
+/** 저장 직전에 시작된 다시 읽기(옛 값)가 끝날 시간 */
+export const REQUIRED_CONSENT_CLEAR_SETTLE_MS = 1_500;
+
+/**
+ * 관리자 약관 저장 라우트 전용 — 저장 성공 직후 서버 한 대 기억을 지우고, 1.5초 뒤 공유 기억 태그를 지운다.
+ * (저장 전에 DB 를 읽기 시작한 다른 서버가 지운 뒤에 옛 값을 써 넣으면 600초 동안 옛 값이 남는 경쟁을 막는다.)
+ */
+export async function clearRequiredConsentVersionsCacheAfterCommit(
+  settleMs: number = REQUIRED_CONSENT_CLEAR_SETTLE_MS
+): Promise<void> {
+  cache = null;
+  if (settleMs > 0) await new Promise((r) => setTimeout(r, settleMs));
+  clearRequiredConsentVersionsCache();
 }
 
 /** Test helper — also forgets the last good read. */
 export function resetRequiredConsentVersionsStateForTests(): void {
   cache = null;
   lastGood = null;
+  sharedLoader = null;
 }
 
 export function getFallbackRequiredConsentVersions(): RequiredConsentVersions {
@@ -178,16 +284,23 @@ async function readRequiredConsentVersions(): Promise<RequiredConsentVersions | 
  */
 export async function resolveRequiredConsentVersionsStrict(): Promise<RequiredConsentVersions> {
   const now = Date.now();
-  if (cache && now - cache.at < CACHE_TTL_MS) return cache.value;
+  if (cache && now < cache.expiresAt) return cache.value;
 
   let value: RequiredConsentVersions | null = null;
-  try {
-    value = await readRequiredConsentVersions();
-  } catch {
-    value = null;
+  let expiresAt = now + CACHE_TTL_MS;
+  const shared = await readSharedRequiredConsentVersions(now);
+  if (shared) {
+    value = shared.value;
+    if (shared.nextChangeAtMs !== null) expiresAt = Math.min(expiresAt, shared.nextChangeAtMs);
+  } else {
+    try {
+      value = await readRequiredConsentVersions();
+    } catch {
+      value = null;
+    }
   }
   if (value) {
-    cache = { at: now, value };
+    cache = { expiresAt, value };
     lastGood = value;
     return value;
   }
