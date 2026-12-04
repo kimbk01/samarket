@@ -233,6 +233,17 @@ export function useMypageHomeModel(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const onProfile = () => {
+      /**
+       * 내 정보 신선도 계약 (2026-12-04 재감사 결함 2) — 진행 중 실행은 이벤트 전 값으로 화면을 쓸 수 있다.
+       * 합류하지 않고, 끝난 뒤 1회 더 읽어 새 값(이미 캐시에 들어간 값)을 반영한다.
+       */
+      const running = inflightRef.current;
+      if (running) {
+        void running.finally(() => {
+          void refresh();
+        });
+        return;
+      }
       void refresh();
     };
     const onAddresses = () => {
