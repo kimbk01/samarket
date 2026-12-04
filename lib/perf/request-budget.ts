@@ -107,6 +107,12 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/telemetry/install-referral/link": 2.0,
   /** 2026-12-04 설치 단계 기록(docs/marketing/install-funnel-measurement-design-2026-12-04.md) — 설치당 단계마다 평생 1회(최대 5), 코드 계산 1(갱신, 인증 없음), 운영 측정 전 */
   "/api/telemetry/install-referral/step": 1.0,
+  /** 2026-12-04 게시물 「번역 보기」(로컬 docs/audit/post-auto-translation-design-2026-12-04.md) — 회원이 버튼을 누를 때만.
+   *  코드 계산 — 저장본 있음: 글 읽기 최대 4(글 행 0~1 공유 캐시 · 차단 1 · 작성자 1 · 출처/블록 0~1) + 저장본 1 = 5.
+   *  새 번역: + 호출 기록 넣기 1 + 하루 한도 집계 2(넣은 뒤 순번 · 회원·전체) + 번역 저장 1 + 기록 마감 1 = 10.
+   *  (한도 초과로 거절될 때만 자기 행 지우기 1 — 번역·저장·마감 없음이라 합계는 더 적다)
+   *  (정보 공유 보는 사람 상태 6회는 skipViewerState 로 뺌 · 운영에 Redis 없어 하루 한도는 DB 로 셈) · 인증 getClaims 0~1. 운영 측정 전 */
+  "/api/post-translations": 10.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,

@@ -407,6 +407,11 @@ export function localizeTradeAppendNoteMarker(content: string, t: (key: MessageK
   return content.split(TRADE_APPEND_NOTE_SEPARATOR).join(`\n\n[${t("reaudit_trade_append_note_heading")}]\n`);
 }
 
+/** 저장 본문의 덧붙이기 머리글 줄인가 — 화면 언어로 바꿔 그리는 줄이라 게시물 번역에서 건드리지 않는다 */
+export function isTradeAppendNoteHeadingLine(line: string): boolean {
+  return line.trim() === TRADE_APPEND_NOTE_SEPARATOR.trim();
+}
+
 export function contentChangeIsAppendOnly(beforeContent: string, afterContent: string): boolean {
   if (afterContent === beforeContent) return true;
   const prefix = `${beforeContent}\n\n[추가 안내]\n`;

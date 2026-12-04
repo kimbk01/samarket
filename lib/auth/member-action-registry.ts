@@ -253,6 +253,7 @@ export const MEMBER_WRITE_REGISTRY: readonly MemberWriteEntry[] = [
   W("POST", "/api/philife/posts/[postId]/like", "split"),
   W("POST", "/api/philife/upload-image", "new"),
   W("POST", "/api/philife/upload-image-from-url", "new"),
+  W("POST", "/api/post-translations", "manage"), // 2026-12-04 「번역 보기」: 남의 글을 내 화면에서 읽는 행동(글·DB 내용 생성 없음) → 가입 없이, 하루 한도는 라우트가 셈
   W("POST", "/api/posts/[postId]/comments", "new"),
   W("DELETE", "/api/posts/[postId]/hide", "manage"),
   W("PUT", "/api/posts/[postId]/hide", "manage"),

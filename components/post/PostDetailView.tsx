@@ -148,6 +148,9 @@ import { CrewRepPeerButton } from "@/components/trust/CrewRepPeerButton";
 import { useRequireAuthAction } from "@/hooks/use-require-auth-action";
 import { useTradePostDetailSlideHost } from "@/components/community-messenger/room/phase2/TradePostDetailSlideHostContext";
 import { isPostEligibleForPromotionBoost, postHasTradePromotionOverlay } from "@/lib/promotion/trade-promotion-overlay";
+import { usePostTranslation } from "@/lib/post-translation/use-post-translation.client";
+import { stripUsedCarTradeDirectionPrefix } from "@/lib/trade/used-car-title-direction";
+import { PostTranslationToggle } from "@/components/post-translation/PostTranslationToggle";
 
 /** 거래 상세 — FB형 연속 섹션 스택(글쓰기와 동일 밀도) */
 const TRADE_POST_DETAIL_FB_STACK_CLASS = `${PHILIFE_FEED_INSET_X_CLASS} space-y-0 pt-0`;
@@ -157,12 +160,6 @@ const TRADE_DETAIL_STATUS_BADGE_CLASS =
 /** 댓글·오버플로 잠금 해제 — `sam-card` 단일 규격 */
 const POST_DETAIL_COMMUNITY_CARD_CLASS = "sam-card !overflow-visible";
 
-/** 하단 구분 뱃지와 중복되지 않게 헤더 제목에서만 제거 */
-function stripUsedCarTradeDirectionFromDetailTitle(title: string): string {
-  const t = title.trim();
-  const stripped = t.replace(/^(삽니다|팝니다)\s*·\s*/u, "").trim();
-  return stripped || t;
-}
 
 type PostDetailSellerAuthor = {
   id: string;
@@ -260,6 +257,11 @@ export function PostDetailView({
   const router = useRouter();
   const tradePostDetailSlideHost = useTradePostDetailSlideHost();
   const requireAction = useRequireAuthAction();
+  /** 「번역 보기」(2026-12-04) — 번역됨이면 화면의 제목·상품 설명만 번역 값. 가격·항목·건물 이름은 원문 그대로 */
+  const postTranslation = usePostTranslation({ domain: "trade", postId: post.id, title: post.title, content: post.content });
+  const translatedPost = postTranslation.translation;
+  const shownTitle = translatedPost ? translatedPost.title : (post.title ?? "");
+  const shownContent = translatedPost ? translatedPost.content : (post.content ?? "");
   const rootRef = useRef<HTMLDivElement | null>(null);
   /** `undefined`: 세션 확인 전 — 동기 프로필 캐시만 쓰면 유휴 후 캐시가 비어 로그아웃으로 오인될 수 있음 */
   const [resolvedViewerId, setResolvedViewerId] = useState<string | null | undefined>(() => {
@@ -1390,12 +1392,11 @@ export function PostDetailView({
   const isRealEstateSpec = detailSpecProfileId === "real-estate";
   const isJobsSpec = detailSpecProfileId === "jobs";
   const reHeroBuilding = String(reMeta.building_name ?? "").trim();
-  const reHeroTitle = reHeroBuilding || post.title || "";
   const detailHeroTitle = isUsedCarDetailUi
-    ? stripUsedCarTradeDirectionFromDetailTitle(post.title ?? "")
+    ? stripUsedCarTradeDirectionPrefix(shownTitle)
     : isRealEstateSpec
-      ? reHeroTitle
-      : post.title ?? "";
+      ? reHeroBuilding || shownTitle
+      : shownTitle;
 
   const compositionPriceText = post.is_free_share
     ? t("trade_detail_free_share")
@@ -1483,7 +1484,7 @@ export function PostDetailView({
     jobDetailDirection === "hiring" ? t("ui_jobs_detail_description_heading") : t("ui_jobs_detail_intro_heading");
   const descriptionHeading = isJobsSpec ? jobsDescriptionHeading : t("ui_post_product_description_heading");
   /** 언어 재감사 2026-11-27: 덧붙이기 저장 머리글 「[추가 안내]」 → 화면 언어 */
-  const descriptionBody = localizeTradeAppendNoteMarker((post.content ?? "").trim(), t);
+  const descriptionBody = localizeTradeAppendNoteMarker(shownContent.trim(), t);
   const ui5ActionBtnClass =
     "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 border-r border-sam-border-soft text-[13px] font-semibold text-sam-fg last:border-r-0";
 
@@ -1677,6 +1678,7 @@ export function PostDetailView({
         <section data-ui5-slot="description" className={TRADE_WRITE_FB_SECTION}>
           <h3 className={TRADE_WRITE_FB_FIELD_HEAD}>{descriptionHeading}</h3>
           <p data-user-content="" className={`mt-0.5 ${TRADE_FB_DETAIL_BODY}`}>{descriptionBody || (isJobsSpec ? "—" : "")}</p>
+          <PostTranslationToggle translation={postTranslation} className="mt-2" />
           {detailFooterMetaParts.length > 0 ? (
             <p className={`mt-3 ${TRADE_FB_DETAIL_FOOTNOTE}`}>{detailFooterMetaParts.join(" · ")}</p>
           ) : null}

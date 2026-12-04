@@ -119,6 +119,7 @@ DIBAY는 원칙적으로 이용자 동의 없이 개인정보를 외부에 판�
 - Web Push(VAPID): 웹 브라우저 푸시
 - Upstash Redis: API 속도 제한 등 운영
 - Vercel: 웹 애플리케이션 호스팅
+- Anthropic(Claude): 회원이 「번역 보기」를 누른 게시물의 제목·본문 번역(작성자 이름·연락처 등 계정 정보는 보내지 않음)
 
 각 서비스는 해당 기능 제공에 필요한 범위의 데이터를 처리합니다.
 
@@ -290,6 +291,7 @@ We use infrastructure and services such as:
 - Web Push (VAPID) — browser push
 - Upstash Redis — rate limiting and operations
 - Vercel — web hosting
+- Anthropic (Claude) — translating a post's title and text when a member taps "See translation" (no account details such as author name or contact are sent)
 
 Each processes data as needed for its function.
 
