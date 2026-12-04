@@ -193,16 +193,14 @@ describe("R2 · IA-02 / J-6 / FN-03 정책 화면", () => {
     expect(handler("member-benefits/[id]/route.ts", "PATCH")).toMatch(permRe("users"));
   });
 
-  it.each([
-    ["/admin/home-feed", "home-feed-policies/route.ts", "PUT", "home-feed-policies/route.ts"],
-    ["/admin/personalized-feed", "personalized-feed-policies/route.ts", "PUT", "personalized-feed-policies/route.ts"],
-    ["/admin/exposure-policies", "exposure-policies/[id]/route.ts", "PATCH", "exposure-policies/route.ts"],
-  ])("%s — 조회 전원 · 쓰기 최고관리자 (화면 유지)", (page, route, method, readRoute) => {
-    expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], `view ${page}`);
-    expectMatrix((a) => canActOnAdminRoute(page, a), [false, false, true], `action ${page}`);
-    expect(handler(route, method)).toContain("requireSuperAdmin(");
-    expect(handler(readRoute, "GET")).not.toContain("requireSuperAdmin(");
-    expect(existsSync(path.join(ROOT, "app", page, "page.tsx"))).toBe(true);
+  // 어드민 감사 9단계 L2 (결정 3): 앱이 읽지 않는 홈 피드·맞춤 피드·노출 점수 화면·API 삭제 — 옛 주소는 next.config 이동(광고)
+  it.each(["/admin/home-feed", "/admin/personalized-feed", "/admin/exposure-policies"])("%s — 화면·API 삭제, 옛 주소는 광고로 이동", (page) => {
+    expect(existsSync(path.join(ROOT, "app", page, "page.tsx"))).toBe(false);
+    const legacy = JSON.parse(readFileSync(path.join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{
+      source: string;
+      destination: string;
+    }>;
+    expect(legacy.find((r) => r.source === page)?.destination).toBe("/admin/advertising");
   });
 });
 

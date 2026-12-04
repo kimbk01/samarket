@@ -462,12 +462,8 @@ async function main() {
     if (id3) {
       const pre = await jsonReq(customerPage, "GET", "/api/stores/home-feed");
       const sub = await submitSp(ownerPage, id3, finalPayable);
-      const queue = await jsonReq(
-        adminPage,
-        "GET",
-        "/api/admin/delivery-ads/action-queue?productKind=store_sponsored&limit=100"
-      );
-      const inQueue = (queue.json?.items || []).some((i) => i.campaignId === id3);
+      // 처리 대기 API(/api/admin/delivery-ads/action-queue)는 부르는 화면이 없어 삭제 (어드민 감사 9단계 재감사) — 단계 생략
+      const inQueue = null;
       const appr = await approveToActive(adminPage, id3);
       const post = await jsonReq(customerPage, "GET", "/api/stores/home-feed");
       s3 = {

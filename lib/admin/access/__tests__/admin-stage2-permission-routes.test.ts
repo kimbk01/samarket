@@ -83,7 +83,7 @@ describe("2단계 — 막혀야 함 (권한 키 없는 운영자 → 403)", () =
     { name: "PM6 앱 버전·강제 업데이트 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-meta/route"), "PUT", req("/api/admin/app-meta", "PUT", { key: "min_version", value: "1" })) },
     { name: "PM9 앱 설정 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { settings: {} })) },
     { name: "PM9 서비스 분류 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/service-categories/route"), "PUT", req("/api/admin/service-categories", "PUT", { bundle: {} })) },
-    { name: "PM9 옛 알림 설정 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/notification-settings/route"), "PATCH", req("/api/admin/notification-settings", "PATCH", {})) },
+    // 어드민 감사 9단계 NS1: 부르는 곳 없던 옛 알림 설정 route 삭제 (PM9 옛 알림 설정 저장 행 삭제)
     { name: "PM9 주문 매칭 알림음 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/order-match-chat-alert-sound/route"), "PUT", req("/api/admin/order-match-chat-alert-sound", "PUT", {})) },
     { name: "PM9 주문 매칭 알림음 삭제", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/order-match-chat-alert-sound/route"), "DELETE", req("/api/admin/order-match-chat-alert-sound", "DELETE", {})) },
     { name: "PM8 회원 전체 출시 알림", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-releases/notify/route"), "POST", req("/api/admin/app-releases/notify", "POST", { releaseId: "r1", confirm: true })) },

@@ -218,7 +218,10 @@ describe("F6-B 제목 = 메뉴 라벨 (비도메인 작업 공간)", () => {
 // ───────────────────────────────────────────── 2. 메뉴 진입
 
 /** next.config redirects() 등 page 파일 없이 처리되는 leaf 경로 (현재 없음 — 추가 시 사유 필수). */
-const KNOWN_CONFIG_REDIRECT_PATHS: Readonly<Record<string, string>> = {};
+const KNOWN_CONFIG_REDIRECT_PATHS: Readonly<Record<string, string>> = {
+  // 어드민 감사 9단계 L6: 이동만 하던 화면 → next.config 이동 표(config/admin-legacy-redirects.json, 308 → 하단 탭)
+  "/admin/stores/bottom-nav": "/admin/menus/main-bottom-nav",
+};
 
 describe("F6-B 메뉴 진입 계약", () => {
   const pages = collectAdminPages();

@@ -107,14 +107,12 @@ for (const path of runtimeRoots.flatMap((dir) => walk(dir))) {
   }
 }
 
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
 for (const rel of [
   "components/admin/platform-inquiries/AdminPlatformInquiriesPage.tsx",
   "components/admin/store-points/AdminStorePointLedgerByDatePage.tsx",
 ]) {
-  const source = stripComments(read(rel));
-  if (/point_balance\.toLocaleString\(\)\}P|toLocaleString\(\)\}P/.test(source)) {
-    fail(`legacy currency suffix display remains in ${rel}`);
-  }
+  if (existsSync(resolve(root, rel))) fail(`deleted legacy currency screen returned: ${rel}`);
 }
 
 for (const rel of [

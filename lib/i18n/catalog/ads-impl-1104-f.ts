@@ -4,7 +4,6 @@
  */
 export const adsImpl1104FeedMessages = {
   ko: {
-    ads_f_upload_failed_generic: "이미지를 올리지 못했습니다. 3:1 비율·1200×400 이상인지 확인해 주세요.",
     /** FB-M13: 연장 응답이 끊김·5xx — 같은 키로 다시 확인 */
     feed_ad_renew_result_unknown: "연장 결과를 확인하지 못했습니다. 다시 누르면 같은 결제로 확인합니다.",
     /** FB-M13: 409 idempotency_consumed */
@@ -27,12 +26,10 @@ export const adsImpl1104FeedMessages = {
     ads_f_event_hero_headline_hint:
       "이벤트 배너(상단)의 문구는 화면에 보이지 않고 대체 텍스트(화면 읽기)로 쓰입니다. 비우면 이벤트 제목을 씁니다.",
     /** DL-1 */
-    ads_f_delivery_hero_headline_hint: "DIPICK 배너는 글자를 덮지 않고 대체 텍스트로 쓰입니다. (선택)",
     /** MY-1 */
     ads_f_mypage_banner_image_hint: "앱에서는 48×48 썸네일로 보입니다(정사각형 권장).",
   },
   en: {
-    ads_f_upload_failed_generic: "Could not upload the image. Check it is 3:1 and at least 1200×400.",
     feed_ad_renew_result_unknown: "We could not confirm the renewal. Tap again to check the same payment.",
     feed_ad_renew_already_processed: "This renewal was already processed. The list has been refreshed.",
     ads_f_feed_name_hint: "Shown above trade and community feed ads as the advertiser name.",
@@ -47,7 +44,6 @@ export const adsImpl1104FeedMessages = {
       "The banner type changed, so the image ratio may not fit. Upload again for this type.",
     ads_f_event_hero_headline_hint:
       "Event banner text is not shown on screen; it is used as alt text. If empty, the event title is used.",
-    ads_f_delivery_hero_headline_hint: "DIPICK banners do not overlay text; this is used as alt text. (Optional)",
     ads_f_mypage_banner_image_hint: "Shown in the app as a 48×48 thumbnail (square recommended).",
   },
 } as const;

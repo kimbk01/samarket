@@ -236,12 +236,12 @@ async function main() {
     JSON.stringify({ before: before.balance, after: afterD2.balance, expected })
   );
 
-  // ledger via admin ledger API if present
+  // 장부 = 결제·정산 전체 거래 API (매장 Coin). 옛 /api/admin/store-point-ledger 는 어드민 감사 9단계 L3 에서 삭제.
   const ledger = await fetchJson(
     admin,
-    `/api/admin/store-point-ledger?store_id=${STORE.id}&date_from=${new Date(Date.now() - 86400000).toISOString().slice(0, 10)}&date_to=${new Date().toISOString().slice(0, 10)}`
+    `/api/admin/finance/transactions?wallet=COIN&storeId=${STORE.id}&from=${new Date(Date.now() - 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`
   );
-  const entries = ledger.j?.entries || ledger.j?.rows || ledger.j?.items || ledger.j?.days || [];
+  const entries = ledger.j?.transactions || [];
   matrix["CREDIT.LEDGER"] = cell(
     ledger.status < 400 ? "PASS" : "FAIL",
     `status=${ledger.status} sample=${JSON.stringify(entries).slice(0, 500)}`

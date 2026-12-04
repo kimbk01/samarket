@@ -103,8 +103,8 @@ describe("CUT D Support + Partner context linkage", () => {
 
   it("S17 — legacy platform inquiry writer remains blocked", () => {
     expect(read("app/api/admin/platform-inquiries/[id]/route.ts")).toContain("410");
-    expect(read("app/admin/platform-inquiries/page.tsx")).toMatch(
-      /redirect\(|permanentRedirect\(/
-    );
+    // 어드민 감사 9단계 L6: 옛 문의 큐 주소 이동 = next.config 이동 표 (config/admin-legacy-redirects.json)
+    const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
+    expect(rules.find((r) => r.source === "/admin/platform-inquiries")?.destination).toBe("/admin/support/archive");
   });
 });

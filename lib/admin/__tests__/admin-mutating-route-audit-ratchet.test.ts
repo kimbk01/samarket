@@ -310,7 +310,6 @@ describe("V3-12 admin mutating route audit ratchet", () => {
       "app/api/admin/app-business-info/[id]/route.ts",
       "app/api/admin/feed-ad-products/route.ts",
       "app/api/admin/delivery-ads/commercial/route.ts",
-      "app/api/admin/advertising/reorder-hero-banners/route.ts",
       "app/api/admin/banners/route.ts",
       "app/api/admin/banners/[id]/route.ts",
     ];

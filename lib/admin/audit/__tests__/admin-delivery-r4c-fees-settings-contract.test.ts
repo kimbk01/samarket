@@ -145,7 +145,7 @@ describe("DEF-42 auto-action switch authority", () => {
 
 describe("DEF-44 bottom nav reorder is one request", () => {
   it("옛 배달 하단 탭 화면·API 는 삭제 (어드민 감사 9단계 L4·재감사 — 하단 탭은 /admin/menus/main-bottom-nav 한 곳)", () => {
-    expect(() => read("components/admin/delivery/AdminDeliveryBottomNavPage.tsx")).toThrow();
+    expect(() => read("app/api/admin/stores/bottom-nav/route.ts")).toThrow();
   });
   it("builtin owner-store predicate is client-safe and unchanged", () => {
     expect(isDeliveryBottomNavBuiltinOwnerStoreItem({ icon_key: "store", href: "/stores/owner" })).toBe(true);

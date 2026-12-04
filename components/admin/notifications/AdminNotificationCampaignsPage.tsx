@@ -28,6 +28,11 @@ import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { isInboxDetailDestinationPayload } from "@/lib/admin/notification-campaigns/campaign-source-authority";
+import {
+  readLinkedContentId,
+  readLinkedPlatformEventId,
+  type CampaignLinkLabel,
+} from "@/lib/admin/notification-campaigns/campaign-linked-source";
 import { campaignCreateErrorMessage } from "@/lib/admin/notification-campaigns/campaign-create-form";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
@@ -97,6 +102,8 @@ type CampaignRow = {
   recurrence_start_at?: string | null;
   recurrence_end_at?: string | null;
   resend_of_at?: string | null;
+  /** 누르면 열리는 이벤트·고객센터 글 이름 — 목록 API 가 쪽 안 줄만 붙여 준다 (9단계 NS8) */
+  link_label?: CampaignLinkLabel | null;
 };
 
 /** 분류 — 보낼 때 고른 분류(없는 과거 발송은 이벤트 연결 여부). 서버 목록 조건과 같은 함수. */
@@ -132,15 +139,6 @@ type KindTab = "all" | SentKind;
  */
 const KIND_TABS: readonly KindTab[] = ["all", "notice", "system", "update", "benefit"];
 
-type NoticeLite = { id: string; title: string; content_type?: string | null };
-
-function readLinkedContentId(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
-  const p = payload as Record<string, unknown>;
-  if (typeof p.appNoticeId === "string") return p.appNoticeId.trim();
-  if (typeof p.content_id === "string") return p.content_id.trim();
-  return "";
-}
 
 /** 목록 「보낸 시각」(시안 v3 MM-DD HH:mm) — 올해 알림만 연도를 뺀다. 원본 문자열 = formatAdminManilaDateTime(SSOT). */
 function shortManilaTime(label: string): string {
@@ -156,13 +154,8 @@ function readResendOf(payload: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-/** Platform Event source identity (Event Dist Push/Bell) — not app-notice content_id. */
-export function readLinkedPlatformEventId(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
-  const p = payload as Record<string, unknown>;
-  if (typeof p.platform_event_id === "string") return p.platform_event_id.trim();
-  return "";
-}
+/** Platform Event source identity (Event Dist Push/Bell) — 판정은 `campaign-linked-source` 한 곳. */
+export { readLinkedPlatformEventId };
 
 /** 알림 발송 v3 목록 탭 — 보낸 알림이 기본. 테스트(sandbox)는 목록에서 뺀다. */
 const LIST_TABS: readonly CampaignListTab[] = ["completed", "in_progress", "drafting", "archived"];
@@ -211,8 +204,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   const [qDraft, setQDraft] = useState(query.q ?? "");
   const [rows, setRows] = useState<CampaignRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [noticeMap, setNoticeMap] = useState<Record<string, NoticeLite>>({});
-  const [eventTitleMap, setEventTitleMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -248,37 +239,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     },
     [query, router, pathname]
   );
-
-  // 열리는 화면 이름 — 고객센터 글·이벤트 제목 (없어도 목록은 동작)
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [nr, er] = await Promise.all([
-          fetch("/api/admin/app-notices", { credentials: "include" }),
-          fetch("/api/admin/platform-events", { credentials: "include" }),
-        ]);
-        const nj = (await nr.json().catch(() => ({}))) as { ok?: boolean; notices?: NoticeLite[] };
-        const ej = (await er.json().catch(() => ({}))) as { ok?: boolean; events?: Array<{ id?: string; title?: string }> };
-        if (cancelled) return;
-        if (nr.ok && nj.ok && Array.isArray(nj.notices)) {
-          const map: Record<string, NoticeLite> = {};
-          for (const n of nj.notices) if (n?.id) map[n.id] = n;
-          setNoticeMap(map);
-        }
-        if (er.ok && ej.ok && Array.isArray(ej.events)) {
-          const map: Record<string, string> = {};
-          for (const ev of ej.events) if (ev?.id && ev.title) map[ev.id] = ev.title;
-          setEventTitleMap(map);
-        }
-      } catch {
-        /* optional join */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // 범위판(정보 공유)은 그 범위에서 만든 알림만 — 주소에는 넣지 않고 API 요청에만 붙인다.
   const apiQueryString = campaignListQueryToSearchParams(
@@ -329,7 +289,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   const destinationLabel = (row: CampaignRow): { text: string; href?: string; muted?: boolean } => {
     const eventId = readLinkedPlatformEventId(row.target_payload);
     if (eventId) {
-      const resolved = eventTitleMap[eventId]?.trim();
+      const resolved = row.link_label?.kind === "event" ? row.link_label.title?.trim() : "";
       // platform_event_unresolved: 원본 확인 불가 (이전 방식과 다른 문구)
       return resolved
         ? { text: `${tx("admin_notifications_event")} · ${resolved}`, href: eventHref(eventId) }
@@ -337,7 +297,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     }
     const contentId = readLinkedContentId(row.target_payload);
     if (contentId) {
-      const notice = noticeMap[contentId];
+      const notice = row.link_label?.kind === "content" ? row.link_label : null;
       const ct = parseCustomerCenterContentType(notice?.content_type ?? row.type, "notice");
       return {
         text: `${BOARD_LABEL[ct][lang]} · ${notice?.title?.trim() || formatAdminShortIdEllipsis(contentId)}`,
@@ -407,7 +367,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       return next;
     });
 
-  /** 삭제(보관) · 복원 — 확인 1회. 여러 건은 순서대로 처리하고 실패한 건만 알린다. */
+  /** 삭제(보관) · 복원 — 확인 1회. 여러 건도 요청 1번(서버가 건마다 처리)이고 실패한 건만 알린다 (9단계 NS8). */
   const runAction = async (ids: string[], action: "archive" | "unarchive") => {
     if (ids.length === 0 || acting) return;
     const confirmed = await confirmAdminAction({
@@ -429,17 +389,26 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     let failed = 0;
     let lastError: string | null = null;
     try {
-      for (const id of ids) {
-        const res = await fetch(`/api/admin/notification-campaigns/${encodeURIComponent(id)}/actions`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action }),
-        });
-        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-        if (!res.ok || !j.ok) {
-          failed += 1;
-          lastError = j.error ?? null;
+      const res = await fetch("/api/admin/notification-campaigns/bulk-actions", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids }),
+      });
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        results?: Array<{ id: string; ok: boolean; error?: string }>;
+      };
+      if (!res.ok || !Array.isArray(j.results)) {
+        failed = ids.length;
+        lastError = j.error ?? null;
+      } else {
+        for (const r of j.results) {
+          if (!r.ok) {
+            failed += 1;
+            lastError = r.error ?? null;
+          }
         }
       }
     } finally {

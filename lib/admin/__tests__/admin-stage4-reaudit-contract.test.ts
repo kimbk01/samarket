@@ -30,7 +30,8 @@ describe("재감사 2 — 없어진 「플랫폼 운영」 탭을 안내하는 �
   const ko = MESSAGES.ko as Record<string, string>;
   const en = MESSAGES.en as Record<string, string>;
   it("이벤트 안내 문구 = 광고·이벤트 › 이벤트 (ko·en)", () => {
-    for (const k of ["admin_notif_s1_no_events", "admin_ads_manage_paid_ads_ad_placement", "admin_ads_platform_operations"]) {
+    // 어드민 감사 9단계 L4: admin_ads_manage_paid_ads_ad_placement·admin_ads_platform_operations 는 쓰던 부품이 지워져 카탈로그에서 뺌
+    for (const k of ["admin_notif_s1_no_events"]) {
       expect({ k, v: ko[k]?.includes("광고·이벤트 › 이벤트") }).toEqual({ k, v: true });
       expect({ k, v: en[k]?.includes("Ads & events › Events") }).toEqual({ k, v: true });
     }

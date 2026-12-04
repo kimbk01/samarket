@@ -7,6 +7,7 @@ import {
   writeLifecycleAudit,
 } from "@/lib/admin/notification-campaigns/campaign-lifecycle-service";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ occurrence
     .eq("id", id)
     .maybeSingle();
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return internalErrorResponse("save_failed", "[/api/admin/notification-campaigns/occurrences/[occurrenceId]/cancel POST]", error);
   }
   const campaignId = String((occ as { campaign_id?: string } | null)?.campaign_id ?? "");
   if (!campaignId) {

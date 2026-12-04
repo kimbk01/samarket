@@ -106,9 +106,7 @@ describe("G-01 (P0) · IA-04 — 광고 워크스페이스 조치 = 계열별 �
     );
     expect(gate).toMatch(/family === "feed_banner" \|\| family === "platform_popup_campaign"\) \{\s*return requireAdminPermission\("ads"\)/);
     expect(gate).not.toMatch(/delivery_[a-z]+"[^{]*\{\s*return requireAdminPermission\("ads"\)/);
-    // 내부 메모 조회도 같은 가드
-    const memos = readFileSync(path.join(process.cwd(), "app/api/admin/advertising-workspace/memos/route.ts"), "utf8");
-    expect(memos).toContain("requireAdvertisingWorkspaceFamilyGate(family, { internalMemo: true })");
+    // 어드민 감사 9단계 재감사: 부르는 화면이 없는 API 삭제 (옛 광고 작업 내부 메모 조회)
   });
 
   it("같은 업무의 다른 진입점과 같은 키", () => {
@@ -158,7 +156,6 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     ["platform-popup-campaigns/[campaignId]/copy/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/creative/route.ts", "POST"],
     ["platform-popup-campaigns/[campaignId]/creative/route.ts", "DELETE"],
-    ["platform-popup-campaigns/bulk-delete-draft/route.ts", "POST"],
     ["platform-events/route.ts", "POST"],
     ["platform-events/upload-image/route.ts", "POST"],
     ["platform-events/[eventId]/route.ts", "PATCH"],

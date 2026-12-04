@@ -204,6 +204,6 @@ describe("처리 Case — R7 서버 페이지", () => {
   });
 
   it("처리 대기 패널·API 는 삭제 (어드민 감사 9단계 L4·재감사 — 부르는 화면 없음)", () => {
-    expect(() => read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx")).toThrow();
+    expect(() => read("app/api/admin/delivery-ads/action-queue/route.ts")).toThrow();
   });
 });

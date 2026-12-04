@@ -36,7 +36,6 @@ const ALLOW = {
   gift_u5_panel_promo_owner_burden: "상품권 프로모션 비용 부담 주체 — 광고 아님(상품권 화면)",
   // 종료 귀책 「해당 없음」(none) — 사전의 종료 사유 4개(운영 사유·광고주 사유·정책 위반·기간 만료)에 대응 값이 없다.
   // 이름만 바꾸면 뜻이 틀려지므로 유지하고, 새 광고 상세(C1)에서 선택지 자체를 쓰지 않는다.
-  admin_ads_none_no_refund: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
   stores_ad_end_fault_none: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
   admin_trade_promo_fault_none: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
   // 포인트 원장 저장 글자 = DB 에 저장되는 글자(옛 행과 같은 글자 · 되돌리기 짝). 화면 글자는 `point_desc_feed_ad_*`(사전 용어)로
@@ -52,18 +51,13 @@ const ALLOW = {
   admin_delivery_ads_lifecycle_archived: "DIPICK 광고 DB 상태 값 ARCHIVED 표시(옛 운영 화면) — 상태 이름 바꾸면 DB 값과 어긋남",
   owner_ads_status_archived: "사장님 화면 DB 상태 ARCHIVED 표시(고객 앱 관례·사장님 화면 범위 밖)",
   delivery_ad_ops_archived: "사장님 알림 — DB 상태 ARCHIVED 안내(사장님 화면 범위 밖)",
-  admin_banners_overview_col_policy: "옛 배너 현황 정책 설명 칸 — 종류별 옛 처리(보관) 설명",
-  admin_banners_overview_policy_mypage: "내정보 배너 옛 정책 설명 — DB 상태 hidden·archived 설명",
-  admin_banners_overview_policy_promotion: "이벤트 보관(이벤트 상태) 설명 — 광고 상태 아님",
   admin_banners_status_hidden: "내정보 배너 옛 편집 화면의 DB 상태 hidden 표시",
   admin_banners_changelog_hide: "내정보 배너 옛 변경 기록 — DB 동작 hide",
   admin_ads_err_dest_unavailable: "연결한 글이 숨김(글 상태) — 광고 상태 아님",
   admin_trade_promo_review_snapshot: "글 숨김(글 상태) — 광고 상태 아님",
   admin_trade_promotion_pause_admin_hidden: "관리자가 글을 숨겨(글 상태) 상위노출이 멈춘 이유 — 광고 상태 아님",
-  admin_popup_v3_applied_note: "회원이 팝업을 숨김(오늘 하루 보지 않기) — 광고 상태 아님",
   admin_popup_applied_reason_suppressed: "회원이 팝업을 숨김 — 광고 상태 아님",
   admin_platform_popup_suppression_help: "회원 팝업 숨김(닫기) 설명 — 광고 상태 아님",
-  admin_delivery_ads_schedule_no_silent_extend: "「숨김 연장 버튼 없음」 안내 — 광고 상태 아님",
   promo_err_target_unavailable: "글 숨김(글 상태) — 고객 문구",
   feed_ad_dest_paused_note: "연결한 글 숨김(글 상태) — 고객 문구",
   feed_ad_req_dest_unavailable: "글 숨김(글 상태) — 고객 문구",

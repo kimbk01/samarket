@@ -51,7 +51,10 @@ describe("마이페이지 배너 삭제·기간 (감사 AD-01 · AD-05 · Owner 
   });
 
   it("옛 경로 /admin/banners 는 마이페이지 배너로 (AD-03)", () => {
-    expect(read("app/admin/banners/page.tsx")).toContain('redirect("/admin/my/banners")');
-    expect(read("app/admin/banners/[id]/page.tsx")).toContain("/edit`");
+    // 어드민 감사 9단계 L6: 이동만 하던 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
+    const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string; permanent: boolean }>;
+    const to = (source: string) => rules.find((r) => r.source === source);
+    expect(to("/admin/banners")).toMatchObject({ destination: "/admin/my/banners", permanent: false });
+    expect(to("/admin/banners/:id")).toMatchObject({ destination: "/admin/my/banners/:id/edit", permanent: false });
   });
 });

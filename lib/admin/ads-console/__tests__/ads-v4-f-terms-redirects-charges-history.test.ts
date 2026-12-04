@@ -45,20 +45,11 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("7-17 용어 — 어드민 광고 화면 값에 금지 말이 없다", () => {
+  // 어드민 감사 9단계 L4: 안 쓰는 부품과 함께 쓰는 곳이 없어진 문구 키는 카탈로그에서 삭제 — 목록에서 뺌
   const keys = [
     "admin_lounge_slots_title",
-    "admin_lounge_slots_capacity_all",
-    "admin_lounge_slots_rule_topic",
     "admin_event_promotion",
     "admin_admin_direct_ad",
-    "admin_ads_event_promotion",
-    "admin_ads_admin_direct_ad",
-    "admin_view_in_operations",
-    "admin_ads_view_operations",
-    "admin_ads_domain_product",
-    "admin_ads_campaign",
-    "admin_ads_title_applicant_id",
-    "admin_ads_manage_paid_ads_ad_placement",
     "admin_menu_ads_execution_group",
     "admin_menu_delivery_ads_cash_queue",
     "feed_ad_dest_none_image_only_hint",
@@ -101,7 +92,14 @@ describe("7-18 · 7-19 옛 주소 넘김 — 거름 값 유지", () => {
     expect(adsConsoleLegacyRedirectHref("/admin/platform-promotion/intro", {})).toBe("/admin/advertising/placements?spot=app_intro");
   });
   it("넘김 목록의 옛 주소는 page.tsx 가 실제로 넘긴다 (인트로는 이전 앱용 장면 탭만 남김)", () => {
+    // 어드민 감사 9단계 L6: 문자열 그대로 넘기던 옛 주소는 next.config 이동 표(config/admin-legacy-redirects.json)가 넘긴다
+    const configRules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
     for (const r of ADS_CONSOLE_LEGACY_ROUTES) {
+      const rule = configRules.find((x) => x.source === r);
+      if (rule) {
+        expect(rule.destination, r).toBe(adsConsoleLegacyRedirectHref(r, {}));
+        continue;
+      }
       const src = read(`app${r}/page.tsx`);
       expect(src, r).toMatch(/redirect\(/);
     }
