@@ -333,7 +333,11 @@ function CardShell({ href, children, boosted = false }: { href: string; children
     >
       <Link
         href={href}
-        prefetch
+        /**
+         * 보이기만 한 카드는 상세를 서버에서 통째로 그리지 않는다(Supabase 급증 2026-12-04 · 운영 12-03 `/philife/[postId]` 1,748번).
+         * 누름 의도(`prefetchOnIntent`)는 기본 미리받기 = 로딩 화면(`loading.tsx`)까지만이라 서버 조회가 없다.
+         */
+        prefetch={false}
         onMouseEnter={prefetchOnIntent}
         onTouchStart={prefetchOnIntent}
         onPointerDown={prefetchOnIntent}

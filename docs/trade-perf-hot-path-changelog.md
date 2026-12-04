@@ -371,3 +371,8 @@ run2: wave1/2/3 각 0–1ms, `[route-perf]` `badge_query_ms: 3`. run3 route JSON
 ## 2026-12-04 — 홈 목록 → 상세 미리받기 정리 (감사 lounge-entry-full-audit §3 2단계)
 - `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 제거 — `/post/[id]` 로딩 경계 없음 → 기본 미리받기 11/16 이 경로만(데이터 없음).
 - `PostCard` 누름·포인터 진입·포커스 미리받기 = `kind: "full"`(본문까지). 카드 링크 화면 안 미리받기 유지.
+
+## 2026-12-04 — 카드 상세 미리받기 = 누르고 있는 카드 1장만 (Supabase 요청 급증)
+- `PostCard` 링크 `prefetch={false}` · 포인터 진입·포커스 미리받기 제거 · 누름은 `usePressIntentPrefetch`(손가락 90ms 누름 유지, 스크롤·손 뗌이면 취소).
+- 라운지 `CardShell` 링크 `prefetch={false}`.
+- 근거: 운영 12-03 `/post/[id]` 서버 실행 5,906번 vs 상세 문서 요청 57번 — `docs/audit/supabase-request-surge-2026-12-04.md`.
