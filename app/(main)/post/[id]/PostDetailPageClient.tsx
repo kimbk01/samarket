@@ -18,7 +18,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { PostDetailFeedChromeReset } from "@/components/post/PostDetailFeedChromeReset";
 import type { TradeItemDetailPageData } from "@/services/trade/trade-detail.service";
 import { TradePostUnavailable } from "@/components/trade/TradePostUnavailable";
-import { postAuthorUserId } from "@/lib/chats/resolve-author-nickname";
+import { postAuthorUserId } from "@/lib/chats/post-author-user-id";
 import { noteTradeListingVisibility, useTradeListingRemoved } from "@/lib/trade/listing-visibility/listing-visibility-client";
 
 /** 가시성·포커스·복원이 겹쳐도 연속 `GET /api/posts/:id` 폭주 방지 — 홈 사일런트 갱신과 유사한 레이트 */

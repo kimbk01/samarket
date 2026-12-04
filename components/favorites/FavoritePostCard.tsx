@@ -6,7 +6,7 @@ import { FavoritePostTradeActions } from "@/components/favorites/FavoritePostTra
 import type { PostListMenuAction } from "@/components/post/PostListMenuBottomSheet";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
-import { postAuthorUserId } from "@/lib/chats/resolve-author-nickname";
+import { postAuthorUserId } from "@/lib/chats/post-author-user-id";
 
 interface FavoritePostCardProps {
   post: FavoritedPost;

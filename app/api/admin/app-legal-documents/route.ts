@@ -166,10 +166,10 @@ export async function POST(req: NextRequest) {
     return internalErrorResponse("save_failed", "[/api/admin/app-legal-documents POST]", error);
   }
 
-  const { clearRequiredConsentVersionsCache } = await import(
+  const { clearRequiredConsentVersionsCacheAfterCommit } = await import(
     "@/lib/legal/resolve-required-consent-versions"
   );
-  clearRequiredConsentVersionsCache();
+  await clearRequiredConsentVersionsCacheAfterCommit();
 
   const normalized = normalizeAppLegalDocumentRow(data as Record<string, unknown>);
   const [created] = normalized ? await withLegalConsentRequirement(sb, [normalized]) : [normalized];

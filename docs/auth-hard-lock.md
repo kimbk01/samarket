@@ -532,3 +532,28 @@ Contract delta:
 - 불변: Session / Destination / Completion / Profile 의미 · 정상 쿠키 경로 · 브라우저 클라이언트 · 라이브러리 버전.
 
 증거: `lib/supabase/__tests__/sanitize-supabase-auth-cookies.test.ts` — 고치기 전 재현(가짜 토큰이 console.error 에 찍힘) · 고친 뒤 미기록 · 정상 조각/한 덩어리 무변경 · 섞여도 JSON 이면 무변경 · 깨진 3조각 위 새 세션 쓰기 때 옛 조각 3개 삭제(이름까지 빼던 첫 구현에서는 실패 확인) · 서버 클라이언트 목록 계약(새 곳이 생기면 실패).
+
+---
+
+## Amendment 2026-12-05 — 로그인 공개 키·필수 약관 버전을 서버 공유 기억으로 (Reopen §4 trigger 4: 보안·운영 요구 — 운영 Supabase 요청이 서버 기동 수에 비례 · Owner 「승인, 진행」 2026-12-04)
+
+설계: `docs/audit/supabase-request-surge-2026-12-04/request-overhead-shared-cache-design-2026-12-04.md` §4-1·§4-2 (로컬 · 규정 2-1)
+
+First Break / 근거 (PROD edge_logs 12-03 23:00 ~ 12-04 23:00 PHT · CODE):
+- `GET /auth/v1/.well-known/jwks.json` 2,135/일 · `POST rpc/required_consent_versions` 2,294/일.
+- 둘 다 서버 한 대 메모리에만 기억한다(라이브러리 10분 · `resolve-required-consent-versions` 30초). 기억 시간이 20배 다른데 하루 횟수가 같다 — 횟수를 정하는 것은 Vercel 서버 기동 수.
+
+Contract delta:
+- 로그인 공개 키: `getClaims` 를 부르는 서버 코드 5곳(`enforce-api-member-mutation-policy` · `member-token-claims` · `resolve-proxy-auth-from-supabase` · `resolve-route-handler-user-id` · `server-guards`)이 `withSharedSupabaseJwks`(`lib/auth/supabase-jwks-shared-cache.ts`) 로 공유 기억(Next Data Cache 300초, 값에 받은 시각 `fetchedAt`) 키를 `jwks` 로 넘긴다.
+  - 토큰의 `kid` 가 넘긴 묶음에 없으면 라이브러리가 지금처럼 직접 받아 온다(`GoTrueClient.fetchJwk`) — 키 교체 때 실패 없음. 공유 기억은 만료 뒤에도 옛 값을 줄 수 있어(stale-while-revalidate) 받은 지 600초가 넘은 값은 쓰지 않는다 — 서버 메모리도 `fetchedAt` 기준 600초까지 → 폐기 키 잔류 상한 600초(라이브러리 10분과 같은 상한).
+  - 공유 기억 실패·빈 값·대칭 키만 → 키 없이 지금 호출. 틀린 값은 기억하지 않는다. 실패는 서버 한 대에 60초 기억(요청마다 재시도 안 함). 공유 기억 키에 Supabase 주소 포함.
+  - 불변: 서명 검증·만료 검사·HS 토큰 `getUser` 대체·`allowExpired` 규칙(Amendment 2026-11-08 (6)) · 토큰 클레임 판정(Amendment 2026-11-19 (2)).
+- 필수 약관 버전: `resolveRequiredConsentVersionsStrict` 가 서버 메모리(30초) 다음에 공유 기억(600초, 태그 `legal-required-consent-versions`)을 본다. 실패하면 지금 경로(DB 함수 → 문서 읽기 → lastGood → strict 실패 시 닫힘).
+  - DB 함수 `required_consent_versions` 결과에 `next_change_at`(아직 시행 전인 게시 문서의 가장 이른 시행 시각) 추가 — 마이그레이션 `20271205120000`, 운영 적용 2026-12-04 23:23 PHT (버전 20261204152316) · 적용 뒤 기존 키 7개 값이 적용 전 조회와 같음 · 실행 권한 service_role 만.
+  - 공유 값은 `next_change_at` 이 지나면 쓰지 않고 다시 읽는다(태그 지우기는 라우트 핸들러에서만 실제로 됨 — 렌더·proxy 에서는 다시 읽는 비용만 남음) · 서버 메모리 기억도 그 시각에 끝난다 → 시행 시각 반영이 지금(30초)보다 늦어지지 않는다.
+  - 결과에 `next_change_at` 키가 없으면(예전 DB 함수) 공유 기억을 쓰지 않는다.
+  - 약관 저장 라우트 2곳(`app/api/admin/app-legal-documents` POST · `[id]` PATCH)은 `clearRequiredConsentVersionsCacheAfterCommit()` 로 서버 메모리를 바로, 공유 태그를 1.5초 뒤 지운다(저장 직전에 시작된 다시 읽기가 지운 뒤 옛 값을 써 넣는 경쟁 차단).
+  - 불변: 단일 권위 함수(Amendment 2026-10-18) · 고르기 규칙·lastGood·strict(Amendment 2026-11-01) · 동의 판정 함수.
+- 불변: 쓰기 확인 P0-R3(Amendment 2026-10-30 (3) — 매 쓰기 DB) · Route Handler 인증 · 갱신자(proxy 만) · Session / Destination / Completion / Profile 의미.
+
+증거: `lib/auth/__tests__/supabase-jwks-shared-cache.test.ts`(공유 키 전달·실패 시 기존 옵션·틀린 값 미기억·실패 60초 기억·600초 넘은 옛 값 거절 · 실제 ES256 서명 토큰: 넘긴 키 검증 네트워크 0 · 모르는 kid 는 직접 받아 검증 · 위조 서명 거절 · 만료 거절 · 호출 5곳 계약) · `lib/legal/__tests__/required-consent-versions-shared-cache.test.ts`(공유 값으로 30초 뒤 DB 0 · 시행 시각 지남 → 새 판·태그 지움 · 30초 안 시행 시각에 서버 기억 끝 · 예전 함수·RPC 오류 미기억 · 공유 기억 실패 → 지금 경로 · 저장 라우트 2곳 = 쓰기 지점 전부·태그는 1.5초 뒤).

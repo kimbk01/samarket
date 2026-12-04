@@ -71,7 +71,11 @@ const STORE_DELIVERY_ETA_CLIENT_CACHE_TTL_MS = 30_000;
 const storeDeliveryEtaCache = new ExpiringBoundedMap<string, { expiresAt: number; value: StoreApiJsonResponse }>(DELIVERY_ETA_CACHE_MAX);
 /** 공개 taxonomy(마스터) — 어드민 `/api/admin/...` 와 별도. 재진입·다중 컴포넌트 마운트 왕복 억제 */
 const STORE_TAXONOMY_PUBLIC_CACHE_TTL_MS = 5 * 60 * 1000;
-const storeTaxonomyPublicCache = new ExpiringBoundedMap<string, { expiresAt: number; value: StoreApiJsonResponse }>(DELIVERY_TAXONOMY_CACHE_MAX);
+/**
+ * 만료 값도 읽는다(`peekStoresTaxonomyClientCacheAnyAge` — 업종판 첫 그림) → 만료 정리 없이 크기 상한만.
+ * 「새 값만」 읽기는 각 함수가 `expiresAt` 을 직접 비교한다 (설계 `app-resume-hub-flicker-design-2026-12-04` 2-1).
+ */
+const storeTaxonomyPublicCache = new BoundedMap<string, { expiresAt: number; value: StoreApiJsonResponse }>(DELIVERY_TAXONOMY_CACHE_MAX);
 
 function storesTaxonomyPublicCacheKey(language?: string): string {
   return `taxonomy:${resolveStoresHomePrewarmLanguage(language)}`;
@@ -611,6 +615,16 @@ export function peekStoresTaxonomyClientCache(language?: string): StoreApiJsonRe
   return { status: hit.value.status, json: hit.value.json };
 }
 
+/**
+ * 동기 peek(만료 무관) — DIPICK 업종판 첫 그림 전용. 5분이 지난 값이라도 흰 상자 대신 먼저 그리고 새로 받아 바꾼다
+ * (실기 12-04 22:39 PHT 「뼈대 → 빈 화면」 · Owner 「승인, 구현」). 성공(200) 응답만 저장되므로 실패 값은 없다.
+ */
+export function peekStoresTaxonomyClientCacheAnyAge(language?: string): StoreApiJsonResponse | null {
+  const hit = storeTaxonomyPublicCache.get(storesTaxonomyPublicCacheKey(language));
+  if (!hit) return null;
+  return { status: hit.value.status, json: hit.value.json };
+}
+
 /** PTR·강제 reload — 진행 중 taxonomy single-flight 끊기 */
 export function forgetStoresTaxonomyFetchSingleFlight(
   language?: import("@/lib/i18n/config").AppLanguageCode
@@ -687,7 +701,12 @@ export async function fetchStoresTaxonomyDeduped(
     if (res.ok && res.status === 200) {
       storeTaxonomyPublicCache.set(k, { expiresAt: Date.now() + STORE_TAXONOMY_PUBLIC_CACHE_TTL_MS, value });
     } else {
-      storeTaxonomyPublicCache.delete(k);
+      /**
+       * 실패 응답은 저장하지 않되 **지난 성공 값은 지우지 않는다** — 업종판이 만료 무관으로 먼저 그리는 값(재감사 2026-12-04).
+       * 새 값만 읽는 곳(`peekStoresTaxonomyClientCache`·`isStoresTaxonomyClientCacheFresh`)은 만료 시각으로 걸러 그대로 다시 받는다.
+       */
+      const prev = storeTaxonomyPublicCache.get(k);
+      if (prev && prev.expiresAt > Date.now()) storeTaxonomyPublicCache.set(k, { ...prev, expiresAt: 0 });
     }
     return value;
   });

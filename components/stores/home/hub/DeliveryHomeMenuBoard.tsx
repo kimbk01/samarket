@@ -13,7 +13,7 @@ import {
 } from "@/components/stores/home/DeliveryMenuGlyph";
 import { fetchStoresTaxonomyDeduped } from "@/lib/stores/store-delivery-api-client";
 import {
-  readStoresHomeTaxonomyFromClientCache,
+  readStoresHomeTaxonomyFromClientCacheAnyAge,
   resolveStoresHomeTaxonomyFromApi,
   STORES_HOME_TAXONOMY_EMPTY,
   type StoresHomeTaxonomyState,
@@ -32,6 +32,11 @@ import {
 import { deliveryMenuLinkHref, type DeliveryMenuPublic } from "@/lib/stores/delivery-menus/delivery-menu-types";
 import { scheduleStoresBrowseListPrewarm } from "@/lib/stores/stores-browse-prewarm-coordinator";
 import { useRegionOptional } from "@/contexts/RegionContext";
+import { StoresHomeBoardPlaceholder } from "@/components/layout/hub-skeleton-parts";
+import {
+  useStoredStoresHomeBoardHeight,
+  writeStoredStoresHomeBoardHeight,
+} from "@/lib/stores/stores-home-first-fold-memory";
 
 /** 앱 세션 동안 마지막 상단 탭 유지 (매장 갔다 돌아와도 같은 탭) */
 let lastSelectedRootSlug: string | null = null;
@@ -105,7 +110,8 @@ export function DeliveryHomeMenuBoard() {
   const [taxonomy, setTaxonomy] = useState<StoresHomeTaxonomyState | null>(null);
 
   useLayoutEffect(() => {
-    const cached = readStoresHomeTaxonomyFromClientCache(language);
+    /** 만료된 캐시도 먼저 그린다 — 복귀 뒤 5분이 지나도 흰 상자 대신 지난 업종판 → 새 값으로 교체 (설계 2-1) */
+    const cached = readStoresHomeTaxonomyFromClientCacheAnyAge(language);
     if (cached && cached.categories.length > 0) setTaxonomy(cached);
     let cancelled = false;
     void (async () => {
@@ -163,15 +169,29 @@ export function DeliveryHomeMenuBoard() {
 
   const tabsRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * 이 기기가 그린 판 높이를 남긴다 — 하단 탭 뼈대·아래 판 자리가 같은 높이로 그려 판이 와도 아래가 밀리지 않게
+   * (재감사 2026-12-04: 196px 고정 자리 < 실제 판 약 224px·바로가기 줄 포함 시 더 큼). 「더보기」로 펼친 판은 남기지 않는다.
+   */
+  const boardRef = useRef<HTMLElement>(null);
+  const storedBoardHeight = useStoredStoresHomeBoardHeight();
+  const boardExpanded = expandedRootId != null;
+  useLayoutEffect(() => {
+    const el = boardRef.current;
+    if (!el || boardExpanded) return;
+    writeStoredStoresHomeBoardHeight(el.getBoundingClientRect().height);
+  }, [taxonomy, selectedSlug, boardExpanded]);
+
   if (!taxonomy) {
-    return <div className="h-[196px] w-full bg-white" aria-busy="true" data-delivery-home-board-skeleton />;
+    /** 캐시가 아예 없을 때 — 하단 탭 뼈대와 같은 업종판 자리(같은 부품·이 기기가 마지막으로 그린 높이) */
+    return <StoresHomeBoardPlaceholder heightPx={storedBoardHeight} />;
   }
 
   /** 복구 스위치 — 메뉴 없음: 1차 업종 판 */
   if (roots.length === 0) {
     const cats = sortTaxonomyCategories(taxonomy.categories);
     return (
-      <section className="w-full bg-white" data-delivery-home-board="taxonomy">
+      <section ref={boardRef} className="w-full bg-white" data-delivery-home-board="taxonomy">
         <div className="mx-auto grid w-full max-w-none grid-cols-5 gap-x-1 gap-y-3 px-[var(--delivery-page-x)] py-3">
           {cats.map((c) => {
             const href = `/stores/browse/${encodeURIComponent(String(c.slug))}?sub=all`;
@@ -205,7 +225,7 @@ export function DeliveryHomeMenuBoard() {
   const cols = feature ? "grid-cols-4" : "grid-cols-5";
 
   return (
-    <section className="w-full bg-white" data-delivery-home-board="menus" data-delivery-home-root={root.slug}>
+    <section ref={boardRef} className="w-full bg-white" data-delivery-home-board="menus" data-delivery-home-root={root.slug}>
       <div className="mx-auto w-full max-w-none">
         {/* ③ 상단 탭 — 모두 굵게, 고른 탭 갈색 + 녹색 밑줄 3px, 나머지 #B1B3B5, 위 빨간 배지 */}
         <div

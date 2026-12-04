@@ -376,3 +376,9 @@ run2: wave1/2/3 각 0–1ms, `[route-perf]` `badge_query_ms: 3`. run3 route JSON
 - `PostCard` 링크 `prefetch={false}` · 포인터 진입·포커스 미리받기 제거 · 누름은 `usePressIntentPrefetch`(손가락 90ms 누름 유지, 스크롤·손 뗌이면 취소).
 - 라운지 `CardShell` 링크 `prefetch={false}`.
 - 근거: 운영 12-03 `/post/[id]` 서버 실행 5,906번 vs 상세 문서 요청 57번 — `docs/audit/supabase-request-surge-2026-12-04.md`.
+
+## 2026-12-04 — 계약 개정: 하단 탭 대기 = 같은 부품의 정지 뼈대 (05-28 「하단 5탭 skeleton 전면 금지」 대체)
+- **새 계약:** 하단 탭 이동 대기·각 허브 화면 첫 대기 = 하단 탭 뼈대(`BottomNavHubSkeleton`)와 **같은 부품**(`components/layout/hub-skeleton-parts.tsx`)의 **정지 뼈대**. 깜빡이는 막대(`animate-pulse`)·옛 카드 뼈대(`MainFeedRouteLoading`·`CommunityMessengerHomeShellSkeleton`·`StoresHomeSkeleton`)·이동 중 모양이 한 번 더 바뀌는 것은 계속 금지.
+- **이유:** 05-28 금지는 440ms 밀어 넣기 전환 중 깜빡이는 카드 뼈대가 끼어들던 문제를 막으려던 것. 그 뒤 빈칸·스피너가 끼어들어 「뼈대 → 빈 화면/스피너 → 화면」 깜박임이 남았다(실기 12-04 22:39 PHT DIPICK·telRING·라운지 마켓).
+- **근거:** 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md`(판 2) · Owner 「승인, 구현」 2026-12-04. 앞선 #885(허브 대기 = 하단 탭 뼈대, 12-04)와 같은 원칙.
+- **검사:** `verify-trade-primary-tab-transition-contract.cjs`·`verify-bottom-tab-cache-first.cjs`(허브 = `BottomNavHubSkeleton`)·`verify-stores-home-hub-contract.cjs`(DIPICK 같은 부품·정지·첫 화면 높이).

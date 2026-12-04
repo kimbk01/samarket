@@ -4,7 +4,6 @@ import { loadMasterPublicCityLabelsByUserIds } from "@/lib/addresses/master-publ
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   memberDisplayLabelFromRow,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
@@ -15,6 +14,7 @@ import {
 } from "@/lib/community-messenger/social-relations";
 import { restoreDirectRoomsOnUnblockForViewer } from "@/lib/community-messenger/participant-block-hide";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,10 +57,7 @@ async function fetchProfileMap(
   const profileMap = new Map<string, Record<string, unknown>>();
   if (targetIds.length === 0) return profileMap;
 
-  const { data: profiles } = await sb
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", targetIds);
+  const { data: profiles } = await selectMemberIdentityProfilesShared(sb, targetIds);
   /** 지역 = 대표 주소 공개 시/군 (주소 SSOT · profiles.region_name 미사용) */
   const regionByUser = await loadMasterPublicCityLabelsByUserIds(sb, targetIds);
 

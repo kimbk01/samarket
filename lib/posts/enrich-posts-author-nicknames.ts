@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   memberDisplayLabelFromRow,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 /**
  * Trade list/detail — `author_nickname` = Member **displayLabel** (nickname only; no `(@dibay_id)`).
@@ -27,7 +27,7 @@ export async function enrichPostsAuthorNicknamesFromProfiles(
   if (needIds.size === 0) return;
 
   const ids = [...needIds];
-  const { data, error } = await sb.from("profiles").select(MEMBER_IDENTITY_PROFILE_SELECT).in("id", ids);
+  const { data, error } = await selectMemberIdentityProfilesShared(sb, ids);
   if (error || !Array.isArray(data)) return;
 
   const map = new Map<string, string>();
