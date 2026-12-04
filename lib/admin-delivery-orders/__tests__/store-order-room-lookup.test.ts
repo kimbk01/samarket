@@ -7,7 +7,6 @@ import {
   storeOrderRoomDirectKeys,
 } from "@/lib/admin-delivery-orders/store-order-room-lookup";
 import { mapAdminStoreOrderChatMessages } from "@/lib/admin-delivery-orders/load-admin-store-order-chat";
-import { ADMIN_STORE_ORDER_CHAT_LIST_LIMIT } from "@/lib/admin-delivery-orders/admin-order-chat-limits";
 
 type Rows = Record<string, Array<Record<string, unknown>>>;
 
@@ -135,9 +134,11 @@ describe("R1-B C-7 — order chat viewer data", () => {
     expect(lookup).not.toMatch(/\.insert\(|\.update\(|\.upsert\(/);
     const hub = read("app/admin/order-chats/page.tsx");
     expect(hub).not.toContain("120");
-    // R7: 목록 전체 상한 문구 없음 — 상수는 한 페이지 최대 건수(서버 페이지네이션 limit 상한)
+    // R7: 목록 전체 상한 문구 없음
     expect(hub).not.toContain("ADMIN_STORE_ORDER_CHAT_LIST_LIMIT");
-    expect(ADMIN_STORE_ORDER_CHAT_LIST_LIMIT).toBe(100);
-    expect(read("lib/admin-delivery-orders/list-admin-store-order-chats.ts")).toContain("ADMIN_STORE_ORDER_CHAT_LIST_LIMIT");
+    // 마무리 R1: 옛 주문 채팅 목록 함수·한 쪽 상한 상수는 지운 목록 route 만 써서 삭제 — 남은 것은 주문 한 건 방 조회
+    const service = read("lib/admin-delivery-orders/list-admin-store-order-chats.ts");
+    expect(service).not.toContain("export async function listAdminStoreOrderChats");
+    expect(service).toContain("export async function lookupAdminStoreOrderMessengerRoomId");
   });
 });

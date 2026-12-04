@@ -40,19 +40,50 @@ export function writeSidebarExpanded(expanded: boolean): void {
   localStorage.setItem(ADMIN_SIDEBAR_EXPANDED_KEY, expanded ? "1" : "0");
 }
 
+/**
+ * 헤더 「알림음 끄기」 저장값 — 관리자 운영 소리(일반·긴급 배달 경고 모두)를 끈다 (마무리 R1 보완).
+ * 판정(`admin-ops-sound-runtime`)과 재생기(`admin-sound-player`)가 재생할 때마다 이 값을 읽는다 — localStorage 는
+ * 같은 브라우저의 모든 탭이 같이 보므로 담당 탭이 바뀌어도 같은 값. 화면 표시는 `subscribeAlarmMuted` 로 다른 탭 변경도 받는다.
+ */
 export function readAlarmMuted(): boolean {
   if (typeof window === "undefined") return false;
-  return localStorage.getItem(ADMIN_ALARM_MUTED_KEY) === "1";
+  try {
+    return localStorage.getItem(ADMIN_ALARM_MUTED_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
+
+const ALARM_MUTED_CHANGED_EVENT = "admin-alarm-muted-changed";
 
 export function writeAlarmMuted(muted: boolean): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(ADMIN_ALARM_MUTED_KEY, muted ? "1" : "0");
+  try {
+    localStorage.setItem(ADMIN_ALARM_MUTED_KEY, muted ? "1" : "0");
+  } catch {
+    /* 저장 실패해도 이 탭 표시만 바뀐다 */
+  }
+  window.dispatchEvent(new Event(ALARM_MUTED_CHANGED_EVENT));
 }
 
 /** 알람 재생 전 호출 — 음소거 시 true */
 export function isAdminAlarmMuted(): boolean {
   return readAlarmMuted();
+}
+
+/** 저장값 변경 구독 — 같은 탭(직접 쓴 경우)·다른 탭(storage 이벤트) 모두 */
+export function subscribeAlarmMuted(listener: (muted: boolean) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === ADMIN_ALARM_MUTED_KEY) listener(readAlarmMuted());
+  };
+  const onLocal = () => listener(readAlarmMuted());
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(ALARM_MUTED_CHANGED_EVENT, onLocal);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(ALARM_MUTED_CHANGED_EVENT, onLocal);
+  };
 }
 
 /** 사이드바 섹션 펼침 기억 (감사 UX-05) — 섹션 key 별 "1"/"0". 저장 실패해도 동작은 기본값으로 */

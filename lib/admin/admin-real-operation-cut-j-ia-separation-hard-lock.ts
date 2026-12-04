@@ -147,7 +147,8 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "stores-home-shelves",
       "stores-industries-management",
       "stores-browse-policy",
-      "delivery-bottom-nav",
+      // 마무리 R1 (2026-12-04 Owner 「별칭 0 · 중복 메뉴 삭제」): 배달 「하단 메뉴」(사이드바 숨김) 삭제 — 옛 화면은 9단계에서 지워
+      // 주소가 시스템 › 하단 탭(`/admin/menus/main-bottom-nav`)으로 넘어가 같은 화면이 됐다. 원래 메뉴 한 곳(시스템)만 남김.
     ],
   },
   {

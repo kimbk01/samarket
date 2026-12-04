@@ -85,7 +85,8 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
   it("ads workspace owns every ad (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
     const all = findAdminMenuByKey(adminMenu, "ads-console-all");
     expect(all?.path).toBe("/admin/advertising/ads");
-    for (const p of ["/admin/promoted-items", "/admin/feed-ads/", "/admin/delivery-ads/", "/admin/platform-popup/", "/admin/ptr-reveal-ads/"]) {
+    // 마무리 R1: `/admin/promoted-items` 는 next.config 가 광고 이력으로 넘기는 옛 주소라 강조 주소에서 뺌
+    for (const p of ["/admin/feed-ads/", "/admin/delivery-ads/", "/admin/platform-popup/", "/admin/ptr-reveal-ads/"]) {
       expect(all?.matchPaths ?? [], p).toContain(p);
     }
     expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();

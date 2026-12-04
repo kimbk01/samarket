@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 09:55 PHT",
+ "generatedAtPht": "2026-12-04 12:35 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -53,7 +53,6 @@
    "lib/admin/admin-user-deletion.ts": 1,
    "lib/admin/ads-exposure/human-placement-label.ts": 1,
    "lib/admin/ads-exposure/ops-status.ts": 11,
-   "lib/admin/ads-exposure/shell-row.ts": 2,
    "lib/admin/ads-exposure/untitled-display-title.ts": 1,
    "lib/admin/advertising-workspace/resolve-drawer-actions.ts": 14,
    "lib/admin/community-admin/community-promotion-order-action.ts": 1,
@@ -109,7 +108,6 @@
    "lib/admin-community-messenger/service.ts": 11,
    "lib/admin-community/member-identity.ts": 1,
    "lib/admin-dashboard/load-admin-recent-activity.ts": 1,
-   "lib/admin-products/admin-posts-management-data.ts": 9,
    "lib/admin-reports/admin-reports-read.server.ts": 5,
    "lib/admin-reports/map-community-reports.ts": 7,
    "lib/admin-settings/service-categories-state.ts": 12,
@@ -192,7 +190,6 @@
    "lib/community-points/reward-eligibility.ts": 5,
    "lib/community/public-source-attribution.ts": 1,
    "lib/delivery/delivery-list-oor-policy.ts": 1,
-   "lib/delivery/load-delivery-bottom-nav-items-server.ts": 5,
    "lib/exchange/form-options.ts": 7,
    "lib/finance/order-money-chain/load-order-money-chain.ts": 3,
    "lib/finance/presentation.ts": 6,

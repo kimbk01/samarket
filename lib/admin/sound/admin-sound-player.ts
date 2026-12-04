@@ -5,10 +5,12 @@
  * - 오디오 잠금은 AudioContext 하나로 푼다(소리 없음 — 잠금 해제 HARD LOCK 그대로: 알림 파일·음량 > 0 사용 안 함).
  *   pointerdown·touchend·keydown 마다 시도하고, 실제로 running 이 돼야 「풀림」으로 본다(실패하면 다음 입력에 다시 시도).
  * - 재생은 풀어 둔 같은 AudioContext 로(디코드해 둔 소리). 아직 디코드 전이면 HTMLAudio 로 내고 다음을 위해 디코드한다.
- * - 재생이 막히면 상태를 「막힘」으로 바꿔 셸이 「알림음 켜기」 띠를 보인다.
+ * - 재생이 막히면 상태를 「막힘」으로 바꿔 셸이 「소리 허용」 띠를 보인다.
  * - 소리·음량·반복 횟수는 어드민 알림음 SSOT(`resolveNotificationSound`)를 읽기만 한다.
+ * - 헤더 「알림음 끄기」(`admin-alarm-muted`)가 켜져 있으면 재생하지 않는다(마무리 R1 보완 — 판정을 거치지 않는 시험 소리 포함).
  */
 import { resolveNotificationSound } from "@/lib/notifications/notification-sound-resolver";
+import { isAdminAlarmMuted } from "@/lib/admin-ui-prefs";
 import {
   isNotificationSoundSsotClientReady,
   waitForNotificationSoundSsotClientReady,
@@ -163,6 +165,10 @@ function playOnce(url: string, volume: number): void {
  */
 export async function playAdminOpsSound(eventKey: string): Promise<"played" | "skipped"> {
   if (typeof window === "undefined") return "skipped";
+  if (isAdminAlarmMuted()) {
+    log({ stage: "skip", eventKey, reason: "muted_by_admin" });
+    return "skipped";
+  }
   if (!isNotificationSoundSsotClientReady()) {
     const ready = await waitForNotificationSoundSsotClientReady(SSOT_READY_WAIT_MS);
     if (!ready) {
@@ -198,7 +204,7 @@ export async function prewarmAdminOpsSound(eventKey: string): Promise<void> {
   void decode(resolved.webUrl);
 }
 
-/** 「알림음 켜기」 띠 — 사용자가 누른 순간(입력 안) 잠금을 풀고 관리자 운영 소리를 1번 들려준다. */
+/** 잠금 해제 + 시험 소리 1번 (재감사 2026-12-04 부터 막힘 띠는 쓰지 않음 — 띠 버튼은 `unlockAdminSound` 만). */
 export async function enableAdminSoundWithTest(eventKey: string): Promise<boolean> {
   const ok = await unlockAdminSound();
   if (ok) await playAdminOpsSound(eventKey);

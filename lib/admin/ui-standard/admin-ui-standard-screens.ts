@@ -5,6 +5,9 @@
  * 플랫폼 감사 v3 §7 (2026-12-02): 추천 6개·MY 섹션·MY 서비스 화면은 코드 삭제 · FAQ 메뉴 정의 삭제.
  * 어드민 감사 4단계 (2026-12-03): 「플랫폼 운영」 탭 삭제 — 그 화면은 광고·이벤트(이벤트·앱 진입·옛 광고 목록 이동 화면)와
  * 시스템(하단 탭·홈 구성·공지·약관·사업자 정보)으로, 받은 알림은 알림으로, 보관 기록은 시스템으로 묶는다 (검사 대상 화면은 그대로 + 보관 기록).
+ * 마무리 R1 (2026-12-04): 9단계 L6 로 화면 파일이 없어진 이동 주소 5개(`/admin/order-notifications` → 고객 플랫폼 ·
+ * `/admin/delivery-ads`·`/admin/platform-promotion` → 광고 현황 · `/admin/feed-ad-products` → 상품·가격 ·
+ * `/admin/promoted-items` → 광고 이력)를 뺐다 — 도착 화면은 이미 목록에 있다. 목록 = 화면 파일이 있는 주소만.
  */
 
 export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[]>> = {
@@ -22,7 +25,6 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/support",
     "/admin/support/archive",
     "/admin/support/categories",
-    "/admin/order-notifications",
   ],
   notifications: [
     "/admin/inbox",
@@ -65,16 +67,12 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/advertising/applications",
     "/admin/advertising/operations",
     "/admin/advertising/lounge-slots",
-    "/admin/delivery-ads",
     "/admin/ad-applications",
     "/admin/delivery-ads/manage",
     "/admin/feed-ads",
     "/admin/delivery-ads/inventory",
-    "/admin/feed-ad-products",
     "/admin/delivery-ads/commercial-settings",
-    "/admin/promoted-items",
-    // 어드민 감사 4단계: ← 플랫폼 운영 (이벤트 · 앱 진입 · 옛 프로모션 홈·광고 목록 이동 화면)
-    "/admin/platform-promotion",
+    // 어드민 감사 4단계: ← 플랫폼 운영 (이벤트 · 앱 진입 · 옛 광고 목록 이동 화면)
     "/admin/platform-events",
     "/admin/platform-popup",
     "/admin/ptr-reveal-ads",

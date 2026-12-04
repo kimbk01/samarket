@@ -114,8 +114,17 @@ describe("Admin Legal CMS edit policy", () => {
     }
   });
 
-  it("draft: en terms and marketing publish without a revision type (consent follows ko)", () => {
-    for (const over of [{ locale: "en" as const }, { kind: "marketing" as const }]) {
+  it("draft: marketing publishes without a revision type; en terms/privacy need one (R3 · version basis)", () => {
+    for (const over of [{ locale: "en" as const }, { locale: "en" as const, kind: "privacy" as const }]) {
+      const noType = evaluateLegalDocumentPatch(
+        doc({ status: "draft", published_at: null, ...over }),
+        { status: "published", confirm: true },
+        NOW,
+      );
+      expect(noType.ok, JSON.stringify(over)).toBe(false);
+      if (!noType.ok) expect(noType.error).toBe("consent_requirement_required");
+    }
+    for (const over of [{ kind: "marketing" as const }, { kind: "marketing" as const, locale: "en" as const }]) {
       const pub = evaluateLegalDocumentPatch(
         doc({ status: "draft", published_at: null, ...over }),
         { status: "published", confirm: true },

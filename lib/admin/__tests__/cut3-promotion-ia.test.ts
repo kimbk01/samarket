@@ -78,10 +78,8 @@ describe("CUT3 Promotion IA navigation", () => {
     expect(resolveActiveWorkspace("/admin/platform-events", "master").id).toBe("ads");
     // 광고 어드민 통합 (2026-12-01): 팝업 = 광고 종류 (편집 상세는 광고·이벤트)
     expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
-    // J-AMD-5: link hub URL kept; highlighted under notifications › 푸시·알림 발송.
-    expect(resolveActiveWorkspace("/admin/platform-promotion/notifications", "master").id).toBe(
-      "notifications"
-    );
+    // J-AMD-5 → 마무리 R1: 옛 링크 허브 주소는 next.config 가 알림(`/admin/notifications`)으로 넘긴다 — 도착 화면 = 알림
+    expect(resolveActiveWorkspace("/admin/notifications", "master").id).toBe("notifications");
     expect(resolveActiveWorkspace("/admin/platform-event-owner-requests", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/platform-promotion/os-start", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/menus/home-layout", "master").id).toBe("system");

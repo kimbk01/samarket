@@ -55,7 +55,7 @@ export function feedAdPoolOccupiesStatus(status: string | null | undefined): boo
 
 /**
  * N-01/E-11 — 표시 규칙만 (DB 는 고치지 않음): `active` 여도 종료 시각이 지났으면(종료 경계 exclusive — 고객 피드 로더와 같음)
- * 풀을 점유하지 않는다. 배너 현황(`banner-overview-model` mapFeedCampaign)·광고 운영 상태(`projectAdsOpsStatus`)와 같은 판정.
+ * 풀을 점유하지 않는다. 광고 운영 상태(`projectAdsOpsStatus`)와 같은 판정.
  */
 export function feedAdCampaignEndedByWindow(endAt: string | null | undefined, nowMs: number = Date.now()): boolean {
   if (!endAt) return false;

@@ -4,7 +4,7 @@
  * 1. 팝업 오너 신청(`platform_popup_owner_requests`)은 운영 실제 열로 읽어 광고 작업·광고 이력 목록에 포함된다
  *    (옛 로더는 운영에 없는 `title` 열을 조회해 항상 빠졌다).
  * 2. 피드 신청·피드 캠페인·상위노출·팝업 오너 신청의 운영 상태 scheduled = 「예약」 탭 (「노출 중」 아님).
- *    TS(`resolveShellStatusTab` ← `opsStatus`) 와 SQL(`admin_ads_workspace_rows` status_tab) 이 같은 정의임을 고정한다.
+ *    TS `opsStatus` 와 SQL(`admin_ads_workspace_rows` status_tab) 이 「예약 ≠ 노출 중」임을 고정한다 (마무리 R1: TS 탭 판정 shell-row 삭제).
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { readFileSync } from "node:fs";
@@ -99,8 +99,6 @@ import {
   projectPopupRequestToActionItem,
   projectPromoteOrderToActionItem,
 } from "@/lib/admin/ads-control-plane/project-family-rows";
-import { resolveShellStatusTab, toAdsShellListRow } from "@/lib/admin/ads-exposure/shell-row";
-import { loadAdsHistoryLedgerPage } from "@/lib/admin/ads-history/load-ads-history-ledger";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const NOW = "2026-10-20T00:00:00.000Z";
@@ -161,8 +159,6 @@ describe("예약(scheduled) = 「예약」 탭 — 노출 중으로 세지 않�
       expect(item.opsStatus, item.id).toBe("scheduled");
       // 표시 문구에는 여전히 「노출」이 들어 있다 — 문구를 다시 읽지 않아야 예약으로 남는다.
       expect(`${item.status} ${item.exposureLabel}`).toContain("노출");
-      expect(resolveShellStatusTab(item), item.id).toBe("scheduled");
-      expect(toAdsShellListRow(item, true).statusTab, item.id).toBe("scheduled");
     }
   });
 
@@ -174,27 +170,16 @@ describe("예약(scheduled) = 「예약」 탭 — 노출 중으로 세지 않�
       end_at: future.end,
       created_at: NOW,
     });
-    expect(resolveShellStatusTab(live)).toBe("live");
+    // 마무리 R1: 탭 판정(shell-row) 삭제 — 운영 상태 값으로 확인
+    expect(live.opsStatus).toBe("live");
     const draft = projectPopupRequestToActionItem({ id: "r2", request_status: "draft", created_at: NOW });
-    expect(resolveShellStatusTab(draft)).toBe("incomplete");
+    expect(draft.opsStatus).toBe("draft");
   });
 
-  it("SQL status_tab mapping = TS opsToShellTab for every ops (feed·campaign·promote·popup request)", () => {
+  // 마무리 R1: TS 탭 판정(shell-row)은 삭제 — SQL 쪽 「예약 ≠ 노출 중」만 확인
+  it("SQL status_tab: scheduled 는 live 로 세지 않는다", () => {
     const sql = read(MIGRATION);
     expect(sql).not.toContain("WHEN 'scheduled' THEN 'live'");
-    const all: AdsOpsStatus[] = ["pending", "scheduled", "live", "paused", "ended", "rejected", "draft", "archived"];
-    for (const alias of ["f", "c", "o", "q"]) {
-      const m = sql.match(new RegExp(`CASE ${alias}\\.ops ([\\s\\S]*?) END`));
-      expect(m, alias).toBeTruthy();
-      const pairs = new Map<string, string>();
-      for (const w of m![1]!.matchAll(/WHEN '(\w+)' THEN '(\w+)'/g)) pairs.set(w[1]!, w[2]!);
-      const elseTab = /ELSE '(\w+)'/.exec(m![1]!)?.[1];
-      for (const ops of all) {
-        const sqlTab = pairs.get(ops) ?? elseTab;
-        const tsTab = resolveShellStatusTab({ ...projectPopupRequestToActionItem({ id: "x" }), opsStatus: ops });
-        expect(sqlTab, `${alias}:${ops}`).toBe(tsTab);
-      }
-    }
   });
 });
 
@@ -237,7 +222,6 @@ describe("팝업 오너 신청 운영 상태 — TS = SQL (신청 상태 + 신�
     ]);
     for (const src of [
       read("lib/admin/ads-control-plane/load-ads-control-plane.ts"),
-      read("lib/admin/ads-history/load-ads-history-ledger.ts"),
       read(MIGRATION),
     ]) {
       expect(src).not.toMatch(/owner_requests[^\n]*\btitle\b/);
@@ -260,7 +244,7 @@ describe("광고 작업 목록 — 팝업 오너 신청 행 hydrate", () => {
     const row = model.applications[0]!;
     expect(row.title).toBe("나의 매장");
     expect(row.storeId).toBe(STORE_ID);
-    expect(resolveShellStatusTab(row)).toBe("rejected");
+    expect(row.opsStatus).toBe("rejected");
     const reqRead = calls.find(
       (c) => c.kind === "from" && c.name === "platform_popup_owner_requests" && c.ops.includes("in:id")
     );
@@ -271,30 +255,4 @@ describe("광고 작업 목록 — 팝업 오너 신청 행 hydrate", () => {
   });
 });
 
-describe("광고 이력 — 팝업 오너 신청 행 hydrate", () => {
-  it("RPC popup_request ref → popup:owner_request:<id> legacy row (store name title, refunded)", async () => {
-    rpcPayload = {
-      total: 1,
-      rows: [{ family: "popup_request", source_id: REQ_ID, row_id: `popup:owner_request:${REQ_ID}`, impression_count: null }],
-    };
-    const page = await loadAdsHistoryLedgerPage(fakeSb(), { limit: 20, offset: 0 });
-    expect(page.total).toBe(1);
-    expect(page.rows.map((r) => r.id)).toEqual([`popup:owner_request:${REQ_ID}`]);
-    const row = page.rows[0]!;
-    expect(row.campaignTitle).toBe("나의 매장");
-    expect(row.legacy).toBe(true);
-    expect(row.paymentState).toBe("refunded");
-    expect(row.finalStatusKo).toBe("rejected");
-    // AD-302 (2026-11-04): 한국어 화면 문구 = 「매장 신청(이전 방식)」·상태 한국어 · 노출 위치 「사장님 팝업(이전 방식)」.
-    // SQL(admin_ads_history_page) 의 검색용 문구는 아직 옛 문구 — 마이그레이션 담당 반영 전까지 검색어 차이 있음(보고됨).
-    expect(row.lifecycleSummaryKo).toBe("매장 신청(이전 방식) → 환불 → 반려");
-    expect(row.lifecycleSummaryEn).toBe("Legacy owner application → Refunded → rejected");
-    expect(row.placementLabelKo).toBe("사장님 팝업(이전 방식)");
-    // 광고 설계 v4 7-19 (2026-12-01): 상세는 광고·배너 › 광고 상세 한 곳 (옛 신청 화면은 같은 주소로 넘김)
-    expect(row.detailHref).toBe(`/admin/advertising/ads/popup_owner/${REQ_ID}`);
-    const sql = read(MIGRATION);
-    expect(sql).toContain("'레거시 오너 신청 → '");
-    expect(sql).toContain("'Popup (legacy owner)'::text AS placement_override");
-    expect(sql).toContain("'popup:owner_request:' || q.id::text AS row_id");
-  });
-});
+// 마무리 R1: 옛 광고 이력 원장 로더(load-ads-history-ledger)는 9단계에서 지운 이력 API 만 써서 삭제 — 그 hydrate 시험 삭제

@@ -35,11 +35,13 @@ describe("헤더 아이콘 링크 — 미리읽기 없음", () => {
     expect(seen).toEqual([{ href: "/admin/customer-platform#action-queue", prefetch: false }]);
   });
 
-  it("구조 확인 — 새 건 알림 토스트 링크(모든 관리자 화면) = prefetch false", () => {
-    const src = fs.readFileSync(
+  it("구조 확인 — 새 건 알림 토스트 링크(모든 관리자 화면) = 공용 토스트 링크 칸, prefetch false", () => {
+    const provider = fs.readFileSync(
       path.resolve(__dirname, "../../store-points/AdminStorePointPendingProvider.tsx"),
       "utf8"
     );
-    expect(src).toMatch(/href=\{awarenessToast\.href\}\s*\n(?:\s*\/\*\*.*\*\/\n)?\s*prefetch=\{false\}/);
+    expect(provider).toMatch(/toast\.info\(item\.label, \{\s*action:/);
+    const host = fs.readFileSync(path.resolve(__dirname, "../../ui/AdminToastHost.tsx"), "utf8");
+    expect(host).toMatch(/href=\{item\.action\.href\}\s*\n(?:\s*\/\*\*.*\*\/\n)?\s*prefetch=\{false\}/);
   });
 });

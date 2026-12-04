@@ -263,7 +263,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
       }
       return;
     }
-    if (op === "hold") return; // 매장 Cash 는 보류 단계가 없다
+    if (op === "hold") return; // 매장의 Cash 충전은 보류 단계가 없다
     const c = await confirmAdminAction({
       level: adminActionLevel(op === "approve" ? "moneyApprove" : "reject"),
       ko,

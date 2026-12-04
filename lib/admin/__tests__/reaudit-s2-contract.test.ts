@@ -68,10 +68,7 @@ describe("H-7 어드민 문구", () => {
     // 이름 SSOT (정보 공유 단독 운영 설계 v2 §5-5 · Owner 2026-12-01 「라운지가 아니라 정보 공유」): 정보 공유 상위노출 · 옛 화면 부품 삭제(A10)
     expect(ko.admin_community_promo_title).toBe("정보 공유 상위노출");
   });
-  it("광고 이력 상태는 화면에서만 사람 이름으로 (필터는 원래 값)", () => {
-    // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 이력 부품(AdminAdsHistoryLedgerView) 삭제 — 그 확인 삭제
-    expect(read("lib/admin/ads-commercial/products-control-model.ts")).toContain("labelKo: humanPlacementLabel(key, true)");
-  });
+  // 마무리 R1: 옛 상품 화면 모델(products-control-model) 삭제 — 「광고 이력 상태 사람 이름」 확인 삭제
 });
 
 describe("I-5 · G-8 · G-10 남은 곳", () => {

@@ -529,7 +529,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   // ── 광고 (광고 워크스페이스 요약 카드 = 상태 탭 개수) ──
   {
     id: "ads.live",
-    // D4 (2026-11-30): 광고 상태 이름 = 광고 화면 요약 카드·상태 탭과 같은 키 (`ads-status-tab-copy.ts`)
+    // D4 (2026-11-30): 광고 상태 이름 = 광고 상태 탭 문구 키(admin_ads_tab_*)와 같은 키 (옛 ads-status-tab-copy.ts 는 마무리 R1 에서 삭제)
     labelKo: catalogPair("admin_dash_ads_live").ko,
     labelEn: catalogPair("admin_dash_ads_live").en,
     shortKo: catalogPair("admin_ads_tab_live").ko,

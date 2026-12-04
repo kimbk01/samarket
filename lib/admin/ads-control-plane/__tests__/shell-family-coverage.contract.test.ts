@@ -6,11 +6,6 @@ import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as projectors from "@/lib/admin/ads-control-plane/project-family-rows";
-import {
-  filterShellRowsByProductFamily,
-  filterShellRowsByTab,
-  toAdsShellListRow,
-} from "@/lib/admin/ads-exposure/shell-row";
 import type { AdsActionItem } from "@/lib/admin/ads-control-plane/types";
 
 const ROOT = process.cwd();
@@ -103,61 +98,5 @@ describe("shell-family-coverage.contract", () => {
     expect(typeof projectors.projectPopupCampaignToExecutionRow).toBe("function");
   });
 
-  it("shell-row filters can map each domain family", () => {
-    const rows = [
-      item({
-        id: "community_promo:1",
-        domain: "community_promote",
-        product: "community_promote",
-        status: "승인 대기",
-      }),
-      item({
-        id: "trade_promo:1",
-        domain: "trade_promote",
-        product: "trade_promote",
-        status: "노출 중",
-        exposureLabel: "노출 중",
-      }),
-      item({
-        id: "feed:1",
-        domain: "feed",
-        product: "feed_banner",
-        status: "예약",
-      }),
-      item({
-        id: "delivery:1",
-        domain: "delivery",
-        product: "banner",
-        status: "일시중지",
-      }),
-      item({
-        id: "delivery_sp:1",
-        domain: "delivery",
-        product: "store_sponsored",
-        status: "종료",
-      }),
-      item({
-        id: "popup:1",
-        domain: "popup",
-        product: "platform_popup",
-        status: "반려",
-      }),
-    ].map((r) => toAdsShellListRow(r, true));
-
-    expect(filterShellRowsByProductFamily(rows, "promote").length).toBeGreaterThanOrEqual(2);
-    expect(filterShellRowsByProductFamily(rows, "banner").length).toBeGreaterThanOrEqual(2);
-    expect(filterShellRowsByProductFamily(rows, "popup").length).toBe(1);
-    expect(filterShellRowsByProductFamily(rows, "sponsored").length).toBeGreaterThanOrEqual(1);
-
-    expect(filterShellRowsByTab(rows, "pending").some((r) => r.domain === "community_promote")).toBe(
-      true
-    );
-    expect(filterShellRowsByTab(rows, "live").some((r) => r.domain === "trade_promote")).toBe(true);
-    expect(filterShellRowsByTab(rows, "scheduled").some((r) => r.domain === "feed")).toBe(true);
-    expect(filterShellRowsByTab(rows, "paused").some((r) => r.domain === "delivery")).toBe(true);
-    expect(filterShellRowsByTab(rows, "ended").some((r) => r.product === "store_sponsored")).toBe(
-      true
-    );
-    expect(filterShellRowsByTab(rows, "rejected").some((r) => r.domain === "popup")).toBe(true);
-  });
+  // 마무리 R1: 옛 광고 작업 화면 행 투영(shell-row)은 9단계에서 지운 화면만 써서 삭제 — 그 행 투영 시험 삭제
 });

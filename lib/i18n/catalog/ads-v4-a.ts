@@ -44,7 +44,7 @@ export const adsV4AMessages = {
     ads_v4_a_bulk_money_none: "돈 합계: 없음",
     ads_v4_a_bulk_refund_operator: "운영 사유: 광고마다 남은 기간만큼 돌려줘요.",
     ads_v4_a_bulk_refund_advertiser: "광고주 사유: 돌려주는 돈이 없어요.",
-    ads_v4_a_bulk_fault_title: "회원·매장 광고 종료 사유",
+    ads_v4_a_bulk_fault_title: "회원·매장 광고의 종료 사유",
     ads_v4_a_bulk_next: "다음",
     ads_v4_a_bulk_done: "{n}개 처리했어요",
     ads_v4_a_bulk_partial: "{done}개 처리 · {failed}개 못 함",

@@ -1,7 +1,6 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
 import { projectPopupCampaignToActionItem } from "@/lib/admin/ads-control-plane/project-family-rows";
-import { toAdsShellListRow } from "@/lib/admin/ads-exposure/shell-row";
 import type { PlatformPopupAdminListItem } from "@/lib/platform-popup/admin-campaign-loader";
 
 const campaign: PlatformPopupAdminListItem = {
@@ -63,9 +62,7 @@ describe("popup campaign action item", () => {
     expect(item.entity).toBe("execution");
     expect(item.completenessClass).not.toBe("pending_review");
     expect(item.operatingStatusLabel).not.toMatch(/승인/);
-    const row = toAdsShellListRow(item, true, "operations");
-    expect(row.runtimeExposureStatusLabel).not.toMatch(/승인 전|Pre-approval/);
-    expect(row.applicationStatusLabel).toBe("—");
+    // 마무리 R1: 옛 광고 작업 화면 행 투영(shell-row) 삭제 — 행 글자 확인 삭제
   });
 
   it("marks eligible non-winner as waiting with reason", () => {

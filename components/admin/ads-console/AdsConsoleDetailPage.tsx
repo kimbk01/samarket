@@ -23,6 +23,7 @@ import {
   AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type {
   AdsConsoleApiAction,
@@ -47,6 +48,7 @@ import {
   adsConsoleActionFailureOf,
   adsConsoleCreativeFrames,
   adsConsoleDestinationIsImageOnly,
+  adsConsoleApproveHoldKeptMessageKey,
 } from "@/lib/admin/ads-console/display";
 import {
   approvalMoneyLine,
@@ -178,6 +180,7 @@ export function AdsConsoleDetailPage({
   reportId?: string | null;
 }) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   const [item, setItem] = useState<ItemResponse | null>(null);
@@ -394,7 +397,13 @@ export function AdsConsoleDetailPage({
           memo: action === "sanction_end" ? reason : undefined,
           reportId: action === "sanction_end" && reportId ? reportId : undefined,
         });
-        if (!r.ok) {
+        const holdKeptKey = adsConsoleApproveHoldKeptMessageKey(r.body);
+        if (holdKeptKey) {
+          // 자리가 차서 승인 안 됨 — 신청은 승인 대기 · 보류 포인트 그대로 (마무리 R1, FB-P09). 닫을 때까지 남는 공용 토스트
+          setResult(null);
+          toast.error(t(holdKeptKey));
+          await load();
+        } else if (!r.ok) {
           // 409 action_not_allowed = 판정 표가 막은 조치 → 이유 문구를 보이고 최신 상태로 다시 읽는다
           const fail = adsConsoleActionFailureOf(r.status, r.body);
           setResult(
@@ -414,7 +423,7 @@ export function AdsConsoleDetailPage({
         setPending(false);
       }
     },
-    [item, ko, post, load, t, lang, reportId]
+    [item, ko, post, load, t, lang, reportId, toast]
   );
 
   const loadedRow = item?.row ?? null;

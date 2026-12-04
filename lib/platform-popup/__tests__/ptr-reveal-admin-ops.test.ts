@@ -1,46 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildPtrRevealAdminPatch, type PtrRevealAdminForm } from "@/lib/platform-popup/ptr-reveal-admin-patch";
 import { removePlatformPopupPtrBandVariant } from "@/lib/platform-popup/admin-campaign-writer";
 import { computePtrBandLayout, PTR_BAND_SPECS } from "@/lib/platform-popup/ptr-reveal-contract";
 
-const base: PtrRevealAdminForm = {
-  name: "QA", priority: 0, title: "가을 세일", ctaLabel: "쿠폰", ctaType: "internal_page", ctaTarget: "/market",
-  externalUrl: "", surfaces: ["TRADE"], startLocal: "", endLocal: "", frequencyMode: "once_per_session",
-  audienceMode: "allowlist", audienceUserIdsText: "11111111-1111-4111-8111-111111111111",
-};
-
-describe("PTR admin — diff-only save (live ad must not drop to review on unrelated edits)", () => {
-  it("no change → empty patch", () => {
-    expect(buildPtrRevealAdminPatch(base, { ...base }, "Asia/Manila")).toEqual({});
-  });
-  it("name only → only name (non-material)", () => {
-    expect(buildPtrRevealAdminPatch(base, { ...base, name: "QA2" }, "Asia/Manila")).toEqual({ name: "QA2" });
-  });
-  it("same audience ids in different order/format → no audience patch", () => {
-    const a = { ...base, audienceUserIdsText: "a1111111-1111-4111-8111-111111111111\nb2222222-2222-4222-8222-222222222222" };
-    const b = { ...a, audienceUserIdsText: "B2222222-2222-4222-8222-222222222222, a1111111-1111-4111-8111-111111111111" };
-    expect(buildPtrRevealAdminPatch(a, b, "Asia/Manila")).toEqual({});
-  });
-  it("frequency change carries the mapped suppression mode", () => {
-    expect(buildPtrRevealAdminPatch(base, { ...base, frequencyMode: "once_per_day" }, "Asia/Manila")).toEqual({
-      frequencyMode: "once_per_day",
-      suppressionMode: "TODAY",
-    });
-  });
-  it("CTA switch to external sends the full CTA group", () => {
-    expect(buildPtrRevealAdminPatch(base, { ...base, ctaType: "external_url", externalUrl: "https://x.example" }, "Asia/Manila")).toEqual({
-      ctaType: "external_url",
-      ctaTarget: "",
-      externalUrl: "https://x.example",
-    });
-  });
-  it("surfaces compared as a set", () => {
-    const a = { ...base, surfaces: ["TRADE", "COMMUNITY"] };
-    expect(buildPtrRevealAdminPatch(a, { ...a, surfaces: ["COMMUNITY", "TRADE"] }, "Asia/Manila")).toEqual({});
-  });
-});
+// 마무리 R1: PTR 옛 상세 저장 본문(ptr-reveal-admin-patch)은 9단계에서 지운 부품만 써서 삭제 — 「바뀐 것만 저장」 시험 삭제
 
 type Call = { table: string; op: string; filters: Record<string, unknown>; values?: unknown };
 function fakeSb(campaign: { status: string; presentation_type: string } | null, readyCount = 1) {
@@ -118,11 +82,4 @@ describe("PTR band source resolution vs measured CSS widths × DPR", () => {
   });
 });
 
-describe("재감사 E-8 — PTR 시작·종료 = 캠페인 시간대", () => {
-  it("Manila 벽시계 09:00 → 01:00Z (어드민 PC 시간대와 무관)", () => {
-    expect(buildPtrRevealAdminPatch(base, { ...base, startLocal: "2026-11-03T09:00", endLocal: "2026-11-04T09:00" }, "Asia/Manila")).toMatchObject({
-      startAt: "2026-11-03T01:00:00.000Z",
-      endAt: "2026-11-04T01:00:00.000Z",
-    });
-  });
-});
+// 마무리 R1: 재감사 E-8(옛 PTR 상세 시간대 변환) 시험도 같은 이유로 삭제

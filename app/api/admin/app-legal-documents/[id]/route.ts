@@ -7,13 +7,18 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import {
   evaluateLegalDocumentPatch,
+  isLegalConsentRequirement,
   isLegalVersionConflictError,
   isMissingConsentRequirementColumnError,
   isPublishedLegalImmutableError,
   legalDocAuditSnapshot,
   type LegalDocPatchInput,
 } from "@/lib/legal/app-legal-document-edit-policy";
-import { withLegalConsentRequirement } from "@/lib/legal/legal-document-consent-requirement.server";
+import {
+  legalConsentRequirementMismatchDbResponse,
+  legalConsentRequirementMismatchResponse,
+  withLegalConsentRequirement,
+} from "@/lib/legal/legal-document-consent-requirement.server";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
   APP_LEGAL_DOCUMENT_SELECT,
@@ -110,6 +115,16 @@ export async function PATCH(
       { status: decision.status },
     );
   }
+  if (decision.action === "publish" && isLegalConsentRequirement(decision.patch.consent_requirement)) {
+    // R3 — 같은 번호 = 같은 판: 다른 언어 문서와 개정 유형이 다르면 게시하지 않는다.
+    const mismatch = await legalConsentRequirementMismatchResponse(sb, {
+      kind: String(decision.patch.kind ?? current.kind),
+      version: String(decision.patch.version ?? current.version),
+      locale: String(decision.patch.locale ?? current.locale),
+      requested: decision.patch.consent_requirement,
+    });
+    if (mismatch) return mismatch;
+  }
 
   const { data, error } = await sb
     .from("app_legal_documents")
@@ -135,6 +150,9 @@ export async function PATCH(
         { status: 409 },
       );
     }
+    // R3 재감사 — 확인과 저장 사이 다른 언어가 먼저 게시된 경쟁: DB 트리거 예외 → 409
+    const mismatch = await legalConsentRequirementMismatchDbResponse(error);
+    if (mismatch) return mismatch;
     if (isMissingConsentRequirementColumnError(error)) {
       return NextResponse.json(
         { ok: false, error: "consent_requirement_unavailable", message: await adminServerText("admin_api_legal_consent_unavailable") },

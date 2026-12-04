@@ -89,18 +89,45 @@ describe("B11 client gate uses server-provided versions", () => {
 
 describe("B16 required versions never fail open on CMS read failure", () => {
   afterEach(() => {
-    vi.doUnmock("@/lib/legal/load-published-legal-document");
+    vi.doUnmock("@/lib/supabase/try-supabase-server");
     vi.resetModules();
   });
 
+  /**
+   * RPC 는 실패시키고 대체 경로(언어 무관 게시 문서 읽기 · 재감사 2026-12-04)의 읽기 결과를 차례로 준다.
+   * row = 그 판 번호(이용약관·개인정보 같은 번호) · null = 게시 문서 없음.
+   */
   async function load(results: Array<{ ok: boolean; row?: { version: string } | null }>) {
     vi.resetModules();
     let i = 0;
-    vi.doMock("@/lib/legal/load-published-legal-document", () => ({
-      loadPublishedAppLegalDocumentResult: vi.fn(async () => {
-        const r = results[Math.min(i, results.length - 1)];
-        i += 1;
-        return r.ok ? { ok: true, row: r.row ?? null } : { ok: false, reason: "read_failed" };
+    vi.doMock("@/lib/supabase/try-supabase-server", () => ({
+      tryCreateSupabaseServiceClient: () => ({
+        rpc: async () => ({ data: null, error: { message: "rpc down" } }),
+        from: () => {
+          const q = {
+            select: () => q,
+            eq: () => q,
+            in: async () => {
+              const r = results[Math.min(i, results.length - 1)];
+              i += 1;
+              if (!r.ok) return { data: null, error: { message: "read_failed" } };
+              if (!r.row) return { data: [], error: null };
+              return {
+                data: (["terms", "privacy"] as const).map((kind) => ({
+                  kind,
+                  locale: "ko",
+                  version: r.row!.version,
+                  status: "published",
+                  effective_at: null,
+                  published_at: null,
+                  consent_requirement: "reconsent",
+                })),
+                error: null,
+              };
+            },
+          };
+          return q;
+        },
       }),
     }));
     return import("@/lib/legal/resolve-required-consent-versions");
@@ -116,11 +143,7 @@ describe("B16 required versions never fail open on CMS read failure", () => {
   });
 
   it("read failure after a good read → keeps last good CMS version (not STORE fallback)", async () => {
-    const m = await load([
-      { ok: true, row: { version: "2026-11-v2" } },
-      { ok: true, row: { version: "2026-11-v2" } },
-      { ok: false },
-    ]);
+    const m = await load([{ ok: true, row: { version: "2026-11-v2" } }, { ok: false }]);
     const first = await m.resolveRequiredConsentVersionsStrict();
     expect(first.termsVersion).toBe("2026-11-v2");
     m.clearRequiredConsentVersionsCache();

@@ -1,3 +1,5 @@
+import type { SupportAppealDecisionRow } from "@/lib/support/support-appeal-decision";
+
 /**
  * 관리자 고객지원 관제 — 오른쪽 상세 영역 표시 단계.
  * 항목을 누른 직후 첫 렌더에서는 `activeId` 만 바뀌고 상세 요청(`detailLoading`)이 아직 시작되지 않았다.
@@ -29,6 +31,8 @@ export type AdminSupportLoadedDetail<C extends { id: string } = { id: string; la
   case: C;
   messages: M[];
   followupIssues: Record<string, string>;
+  /** 어드민 감사 마무리 R2 (G7): 이의제기 판정 기록 — 판정 대상 문의가 아니거나 없으면 null */
+  appealDecision?: SupportAppealDecisionRow | null;
 };
 
 /** 지금 열린 문의(`activeId`)의 상세만 돌려준다 — 다른 문의 상세면 null(= 불러오는 중) */

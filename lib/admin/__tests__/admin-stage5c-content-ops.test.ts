@@ -213,7 +213,7 @@ describe("PR5 — 공지 저장·숨김·삭제 뒤 홈 캐시 즉시 만료", (
 });
 
 describe("PR6 — 동의 정책 화면은 실제 선택값(게시 때 고른 개정 유형)을 보인다", () => {
-  it("현재 게시 ko 이용약관·개인정보의 버전과 개정 유형을 고른다", async () => {
+  it("현재 게시 이용약관·개인정보의 판(언어 무관 버전 번호)과 개정 유형을 고른다", async () => {
     const m = await import("@/lib/legal/consent-policy-current");
     const now = Date.parse("2026-12-03T00:00:00Z");
     const doc = (o: Row) => ({ id: String(o.id), kind: "terms", locale: "ko", title: "", body: "", status: "published", effective_at: null, published_at: null, created_at: "", updated_at: "", ...o });
@@ -227,8 +227,9 @@ describe("PR6 — 동의 정책 화면은 실제 선택값(게시 때 고른 개
       ] as never,
       now
     );
-    expect(rows.terms).toEqual({ version: "v2", consentRequirement: "notice" });
-    expect(rows.privacy).toEqual({ version: "p1", consentRequirement: "reconsent" });
+    // 마무리 R3 — 판정은 언어 무관 버전 번호: 시행 지난 en e9(재동의)가 지금 판이자 다시 동의 기준
+    expect(rows.terms).toEqual({ version: "e9", consentRequirement: "reconsent", reconsentVersion: "e9" });
+    expect(rows.privacy).toEqual({ version: "p1", consentRequirement: "reconsent", reconsentVersion: "p1" });
   });
 
   it("화면이 고정 문구 대신 위 값을 그린다 (구조 확인)", () => {

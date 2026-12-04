@@ -16,7 +16,6 @@ import {
   platformPopupPatchWouldRevertToReview,
   type PlatformPopupAdminForm,
 } from "@/lib/platform-popup/popup-admin-patch";
-import { buildPtrRevealAdminPatch, type PtrRevealAdminForm } from "@/lib/platform-popup/ptr-reveal-admin-patch";
 import {
   isValidIanaTimezone,
   updatePlatformPopupAdminCampaign,
@@ -228,30 +227,7 @@ describe("P-1·P-9 팝업 저장 = 바뀐 묶음만 · 재검토 판정 하나",
     expect(platformPopupPatchWouldRevertToReview(body, { status: "active", operatorPopup: true })).toBe(false);
     expect(platformPopupPatchWouldRevertToReview(body, { status: "active", operatorPopup: false })).toBe(true);
   });
-  it("P-9: PTR 운영자 기간 변경 본문도 같은 함수로 경고 안 함", () => {
-    const base: PtrRevealAdminForm = {
-      name: "p",
-      priority: 0,
-      title: "t",
-      ctaLabel: "",
-      ctaType: "internal_page",
-      ctaTarget: "/market",
-      externalUrl: "",
-      surfaces: ["GLOBAL"],
-      startLocal: "2026-06-01T00:00",
-      endLocal: "2026-07-01T00:00",
-      frequencyMode: "once_per_session",
-      audienceMode: "all",
-      audienceUserIdsText: "",
-    };
-    const body = buildPtrRevealAdminPatch(base, { ...base, endLocal: "2026-08-01T00:00" }, "Asia/Manila");
-    expect(platformPopupPatchReviewGroups(body, { operatorPopup: true }).size).toBe(0);
-    const freq = buildPtrRevealAdminPatch(base, { ...base, frequencyMode: "once_per_day" }, "Asia/Manila");
-    // 광고 감사 2026-12-01 §1 (Owner 「권장안을 따른다」): 운영자 광고의 빈도는 기간처럼 운영값 — 재검토 없음.
-    // 사장님 신청 광고는 빈도(= 숨김) 변경도 계속 재검토.
-    expect(platformPopupPatchWouldRevertToReview(freq, { status: "active", operatorPopup: true })).toBe(false);
-    expect(platformPopupPatchWouldRevertToReview(freq, { status: "active", operatorPopup: false })).toBe(true);
-  });
+  // 마무리 R1: PTR 옛 상세 저장 본문(ptr-reveal-admin-patch)은 9단계에서 지운 부품만 써서 삭제 — 그 시험 삭제
 });
 
 /** 아주 작은 Supabase 대역 — 테이블 행을 메모리에 두고 select/eq/update/delete/insert/maybeSingle 만 흉내 */

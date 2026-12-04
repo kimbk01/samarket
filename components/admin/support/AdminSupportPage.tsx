@@ -82,6 +82,8 @@ import {
   type AdminSupportReplyIntent,
 } from "@/components/admin/support/admin-support-reply";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSupportAppealDecisionPanel } from "@/components/admin/support/AdminSupportAppealDecisionPanel";
+import type { SupportAppealDecisionRow } from "@/lib/support/support-appeal-decision";
 
 /** 주소 추가 키 (`tab`·`filter`·`search`·연결 조건은 예전 딥링크와 같은 이름). */
 const SUPPORT_LIST_EXTRAS = [
@@ -436,6 +438,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         case?: SupportCaseAdminDisplayRow;
         messages?: SupportMessageRow[];
         followupIssues?: { messageId: string; issueType: string }[];
+        appealDecision?: SupportAppealDecisionRow | null;
         error?: string;
       };
       if (!stillCurrent()) return;
@@ -457,6 +460,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         case: json.case,
         messages: json.messages ?? [],
         followupIssues: Object.fromEntries((json.followupIssues ?? []).map((f) => [f.messageId, f.issueType])),
+        appealDecision: json.appealDecision ?? null,
       });
     } catch {
       if (stillCurrent()) setError("network_error");
@@ -722,6 +726,12 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  /** 이의제기 판정 뒤 — 판정한 문의가 아직 열려 있으면 상세, 그리고 지금 탭·조건 목록을 다시 읽는다 */
+  const reloadAfterAppealDecision = async (decidedCaseId: string) => {
+    if (activeIdRef.current === decidedCaseId) await loadDetail(decidedCaseId);
+    await loadListRef.current();
   };
 
   const categoryLabel = (c: SupportCaseRow) => supportCategoryLabel(safeT, c.category);
@@ -1537,6 +1547,13 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                 <p className="mt-1 text-xs text-sam-muted">—</p>
               )}
             </section>
+            <AdminSupportAppealDecisionPanel
+              caseId={activeCase.id}
+              publicCaseNo={activeCase.public_case_no}
+              referenceType={activeCase.reference_type}
+              decision={shownDetail?.appealDecision ?? null}
+              onDecided={reloadAfterAppealDecision}
+            />
             <section className="mt-3">
               <h3 className="text-xs font-semibold text-sam-muted">{t("admin_support_shortcuts")}</h3>
               <ul className="mt-1 space-y-1" data-admin-support-context-links="1">

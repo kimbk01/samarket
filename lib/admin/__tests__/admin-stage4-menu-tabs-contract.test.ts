@@ -251,7 +251,13 @@ describe("4단계 옛 주소 이동 규칙 (즐겨찾기 유지)", () => {
       collectAdminMenuPathEntries(adminMenu, { includeEntryAliases: true }).map((e) => e.path)
     );
     const matchPaths = new Set(allMatchPaths());
-    const missing = PRE_STAGE4_MENU_PATHS.filter((p) => !leafPaths.has(p) && !matchPaths.has(p) && !redirectFrom.has(p));
+    // 마무리 R1: 화면 없이 next.config 이동 표가 넘기는 옛 주소(예: `/admin/stores/bottom-nav` → 하단 탭)도 즐겨찾기가 유지된다
+    const configFrom = new Set(
+      (JSON.parse(readFileSync(join(ROOT, "config/admin-legacy-redirects.json"), "utf8")) as Array<{ source: string }>).map((r) => r.source)
+    );
+    const missing = PRE_STAGE4_MENU_PATHS.filter(
+      (p) => !leafPaths.has(p) && !matchPaths.has(p) && !redirectFrom.has(p) && !configFrom.has(p)
+    );
     expect(missing).toEqual([]);
   });
 

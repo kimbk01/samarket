@@ -137,6 +137,7 @@ describe("Phase 3A A1 — admin awareness source", () => {
     expect(alert).not.toContain("/api/admin/support/cases");
     expect(alert).toContain("supportAudienceLabel");
     expect(provider).toContain("admin_support_toast_open");
-    expect(provider).toContain('data-testid="admin-awareness-toast-close"');
+    // 마무리 R1: 새 건 알림 = 공용 토스트 + 「열기」 링크 칸 (닫기 버튼은 공용 토스트가 그린다)
+    expect(provider).toContain("toast.info(item.label, {");
   });
 });

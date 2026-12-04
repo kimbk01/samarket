@@ -124,7 +124,7 @@ export type AdminStoreDiscoveryCampaignFilter = {
 };
 
 /** 「3일 안에 끝나는」 기준 (플랫폼 운영 홈 숫자 칸과 같음) */
-export const ADMIN_STORE_DISCOVERY_ENDING_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+const ADMIN_STORE_DISCOVERY_ENDING_SOON_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** PostgREST or/ilike 문법 문자를 지운 검색어 */
 function sanitizeDiscoverySearch(raw: string | null | undefined): string {

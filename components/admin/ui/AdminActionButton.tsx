@@ -7,7 +7,7 @@
  *   ghost(표 행 안, 행당 2개 이하) · danger(삭제·제한 등 위험 동작)
  *   (warning = 커뮤니티 CTA 표준 §C-0-2 「경고」 색 · 정보 공유 단독 운영 2단계 2026-12-02)
  *   (neutral·quiet 은 기존 호환 — neutral = 외곽선 보조, quiet = 아이콘·닫기 등 약한 동작)
- * - 크기: md = 높이 40 (기본) · sm = 높이 32 (표 행 안·칩 옆)
+ * - 크기: md = 높이 40 (기본) · sm = 높이 32 (표 행 안·칩 옆) · xs = 높이 24 (낮은 안내 띠 안)
  * - 문구: `adminCta()` 어휘만 (lib/admin/ui-standard/admin-cta.ts)
  *
  * CUT 3: lock PRIMARY contrast under `[data-admin]` — never bare sam-primary washout
@@ -48,11 +48,13 @@ const VARIANT_CLASS: Record<AdminActionVariant, string> = {
     "bg-transparent text-[var(--admin-console-muted)] hover:text-[var(--admin-console-fg)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-border)] disabled:opacity-50",
 };
 
-export type AdminActionSize = "md" | "sm";
+export type AdminActionSize = "md" | "sm" | "xs";
 
 const SIZE_CLASS: Record<AdminActionSize, string> = {
   md: "h-10 px-3 text-[14px]",
   sm: "h-8 px-2.5 text-[13px]",
+  /** 낮은 안내 띠 안 (알림음 막힘 띠 — 어드민 감사 마무리 R1) */
+  xs: "h-6 px-2 text-[12px]",
 };
 
 export function actionClassName(variant: AdminActionVariant, className = "", size: AdminActionSize = "md") {

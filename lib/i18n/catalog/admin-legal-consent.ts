@@ -102,6 +102,9 @@ export const adminLegalConsentMessages = {
     admin_consent_v5c_current_unknown_type: "지금 {version} · 개정 유형 기록 없음",
     admin_consent_v5c_current_none: "게시된 버전 없음",
     admin_consent_v5c_current_load_failed: "지금 선택값을 불러오지 못했습니다",
+    admin_consent_r3_basis_note: "다시 동의는 언어와 무관하게 버전 번호로 정합니다. 같은 번호의 한국어·영어 문서는 같은 판입니다.",
+    admin_consent_r3_reconsent_baseline: "다시 동의 기준 {version}",
+    admin_consent_r3_reconsent_baseline_none: "다시 동의 기준 판 없음",
 
     // 사업자 정보
     admin_business_v3_live_title: "지금 앱에 보이는 정보 ({lang})",
@@ -208,6 +211,9 @@ export const adminLegalConsentMessages = {
     admin_consent_v5c_current_unknown_type: "Now {version} · no revision type recorded",
     admin_consent_v5c_current_none: "No published version",
     admin_consent_v5c_current_load_failed: "Could not load the current choice",
+    admin_consent_r3_basis_note: "Re-consent follows the version number, not the language. Korean and English documents with the same number are one edition.",
+    admin_consent_r3_reconsent_baseline: "Re-consent baseline {version}",
+    admin_consent_r3_reconsent_baseline_none: "No re-consent baseline",
 
     admin_business_v3_live_title: "Shown in the app now ({lang})",
     admin_business_v3_live_meta: "Version {version} · published {date}",

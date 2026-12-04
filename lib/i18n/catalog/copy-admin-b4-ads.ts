@@ -16,7 +16,7 @@ export const copyAdminB4AdsMessages = {
     admin_ads_pending: "승인 대기",
     admin_ads_live: "노출 중",
     admin_ads_incomplete: "미완성",
-    // 광고 상태 이름 단일 정의 (D4 2026-11-30) — 대시보드 지표·요약 카드·상태 탭이 같은 키 (`lib/admin/ads-exposure/ads-status-tab-copy.ts`)
+    // 광고 상태 이름 단일 정의 (D4 2026-11-30) — 대시보드 지표·상태 탭이 같은 키 (admin_ads_tab_*)
     admin_ads_tab_all: "전체",
     admin_ads_tab_pending: "승인 대기",
     admin_ads_tab_live: "노출 중",

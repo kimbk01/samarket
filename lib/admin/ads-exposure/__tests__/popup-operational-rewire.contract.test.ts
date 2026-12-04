@@ -12,17 +12,7 @@ describe("popup operational rewire source contracts", () => {
     expect(route).not.toContain('"Untitled popup"');
   });
 
-  it("creates draft first and approves only after creative readiness", () => {
-    const source = read("lib/platform-popup/admin-direct-complete-create.ts");
-    const createAt = source.indexOf("createPlatformPopupAdminCampaign");
-    const creativeAt = source.indexOf("replacePlatformPopupReadyCreative", createAt);
-    const approveAt = source.indexOf("adminApprovePlatformPopupCampaign", creativeAt);
-    expect(createAt).toBeGreaterThan(-1);
-    expect(creativeAt).toBeGreaterThan(createAt);
-    expect(approveAt).toBeGreaterThan(creativeAt);
-    expect(source).toContain('status: "draft"');
-    expect(source).toContain("incomplete: true");
-  });
+  // 마무리 R1: 광고 화면 「팝업 등록」 한 번에 만들기(admin-direct-complete-create)는 지운 route 만 써서 삭제 — 그 시험 삭제
 
   // 어드민 감사 9단계 L4: 안 쓰던 옛 광고 작업 화면 부품(AdminAdvertisingWorkspace) 삭제 — 그 시험 삭제
 });

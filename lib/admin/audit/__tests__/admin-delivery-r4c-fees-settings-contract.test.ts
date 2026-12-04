@@ -12,7 +12,6 @@ import {
   parseAdminConfigAuditScope,
 } from "@/lib/admin/audit/admin-config-audit-scopes";
 import { adminDeliveryR4CMessages } from "@/lib/i18n/catalog/admin-delivery-r4-fees-settings";
-import { isDeliveryBottomNavBuiltinOwnerStoreItem } from "@/lib/delivery/delivery-bottom-nav-builtin";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
@@ -147,10 +146,9 @@ describe("DEF-44 bottom nav reorder is one request", () => {
   it("옛 배달 하단 탭 화면·API 는 삭제 (어드민 감사 9단계 L4·재감사 — 하단 탭은 /admin/menus/main-bottom-nav 한 곳)", () => {
     expect(() => read("app/api/admin/stores/bottom-nav/route.ts")).toThrow();
   });
-  it("builtin owner-store predicate is client-safe and unchanged", () => {
-    expect(isDeliveryBottomNavBuiltinOwnerStoreItem({ icon_key: "store", href: "/stores/owner" })).toBe(true);
-    expect(isDeliveryBottomNavBuiltinOwnerStoreItem({ icon_key: "store", href: "/my/business/x" })).toBe(true);
-    expect(isDeliveryBottomNavBuiltinOwnerStoreItem({ icon_key: "home", href: "/stores/owner" })).toBe(false);
+  it("옛 하단 탭 API 만 쓰던 로더·판정 파일도 삭제 (마무리 R1)", () => {
+    expect(() => read("lib/delivery/load-delivery-bottom-nav-items-server.ts")).toThrow();
+    expect(() => read("lib/delivery/delivery-bottom-nav-builtin.ts")).toThrow();
   });
 });
 
@@ -177,7 +175,6 @@ describe("client components never import server-only modules", () => {
     "components/admin/stores/AdminStoreApplicationSettingsPage.tsx",
     "components/admin/stores/AdminStoreCouponControlPage.tsx",
     "lib/admin/audit/admin-config-audit-scopes.ts",
-    "lib/delivery/delivery-bottom-nav-builtin.ts",
   ]) {
     it(file, () => {
       const src = read(file);

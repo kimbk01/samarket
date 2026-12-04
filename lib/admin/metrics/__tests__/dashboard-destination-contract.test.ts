@@ -113,9 +113,6 @@ vi.mock("@/components/admin/community/AdminCommunityReportsPage", () => ({ Admin
 vi.mock("@/lib/admin/metrics/admin-metric-filters", async (orig) => H.wrapAll(await orig<Record<string, unknown>>()));
 vi.mock("@/lib/admin-users/admin-member-list-query", async (orig) => H.wrapAll(await orig<Record<string, unknown>>()));
 vi.mock("@/lib/admin/metrics/load-chat-metrics", async (orig) => H.wrapAll(await orig<Record<string, unknown>>()));
-vi.mock("@/lib/admin/advertising-workspace/workspace-summary", async (orig) =>
-  H.wrapAll(await orig<Record<string, unknown>>())
-);
 vi.mock("@/lib/stores/commission/store-commission-contract", async (orig) =>
   H.wrapAll(await orig<Record<string, unknown>>())
 );
