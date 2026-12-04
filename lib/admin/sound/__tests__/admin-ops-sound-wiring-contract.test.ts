@@ -32,12 +32,16 @@ describe("admin ops sound wiring", () => {
     expect(provider).toContain("ingestAdminOpsSound");
     expect(provider).toContain("subscribeAdminOpsLeader");
     expect(provider).toContain("openAdminOpsRelay");
-    expect(provider).toContain("createOpsStatusTracker");
+    /** 재감사 v2 §6-2 — 행 상태 기억은 탭 단위 한 벌 */
+    expect(provider).toContain("sharedOpsStatusTracker()");
+    expect(provider).not.toContain("createOpsStatusTracker()");
     expect(provider).toContain("[refresh, realtimeMeRetryTick, opsLeader]");
     /** 담당이 아닌 탭은 채널을 구독하지 않고 중계만 받는다 */
-    expect(provider).toMatch(/if \(!leaderMode\) \{\s*offRelay = relay\.listen/);
+    expect(provider).toMatch(/if \(!leaderMode\) \{\s*traceAdminSound\("RT_SUBSCRIBE", \{ status: "RELAY_FOLLOWER" \}\);\s*return;/);
     /** 중계로 받은 신호는 소리 판정에서 「담당 아님」 (재감사 4) */
     expect(provider).toContain("runAsRelayedAdminOpsSignal(() => route(msg.payload as never))");
+    /** §5-1 — 실시간 신호 새로 읽기는 담당 탭만 */
+    expect(provider).toContain("if (!leaderMode || handoff) return;");
     /** 담당 판정 전에는 실시간 효과를 돌리지 않는다 (재감사 5) */
     expect(provider).toContain("if (opsLeader === null) return;");
   });

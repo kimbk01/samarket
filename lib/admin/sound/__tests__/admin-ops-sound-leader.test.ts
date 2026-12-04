@@ -155,7 +155,28 @@ describe("admin ops sound leader", () => {
     expect(a.election.isLeader()).toBe(true);
   });
 
-  it("재감사 A — 숨었지만 살아 있는 담당(데스크톱)은 탭을 바꿔도 그대로 — 담당·채널이 오가지 않는다", async () => {
+  it("재감사 v2 §6-7 — 담당 탭이 숨으면 담당을 내려놓고 보이는 탭이 1초 안에 가져온다(예전 재감사 A 는 약 26초 공백)", async () => {
+    const locks = createFakeLocks();
+    const bus = createBus();
+    const a = tab(locks, bus, "a", true);
+    await flush();
+    const b = tab(locks, bus, "b", false);
+    await flush();
+    expect(a.election.isLeader()).toBe(true);
+    a.hide();
+    b.show();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(b.election.isLeader()).toBe(true);
+    expect(a.election.isLeader()).toBe(false);
+    /** 다시 돌아오면(b 숨고 a 보임) a 가 바로 가져온다 */
+    b.hide();
+    a.show();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(a.election.isLeader()).toBe(true);
+    expect(b.election.isLeader()).toBe(false);
+  });
+
+  it("재감사 v2 §6-7 — 보이는 탭이 하나도 없으면 숨은 담당이 그대로 담당(담당 0개 없음 · 숨어도 소리)", async () => {
     const locks = createFakeLocks();
     const bus = createBus();
     const a = tab(locks, bus, "a", true);
@@ -163,10 +184,25 @@ describe("admin ops sound leader", () => {
     const b = tab(locks, bus, "b", false);
     await flush();
     a.hide();
-    b.show();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(a.election.isLeader()).toBe(true);
     expect(b.election.isLeader()).toBe(false);
+  });
+
+  it("재감사 v2 §6-6 — 새 담당의 「구독 끝」 소식이 다른 탭(옛 담당)에 간다", async () => {
+    const locks = createFakeLocks();
+    const bus = createBus();
+    const a = tab(locks, bus, "a", true);
+    await flush();
+    const b = tab(locks, bus, "b", false);
+    await flush();
+    const heardByA: number[] = [];
+    const heardByB: number[] = [];
+    a.election.subscribePeerSubscribed(() => heardByA.push(1));
+    b.election.subscribePeerSubscribed(() => heardByB.push(1));
+    b.election.notifySubscribed();
+    expect(heardByA).toEqual([1]);
+    expect(heardByB).toEqual([]);
   });
 
   it("SD1 — 담당 탭이 멈추면(iPad 숨은 탭) 보이는 탭이 20초 안에 가져온다", async () => {
@@ -292,6 +328,52 @@ describe("admin ops sound leader", () => {
     expect(b.election.isLeader()).toBe(true);
   });
 
+  it("재감사 v2 §6-10 — Web Locks 가 없어도 BroadcastChannel 로 담당은 정확히 1개(보이는 탭 우선), 담당 탭이 닫히면 다른 탭이 이어받는다", async () => {
+    const bus = createBus();
+    const mk = (id: string, visible: boolean) => {
+      const state = { visible, frozen: false, fire: () => {} };
+      const election = createAdminOpsLeaderElection({
+        locks: null,
+        createChannel: bus(state),
+        isVisible: () => state.visible,
+        addVisibilityListener: (cb) => {
+          state.fire = cb;
+          return () => {};
+        },
+        tabId: id,
+      });
+      return {
+        election,
+        show() {
+          state.visible = true;
+          state.fire();
+        },
+        hide() {
+          state.visible = false;
+          state.fire();
+        },
+      };
+    };
+    const a = mk("a", false);
+    await vi.advanceTimersByTimeAsync(10);
+    const b = mk("b", true);
+    await vi.advanceTimersByTimeAsync(10);
+    const c = mk("c", false);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect([a, b, c].filter((t) => t.election.isLeader()).map((t) => t.election === b.election)).toEqual([true]);
+    b.election.stop();
+    await vi.advanceTimersByTimeAsync(6_000);
+    /** 보이는 탭이 없으면 먼저 연 탭 */
+    expect([a, c].filter((t) => t.election.isLeader())).toHaveLength(1);
+    expect(a.election.isLeader()).toBe(true);
+    c.show();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(c.election.isLeader()).toBe(true);
+    expect(a.election.isLeader()).toBe(false);
+    a.election.stop();
+    c.election.stop();
+  });
+
   it("Web Locks 가 없으면 이 탭이 담당", () => {
     const election = createAdminOpsLeaderElection({
       locks: null,
@@ -315,5 +397,8 @@ describe("admin ops sound leader", () => {
     expect(
       shouldStealAdminOpsLeader({ selfVisible: true, selfIsLeader: false, leaderStale: false, leaderAudioReady: false, selfAudioReady: false })
     ).toBe(false);
+    /** §6-7 — 담당이 숨었다고 알렸으면 보이는 탭이 가져온다 */
+    expect(shouldStealAdminOpsLeader({ selfVisible: true, selfIsLeader: false, leaderStale: false, leaderVisible: false })).toBe(true);
+    expect(shouldStealAdminOpsLeader({ selfVisible: false, selfIsLeader: false, leaderStale: false, leaderVisible: false })).toBe(false);
   });
 });

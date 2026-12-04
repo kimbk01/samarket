@@ -16,7 +16,8 @@ describe("D-8 ② admin ops sound preference is editable and re-read", () => {
     expect(read("components/admin/shell/AdminHeaderAccountMenu.tsx")).toContain("<AdminOpsSoundPreferenceToggle />");
     const toggle = read("components/admin/settings/AdminOpsSoundPreferenceToggle.tsx");
     expect(toggle).toContain('"/api/admin/me/notification-preferences"');
-    expect(toggle).toContain("ADMIN_OPS_SOUND_PREFERENCE_CHANGED");
+    /** 재감사 v2 §6-3 — 저장 알림은 같은 탭 + 다른 탭(storage·BroadcastChannel) */
+    expect(toggle).toContain("notifyAdminOpsSoundPreferenceChanged()");
     const route = read("app/api/admin/me/notification-preferences/route.ts");
     expect(route).toContain("requireAdminApiUser()");
     expect(route).toMatch(/upsertAdminNotificationPreference\(\s*admin\.userId/);
@@ -26,6 +27,6 @@ describe("D-8 ② admin ops sound preference is editable and re-read", () => {
 
   it("ops sound gate re-reads the preference when it changes", () => {
     const provider = read("components/admin/store-points/AdminStorePointPendingProvider.tsx");
-    expect(provider).toContain("window.addEventListener(ADMIN_OPS_SOUND_PREFERENCE_CHANGED, load)");
+    expect(provider).toContain("subscribeAdminOpsSoundPreferenceChanged(load)");
   });
 });
