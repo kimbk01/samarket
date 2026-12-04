@@ -3,6 +3,7 @@ import { loadHomeLayoutServerCached } from "@/lib/home/load-home-layout-server";
 import { loadHomeCatalogServerCached } from "@/lib/home/load-home-catalog-server";
 import { HomeAboveFoldImagePreload } from "@/components/home-hub/HomeAboveFoldImagePreload";
 import { resolveHomeAboveFoldBannerImageUrls } from "@/lib/home/home-above-fold-preload";
+import { loadYoutubeNewsPublicCached } from "@/lib/news/youtube-news.server";
 
 /**
  * 앱 홈 단일 권한 — `/` · `/home` (Owner 「이대로 구현」 2026-11-09, 홈 시안 v22).
@@ -11,11 +12,13 @@ import { resolveHomeAboveFoldBannerImageUrls } from "@/lib/home/home-above-fold-
  */
 export async function HomeSurface() {
   const [{ config, source, revision }, catalog] = await Promise.all([loadHomeLayoutServerCached(), loadHomeCatalogServerCached()]);
+  /** 홈 v2 「오늘 영상 뉴스」 — 서버 캐시(하루 1번 만료)만 읽는다. v1 이면 읽지 않는다 */
+  const news = config.design === "v2" ? (await loadYoutubeNewsPublicCached()).items : [];
   return (
     <>
       {/* 앱 진입 실기 F3-b — 첫 화면 배너 그림 미리 받기 (서버 HTML) */}
       <HomeAboveFoldImagePreload urls={resolveHomeAboveFoldBannerImageUrls(config)} />
-      <HomeScreen initialLayout={config} initialLayoutMeta={{ source, revision }} initialCatalog={catalog} />
+      <HomeScreen initialLayout={config} initialLayoutMeta={{ source, revision }} initialCatalog={catalog} initialNews={news} />
     </>
   );
 }

@@ -88,7 +88,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/community",
     "/admin/community/audit",
     "/admin/community/comments",
-    "/admin/community/external-import",
+    "/admin/community/youtube-news",
     "/admin/community/members",
     "/admin/community/notices",
     "/admin/community/point-charges",

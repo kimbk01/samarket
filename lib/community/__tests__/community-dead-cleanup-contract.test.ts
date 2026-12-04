@@ -48,16 +48,16 @@ describe("community final dead cleanup contracts", () => {
     }
   });
 
-  it("OLD external-import packages stay gone; Fresh PHASE E operator-import is allowed", () => {
+  it("external-import packages stay gone — crawling deleted (Owner 2026-12-05)", () => {
     // OLD product package / worker must not return
     expect(existsSync(join(root, "lib/external-import"))).toBe(false);
     expect(existsSync(join(root, "services/crawl-worker"))).toBe(false);
     expect(existsSync(join(root, "components/admin/community/AdminExternalImportPage.tsx"))).toBe(false);
-    // Fresh PHASE E Admin route + operator-import lib
-    expect(existsSync(join(root, "app/admin/community/external-import"))).toBe(true);
-    expect(existsSync(join(root, "app/api/admin/community/external-import"))).toBe(true);
-    expect(existsSync(join(root, "components/admin/community/AdminExternalImportOperatorPage.tsx"))).toBe(true);
-    expect(existsSync(join(root, "lib/community-operator-import"))).toBe(true);
+    // PHASE E 가져오기(수집·게시)도 삭제 — 유튜브 공식 퍼가기만 남김
+    expect(existsSync(join(root, "app/admin/community/external-import"))).toBe(false);
+    expect(existsSync(join(root, "app/api/admin/community/external-import"))).toBe(false);
+    expect(existsSync(join(root, "components/admin/community/AdminExternalImportOperatorPage.tsx"))).toBe(false);
+    expect(existsSync(join(root, "lib/community-operator-import"))).toBe(false);
   });
 
   it("community_topics_legacy has no runtime readers after helper removal", () => {

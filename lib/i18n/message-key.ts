@@ -91,6 +91,8 @@ import { moimCoreMessages } from "./catalog/moim-core";
 import { moimScreensMessages } from "./catalog/moim-screens";
 import { moimManageMessages } from "./catalog/moim-manage";
 import { homeHubMessages } from "./catalog/home-hub";
+import { homeV2NewsMessages } from "./catalog/home-v2-news";
+import { adminHomeV2Messages } from "./catalog/admin-home-v2";
 import { homeHubAdminMessages } from "./catalog/home-hub-admin";
 import { adminMemberIdV3Messages } from "./catalog/admin-member-id-v3";
 import { storeCommerceUiMessages } from "./catalog/store-commerce-ui";
@@ -342,6 +344,8 @@ export type MessageKey =
   | KeyOf<typeof moimScreensMessages.ko>
   | KeyOf<typeof moimManageMessages.ko>
   | KeyOf<typeof homeHubMessages.ko>
+  | KeyOf<typeof homeV2NewsMessages.ko>
+  | KeyOf<typeof adminHomeV2Messages.ko>
   | KeyOf<typeof homeHubAdminMessages.ko>
   | KeyOf<typeof adminMemberIdV3Messages.ko>
   | KeyOf<typeof storeCommerceUiMessages.ko>
@@ -537,6 +541,8 @@ type EnMessageKey =
   | KeyOf<typeof moimScreensMessages.en>
   | KeyOf<typeof moimManageMessages.en>
   | KeyOf<typeof homeHubMessages.en>
+  | KeyOf<typeof homeV2NewsMessages.en>
+  | KeyOf<typeof adminHomeV2Messages.en>
   | KeyOf<typeof homeHubAdminMessages.en>
   | KeyOf<typeof adminMemberIdV3Messages.en>
   | KeyOf<typeof storeCommerceUiMessages.en>

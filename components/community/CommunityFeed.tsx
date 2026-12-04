@@ -54,6 +54,7 @@ import { CommunityFeedSkeleton } from "./CommunityFeedSkeleton";
 import { COMMUNITY_EVENT_HERO_HOST_CLASS } from "@/lib/lounge/lounge-first-fold-classes";
 import { rememberLoungeEventHeroSlot } from "@/lib/lounge/lounge-first-fold-memory";
 import { FeedAdBannerCarousel } from "@/components/ads/FeedAdBannerCarousel";
+import { YoutubeNewsStrip } from "@/components/news/YoutubeNewsStrip";
 import { EventPromotionHeroBanner } from "@/components/platform-events/EventPromotionHeroBanner";
 import {
   feedAdSlotSeed,
@@ -2085,6 +2086,9 @@ export function CommunityFeed({
             <EventPromotionHeroBanner placement="COMMUNITY_HOME" refreshSignal={feedAdShuffleEpoch} />
           </div>
         ) : null}
+
+        {/* 정보 공유 「뉴스」 주제 — 유튜브 공식 채널 영상 띠 (설계 home-v2-and-youtube-news §3-6). 회원 글은 그대로 아래 */}
+        {navSelection.kind === "topic" && !feedSearchActive ? <YoutubeNewsStrip topicSlug={navSelection.topicSlug} /> : null}
 
         {err ? (
           <div className="px-4 py-3">

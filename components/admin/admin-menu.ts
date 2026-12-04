@@ -260,7 +260,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "community-topics": "admin_menu_community_topics",
   "community-feed-settings": "admin_menu_feed_settings",
   "community-posts": "admin_menu_community_posts",
-  "community-external-import": "admin_menu_community_external_import",
+  "community-youtube-news": "admin_menu_community_youtube_news",
   "community-comments": "admin_menu_community_comments",
   "community-feed-reports": "admin_menu_community_reports",
   "community-point-policies": "admin_menu_community_point_policies",
@@ -1451,7 +1451,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           // 공지·고정 = 게시글 안 탭 (설계 v2 §5-2) — 주소 `/admin/community/notices` 는 유지, 메뉴는 게시글에 묶음
           { key: "community-posts", title: "", path: "/admin/community/posts", matchPaths: ["/admin/community/notices"], status: "done" },
           { key: "community-comments", title: "", path: "/admin/community/comments", status: "done" },
-          { key: "community-external-import", title: "", path: "/admin/community/external-import", status: "done" },
+          { key: "community-youtube-news", title: "", path: "/admin/community/youtube-news", status: "done" },
         ],
       },
       // 모임 (설계 moim §8 · M5 2026-11-12) — 권한 키 `moim`. 모임 신고는 「신고·제재 › 신고함」의 모임 탭.

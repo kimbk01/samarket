@@ -54,6 +54,7 @@ import type {
   AdminHomeStorePreviewRow,
 } from "@/app/api/admin/home-layout/stores-preview/route";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
+import { AdminHomeV2DesignSection, HOME_V2_SAVE_ERROR_KEY } from "@/components/admin/home/AdminHomeV2DesignSection";
 
 type LoadResponse = {
   ok: boolean;
@@ -1106,7 +1107,7 @@ export function AdminHomeLayoutPage() {
   const dirty = useMemo(() => JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
 
   const errorText = (code: string) => {
-    const key = SAVE_ERROR_KEY[code];
+    const key = SAVE_ERROR_KEY[code] ?? HOME_V2_SAVE_ERROR_KEY[code];
     return key ? tr(key) : tr("admin_home_layout_save_failed", { reason: code });
   };
 
@@ -1192,6 +1193,8 @@ export function AdminHomeLayoutPage() {
       </div>
 
       {!adminAction.allowed && adminAction.reason ? <p className="sam-text-body-secondary text-sam-muted">{adminAction.reason}</p> : null}
+
+      <AdminHomeV2DesignSection draft={draft} setDraft={setDraft} />
 
       <AdminTabs
         tabs={TABS.map((x) => ({

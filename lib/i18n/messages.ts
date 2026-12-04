@@ -84,6 +84,8 @@ import { moimCoreMessages } from "./catalog/moim-core";
 import { moimScreensMessages } from "./catalog/moim-screens";
 import { moimManageMessages } from "./catalog/moim-manage";
 import { homeHubMessages } from "./catalog/home-hub";
+import { homeV2NewsMessages } from "./catalog/home-v2-news";
+import { adminHomeV2Messages } from "./catalog/admin-home-v2";
 import { storeCommerceUiMessages } from "./catalog/store-commerce-ui";
 import { storePartnerAgreementMessages } from "./catalog/store-partner-agreement";
 import { storeFeeReliefMessages } from "./catalog/store-fee-relief";
@@ -207,6 +209,8 @@ function buildKoMessages(): LocaleMessageBag {
   ...moimScreensMessages.ko,
   ...moimManageMessages.ko,
   ...homeHubMessages.ko,
+  ...homeV2NewsMessages.ko,
+  ...adminHomeV2Messages.ko,
   ...storeCommerceUiMessages.ko,
   ...storePartnerAgreementMessages.ko,
   ...storeFeeReliefMessages.ko,
@@ -340,6 +344,8 @@ function buildEnMessages(): LocaleMessageBag {
   ...moimScreensMessages.en,
   ...moimManageMessages.en,
   ...homeHubMessages.en,
+  ...homeV2NewsMessages.en,
+  ...adminHomeV2Messages.en,
   ...storeCommerceUiMessages.en,
   ...storePartnerAgreementMessages.en,
   ...storeFeeReliefMessages.en,

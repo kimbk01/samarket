@@ -45,7 +45,7 @@ const PRE_STAGE4_MENU_PATHS = [
   "/admin/trade/points", "/admin/trade/support", "/admin/trade/settings", "/admin/trade/regions", "/admin/trade/showcase",
   "/admin/trade/audit", "/admin/community", "/admin/community/stats", "/admin/community/audit", "/admin/community/reports",
   "/admin/community/appeals", "/admin/community/restrictions", "/admin/community/posts", "/admin/community/comments",
-  "/admin/community/external-import", "/admin/community/moims", "/admin/community/moims/host-requests",
+  "/admin/community/youtube-news", "/admin/community/moims", "/admin/community/moims/host-requests",
   "/admin/community/moims/sanctions", "/admin/community/moims/categories", "/admin/community/moims/policies",
   "/admin/community/members", "/admin/community/ads", "/admin/community/ads/approvals", "/admin/community/ads/placements",
   "/admin/community/ads/products", "/admin/community/events", "/admin/community/ads/new", "/admin/community/points",

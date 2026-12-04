@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 20:46 PHT",
+ "generatedAtPht": "2026-12-05 06:08 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -39,7 +39,6 @@
    "components/dev/PromotionEventOperationProofClient.tsx": 18
   },
   "admin-hangul-literal": {
-   "components/admin/community/external-import/ImportSourcesPanel.tsx": 1,
    "lib/admin/admin-user-deletion.ts": 1,
    "lib/admin/ads-exposure/human-placement-label.ts": 1,
    "lib/admin/ads-exposure/ops-status.ts": 11,
@@ -157,15 +156,6 @@
    "lib/community-messenger/stores/call-in-app-notice-store.ts": 9,
    "lib/community-messenger/trade-chat-list/category-menu-label.ts": 10,
    "lib/community-messenger/trade-chat-list/view-model.ts": 4,
-   "lib/community-operator-import/adapters/html.ts": 1,
-   "lib/community-operator-import/adapters/rss.ts": 1,
-   "lib/community-operator-import/adapters/wordpress.ts": 2,
-   "lib/community-operator-import/detect.ts": 11,
-   "lib/community-operator-import/http.ts": 6,
-   "lib/community-operator-import/inbox-store.ts": 2,
-   "lib/community-operator-import/publish-content.ts": 5,
-   "lib/community-operator-import/quality-labels.ts": 7,
-   "lib/community-operator-import/rights.ts": 6,
    "lib/community-points/apply-community-point.ts": 1,
    "lib/community-points/reward-eligibility.ts": 5,
    "lib/community/public-source-attribution.ts": 1,
