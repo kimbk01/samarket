@@ -156,7 +156,7 @@ describe("v4 PERF-18 허브 홈 탭 GET", () => {
     expect(qs.has("bucket")).toBe(false);
   });
 
-  it("홈 탭 전체 GET: 홈 선반 1회 · STORES_HOME_FEED 1회 · 합계 6회 (이전 9~10회)", async () => {
+  it("홈 탭 전체 GET: 홈 선반 1회 · STORES_HOME_FEED 1회 · 배달 오픈 모드 1회 · 합계 7회 (이전 9~10회)", async () => {
     fetchMock.mockImplementation((u: string) => hubOk(String(u)));
     await mount(<DeliveryScreensHomeTab />);
     await flush();
@@ -165,8 +165,10 @@ describe("v4 PERF-18 허브 홈 탭 GET", () => {
     expect(urls.filter((u) => u.includes("STORES_HOME_FEED"))).toHaveLength(1);
     expect(urls.filter((u) => u.includes("STORES_HOME_INLINE_1"))).toHaveLength(1);
     expect(urls.filter((u) => u.includes("limit=500"))).toHaveLength(0);
-    // hero · INLINE_1 · FEED · 선반(편집기) · 구성 정책 · 앞 배너
-    expect(urls).toHaveLength(6);
+    // 디픽 S9(2026-12-05) — 모집 중 히어로 경고용 배달 오픈 모드 1회 추가
+    expect(urls.filter((u) => u.includes("/api/admin/delivery-launch"))).toHaveLength(1);
+    // hero · INLINE_1 · FEED · 선반(편집기) · 구성 정책 · 앞 배너 · 배달 오픈 모드
+    expect(urls).toHaveLength(7);
   });
 
   it("UI-06: 현황 조회 실패는 오류 상태 + [새로고침] (값 없음과 구분)", async () => {
