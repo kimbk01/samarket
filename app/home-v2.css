@@ -209,6 +209,31 @@
 .hv2 .hv2-r3 { background: transparent; }
 /* 시안 v14 `.wb` — 회색 바탕 위 흰 카드 2칸(화면에 붙은 카드 = 4px) */
 .hv2 .home-info-cell { background: #fff; border-radius: 4px; height: 62px; padding: 8px 12px; }
+/*
+ * 넓은 폭에서도 휴대폰과 같은 흰 카드 2칸(시안 v14 `.wx`·`.wb` · 설계 home-v2-redo §3-6 「날씨·환율 2칸」).
+ * 이 띠를 감싼 `.hv2-info` 가 v1 컨테이너 `homer3` 라 폭 600 이상이면 v1 태블릿 한 카드(제목+값+꺾은선 = 104px)가 켜지는데
+ * 위 62px 높이만 남아 숫자·온도가 잘렸다(2026-12-05 22:30 PHT Xiaomi 가로 실기). v1 태블릿 값을 이 화면에서만 휴대폰 값으로 되돌린다.
+ */
+/* 휴대폰(<600)은 위 값 그대로 — 아래는 v1 태블릿 규칙이 켜지는 폭에서만 */
+@container homer3 (min-width: 600px) {
+  .hv2 .home-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; border: 0; border-radius: 0; background: transparent; padding: 0; }
+  .hv2 .home-info.home-info--solo { grid-template-columns: minmax(0, 1fr); }
+  .hv2 .home-info .home-info-cell { justify-content: center; gap: 1px; }
+  .hv2 .home-info .home-info-cell--fail { justify-content: space-between; }
+  .hv2 .home-info .home-info-weather { border-left: 0; }
+  .hv2 .home-info .home-info-flags { display: inline-flex; }
+  .hv2 .home-info .home-info-title { display: block; font-size: 12.5px; }
+  .hv2 .home-info .home-info-title--weather { display: none; }
+  .hv2 .home-info .home-info-main { font-size: 14.5px; }
+  .hv2 .home-info .home-info-delta--inline { display: inline; }
+  .hv2 .home-info .home-info-delta--badge,
+  .hv2 .home-info .home-info-trend { display: none; }
+  .hv2 .home-info .home-info-place { font-weight: 700; color: inherit; font-size: 12.5px; }
+  .hv2 .home-info .home-info-wrow { justify-content: flex-start; margin-top: 0; }
+  .hv2 .home-info .home-info-wicon { width: 24px; height: 24px; }
+  .hv2 .home-info .home-info-temp { font-size: 20px; }
+  .hv2 .home-info .home-info-wlabel { display: inline; }
+}
 
 /* ── 칸 제목 · 격자 ── */
 .hv2-sec { margin-top: 24px; }
@@ -303,6 +328,9 @@
   .hv2-obj.mk { --s: 70px; }
   .hv2-me { margin: -120px var(--hv2-gut) 0; }
   .hv2-grid.feed { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* 날씨·환율 2칸 + 빈 칸 (시안 v14 `.wx` 980: 1fr 1fr 2fr · 설계 §3-6) */
+  .hv2 .home-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .hv2 .home-info.home-info--solo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
   .hv2-nl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
   .hv2-nl-row + .hv2-nl-row { border-top: 0; }
 }
