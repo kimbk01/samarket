@@ -213,6 +213,8 @@ async function fetchPlaceDetailsOnce(
     const fields = newStyleFieldsToLegacyGetDetailsFields(fieldIds);
     const service = getPlacesService();
     const sessionToken = session?.currentToken();
+    /** 상세 요청을 보내는 순간 묶음을 닫는다 — 상세가 끝나기 전 새 입력이 같은 토큰을 쓰지 않게 (재감사 2026-12-06) */
+    session?.end();
     const request: google.maps.places.PlaceDetailsRequest = {
       placeId: id,
       fields,

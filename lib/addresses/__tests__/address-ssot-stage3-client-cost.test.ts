@@ -101,6 +101,17 @@ describe("O5 저장 뒤 — 저장 응답 목록으로 기본값을 채운다(�
     expect(peekFreshAddressDefaultsSnapshot()?.defaults?.activeCount).toBe(1);
   });
 
+  it("목록을 직접 넘긴 commit 도 남겨 둔 목록을 비운다 — 다음 저장에 옛 목록이 쓰이지 않는다", async () => {
+    stageUserAddressListFromMutationResponse([row({ id: "old" })]);
+    await commitUserAddressListAfterMutation([row({ id: "direct" })]);
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input) === "/api/me/addresses") return jsonResponse(200, { ok: true, addresses: [row({ id: "fresh" })] });
+      throw new Error(`unexpected ${String(input)}`);
+    });
+    const out = await commitUserAddressListAfterMutation();
+    expect(out?.map((r) => r.id)).toEqual(["fresh"]);
+  });
+
   it("응답에 목록이 없으면(구버전 서버) 목록만 1번 받고 기본값은 그 목록으로(기본값 요청 0)", async () => {
     fetchMock.mockImplementation(async (input) => {
       if (String(input) === "/api/me/addresses") return jsonResponse(200, { ok: true, addresses: [row({ id: "y" })] });

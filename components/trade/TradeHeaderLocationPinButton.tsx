@@ -162,7 +162,15 @@ export function TradeHeaderLocationPinButton({
     const unsubscribe = subscribeAddressDefaultsSnapshot(() => {
       if (myRegionFailedRef.current) void loadMyRegion();
     });
+    /** 시 이름 찾기(예전 주소)가 실패하면 기본값 캐시는 안 바뀐다 — 연결이 돌아오거나 화면이 다시 보일 때 1번 다시 읽는다 (재감사 2026-12-06) */
+    const retryIfFailed = () => {
+      if (myRegionFailedRef.current && document.visibilityState === "visible") void loadMyRegion();
+    };
+    window.addEventListener("online", retryIfFailed);
+    document.addEventListener("visibilitychange", retryIfFailed);
     return () => {
+      window.removeEventListener("online", retryIfFailed);
+      document.removeEventListener("visibilitychange", retryIfFailed);
       unsubscribe();
       myRegionGenRef.current += 1;
     };

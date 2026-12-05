@@ -85,7 +85,9 @@ export function broadcastUserAddressesChanged(rows?: UserAddressDTO[] | null): v
 export async function commitUserAddressListAfterMutation(
   rows?: UserAddressDTO[] | null,
 ): Promise<UserAddressDTO[] | null> {
-  const fromResponse = rows ?? takeStagedList();
+  /** 남겨 둔 목록은 이번 commit 에서 반드시 비운다 — 다음 저장에 옛 목록이 쓰이지 않게 (재감사 2026-12-06) */
+  const stagedRows = takeStagedList();
+  const fromResponse = rows ?? stagedRows;
   if (fromResponse) {
     invalidateMeAddressesListClientCache();
     writeCachedMeAddressList(fromResponse);

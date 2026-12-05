@@ -126,7 +126,7 @@ function AddressPlatformSearchInner() {
   const [predictions, setPredictions] = useState<PlacePredictionRow[]>([]);
   /**
    * 검색 1번 = 구글 묶음 1개 (설계 §7 · G1) — 글자 입력마다의 자동완성과 고른 결과의 상세 1번이 같은 토큰.
-   * 상세를 부르면 묶음이 닫히고 다음 검색은 새 토큰. 같은 검색어(뒤로 와서 복원 포함)는 기억에서 꺼내 다시 부르지 않는다.
+   * 상세를 보내면 묶음이 닫히고 다음 검색은 새 토큰. 결과는 보관하지 않는다(구글 약관 — 장소 id 만 보관 가능).
    */
   const searchSessionRef = useRef(createPlacesSearchSession());
   const setSearch = useCallback((value: string) => {

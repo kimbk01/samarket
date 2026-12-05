@@ -73,6 +73,18 @@ export function placeSearchLocale(country: PlaceSearchCountry): { country: strin
  * 끝난 결과는 기억하지 않는다 — 구글 약관상 장소 id 말고는 결과를 보관하지 않는다 (설계 §7 정정 2026-12-06).
  */
 const predictionsInFlight = new Map<string, Promise<PlacePredictionsResult>>();
+/** 묶음별 구분 번호 — 다른 묶음의 진행 중 요청에 합류해 내 토큰 없이 끝나지 않게 */
+const sessionFlightIds = new WeakMap<PlacesSearchSession, number>();
+let nextSessionFlightId = 1;
+function sessionFlightId(session: PlacesSearchSession | undefined): number {
+  if (!session) return 0;
+  let id = sessionFlightIds.get(session);
+  if (id == null) {
+    id = nextSessionFlightId++;
+    sessionFlightIds.set(session, id);
+  }
+  return id;
+}
 
 export async function fetchPlacePredictionsPhResult(
   input: string,
@@ -85,7 +97,7 @@ export async function fetchPlacePredictionsPhResult(
   const locale = placeSearchLocale(opts?.country ?? "PH");
   const q = input.trim();
   if (q.length < 2) return { ok: true, rows: [] };
-  const flightKey = `${locale.country}|${q}`;
+  const flightKey = `${locale.country}|${q}|${sessionFlightId(opts?.session)}`;
   const pending = predictionsInFlight.get(flightKey);
   if (pending) return pending;
   const run = fetchPredictionsOnce(q, locale, opts?.session).finally(() => predictionsInFlight.delete(flightKey));

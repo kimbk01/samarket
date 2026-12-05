@@ -123,14 +123,19 @@ export function DeliveryRoutableAddressGate({ children }: { children: ReactNode 
 
   useEffect(() => {
     let live = true;
-    const isLive = () => live;
-    void runCheck(isLive);
+    /** 판정 차례 — 늦게 온 앞 판정(저장 전 답)이 뒤 판정을 덮지 않게 마지막 차례만 반영 (재감사 2026-12-06) */
+    let seq = 0;
+    const start = () => {
+      const mine = ++seq;
+      void runCheck(() => live && mine === seq);
+    };
+    start();
     const onRefresh = () => {
       /** 주소가 바뀌었다 — 보이는 판정은 유지한 채 저장값만 지우고 다시 판정(저장 뒤엔 채워진 기본값 캐시를 읽는다 · O5) */
       const shown = phaseRef.current;
       if (shown !== "checking") setChecked(shown);
       clearDeliveryRoutableGateVerdict();
-      void runCheck(isLive);
+      start();
     };
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onRefresh);
     return () => {
