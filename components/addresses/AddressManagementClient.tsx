@@ -45,6 +45,7 @@ import {
 } from "@/lib/addresses/address-list-client-cache";
 import {
   commitUserAddressListAfterMutation,
+  readAddressListFromMutationResponse,
   shouldSkipAddressListReloadFromEvent,
 } from "@/lib/addresses/user-addresses-sync";
 import { meAddressesListFailureDetail, translateUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
@@ -94,7 +95,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
   const [list, setList] = useState<UserAddressDTO[]>(() => readCachedMeAddressList() ?? []);
   const listRef = useRef<UserAddressDTO[]>([]);
   listRef.current = list;
-  const [listBootstrapping, setListBootstrapping] = useState(() => (readCachedMeAddressList()?.length ?? 0) === 0);
+  const [listBootstrapping, setListBootstrapping] = useState(() => readCachedMeAddressList() == null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [loadErrMigrationHint, setLoadErrMigrationHint] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -149,7 +150,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
     setLoadErr(null);
     setLoadErrMigrationHint(false);
     if (opts?.force) invalidateMeAddressesListClientCache();
-    else if (isMeAddressListCacheFresh() && listRef.current.length > 0) return;
+    else if (isMeAddressListCacheFresh() && readCachedMeAddressList() != null) return;
     const showWait = listRef.current.length === 0;
     if (showWait) setListBootstrapping(true);
     try {
@@ -211,13 +212,14 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
     setBusyId(id);
     try {
       const res = await fetch(`/api/me/addresses/${id}`, { method: "DELETE", credentials: "include" });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json()) as { ok?: boolean; error?: string; addresses?: unknown };
       if (!res.ok || !j.ok) {
         showMypageToast(translateUserAddressApiError(j.error, t, "address_delete_failed"), "error");
         return;
       }
       clearAddressEditDraftV3ForAddress(id);
-      const rows = await commitUserAddressListAfterMutation();
+      /** O5: 삭제 응답의 목록으로 목록·기본값을 채운다(다시 받지 않음) */
+      const rows = await commitUserAddressListAfterMutation(readAddressListFromMutationResponse(j));
       if (rows) {
         setList(rows);
         setRefreshFailed(false);
@@ -285,7 +287,8 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
     } else {
       setTradeWriteRegionApplyHandoff(null);
     }
-    broadcastUserAddressesChanged();
+    /** 목록은 그대로(대표 변경 없음) — 지금 목록으로 기본값을 채워 구독자가 다시 요청하지 않게(O5) */
+    broadcastUserAddressesChanged(list);
     closeAfterRepresentativePick();
     return true;
   }
@@ -339,13 +342,14 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
           isDefaultMaster: true,
         }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json()) as { ok?: boolean; error?: string; addresses?: unknown };
       if (!res.ok || !j.ok) {
         tapHaptic("error");
         showMypageToast(translateUserAddressApiError(j.error, t, "addr_ui_set_default_failed"), "error");
         return false;
       }
-      const rows = await commitUserAddressListAfterMutation();
+      /** O5: 대표 지정 응답의 목록으로 목록·기본값을 채운다(다시 받지 않음) */
+      const rows = await commitUserAddressListAfterMutation(readAddressListFromMutationResponse(j));
       if (rows) {
         setList(rows);
         setRefreshFailed(false);

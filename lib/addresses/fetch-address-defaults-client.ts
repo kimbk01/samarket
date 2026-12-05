@@ -10,6 +10,11 @@ import type {
   AddressDefaultsFetchReason,
 } from "@/lib/addresses/address-defaults-fetch-caller";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { getAppBootSnapshot } from "@/lib/app-boot/app-boot-store";
+import {
+  isRecoverableGuestAuthEstablished,
+  isTerminalGuestAuthEstablished,
+} from "@/lib/auth/guest-auth-state";
 import {
   captureCallerStack,
   nextMypageNetRequestId,
@@ -32,6 +37,11 @@ type AddressDefaultsCanonical = {
   generation: number;
   /** 이번 실행 마지막 정상 스냅샷(TTL·force 와 무관, invalidate 때만 비움) — `peekAddressDefaultsSnapshotAnyAge` 전용 */
   lastOk?: AddressDefaultsSnapshot | null;
+  /**
+   * O6 — 로그인 없는 상태에서 받은 401 을 기억(이번 실행 · 로그인 상태가 바뀔 때까지).
+   * 값 = 그때의 보는 사람 키(`viewerKey()`). 키가 같으면 다시 묻지 않는다. 로그인하면 키가 바뀌어 새로 묻는다.
+   */
+  unauthorizedViewerKey?: string | null;
 };
 
 type GlobalHost = typeof globalThis & {
@@ -90,12 +100,19 @@ export function invalidateAddressDefaultsSnapshotCache(): void {
   c.cached = null;
   c.flight = null;
   c.lastOk = null;
+  c.unauthorizedViewerKey = null;
   notifyAddressDefaultsSnapshotChanged();
 }
 
-/** RSC·프로필 편집 직후 — 클라 TTL 캐시에 서버 스냅샷 주입(첫 페인트 깜빡임 방지). */
+/**
+ * RSC·프로필 편집·주소 저장 응답 — 클라 TTL 캐시에 스냅샷 주입(첫 페인트 깜빡임 방지 · 저장 뒤 재요청 없음 O5).
+ * 진행 중이던 요청은 버린다(세대 올림) — 주입보다 먼저 시작한 요청의 답이 주입값을 덮지 않게.
+ */
 export function seedAddressDefaultsSnapshotCache(snapshot: AddressDefaultsSnapshot): void {
   const c = canonical();
+  c.generation += 1;
+  c.flight = null;
+  if (snapshot.ok) c.unauthorizedViewerKey = null;
   c.cached = {
     value: cloneSnapshot(snapshot),
     expiresAt: Date.now() + ADDRESS_DEFAULTS_SNAPSHOT_TTL_MS,
@@ -122,6 +139,26 @@ export function peekFreshAddressDefaultsSnapshot(): AddressDefaultsSnapshot | nu
   return cloneSnapshot(cached.value);
 }
 
+/** 지금 보는 사람 — 로그인 회원 id, 없으면 "anon" (401 기억 키) */
+function viewerKey(): string {
+  return getCurrentUser()?.id?.trim() || "anon";
+}
+
+/**
+ * O6 — 비회원 확정(로그인 정보 없음 + 앱 시작이 「비로그인」으로 끝났거나 비회원 확정)이면 요청하지 않는다.
+ * 세션이 아직 복구 중일 수 있는 상태(복구 가능 비회원·앱 시작 중)는 비회원으로 보지 않는다 — 기존 401 처리(로그인 대기) 그대로.
+ */
+function isConfirmedGuestViewer(): boolean {
+  if (getCurrentUser()?.id?.trim()) return false;
+  if (isRecoverableGuestAuthEstablished()) return false;
+  if (isTerminalGuestAuthEstablished()) return true;
+  return getAppBootSnapshot().status === "anonymous";
+}
+
+function unauthorizedSnapshot(): AddressDefaultsSnapshot {
+  return { ok: false, status: 401, defaults: null, neighborhoodFromLife: null };
+}
+
 export type FetchAddressDefaultsOpts = {
   force?: boolean;
   timeoutMs?: number;
@@ -138,8 +175,25 @@ export async function fetchAddressDefaultsSnapshot(
   const viewerId = getCurrentUser()?.id?.trim() ?? null;
   const store = canonical();
   const generation = store.generation;
+  const requestViewerKey = viewerKey();
   const cacheAgeMs =
     store.cached != null ? Math.max(0, store.cached.expiresAt - Date.now()) : null;
+
+  /**
+   * O6 — 비회원은 요청하지 않는다(예전: 배달 화면을 넘길 때마다 401). 로그인 없이 받은 401 은 로그인 상태가 바뀔 때까지 기억한다.
+   * 결과 모양은 서버 401 과 같다 — 호출 측 판정(「주소 없음」·비회원 전체 보기)은 그대로.
+   */
+  if (isConfirmedGuestViewer() || (store.unauthorizedViewerKey != null && store.unauthorizedViewerKey === viewerKey())) {
+    pushMypageNetMarker({
+      event: "address_defaults_cache_hit",
+      viewerId,
+      caller,
+      reason,
+      force,
+      detail: "guest_or_remembered_401",
+    });
+    return unauthorizedSnapshot();
+  }
 
   if (force) {
     /**
@@ -268,6 +322,20 @@ export async function fetchAddressDefaultsSnapshot(
           json?.defaults && typeof json.defaults === "object" ? { ...json.defaults } : null,
         neighborhoodFromLife,
       };
+      /**
+       * 로그인 정보 없이, 앱 시작이 끝난 뒤(ready·anonymous) 받은 401 만 기억 — 회원 id 가 있는데 401(토큰 갱신 중)이거나
+       * 앱 시작 중·시작 오류·복구 가능 비회원(세션이 아직 돌아올 수 있음)이면 기억하지 않는다 — 그때는 마켓 동네 확인의 제한 재시도가 다시 묻는다.
+       */
+      const bootSettled = ["ready", "anonymous"].includes(getAppBootSnapshot().status);
+      if (
+        value.status === 401 &&
+        requestViewerKey === "anon" &&
+        bootSettled &&
+        !isRecoverableGuestAuthEstablished() &&
+        canonical().generation === generation
+      ) {
+        store.unauthorizedViewerKey = requestViewerKey;
+      }
       if (value.ok && value.status === 200 && canonical().generation === generation) {
         store.cached = {
           value,

@@ -10,6 +10,7 @@ import {
   type PlacePredictionRow,
   type PlaceSearchCountry,
 } from "@/lib/map/fetch-place-predictions-ph";
+import { createPlacesSearchSession } from "@/lib/map/places-search-session";
 import { tapHaptic } from "@/lib/ui/tap-haptic";
 import { peekFreshAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
 import { readCachedMeAddressList } from "@/lib/addresses/address-list-client-cache";
@@ -123,6 +124,11 @@ function AddressPlatformSearchInner() {
   const [searchFailed, setSearchFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [predictions, setPredictions] = useState<PlacePredictionRow[]>([]);
+  /**
+   * 검색 1번 = 구글 묶음 1개 (설계 §7 · G1) — 글자 입력마다의 자동완성과 고른 결과의 상세 1번이 같은 토큰.
+   * 상세를 부르면 묶음이 닫히고 다음 검색은 새 토큰. 같은 검색어(뒤로 와서 복원 포함)는 기억에서 꺼내 다시 부르지 않는다.
+   */
+  const searchSessionRef = useRef(createPlacesSearchSession());
   const setSearch = useCallback((value: string) => {
     setSearchState(value);
     writeSavedQuery(value);
@@ -150,7 +156,7 @@ function AddressPlatformSearchInner() {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const result = await fetchPlacePredictionsPhResult(q, { country });
+          const result = await fetchPlacePredictionsPhResult(q, { country, session: searchSessionRef.current });
           if (cancelled) return;
           if (result.ok) {
             setPredictions(result.rows);
@@ -230,7 +236,7 @@ function AddressPlatformSearchInner() {
     setResolvingPlaceId(row.placeId);
     try {
       const draft = await withTimeout(
-        resolveCanonicalAddressFromPlaceId(row.placeId, null, { country }),
+        resolveCanonicalAddressFromPlaceId(row.placeId, null, { country, session: searchSessionRef.current }),
         PLACE_RESOLVE_TIMEOUT_MS,
         "place_resolve_timeout",
       );

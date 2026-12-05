@@ -95,39 +95,46 @@ export function DeliveryRoutableAddressGate({ children }: { children: ReactNode 
     setChecked(next);
   }, []);
 
-  const runCheck = useCallback(async () => {
-    if (!isDeliveryConsumerPath(pathname)) {
-      /** 사장님 화면 등 문지기 대상 밖 — 저장하지 않는다(배달 화면 판정을 덮지 않게) */
-      setChecked("pass");
-      return;
-    }
-    try {
-      const snapshot = await fetchAddressDefaultsSnapshot({
-        caller: "delivery_routable_gate",
-        reason: "delivery_routable",
-      });
-      setPhase(deliveryRoutableGateVerdictFromSnapshot(snapshot));
-    } catch {
-      setPhase("pass");
-    }
-  }, [pathname, setPhase]);
+  /**
+   * O12 (주소 감사 2026-12-06 §8): 판정이 끝났을 때 이 효과가 아직 살아 있을 때만 상태를 바꾼다 — 화면을 떠난 뒤 늦게 온 답이
+   * 상태·기억(sessionStorage)을 바꾸지 않게. 비회원은 주소 기본값 요청 자체가 없다(`fetchAddressDefaultsSnapshot` O6).
+   */
+  const runCheck = useCallback(
+    async (isLive: () => boolean) => {
+      if (!isDeliveryConsumerPath(pathname)) {
+        /** 사장님 화면 등 문지기 대상 밖 — 저장하지 않는다(배달 화면 판정을 덮지 않게) */
+        if (isLive()) setChecked("pass");
+        return;
+      }
+      let verdict: DeliveryRoutableGateVerdict;
+      try {
+        const snapshot = await fetchAddressDefaultsSnapshot({
+          caller: "delivery_routable_gate",
+          reason: "delivery_routable",
+        });
+        verdict = deliveryRoutableGateVerdictFromSnapshot(snapshot);
+      } catch {
+        verdict = "pass";
+      }
+      if (isLive()) setPhase(verdict);
+    },
+    [pathname, setPhase],
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await runCheck();
-      if (cancelled) return;
-    })();
+    let live = true;
+    const isLive = () => live;
+    void runCheck(isLive);
     const onRefresh = () => {
-      /** 주소가 바뀌었다 — 보이는 판정은 유지한 채 저장값만 지우고 다시 판정 */
+      /** 주소가 바뀌었다 — 보이는 판정은 유지한 채 저장값만 지우고 다시 판정(저장 뒤엔 채워진 기본값 캐시를 읽는다 · O5) */
       const shown = phaseRef.current;
       if (shown !== "checking") setChecked(shown);
       clearDeliveryRoutableGateVerdict();
-      void runCheck();
+      void runCheck(isLive);
     };
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onRefresh);
     return () => {
-      cancelled = true;
+      live = false;
       window.removeEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onRefresh);
     };
   }, [runCheck]);

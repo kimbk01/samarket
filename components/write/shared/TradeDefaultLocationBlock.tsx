@@ -292,7 +292,8 @@ export function TradeDefaultLocationBlock({
   }, [load]);
 
   useEffect(() => {
-    const onAddressesUpdated = () => void load({ force: true });
+    /** O5: 저장 뒤엔 기본값 캐시가 저장 응답으로 채워져 있다 — 강제 재요청하지 않고 캐시를 읽는다(비워졌으면 1번 받음) */
+    const onAddressesUpdated = () => void load();
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
     return () => window.removeEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
   }, [load]);

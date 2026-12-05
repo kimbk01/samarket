@@ -87,7 +87,9 @@ describe("ADDR-002 / ADDR-012 GET is not a writer", () => {
 
   it("address-defaults GET does not mutate", () => {
     const src = read("app/api/me/address-defaults/route.ts");
-    expect(src).toContain("getUserAddressDefaults");
+    /** 주소 3단계 O12: 목록 1회 → 기본값 계산(저장 응답·첫 화면 사본과 같은 함수) — 쓰기 함수는 부르지 않는다 */
+    expect(src).toContain("listUserAddresses");
+    expect(src).toContain("addressDefaultsSnapshotFromAddressList");
     expect(src).not.toMatch(/createUserAddress|updateUserAddress|setUserAddressAsDefault/);
     expect(src).toContain('error: "login_required"');
   });
@@ -279,7 +281,8 @@ describe("ADDRESS BOOK COMPACT FLOW SSOT", () => {
     expect(manager).toContain("confirmTradeRegionPick");
     expect(manager).toContain("if (row.isDefaultMaster)");
     expect(manager).toContain("closeAfterRepresentativePick();");
-    expect(manager).toMatch(/commitUserAddressListAfterMutation\(\)[\s\S]*setList\(rows\);[\s\S]*closeAfterRepresentativePick\(\);/);
+    /** 주소 3단계 O5: 대표 지정 응답의 목록으로 commit(목록·기본값 재요청 없음) */
+    expect(manager).toMatch(/commitUserAddressListAfterMutation\(readAddressListFromMutationResponse\(j\)\)[\s\S]*setList\(rows\);[\s\S]*closeAfterRepresentativePick\(\);/);
     expect(manager).toContain("SAMARKET_ADDRESSES_UPDATED_EVENT");
   });
 });

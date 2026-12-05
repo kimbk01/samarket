@@ -5,8 +5,8 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminMemberAddressLocationSearch } from "@/components/admin/users/AdminMemberAddressLocationSearch";
 import { AddressSummaryMapPreview } from "@/components/addresses/AddressSummaryMapPreview";
 import { fetchPlacePredictionsPh, type PlacePredictionRow } from "@/lib/map/fetch-place-predictions-ph";
-import { PLACE_FIELDS_POI_FULL } from "@/lib/map/places-new-api";
-import { fetchPlaceDetailsAsLegacyPlaceResultCached } from "@/lib/addresses/google-place-details-client-cache";
+import { createPlacesSearchSession } from "@/lib/map/places-search-session";
+import { fetchPlaceDetailsAsLegacyPlaceResult, PLACE_FIELDS_POI_FULL } from "@/lib/map/places-new-api";
 import { buildCanonicalDraftFromPlaceResult } from "@/lib/addresses/canonical-address-resolver";
 import { formatAddress } from "@/lib/addresses/address-format";
 import {
@@ -37,6 +37,8 @@ export function AdminManualMemberAddressBlock(props: {
   const [searching, setSearching] = useState(false);
   const [resolvingPlaceId, setResolvingPlaceId] = useState<string | null>(null);
   const selectionAnchorSearchRef = useRef<string | null>(null);
+  /** 검색 1번 = 구글 묶음 1개(입력~상세) — 앱 주소 검색과 같은 규칙 (설계 §7 · G1) */
+  const searchSessionRef = useRef(createPlacesSearchSession());
 
   const showDetailSection =
     value.latitude != null && value.longitude != null && Boolean(value.placeId.trim());
@@ -99,7 +101,7 @@ export function AdminManualMemberAddressBlock(props: {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const rows = await fetchPlacePredictionsPh(q);
+          const rows = await fetchPlacePredictionsPh(q, { session: searchSessionRef.current });
           if (!cancelled) setPredictions(rows);
         } catch {
           if (!cancelled) setPredictions([]);
@@ -119,7 +121,9 @@ export function AdminManualMemberAddressBlock(props: {
     onFieldTouch("addressSearch");
     setResolvingPlaceId(row.placeId);
     try {
-      const detail = await fetchPlaceDetailsAsLegacyPlaceResultCached(row.placeId, PLACE_FIELDS_POI_FULL);
+      const detail = await fetchPlaceDetailsAsLegacyPlaceResult(row.placeId, PLACE_FIELDS_POI_FULL, undefined, {
+        session: searchSessionRef.current,
+      });
       const loc = detail?.geometry?.location;
       const lat = typeof loc?.lat === "function" ? loc.lat() : null;
       const lng = typeof loc?.lng === "function" ? loc.lng() : null;

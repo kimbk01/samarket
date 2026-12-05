@@ -39,7 +39,12 @@ import {
   shouldRedirectCreateDetailToSearch,
   writeAddressPlatformV2Draft,
 } from "@/lib/addresses/canonical-address-draft-storage";
-import { draftFromSavedRow, resolveCanonicalAddressFromLatLng } from "@/lib/addresses/canonical-address-resolver";
+import {
+  draftFromSavedRow,
+  resolveCanonicalAddressFromLatLng,
+  resolveCanonicalAddressFromPlaceId,
+} from "@/lib/addresses/canonical-address-resolver";
+import { isKoreaLatLng } from "@/lib/addresses/kr/kr-sigungu";
 import type { CanonicalAddressDraft } from "@/lib/addresses/canonical-address-draft";
 import { clearAddressFlowExitHref, writeAddressFlowExitHref } from "@/lib/addresses/mypage-address-flow-exit";
 import { isRegistrationStepPath } from "@/lib/auth/dibay-registration-steps";
@@ -134,6 +139,8 @@ function AddressEditorPageInner() {
 
   useEffect(() => {
     let cancelled = false;
+    /** 화면을 떠나거나 다시 읽으면 진행 중인 핀 해석을 끊는다 (설계 §7 · G2) */
+    const pinAbort = new AbortController();
     const incomingHandoff = !idFromUrl && !mapBootstrapUrl ? readAddressPlatformV2Draft() : null;
     const incomingDraft = incomingHandoff && !incomingHandoff.addressId ? incomingHandoff.draft : null;
     if (incomingDraft) {
@@ -168,11 +175,22 @@ function AddressEditorPageInner() {
         const pick = consumeMapAddressPick();
         const ctx = consumeMapAddressPickContext();
         if (pick) {
-          const fromPick = await resolveCanonicalAddressFromLatLng(
-            pick.latitude,
-            pick.longitude,
-            pick.placeId ? { placeId: pick.placeId, placeName: null } : null,
-          );
+          /**
+           * 지도에서 이미 장소(장소 id)까지 정해 온 경우 — 핀 전체 해석(역지오·근처·상세 3)을 다시 하지 않고
+           * 그 장소 상세 1번(기억에 있으면 0번)으로 초안을 만든다. 좌표는 지도에서 고른 핀 그대로 (설계 §7 · G3).
+           * 장소 id 가 없거나 상세를 못 받으면 핀 해석.
+           */
+          const pin = { lat: pick.latitude, lng: pick.longitude };
+          const fromPlace =
+            pick.placeId && !isKoreaLatLng(pin.lat, pin.lng)
+              ? await resolveCanonicalAddressFromPlaceId(pick.placeId, pin).catch(() => null)
+              : null;
+          if (cancelled) return;
+          const fromPick =
+            fromPlace ??
+            (await resolveCanonicalAddressFromLatLng(pick.latitude, pick.longitude, null, {
+              signal: pinAbort.signal,
+            }));
           if (cancelled) return;
           setPlatformDraft(fromPick);
           if (ctx.source === "edit") {
@@ -223,6 +241,7 @@ function AddressEditorPageInner() {
 
     return () => {
       cancelled = true;
+      pinAbort.abort();
     };
   }, [idFromUrl, mapBootstrapUrl, returnTo, router, t, reloadKey]);
 

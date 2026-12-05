@@ -7,6 +7,10 @@ import {
 } from "@/components/mypage/ds/MyStickyCta";
 import { ADDR_INPUT_FONT_STYLE } from "@/lib/ui/address-flow-viber";
 import { generateAddressClientRequestId } from "@/lib/addresses/address-client-request-id";
+import {
+  readAddressListFromMutationResponse,
+  stageUserAddressListFromMutationResponse,
+} from "@/lib/addresses/user-addresses-sync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { CanonicalAddressDraft } from "@/lib/addresses/canonical-address-draft";
@@ -460,6 +464,7 @@ export function AddressPlatformDetailClient(props: {
         error?: string;
         code?: string;
         step?: string;
+        addresses?: unknown;
       };
       if (!res.ok || !j.ok) {
         // F4 — 새 주소 등록은 동의 뒤 (C4 B6): 오류 문구 없이 동의 화면으로
@@ -475,6 +480,8 @@ export function AddressPlatformDetailClient(props: {
       }
       tapHaptic("success");
       showMypageToast(t("mypage_s07_saved_toast"), "success");
+      /** O5: 저장 응답의 목록을 남긴다 — 이어지는 `commitUserAddressListAfterMutation()` 이 목록·기본값을 다시 받지 않는다 */
+      stageUserAddressListFromMutationResponse(readAddressListFromMutationResponse(j));
       await Promise.resolve(onSaved());
     } catch {
       const msg = t("addr_ui_save_failed");

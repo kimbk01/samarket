@@ -183,12 +183,9 @@ async function placesGetDetails(placeId: string): Promise<google.maps.places.Pla
   return fetchPlaceDetailsAsLegacyPlaceResult(placeId, PLACE_FIELDS_DISPLAY_DETAIL);
 }
 
+/** 근처 검색 1번 (설계 §7 · G2) — 없으면 종류별로 다시 찾지 않고 지오코더 POI·도로 줄로 그린다 */
 async function placesNearbyForMeetSpot(marker: google.maps.LatLngLiteral): Promise<google.maps.places.PlaceResult[]> {
-  const broad = await searchNearbyAsLegacyPlaceResults(marker, NEARBY_RADIUS_METERS);
-  if (broad.length) return broad;
-  return searchNearbyAsLegacyPlaceResults(marker, NEARBY_RADIUS_METERS, {
-    includedTypes: ["restaurant", "cafe", "store", "shopping_mall"],
-  });
+  return searchNearbyAsLegacyPlaceResults(marker, NEARBY_RADIUS_METERS);
 }
 
 export type TradeMeetSpotDisplayResolve = {
@@ -202,6 +199,7 @@ export type TradeMeetSpotDisplayResolve = {
 
 /**
  * 거래 희망 장소 핀 좌표 → 표시 주소 문자열.
+ * 구글 호출: 역지오코딩 1 + 근처 검색 1 + 상세 최대 2(동시). `isStale()` 이 참이 되면 다음 호출을 하지 않는다.
  * - 도로·행정 줄은 지오코더의 **도로형** 결과에서만 뽑고,
  * - 상호·건물명은 **근접 Places POI**와 지오코더 다중 결과의 **POI place_id**를 우선해 보강한다.
  */

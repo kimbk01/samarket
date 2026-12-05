@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeStoreLocationColumns } from "@/lib/stores/store-location-columns.server";
-import type { UserAddressWritePayload } from "@/lib/addresses/user-address-types";
+import type { UserAddressDTO, UserAddressWritePayload } from "@/lib/addresses/user-address-types";
 import { encodeShopAddressNickname } from "@/lib/addresses/shop-address-nickname";
 import { refreshStoreOrdersCheckoutGeoAfterStoreLocationChanged } from "@/lib/stores/sync-store-orders-checkout-geo";
 import { afterCanonicalStoreLocationWrite } from "@/lib/stores/after-canonical-store-location-write";
@@ -77,14 +77,7 @@ async function loadOwnedApprovedStoreRow(
   return row;
 }
 
-/**
- * 승인된 본인 매장 좌표·주소 스냅샷. 본인 매장이 아니거나 미승인이면 null.
- */
-export async function loadOwnedStoreSnapshotForAddress(
-  sb: SupabaseClient<any>,
-  userId: string,
-  storeId: string
-): Promise<{
+type OwnedStoreSnapshot = {
   lat: number;
   lng: number;
   placeId: string | null;
@@ -95,12 +88,10 @@ export async function loadOwnedStoreSnapshotForAddress(
   streetAddress: string | null;
   province: string | null;
   cityMunicipality: string | null;
-} | null> {
-  const sid = storeId.trim();
-  if (!sid) return null;
-  const row = await loadOwnedApprovedStoreRow(sb, userId, sid);
-  if (!row) return null;
+};
 
+/** 이미 읽은 매장 행 → 주소 스냅샷(추가 조회 없음). 좌표가 없으면 null. */
+function snapshotFromStoreRow(row: StoreRow): OwnedStoreSnapshot | null {
   const lat = parseFiniteLatitude(row.lat);
   const lng = parseFiniteLongitude(row.lng);
   if (lat == null || lng == null) return null;
@@ -136,19 +127,80 @@ export async function loadOwnedStoreSnapshotForAddress(
   };
 }
 
+/**
+ * 승인된 본인 매장 좌표·주소 스냅샷. 본인 매장이 아니거나 미승인이면 null.
+ */
+export async function loadOwnedStoreSnapshotForAddress(
+  sb: SupabaseClient<any>,
+  userId: string,
+  storeId: string
+): Promise<OwnedStoreSnapshot | null> {
+  const sid = storeId.trim();
+  if (!sid) return null;
+  const row = await loadOwnedApprovedStoreRow(sb, userId, sid);
+  if (!row) return null;
+  return snapshotFromStoreRow(row);
+}
+
+function sameCoord(a: unknown, b: unknown): boolean {
+  const x = num(a);
+  const y = num(b);
+  if (x == null || y == null) return x === y;
+  return Math.abs(x - y) < 1e-7;
+}
+
+function sameText(a: unknown, b: unknown): boolean {
+  return (str(a) ?? "") === (str(b) ?? "");
+}
+
+/**
+ * O2 (주소 감사 2026-12-06 §8) — 매장 연결 주소 수정이 매장 위치(장소 id·좌표·도로)를 **실제로 바꾸는지**.
+ * 비교 기준 = 들어온 수정값(`p` 에 있는 칸만) vs 저장된 주소 행. 화면은 수정 때 칸 전체를 보내므로 「칸이 왔다」가 아니라 「값이 다르다」로 판단.
+ * 메모·호수·받는 사람만 고친 저장은 false → 매장 행 다시 쓰기·노출 재계산·홈 매장 캐시 비움이 일어나지 않는다.
+ * 다른 매장으로 연결을 바꾸거나 일반 주소를 매장 주소로 바꾸면 true(매장 쪽 값과의 비교는 동기화 함수가 한 번 더 한다).
+ */
+export function shopAddressLocationChangedVsStored(
+  p: Partial<UserAddressWritePayload>,
+  stored: Pick<
+    UserAddressDTO,
+    "labelType" | "linkedStoreId" | "placeId" | "latitude" | "longitude" | "streetAddress" | "roadAddress"
+  >,
+): boolean {
+  if (stored.labelType !== "shop") return p.labelType === "shop";
+  if (p.linkedStoreId !== undefined && !sameText(p.linkedStoreId, stored.linkedStoreId)) return true;
+  if (p.placeId !== undefined && !sameText(p.placeId, stored.placeId)) return true;
+  if (p.latitude !== undefined && !sameCoord(p.latitude, stored.latitude)) return true;
+  if (p.longitude !== undefined && !sameCoord(p.longitude, stored.longitude)) return true;
+  if (p.streetAddress !== undefined && !sameText(p.streetAddress, stored.streetAddress)) return true;
+  if (p.roadAddress !== undefined && !sameText(p.roadAddress, stored.roadAddress)) return true;
+  return false;
+}
+
+/**
+ * 주소 값으로 매장 위치를 맞춘다. 반환 = 쓴 뒤의 매장 행(안 썼으면 받은 행 그대로) — 스냅샷을 다시 읽지 않게.
+ * O2: 매장 행의 장소 id·좌표·도로(address_line1)가 이미 같으면 쓰지 않는다(노출 재계산·홈 매장 캐시 비움도 없음).
+ */
 async function syncApprovedStoreAddressFromAddressPayload(
   sb: SupabaseClient<any>,
   storeRow: StoreRow,
   p: UserAddressWritePayload,
-): Promise<void> {
+): Promise<StoreRow> {
   const sid = String(storeRow.id ?? "").trim();
-  if (!sid || !hasPayloadStorePlaceSnapshot(p)) return;
+  if (!sid || !hasPayloadStorePlaceSnapshot(p)) return storeRow;
 
   const formatted = (p.formattedAddress ?? p.fullAddress ?? "").trim();
   const road = (p.roadAddress ?? p.streetAddress ?? addressLineHead(formatted)).trim();
   const detail = (p.detailAddress ?? p.unitFloorRoom ?? "").trim();
   const lat = Number(p.latitude);
   const lng = Number(p.longitude);
+  if (
+    sameText(storeRow.place_id, p.placeId) &&
+    sameCoord(storeRow.lat, lat) &&
+    sameCoord(storeRow.lng, lng) &&
+    sameText(storeRow.address_line1, road || null)
+  ) {
+    return storeRow;
+  }
   const patch = {
     place_id: p.placeId!.trim(),
     formatted_address: formatted,
@@ -205,14 +257,19 @@ async function syncApprovedStoreAddressFromAddressPayload(
   if (latChanged || lngChanged) {
     await refreshStoreOrdersCheckoutGeoAfterStoreLocationChanged(sb, sid);
   }
+  return { ...storeRow, ...patch };
 }
 
-/** 매장 행이면 DB에 넣을 좌표·place·닉네임을 매장 스냅샷으로 정규화한다. */
+/**
+ * 매장 행이면 DB에 넣을 좌표·place·닉네임을 매장 스냅샷으로 정규화한다.
+ * `opts.syncStore === false` — 이번 저장이 매장 위치를 바꾸지 않음(O2 · `shopAddressLocationChangedVsStored`) → 매장 행을 쓰지 않는다.
+ */
 export async function resolveUserAddressWritePayloadForShop(
   sb: SupabaseClient<any>,
   userId: string,
   p: UserAddressWritePayload,
-  excludeAddressId?: string
+  excludeAddressId?: string,
+  opts?: { syncStore?: boolean },
 ): Promise<UserAddressWritePayload> {
   if (p.labelType !== "shop") {
     return { ...p, linkedStoreId: null };
@@ -227,11 +284,13 @@ export async function resolveUserAddressWritePayloadForShop(
     throw new Error("shop_owner_required");
   }
 
-  if (hasPayloadStorePlaceSnapshot(p)) {
-    await syncApprovedStoreAddressFromAddressPayload(sb, storeRow, p);
-  }
+  const currentStoreRow =
+    opts?.syncStore !== false && hasPayloadStorePlaceSnapshot(p)
+      ? await syncApprovedStoreAddressFromAddressPayload(sb, storeRow, p)
+      : storeRow;
 
-  const snap = await loadOwnedStoreSnapshotForAddress(sb, userId, sid);
+  /** 이미 읽은(또는 방금 쓴) 매장 행으로 스냅샷 — 매장 다시 읽기 없음 */
+  const snap = snapshotFromStoreRow(currentStoreRow);
   if (!snap) {
     throw new Error("shop_place_required");
   }

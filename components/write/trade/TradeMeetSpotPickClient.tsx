@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MapPicker, MAP_PICKER_DEFAULT_CENTER } from "@/components/map/MapPicker";
 import { fetchAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
 import { fetchPlacePredictionsPh, type PlacePredictionRow } from "@/lib/map/fetch-place-predictions-ph";
+import { createPlacesSearchSession } from "@/lib/map/places-search-session";
 import { geocodeDisplayLineToLatLng } from "@/lib/map/geocode-display-line-to-lat-lng";
 import {
   fetchMeetSpotPinFallbackCenter,
@@ -86,9 +87,16 @@ function safeReturnPath(raw: string | null): string {
 
 type DisplayResolve = Awaited<ReturnType<typeof resolveTradeMeetSpotDisplayLine>>;
 
+/**
+ * 핀 1번 = 해석 1번 (설계 §7 · G3): 코드가 핀을 장소 좌표에 맞춰 옮긴 경우(해석 결과의 장소·지도 POI 상세)는
+ * 그 좌표를 여기에 적어 두고, 다음 해석 1번을 건너뛴다 — 표시 줄은 이미 그 장소로 정해져 있다.
+ */
+type SkipResolveAt = { lat: number; lng: number } | null;
+
 function useReverseGeocode(
   marker: LatLng,
-  onAfterResolve?: (resolved: DisplayResolve, at: LatLng, isStale: () => boolean) => void
+  onAfterResolve?: (resolved: DisplayResolve, at: LatLng, isStale: () => boolean) => void,
+  skipResolveAtRef?: { current: SkipResolveAt },
 ): { text: string; busy: boolean } {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,6 +105,12 @@ function useReverseGeocode(
   useEffect(() => {
     let cancelled = false;
     const runId = ++runIdRef.current;
+    const skipAt = skipResolveAtRef?.current ?? null;
+    if (skipResolveAtRef) skipResolveAtRef.current = null;
+    if (skipAt && skipAt.lat === marker.lat && skipAt.lng === marker.lng) {
+      setBusy(false);
+      return;
+    }
     const timer = window.setTimeout(() => {
       void (async () => {
         const at = { lat: marker.lat, lng: marker.lng };
@@ -127,7 +141,7 @@ function useReverseGeocode(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [marker.lat, marker.lng, onAfterResolve]);
+  }, [marker.lat, marker.lng, onAfterResolve, skipResolveAtRef]);
 
   return { text, busy };
 }
@@ -158,6 +172,11 @@ export function TradeMeetSpotPickClient() {
   useEffect(() => {
     addressTouchedRef.current = addressTouched;
   }, [addressTouched]);
+  const skipResolveAtRef = useRef<SkipResolveAt>(null);
+  /** 「주소로 지도 찾기」 검색 1번 = 구글 묶음 1개(입력~상세) — 설계 §7 · G1 */
+  const searchSessionRef = useRef(createPlacesSearchSession());
+  /** 고른 결과 설명으로 검색칸을 채운 경우 — 그 글자로 다시 자동완성하지 않는다 */
+  const pickedSearchLabelRef = useRef<string | null>(null);
 
   /**
    * 지도 클릭에 `placeId` 가 없어도(도로 좌표만 올 때) 역지오가 성당·랜드마크명을 쓰면
@@ -186,14 +205,21 @@ export function TradeMeetSpotPickClient() {
       /** 0.8m 이상일 때만 옮기면 줌 시 미세 오차가 남음 — geometry 를 단일 진실로 맞춤 */
       const SNAP_EPSILON_M = 0.04;
       if (dist > SNAP_EPSILON_M) {
-        setMarker({ lat: loc.lat(), lng: loc.lng() });
+        const snapped = { lat: loc.lat(), lng: loc.lng() };
+        /** 방금 해석한 표시 줄이 이 장소 기준 — 맞춘 좌표로 다시 해석하지 않는다 (핀 1번에 해석 1번) */
+        skipResolveAtRef.current = snapped;
+        setMarker(snapped);
       }
       const pid = place.place_id?.trim() || sid;
       setAnchoredPlaceId(pid);
     })();
   }, []);
 
-  const { text: geocodedLine, busy: geocodeBusy } = useReverseGeocode(marker, onAfterReverseGeocodeResolve);
+  const { text: geocodedLine, busy: geocodeBusy } = useReverseGeocode(
+    marker,
+    onAfterReverseGeocodeResolve,
+    skipResolveAtRef,
+  );
 
   const [mapsError, setMapsError] = useState<string | null>(null);
   const draftHydratedRef = useRef(false);
@@ -458,24 +484,23 @@ export function TradeMeetSpotPickClient() {
           return;
         }
         const loc = place.geometry?.location;
-        if (loc) {
-          setMarker({ lat: loc.lat(), lng: loc.lng() });
-        } else {
-          setMarker({ lat: info.lat, lng: info.lng });
-        }
+        const nextMarker = loc ? { lat: loc.lat(), lng: loc.lng() } : { lat: info.lat, lng: info.lng };
         const stablePid = place.place_id?.trim() || info.placeId.trim();
         if (stablePid) setAnchoredPlaceId(stablePid);
         const name = place.name?.trim() ?? "";
         const components = place.address_components ?? [];
+        let lineFromPlace = "";
         if (name && isSuitableEstablishmentDisplayName(name, components)) {
-          const line = formatTradeMeetSpotDisplayLine({ components, placeName: name });
-          if (line) {
-            setAddressTouched(true);
-            setDisplayLine(line);
-          }
+          lineFromPlace = formatTradeMeetSpotDisplayLine({ components, placeName: name }) ?? "";
         } else if (place.formatted_address?.trim()) {
+          lineFromPlace = place.formatted_address.trim();
+        }
+        /** 장소 상세로 표시 줄이 정해졌으면 그 좌표의 핀 해석은 하지 않는다 (상세 1번으로 끝 · G3) */
+        if (lineFromPlace) skipResolveAtRef.current = nextMarker;
+        setMarker(nextMarker);
+        if (lineFromPlace) {
           setAddressTouched(true);
-          setDisplayLine(place.formatted_address.trim());
+          setDisplayLine(lineFromPlace);
         }
       })();
     },
@@ -531,11 +556,17 @@ export function TradeMeetSpotPickClient() {
     if (closing || mapsError) return;
     const q = manualSearchQuery.trim();
     if (q.length < 2) {
+      pickedSearchLabelRef.current = null;
       setAddressPredictions([]);
       setAddressPredictionsBusy(false);
       setManualAddressForwardHint(null);
       return;
     }
+    if (pickedSearchLabelRef.current != null && q === pickedSearchLabelRef.current) {
+      setAddressPredictionsBusy(false);
+      return;
+    }
+    pickedSearchLabelRef.current = null;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -543,7 +574,7 @@ export function TradeMeetSpotPickClient() {
         setAddressPredictionsBusy(true);
         setManualAddressForwardHint(null);
         try {
-          const rows = await fetchPlacePredictionsPh(q);
+          const rows = await fetchPlacePredictionsPh(q, { session: searchSessionRef.current });
           if (cancelled) return;
           setAddressPredictions(rows);
           if (!rows.length && q.length >= 3) {
@@ -573,7 +604,9 @@ export function TradeMeetSpotPickClient() {
     setPredictionPickBusy(true);
     try {
       await loadGoogleMaps();
-      const place = await fetchPlaceDetailsAsLegacyPlaceResult(row.placeId, PLACE_FIELDS_LOCATION);
+      const place = await fetchPlaceDetailsAsLegacyPlaceResult(row.placeId, PLACE_FIELDS_LOCATION, undefined, {
+        session: searchSessionRef.current,
+      });
       const loc = place?.geometry?.location;
       if (loc) {
         setMarker({ lat: loc.lat(), lng: loc.lng() });
@@ -588,6 +621,7 @@ export function TradeMeetSpotPickClient() {
         setMarker({ lat: geo.lat, lng: geo.lng });
         setAnchoredPlaceId(geo.placeId?.trim() ? geo.placeId.trim() : null);
       }
+      pickedSearchLabelRef.current = row.description.trim() || null;
       setManualSearchQuery(row.description);
       setAddressTouched(false);
     } catch {

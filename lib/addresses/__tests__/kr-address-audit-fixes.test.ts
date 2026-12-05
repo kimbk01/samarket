@@ -50,7 +50,8 @@ describe("감사 결함 8건", () => {
   it("5 지도 확인 — 해석 실패면 저장 막음 · 핀 해석 1곳", () => {
     const src = read("components/addresses/AddressMapConfirmClient.tsx");
     expect(src).toContain("disabled={!draft || resolving || pinUnresolved}");
-    expect(src).toContain("await resolveCurrentPinCanonicalAddress(lat, lng)");
+    /** 핀을 다시 옮기면 지난 해석을 끊는 신호를 함께 넘긴다 (주소 단일 정의 설계 §7 · G2) */
+    expect(src).toContain("await resolveCurrentPinCanonicalAddress(lat, lng, { signal: abort.signal })");
     expect(src).not.toContain("resolveKrPinDraft");
     expect(read("lib/addresses/resolve-current-pin-canonical-address.ts")).toContain("if (isKoreaLatLng(lat, lng))");
     expect(read("lib/addresses/canonical-address-resolver.ts")).not.toContain("isKoreaLatLng(");

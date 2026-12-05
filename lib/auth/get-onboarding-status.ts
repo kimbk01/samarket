@@ -83,8 +83,6 @@ type ProfileRowSubset = {
   phone: string | null;
 };
 
-const ADDRESS_STATUS_TIMEOUT_MS = 900;
-
 function pickTrimmedString(input: unknown): string | null {
   if (typeof input !== "string") return null;
   const trimmed = input.trim();
@@ -164,17 +162,19 @@ async function loadOnboardingFactsViaRpc(sb: SupabaseClient, userId: string): Pr
   }
 }
 
+/**
+ * DB 함수가 없거나 실패했을 때의 대체 경로.
+ * O8 (주소 감사 2026-12-06 §8): 주소 조회를 0.9초 시간 경주로 「주소 없음」 판정하지 않는다(주소가 있는 회원을 주소 단계로 보냈고 타이머도 남았다).
+ * 주소 조회 실패 = 「모름」 → 막지 않는다(주소 완료로 둔다). 주소가 정말 없으면 조회가 false 를 돌려준다.
+ */
 async function loadOnboardingFactsLegacy(sb: SupabaseClient, userId: string): Promise<OnboardingFacts> {
   const [profileSettled, addressSettled] = await Promise.allSettled([
     loadProfileSubset(sb, userId),
-    Promise.race([
-      hasCanonicalDefaultMasterAddress(sb, userId),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ADDRESS_STATUS_TIMEOUT_MS)),
-    ]),
+    hasCanonicalDefaultMasterAddress(sb, userId),
   ]);
   return {
     profile: profileSettled.status === "fulfilled" ? profileSettled.value : null,
-    addressComplete: addressSettled.status === "fulfilled" ? addressSettled.value : false,
+    addressComplete: addressSettled.status === "fulfilled" ? addressSettled.value : true,
     privilegedAdmin: null,
   };
 }

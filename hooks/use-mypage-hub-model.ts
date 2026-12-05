@@ -233,12 +233,15 @@ export function useMypageHubModel(
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
+    /**
+     * O9 (주소 감사 2026-12-06 §8): 프로필 변경(사진·이름)은 주소와 무관 — 주소 기본값을 다시 받지 않는다.
+     * 주소 변경은 저장 응답으로 기본값 캐시가 채워져 있으므로(O5) 강제하지 않고 캐시를 읽는다(비워졌으면 1번 받음).
+     */
     const onProfileUpdated = () => {
       void load({ silent: true, force: true });
-      void loadAddressDefaultsRef.current({ force: true });
     };
     const onAddressesUpdated = () => {
-      void loadAddressDefaultsRef.current({ force: true });
+      void loadAddressDefaultsRef.current();
     };
     window.addEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
