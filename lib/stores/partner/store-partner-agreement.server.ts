@@ -10,12 +10,18 @@ import {
 import { legalBodySha256 } from "@/lib/legal/app-legal-document-edit-policy";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
-import { ensureStoreLaunchFreeRelief, loadLaunchFreeReliefCoverage } from "@/lib/stores/fee-relief/fee-relief.server";
+import {
+  ensureStoreLaunchFreeRelief,
+  loadLaunchFreeReliefCoverage,
+  resolveStoreOfferFreeUntil,
+} from "@/lib/stores/fee-relief/fee-relief.server";
 import {
   activeFreeUntilOrNull,
+  agreementMatchesTaxonomy,
   LAUNCH_FREE_POLICY_FAILED_ERROR,
   normalizeStorePartnerAgreementRow,
   PARTNER_AGREEMENT_REQUIRED_ERROR,
+  PARTNER_AGREEMENT_TAXONOMY_MISMATCH_ERROR,
   parsePartnerFeeResult,
   pickStorePartnerTermsForLocale,
   resolveLaunchFreeUntilForApproval,
@@ -155,7 +161,9 @@ export async function resolveStoreTaxonomyIdsBySlug(
 export async function resolveStorePartnerFeeAfter(
   sb: AnySb,
   input: { categoryId: string | null; topicId: string | null; storeId?: string | null }
-): Promise<{ ok: true; feePercent: number | null; scope: StorePartnerFeeScope | null } | { ok: false }> {
+): Promise<
+  { ok: true; feePercent: number | null; fixedFeePhp: number | null; scope: StorePartnerFeeScope | null } | { ok: false }
+> {
   const { data, error } = await sb.rpc("store_partner_fee_percent_for_taxonomy", {
     p_category_id: input.categoryId,
     p_topic_id: input.topicId,
@@ -166,7 +174,7 @@ export async function resolveStorePartnerFeeAfter(
     return { ok: false };
   }
   const parsed = parsePartnerFeeResult(data);
-  return { ok: true, feePercent: parsed.feePercent, scope: parsed.scope };
+  return { ok: true, feePercent: parsed.feePercent, fixedFeePhp: parsed.fixedFeePhp, scope: parsed.scope };
 }
 
 /** 신청서용 조건 — 배달 오픈 관리의 무료 종료일(진행 중일 때만) + 업종 요율 */
@@ -187,15 +195,16 @@ export async function buildStorePartnerOfferForApplication(
       freeUntil,
       freePromoActive: freeUntil != null,
       feePercentAfter: fee.feePercent,
+      fixedFeePhpAfter: fee.fixedFeePhp,
       feeScope: fee.scope,
     },
   };
 }
 
 /**
- * 이미 있는 매장의 조건 (재동의 화면) — 무료 종료일은 배달 오픈 관리 값이 아니라 그 매장 값
- * (어드민 수정값 우선, 없으면 처음 신청 때 서명한 무료 종료일)이며 아직 진행 중일 때만 보여 준다.
- * 약관 게시 전에 입점한 매장에 새로 무료를 약속하지 않기 위해서다.
+ * 이미 있는 매장의 조건 (재동의 화면) — 무료 종료일은 신청서와 같은 출처 (P1, 2026-12-05):
+ * 어드민 수정값·처음 서명값·오픈 기념 무료 덮개 끝(승인 기준) 중 가장 늦은 날짜, 진행 중일 때만
+ * (`resolveStoreOfferFreeUntil`). 읽기 실패면 무료 줄을 빼고 서명시키지 않는다(fail-open 금지).
  * 무료 후 요율은 그 매장 업종(+ 오픈 기념 무료가 아닌 매장 전용 정책) 기준 SQL 함수 값.
  */
 export async function buildStorePartnerOfferForStore(
@@ -212,7 +221,13 @@ export async function buildStorePartnerOfferForStore(
   const termsRes = await loadCurrentStorePartnerTerms(sb, input.locale);
   if (!termsRes.ok) return { ok: false, error: termsRes.error };
   const firstApplication = [...input.agreements].reverse().find((a) => a.source === "application") ?? null;
-  const freeUntil = activeFreeUntilOrNull(input.overrideFreeUntil ?? firstApplication?.freeUntil ?? null);
+  const free = await resolveStoreOfferFreeUntil(sb as SupabaseClient, {
+    storeId: input.storeId,
+    overrideFreeUntil: input.overrideFreeUntil,
+    signedFreeUntil: firstApplication?.freeUntil ?? null,
+  });
+  if (!free.ok) return { ok: false, error: "free_until_read_failed" };
+  const freeUntil = free.freeUntil;
   const fee = await resolveStorePartnerFeeAfter(sb, {
     categoryId: input.categoryId,
     topicId: input.topicId,
@@ -226,6 +241,7 @@ export async function buildStorePartnerOfferForStore(
       freeUntil,
       freePromoActive: freeUntil != null,
       feePercentAfter: fee.feePercent,
+      fixedFeePhpAfter: fee.fixedFeePhp,
       feeScope: fee.scope,
     },
   };
@@ -330,10 +346,12 @@ export type RecordStorePartnerAgreementInput = {
   storeCategoryId: string | null;
   storeTopicId: string | null;
   feePercentAfter: number | null;
+  /** 서명 당시 주문당 고정 수수료(PHP) — SQL 값 기록만 (P9) */
+  fixedFeePhpAfter: number | null;
   source: StorePartnerAgreementSource;
 };
 
-/** 동의 기록 1행 (service role · 추가만). 같은 매장·같은 버전이 이미 있으면 `duplicate`. */
+/** 동의 기록 1행 (service role · 추가만). 같은 매장·같은 버전·같은 업종이 이미 있으면 `duplicate`. */
 export async function recordStorePartnerAgreement(
   sb: AnySb,
   input: RecordStorePartnerAgreementInput
@@ -351,6 +369,7 @@ export async function recordStorePartnerAgreement(
       store_category_id: input.storeCategoryId,
       store_topic_id: input.storeTopicId,
       fee_percent_after: input.feePercentAfter,
+      fixed_fee_php_after: input.fixedFeePhpAfter,
       source: input.source,
     })
     .select(STORE_PARTNER_AGREEMENT_SELECT)
@@ -422,13 +441,22 @@ export type ApprovePartnerGateMeta = {
 /**
  * 입점 승인(approve_store) 직전 게이트 — 반드시 승인 상태 변경 **전에** 호출한다.
  * (a) 게시된 약관이 있으면 동의 기록 1건 이상 필수 → 없으면 409 `partner_agreement_required`.
+ *     동의는 있으나 지금 매장 업종과 같은 업종으로 서명한 것이 없으면 409 `partner_agreement_taxonomy_mismatch` (P3, 버전 무관).
  *     게시된 약관이 아예 없으면 검사를 건너뛰고 meta 로 알린다 (약관 게시 전 기존 흐름 유지).
  * (b) 무료 종료일(어드민 수정값 우선, 없으면 최신 동의)이 오늘 이후면 0% 정책 생성 →
  *     실패하면 500 `launch_free_policy_failed` (승인하지 않는다).
  */
 export async function runApproveStorePartnerGate(
   sb: AnySb,
-  input: { storeId: string; storeKind: string | null | undefined; actorId: string; now?: Date }
+  input: {
+    storeId: string;
+    storeKind: string | null | undefined;
+    /** 지금 매장 업종 (stores.store_category_id · store_topic_id) — 업종 일치 서명 검사 (P3) */
+    storeCategoryId: string | null;
+    storeTopicId: string | null;
+    actorId: string;
+    now?: Date;
+  }
 ): Promise<{ ok: true; meta: ApprovePartnerGateMeta } | { ok: false; status: 409 | 500; error: string }> {
   const kind = String(input.storeKind ?? "real").trim() || "real";
   const meta: ApprovePartnerGateMeta = {
@@ -450,6 +478,12 @@ export async function runApproveStorePartnerGate(
   meta.partner_agreement_count = agreements.rows.length;
   if (published.published && agreements.rows.length === 0) {
     return { ok: false, status: 409, error: PARTNER_AGREEMENT_REQUIRED_ERROR };
+  }
+  if (
+    published.published &&
+    !agreements.rows.some((a) => agreementMatchesTaxonomy(a, input.storeCategoryId, input.storeTopicId))
+  ) {
+    return { ok: false, status: 409, error: PARTNER_AGREEMENT_TAXONOMY_MISMATCH_ERROR };
   }
 
   const ov = await loadStoreLaunchFreeOverride(sb, input.storeId);
