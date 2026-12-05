@@ -1029,3 +1029,7 @@ html[data-shell-overlay-open] [data-admin-posts-mgmt-bottom-hscroll] {
 html:not([data-shell-bottom-nav]) .dibay-toast-stack {
   bottom: calc(var(--safe-bottom) + 1rem);
 }
+/* 하단 탭 없는 화면: 상태 띠가 안전 영역 바로 위 32px 에 깔리는 동안 토스트를 띠 위로 (network-error-ui-ssot §5-2·§7-22 · 2026-12-05 재감사) */
+html[data-network-notice]:not([data-shell-bottom-nav]) .dibay-toast-stack {
+  bottom: calc(var(--safe-bottom) + 1rem + 32px);
+}

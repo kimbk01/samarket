@@ -859,8 +859,12 @@ html[data-shell-bottom-nav][data-shell-bottom-nav-scroll-hidden]:not([data-shell
   .network-status-bar {
   bottom: var(--safe-bottom, 0px);
 }
-/* 떠 있는 버튼 올림 값 — 띠가 아래쪽 전체 폭일 때만(하단 탭 없는 화면·옆 메뉴·키보드 열림이면 0 — 그 화면의 떠 있는 버튼은 하단 탭 기준이 아님) */
-html[data-network-notice][data-shell-bottom-nav]:not([data-shell-bottom-nav-side-rail]):not([data-shell-bottom-nav-keyboard-hidden]) {
+/*
+ * 떠 있는 버튼 올림 값 — 띠가 아래쪽 전체 폭으로 깔린 하단 탭 화면·옆 메뉴 화면(옆 메뉴는 탭 높이 0 → 띠가 안전 영역 바로 위).
+ * 옆 메뉴를 빼면 띠가 글쓰기 버튼·토스트·목록 끝을 가린다(2026-12-05 22:24 PHT Xiaomi 가로 실기 FAIL · 설계 §5-2 「글쓰기 버튼은 띠 높이만큼」).
+ * 하단 탭 화면에서 키보드가 열리면 0(띠가 키보드 뒤). 옆 메뉴 화면은 키보드 숨김 표시가 붙지 않아 늘 32px(띠가 키보드 위에 보임).
+ */
+html[data-network-notice][data-shell-bottom-nav]:not([data-shell-bottom-nav-keyboard-hidden]) {
   --network-status-bar-h: 32px;
 }
 .network-status-bar svg {
