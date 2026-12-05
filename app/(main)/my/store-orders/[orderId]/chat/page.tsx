@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 import { MainFeedRouteLoading } from "@/components/layout/MainRouteLoading";
 
 /** 레거시 `/my/store-orders/:id/chat` → 통합 채팅 URL (클라이언트 replace 제거로 지연 없음) */
@@ -23,7 +24,7 @@ async function MyStoreOrderChatBridgePageBody({
   const { orderId: raw } = await params;
   const orderId = typeof raw === "string" ? raw.trim() : "";
   if (!orderId) {
-    return redirect("/orders");
+    return redirect(BUYER_STORE_ORDERS_LIST_PATH);
   }
   return redirect(`/orders/store/${encodeURIComponent(orderId)}/chat`);
 }
