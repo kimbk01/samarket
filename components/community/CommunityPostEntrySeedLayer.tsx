@@ -116,6 +116,8 @@ function enterClassFor(fromPath: string, toHref: string): string | null {
  * 숫자·사진은 그리지 않는다. 걷는 때: 실제 화면이 그 글로 그려짐(같은 프레임) · 로딩 뼈대가 내려감(없는 글·오류) ·
  * 다른 주소로 감 · 뒤로가기 · 10초. 주소로 바로 연 글·뒤로가기로 온 글에는 켜지 않는다(`openCommunityPost` 만 켬).
  * 셸은 가벼운 `CommunityPostEntrySeedLayerHost` 만 시작 때 싣고, 이 그림 부품은 한가할 때 미리 받는다.
+ * 움직임(`enterClass`)은 바탕(회색)을 가진 `sam-domain-shell` 에 건다 — 실기 2026-12-06 Samsung 홈→글: 안쪽 내용에만 걸어
+ * 바탕이 누르자마자 홈을 덮고 내용만 밀려 들어와 약 0.17초 빈 화면이 보였다. 바깥 층은 투명이라 밀려 오는 동안 누른 화면이 보인다.
  */
 export function CommunityPostEntrySeedLayerView({ state }: { state: CommunityPostSeedLayerState }) {
   const { language } = useI18n();
@@ -246,12 +248,12 @@ export function CommunityPostEntrySeedLayerView({ state }: { state: CommunityPos
       aria-busy="true"
     >
       <div
-        className="sam-domain-shell flex h-full min-h-0 min-w-0 flex-col"
+        className={`sam-domain-shell flex h-full min-h-0 min-w-0 flex-col ${enterClass ?? ""}`}
         data-community-ui=""
         data-community-renderer={COMMUNITY_RENDERER_ID}
       >
         <div
-          className={`mx-auto flex h-full min-h-0 w-full min-w-0 flex-col ${CM_PAGE_CLASS} ${COMMUNITY_FONT_CLASS} ${enterClass ?? ""}`}
+          className={`mx-auto flex h-full min-h-0 w-full min-w-0 flex-col ${CM_PAGE_CLASS} ${COMMUNITY_FONT_CLASS}`}
         >
           {box?.drawHeaderSlot ? (
             /**
@@ -282,9 +284,11 @@ export function CommunityPostEntrySeedLayerView({ state }: { state: CommunityPos
                 </div>
                 <div className={authorName ? undefined : PLACEHOLDER_TEXT_CLASS} aria-hidden={authorName ? undefined : true}>
                   <CommunityAuthorRow
-                    authorName={authorName || "\u00a0"}
+                    authorName={authorName || "\u200b"}
                     locationLabel={seed.regionLabel ?? ""}
                     /**
+                     * 이름이 없을 때 자리 글자는 보이지 않는 폭 0 글자(`\u200b`) — 공백(nbsp)은 이름 다듬기(`trim`)에 지워져
+                     * 이름 줄이 0 높이가 되어 제목이 3.6px 위에 그려졌다(실기 2026-12-06 Samsung 글→인기글·로컬 실측 40 / 43.6).
                      * 둘째 줄(지역·시간)은 실제 화면에 늘 있다(시간은 늘 나옴) — 값이 없어도 보이지 않는 글자로 줄을 세워
                      * 작성자 줄 높이를 맞춘다(없으면 줄이 빠져 교체 때 제목이 약 4px 내려감 · 재감사).
                      */
