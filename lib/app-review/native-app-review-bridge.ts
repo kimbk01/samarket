@@ -125,7 +125,8 @@ export async function beginAppReviewClaim(token: string, userId: string): Promis
 export async function getAppReviewPending(): Promise<AppReviewPendingRead> {
   try {
     const r = await q(Plugin.getPending());
-    if (typeof r?.token === "string" && typeof r?.userId === "string") {
+    // userId 는 빈 문자열일 수 있다(iOS 예전 상태) — 되돌림은 토큰만으로 맞추므로 복구에 지장 없음
+    if (typeof r?.token === "string" && r.token.length > 0 && typeof r?.userId === "string") {
       return { state: "some", pending: { token: r.token, userId: r.userId } };
     }
     return { state: "none" };

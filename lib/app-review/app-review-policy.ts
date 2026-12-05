@@ -168,11 +168,12 @@ export function applyAppReviewClaimResult(
 
 /**
  * 되돌림 응답 → 진행 중을 지워도 되는지(끝난 결과).
- * released·not_found·invalid 와 400·401·403(그 계정으로 더 할 수 없음)은 끝. 네트워크·5xx 는 다시(하루 1번).
+ * released·not_found·invalid 와 400(토큰 형식 오류 — 다시 해도 같음)만 끝.
+ * 401·403(로그인 만료 등)·네트워크·5xx 는 다시(하루 1번) — 되돌림은 토큰만으로 맞추므로 다시 로그인하면 정리된다.
  */
 export function isAppReviewReleaseFinal(httpStatus: number | null, result: AppReviewReleaseResult | null): boolean {
   if (result) return true;
-  return httpStatus === 400 || httpStatus === 401 || httpStatus === 403;
+  return httpStatus === 400;
 }
 
 export function parseAppReviewClaimResult(value: unknown): AppReviewClaimResult | null {

@@ -330,11 +330,30 @@ describe("앱 리뷰 요청 실행부 v3", () => {
     expect(Number(window.localStorage.getItem("dibay.appReview.v1.deviceWait"))).toBeGreaterThan(Date.now());
   });
 
-  it("되돌림 not_found·403 → 끝(진행 중 지움)", async () => {
+  it("되돌림 400 → 끝(진행 중 지움) · 401(로그인 만료) → 진행 중 남김, 하루 뒤 다시", async () => {
     native.pending = { token: "3b241101-e2bb-4255-8caf-4136c566a962", userId: "user-1" };
-    server(claimed, { status: 403, body: { ok: false } });
+    server(claimed, { status: 400, body: { ok: false } });
+    let m = await runtime();
+    await m.recoverAppReviewPending();
+    expect(native.pending).toBeNull();
+
+    vi.resetModules();
+    native.pending = { token: "4b241101-e2bb-4255-8caf-4136c566a962", userId: "user-1" };
+    const fetchMock = server(claimed, { status: 401, body: { ok: false } });
+    m = await runtime();
+    await m.recoverAppReviewPending();
+    expect(native.pending).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await m.recoverAppReviewPending();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("진행 중 계정이 빈 값(iOS 예전 상태) → 토큰으로 되돌려 정리", async () => {
+    native.pending = { token: "3b241101-e2bb-4255-8caf-4136c566a962", userId: "" };
+    server(claimed);
     const m = await runtime();
     await m.recoverAppReviewPending();
+    expect(calls).toEqual(["wasLaunched", "POST release", "clearPending"]);
     expect(native.pending).toBeNull();
   });
 

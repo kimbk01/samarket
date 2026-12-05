@@ -141,7 +141,7 @@ async function releaseClaim(pending: AppReviewPending): Promise<void> {
   if (isAppReviewReleaseFinal(status, result)) {
     await clearAppReviewPending(pending.token);
     removeKey(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token);
-    removeKey(MEMO_KEY_PREFIX + pending.userId);
+    if (pending.userId) removeKey(MEMO_KEY_PREFIX + pending.userId);
     return;
   }
   writeNumber(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token, Date.now());
@@ -154,7 +154,7 @@ async function releaseClaim(pending: AppReviewPending): Promise<void> {
 async function settleByNative(pending: AppReviewPending, fromMoment: boolean): Promise<void> {
   const launched = await wasAppReviewLaunched(pending.token);
   if (launched === true) {
-    writeMemo(pending.userId, { state: "done" });
+    if (pending.userId) writeMemo(pending.userId, { state: "done" });
     await clearAppReviewPending(pending.token);
     removeKey(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token);
     return;

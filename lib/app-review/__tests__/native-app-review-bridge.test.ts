@@ -38,6 +38,8 @@ describe("앱 리뷰 연결부", () => {
     const { getAppReviewPending } = await import("@/lib/app-review/native-app-review-bridge");
     plugin.getPending.mockResolvedValueOnce({ token: "t", userId: "u" });
     await expect(getAppReviewPending()).resolves.toEqual({ state: "some", pending: { token: "t", userId: "u" } });
+    plugin.getPending.mockResolvedValueOnce({ token: "t", userId: "" });
+    await expect(getAppReviewPending()).resolves.toEqual({ state: "some", pending: { token: "t", userId: "" } });
     plugin.getPending.mockResolvedValueOnce({});
     await expect(getAppReviewPending()).resolves.toEqual({ state: "none" });
     plugin.getPending.mockRejectedValueOnce(new Error("keychain_unavailable"));

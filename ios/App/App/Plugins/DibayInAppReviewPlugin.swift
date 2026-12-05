@@ -84,12 +84,20 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
 
   @objc func recentlyLaunched(_ call: CAPPluginCall) {
     DispatchQueue.main.async {
-      var recent = false
-      if let raw = Self.keychainRead(Self.keyLaunchedAt), let at = TimeInterval(raw) {
-        let now = Date().timeIntervalSince1970
-        recent = now >= at && now - at < Self.deviceGuardSeconds
+      switch Self.keychainLookup(Self.keyLaunchedAt) {
+      case .failed:
+        // 읽기 오류는 「안 띄움」이 아니다 — 거절하면 웹은 「최근 띄움」으로 보고 선점하지 않는다
+        call.reject("keychain_unavailable")
+      case .found(let raw):
+        var recent = true
+        if let at = TimeInterval(raw) {
+          let now = Date().timeIntervalSince1970
+          recent = now >= at && now - at < Self.deviceGuardSeconds
+        }
+        call.resolve(["recent": recent])
+      case .missing:
+        call.resolve(["recent": false])
       }
-      call.resolve(["recent": recent])
     }
   }
 
@@ -112,7 +120,8 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
       default:
         break
       }
-      guard Self.keychainWrite(Self.keyPendingToken, token), Self.keychainWrite(Self.keyPendingUser, userId) else {
+      // 계정 먼저, 토큰 나중 — 토큰이 「진행 중」 표시라 토큰만 남고 계정이 없는 상태가 생기지 않는다
+      guard Self.keychainWrite(Self.keyPendingUser, userId), Self.keychainWrite(Self.keyPendingToken, token) else {
         call.reject("persist_failed")
         return
       }
@@ -128,6 +137,9 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
         call.reject("keychain_unavailable")
       case (.found(let token), .found(let userId)):
         call.resolve(["token": token, "userId": userId])
+      case (.found(let token), .missing):
+        // 예전 상태 등으로 계정이 없어도 토큰은 복구(되돌림은 토큰만으로 맞춤)가 정리하게 돌려준다
+        call.resolve(["token": token, "userId": ""])
       default:
         call.resolve([:])
       }
@@ -148,8 +160,22 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
   @objc func wasLaunched(_ call: CAPPluginCall) {
     let token = call.getString("token")
     DispatchQueue.main.async {
-      let launched = token != nil && token == Self.keychainRead(Self.keyLaunchedToken)
-      if !launched, let token = token { Self.abandoned.insert(token) }
+      guard let token = token else {
+        call.reject("invalid_args")
+        return
+      }
+      let launched: Bool
+      switch Self.keychainLookup(Self.keyLaunchedToken) {
+      case .failed:
+        // 읽기 오류는 「안 띄움」이 아니다 — 거절하면 웹은 「모름」으로 보고 되돌리지 않는다(두 번 묻지 않음)
+        call.reject("keychain_unavailable")
+        return
+      case .found(let value):
+        launched = value == token
+      case .missing:
+        launched = false
+      }
+      if !launched { Self.abandoned.insert(token) }
       call.resolve(["launched": launched])
     }
   }

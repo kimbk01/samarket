@@ -140,11 +140,11 @@ describe("앱 리뷰 요청 — 서버 결과 → 창·기억·진행 중 (계�
 });
 
 describe("앱 리뷰 요청 — 되돌림 결과", () => {
-  it("released·not_found·invalid·400·401·403 은 끝, 네트워크·5xx 는 다시", () => {
+  it("released·not_found·invalid·400 은 끝, 401·403(로그인 만료)·네트워크·5xx 는 다시", () => {
     expect(isAppReviewReleaseFinal(200, "released")).toBe(true);
     expect(isAppReviewReleaseFinal(200, "not_found")).toBe(true);
-    expect(isAppReviewReleaseFinal(401, null)).toBe(true);
-    expect(isAppReviewReleaseFinal(403, null)).toBe(true);
+    expect(isAppReviewReleaseFinal(401, null)).toBe(false);
+    expect(isAppReviewReleaseFinal(403, null)).toBe(false);
     expect(isAppReviewReleaseFinal(400, null)).toBe(true);
     expect(isAppReviewReleaseFinal(500, null)).toBe(false);
     expect(isAppReviewReleaseFinal(null, null)).toBe(false);

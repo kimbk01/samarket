@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 클라우드 백업·기기 이전: 다른 것은 그대로, 앱 리뷰 요청 기록만 뺀다 (설계 app-store-review-prompt §10-10) -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="dibay_app_review_v3.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="dibay_app_review_v3.xml" />
+    </device-transfer>
+</data-extraction-rules>

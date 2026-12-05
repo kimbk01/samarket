@@ -82,6 +82,24 @@ describe("앱 리뷰 네이티브 계약 v3 (구조 확인)", () => {
     expect(plugin).toContain("private static var abandoned");
     expect(plugin).toContain("withCheckedContinuation");
     expect(plugin).not.toContain("withTaskGroup");
+    // 「띄웠는지」·「최근 띄움」은 읽기 오류를 거짓으로 바꾸지 않는다(오류 = 거절)
+    for (const fn of ["@objc func wasLaunched", "@objc func recentlyLaunched"]) {
+      const b = plugin.slice(plugin.indexOf(fn), plugin.indexOf("@objc func", plugin.indexOf(fn) + 5));
+      expect(b).toContain("keychainLookup(");
+      expect(b).toContain('call.reject("keychain_unavailable")');
+      expect(b).not.toContain("keychainRead(");
+    }
+    const begin = plugin.slice(plugin.indexOf("@objc func beginClaim"), plugin.indexOf("@objc func getPending"));
+    expect(begin.indexOf("keychainWrite(Self.keyPendingUser")).toBeLessThan(begin.indexOf("keychainWrite(Self.keyPendingToken"));
+  });
+
+  it("Android: 리뷰 기록 저장소는 자동 백업·기기 이전에서 제외", () => {
+    const manifest = read("android/app/src/main/AndroidManifest.xml");
+    expect(manifest).toContain('android:fullBackupContent="@xml/backup_rules"');
+    expect(manifest).toContain('android:dataExtractionRules="@xml/data_extraction_rules"');
+    expect(read("android/app/src/main/res/xml/backup_rules.xml")).toContain('path="dibay_app_review_v3.xml"');
+    const de = read("android/app/src/main/res/xml/data_extraction_rules.xml");
+    expect(de.match(/path="dibay_app_review_v3.xml"/g)?.length).toBe(2);
   });
 
   it("설정 저장(/api/me/settings PATCH 는 읽고 합쳐 service_role 로 저장)이 리뷰 기록 열을 읽지 않음 — 기록이 지워지지 않게", () => {
