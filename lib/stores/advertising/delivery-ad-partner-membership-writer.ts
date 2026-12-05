@@ -562,11 +562,14 @@ export async function adminEndPartnerMembership(
       updated_at: now,
     })
     .eq("id", row.id)
+    // P17 (2026-12-05) — 읽은 상태일 때만 종료. 그 사이 cron 만료·사장님 해지가 끼면 덮어쓰지 않는다.
+    .eq("status", row.status)
     .select("*")
     .maybeSingle();
-  if (error || !data) {
+  if (error) {
     return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   }
+  if (!data) return { ok: false, error: "illegal_transition" };
   const membership = mapDeliveryAdPartnerMembershipRow(data as Record<string, unknown>);
   if (!membership) return { ok: false, error: "db_error" };
 

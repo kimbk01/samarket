@@ -185,6 +185,8 @@ export function AdminDeliveryAdPartnerMembershipsView() {
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
         toast.error(adminErrorMessage({ json: j, status: res.status, fallbackKey: "admin_action_failed" }, t));
+        // P17 — 다른 관리자·만료로 상태가 바뀌었으면 목록을 새로 불러온다
+        if (res.status === 409) await load();
         return;
       }
       emitAdminQueueChanged("partner_pending");

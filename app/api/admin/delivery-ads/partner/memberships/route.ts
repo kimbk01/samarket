@@ -101,6 +101,17 @@ export async function GET(req: NextRequest) {
   });
 }
 
+/**
+ * P17 (2026-12-05) — 그 사이 상태가 바뀐 결정(illegal_transition)은 409 status_changed
+ * (매장 승인 PATCH 와 같은 규칙 · 어드민 공용 문구 「다른 관리자가 먼저 상태를 바꿨습니다」).
+ */
+function decisionFailedResponse(error: string) {
+  if (error === "illegal_transition") {
+    return NextResponse.json({ ok: false, error: "status_changed" }, { status: 409 });
+  }
+  return NextResponse.json({ ok: false, error }, { status: 400 });
+}
+
 type PostBody = {
   op?: string;
   membershipId?: string;
@@ -140,7 +151,7 @@ export async function POST(req: NextRequest) {
       periodDays: body.periodDays,
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -163,7 +174,7 @@ export async function POST(req: NextRequest) {
       reason: String(body.reason ?? "admin_partner_reject"),
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -186,7 +197,7 @@ export async function POST(req: NextRequest) {
       reason: String(body.reason ?? `admin_partner_${op}`),
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
