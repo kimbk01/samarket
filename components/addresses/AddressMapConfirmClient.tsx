@@ -199,6 +199,12 @@ function AddressMapConfirmInner() {
             {lines.addressLine ? (
               <p className="mt-1 sam-text-body-secondary leading-snug text-sam-muted">{lines.addressLine}</p>
             ) : null}
+            {/* 시·지방만 고른 경우(건물·도로 없음 = 정밀도 「지역」) — 핀을 집 위치로 (설계 §6 ② · 시안 ④ · P3) */}
+            {draft && draft.countryCode !== "KR" && !(draft.placeName ?? "").trim() && !(draft.streetAddress ?? "").trim() ? (
+              <p className="mt-2 rounded-ui-rect bg-sam-warning-soft px-3 py-2 sam-text-helper font-medium text-sam-warning" data-testid="address-map-area-only-notice">
+                {t("addr_map_area_only_notice")}
+              </p>
+            ) : null}
           </>
         )}
         {err ? (

@@ -7,7 +7,7 @@ import { AddressSummaryMapPreview } from "@/components/addresses/AddressSummaryM
 import { fetchPlacePredictionsPh, type PlacePredictionRow } from "@/lib/map/fetch-place-predictions-ph";
 import { PLACE_FIELDS_POI_FULL } from "@/lib/map/places-new-api";
 import { fetchPlaceDetailsAsLegacyPlaceResultCached } from "@/lib/addresses/google-place-details-client-cache";
-import { parsePhFromGooglePlaceResult } from "@/lib/addresses/ph-google-place-address-components";
+import { buildCanonicalDraftFromPlaceResult } from "@/lib/addresses/canonical-address-resolver";
 import { formatPhDeliveryStreetSummary } from "@/lib/addresses/ph-address-display";
 import { stripCountryFromAddressDisplayLine } from "@/lib/addresses/user-address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
@@ -137,24 +137,28 @@ export function AdminManualMemberAddressBlock(props: {
         });
         return;
       }
-      const ph = parsePhFromGooglePlaceResult(detail);
+      /** 앱 주소 저장과 같은 초안 함수 — 관리자 자체 규칙(설명 줄을 도로로 쓰기 등) 없음 (설계 §3-2 · P4 G5) */
+      const draft = detail ? buildCanonicalDraftFromPlaceResult(detail) : null;
       const label = (row.description || formatted).trim();
       selectionAnchorSearchRef.current = label.length >= 2 ? label : null;
+      const draftFormatted = (draft?.formattedAddress ?? formatted).trim();
       onChange({
         placeId: row.placeId,
         latitude: lat,
         longitude: lng,
-        formattedAddress: formatted,
-        roadAddress: row.description || formatted,
-        fullAddress: formatted,
-        streetAddress: ph.routeLine || row.mainText || formatted,
-        barangay: ph.barangay ?? "",
-        cityMunicipality: ph.cityMunicipality ?? "",
-        province: ph.province ?? "",
-        neighborhoodName: ph.neighborhood ?? "",
-        buildingName: ph.buildingOrPlaceHeadline ?? "",
+        formattedAddress: draftFormatted,
+        roadAddress: draftFormatted,
+        fullAddress: draftFormatted,
+        streetAddress: draft?.streetAddress ?? "",
+        barangay: draft?.barangay ?? "",
+        cityMunicipality: draft?.cityMunicipality ?? "",
+        province: draft?.province ?? "",
+        neighborhoodName: draft?.neighborhoodName ?? "",
+        buildingName: draft?.placeName ?? "",
         unitFloorRoom: "",
         deliveryNote: value.deliveryNote,
+        barangayCandidates: draft?.barangayCandidates ?? [],
+        areaCandidates: draft?.areaCandidates ?? [],
       });
       setPredictions([]);
       setSearch(label);

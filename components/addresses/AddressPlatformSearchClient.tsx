@@ -12,6 +12,7 @@ import {
 } from "@/lib/map/fetch-place-predictions-ph";
 import { tapHaptic } from "@/lib/ui/tap-haptic";
 import { peekFreshAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
+import { readCachedMeAddressList } from "@/lib/addresses/address-list-client-cache";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import { resolveAddressSearchResultState } from "@/lib/addresses/address-search-result-state";
@@ -59,8 +60,14 @@ function writeSavedQuery(q: string): void {
 /** 검색 나라(국기 라디오) — 탭 세션 동안 마지막 선택 유지 */
 const ADDRESS_SEARCH_COUNTRY_SESSION_KEY = "dibay:mypage-address-search:country";
 
-function readInitialSearchCountry(): PlaceSearchCountry {
+function readInitialSearchCountry(editId: string): PlaceSearchCountry {
   if (typeof window === "undefined") return "PH";
+  /** 주소 고치기(다시 검색)는 그 주소의 나라로 시작 (주소 단일 정의 1단계 · 설계 §6 ① · K8) */
+  if (editId) {
+    const editing = readCachedMeAddressList()?.find((a) => a.id === editId);
+    const cc = String(editing?.countryCode ?? "").toUpperCase();
+    if (cc === "KR" || cc === "PH") return cc;
+  }
   try {
     const v = window.sessionStorage.getItem(ADDRESS_SEARCH_COUNTRY_SESSION_KEY);
     if (v === "PH" || v === "KR") return v;
@@ -95,8 +102,8 @@ function AddressPlatformSearchInner() {
    */
   const [countryPick, setCountryPick] = useState<PlaceSearchCountry>("PH");
   useEffect(() => {
-    if (purpose !== "delivery") setCountryPick(readInitialSearchCountry());
-  }, [purpose]);
+    if (purpose !== "delivery") setCountryPick(readInitialSearchCountry(editId));
+  }, [purpose, editId]);
   const country: PlaceSearchCountry = purpose === "delivery" ? "PH" : countryPick;
   const pickCountry = useCallback((next: PlaceSearchCountry) => {
     setCountryPick((prev) => {
@@ -345,7 +352,7 @@ function AddressPlatformSearchInner() {
           {resultState === "empty" ? (
             <div className="mt-5 space-y-1 text-center" data-testid="address-search-empty">
               <p className="sam-text-body font-semibold text-sam-fg">{t("mypage_s08_no_results")}</p>
-              <p className="sam-text-helper text-sam-muted">{t("mypage_s08_no_results_tip")}</p>
+              <p className="sam-text-helper text-sam-muted">{t(country === "KR" ? "addr_kr_no_results_tip" : "mypage_s08_no_results_tip")}</p>
             </div>
           ) : null}
           {resultState === "error" ? (

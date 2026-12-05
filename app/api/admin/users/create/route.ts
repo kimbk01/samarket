@@ -85,7 +85,18 @@ function parseAddressPayload(raw: unknown): AdminCreateMemberAddressInput | null
     province: String(o.province ?? "").trim(),
     neighborhoodName: String(o.neighborhoodName ?? "").trim(),
     deliveryNote: String(o.deliveryNote ?? "").trim(),
+    barangayCandidates: textList(o.barangayCandidates),
+    areaCandidates: textList(o.areaCandidates),
   };
+}
+
+function textList(v: unknown): string[] {
+  return Array.isArray(v)
+    ? v
+        .map((x) => String(x ?? "").replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
 }
 
 /**

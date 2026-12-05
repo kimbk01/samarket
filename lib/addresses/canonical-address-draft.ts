@@ -40,6 +40,10 @@ export type CanonicalAddressDraft = {
   formattedAddress: string | null;
   identitySource: CanonicalIdentitySource;
   samePlaceAsPreferred: boolean;
+  /** 필리핀 — 구글 sublocality_level_2 값들(바랑가이 후보). 서버가 PSGC 목록과 대조. 저장된 행에서 만든 초안은 없음 */
+  barangayCandidates?: string[];
+  /** 필리핀 — 구글 sublocality_level_1 값들(Manila 공식 구역 후보) */
+  areaCandidates?: string[];
 };
 
 /** @deprecated CURRENT PIN SSOT — search identity is not authority after pin move. */

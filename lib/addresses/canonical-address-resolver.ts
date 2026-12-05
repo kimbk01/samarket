@@ -1,4 +1,7 @@
-import { parsePhFromGooglePlaceResult } from "@/lib/addresses/ph-google-place-address-components";
+import {
+  parsePhFromGooglePlaceResult,
+  phLocalityCandidatesFromComponents,
+} from "@/lib/addresses/ph-google-place-address-components";
 import { stripCountryFromAddressDisplayLine } from "@/lib/addresses/user-address-format";
 import type { CanonicalAddressDraft, CanonicalPreferredPlace } from "@/lib/addresses/canonical-address-draft";
 import { loadGoogleMaps } from "@/lib/map/load-google-maps";
@@ -106,6 +109,7 @@ function draftFromPlaceAndStreet(args: {
     formattedAddress: formattedFromStreet(args.streetComponents, args.streetFormatted),
     identitySource: placeName ? args.identitySource : "address_only",
     samePlaceAsPreferred: args.samePlaceAsPreferred && Boolean(placeName),
+    ...phLocalityCandidatesFromComponents([args.streetComponents]),
   };
 }
 
@@ -172,6 +176,7 @@ export function buildCanonicalDraftFromPlaceResult(
     formattedAddress: formattedFromStreet(components, formatted),
     identitySource: placeName ? "place_details" : "address_only",
     samePlaceAsPreferred: false,
+    ...phLocalityCandidatesFromComponents([components]),
   };
 }
 

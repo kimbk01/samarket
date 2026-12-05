@@ -22,6 +22,10 @@ export type AdminCreateMemberAddressInput = {
   province: string;
   neighborhoodName: string;
   deliveryNote: string;
+  /** 구글 sublocality_level_2 원문(바랑가이 후보) — 서버가 PSGC 목록과 대조 (주소 단일 정의 1단계, 앱 저장과 같은 규칙) */
+  barangayCandidates?: string[];
+  /** 구글 sublocality_level_1 원문(Manila 구역 후보) */
+  areaCandidates?: string[];
 };
 
 export function emptyAdminCreateMemberAddress(): AdminCreateMemberAddressInput {
@@ -157,6 +161,8 @@ export function buildUserAddressSeedPayload(
     isDefaultLife: false,
     isDefaultTrade: false,
     isDefaultDelivery: false,
+    barangayCandidates: a.barangayCandidates ?? [],
+    areaCandidates: a.areaCandidates ?? [],
   };
 }
 

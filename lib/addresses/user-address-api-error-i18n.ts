@@ -52,6 +52,11 @@ export const USER_ADDRESS_API_ERROR_CODES = {
   shop_store_required: "shop_store_required",
   shop_owner_required: "shop_owner_required",
   shop_place_required: "shop_place_required",
+  /** 주소 단일 정의 1단계 — `normalizeAddressWrite` */
+  country_unsupported: "country_unsupported",
+  country_location_mismatch: "country_location_mismatch",
+  unit_invalid: "unit_invalid",
+  barangay_invalid: "barangay_invalid",
 } as const;
 
 export type UserAddressApiErrorCode = keyof typeof USER_ADDRESS_API_ERROR_CODES;
@@ -69,6 +74,10 @@ const ERROR_I18N_KEYS: Record<string, MessageKey> = {
   detail_address_required: "addr_ui_detail_required",
   city_required: "addr_ui_city_required",
   address_city_unresolved: "addr_ui_city_required",
+  country_unsupported: "addr_err_country_unsupported",
+  country_location_mismatch: "addr_err_country_location_mismatch",
+  unit_invalid: "addr_err_unit_invalid",
+  barangay_invalid: "addr_err_barangay_invalid",
   nickname_required: "addr_ui_custom_name_required",
   nickname_reserved_format: "addr_ui_name_invalid",
   nickname_duplicate: "addr_ui_api_nickname_duplicate",
