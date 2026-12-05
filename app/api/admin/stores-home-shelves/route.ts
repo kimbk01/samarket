@@ -19,6 +19,7 @@ import {
   type StoresHomeShelfProductOverride,
 } from "@/lib/stores/product/stores-home-shelf-product-resolve";
 import { STORES_HOME_SHELF_PRODUCT_CATALOG } from "@/lib/stores/product/stores-home-shelf-product-catalog";
+import { allowedDataSourcesForShelf } from "@/lib/stores/product/stores-home-data-source";
 import {
   parseHomeShelfProductConfig,
 } from "@/lib/stores/product/stores-home-shelf-product-config";
@@ -149,8 +150,14 @@ export async function PUT(req: NextRequest) {
     if (def?.availability === "unavailable") {
       return NextResponse.json({ ok: false, error: "unavailable_shelf_not_editable", shelfId: shelf.shelfId }, { status: 400 });
     }
-    // H-09 — 나머지 매장 소스는 「더 많은 매장」 슬롯 전용 (다른 슬롯에선 앱이 항상 빈 결과).
-    if (shelf.productConfig?.dataSource === "rest_stores" && def?.composerSlot !== "slot6RestStores") {
+    // S1 (2026-12-05) — 선반마다 허용 원천만 (H-09 「나머지 매장」 슬롯 전용 규칙 포함).
+    const requestedSource = shelf.productConfig?.dataSource;
+    if (
+      requestedSource !== undefined &&
+      !(allowedDataSourcesForShelf(shelf.shelfId, def?.composerSlot ?? null) as readonly unknown[]).includes(
+        requestedSource
+      )
+    ) {
       return NextResponse.json({ ok: false, error: "data_source_not_supported_for_shelf", shelfId: shelf.shelfId }, { status: 400 });
     }
   }

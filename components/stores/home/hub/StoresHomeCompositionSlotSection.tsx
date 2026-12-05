@@ -244,21 +244,12 @@ export function StoresHomeCompositionSlotSection({
   if (!shelf) return null;
   if (!shelf.customerVisible) return null;
 
-  /** H-01 — 켜진 선반은 매장 0곳이어도 제목 + 빈 상태 (Owner 2026-10-29 10:05). */
-  const emptyShelf = () =>
-    wrap(
-      <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
-        <p className="px-4 py-3 text-[13px] text-sam-muted" data-stores-home-shelf-empty>
-          {t("store_empty_store_list")}
-        </p>
-      </StoresHomeSectionShell>
-    );
-
+  /** S2 (2026-12-05) — 빈 선반은 그리지 않는다 (H-01 대체 · 어드민 「앱에 안 나옴(데이터 없음)」). */
   switch (slot) {
     case "slot0Food": {
       const entries =
         shelf.max != null ? composition.slot0Food.slice(0, shelf.max) : composition.slot0Food;
-      if (entries.length === 0) return emptyShelf();
+      if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
           {renderFoodRail(
@@ -276,7 +267,7 @@ export function StoresHomeCompositionSlotSection({
     case "slot1Stores": {
       const stores =
         shelf.max != null ? composition.slot1Stores.slice(0, shelf.max) : composition.slot1Stores;
-      if (stores.length === 0) return emptyShelf();
+      if (stores.length === 0) return null;
       return wrap(
         <StoresHomePrimaryStoreRowListSection
           stores={stores}
@@ -311,7 +302,7 @@ export function StoresHomeCompositionSlotSection({
         : slot === "slot3Food" ? composition.slot3Food
         : composition.slot4Food;
       const entries = shelf.max != null ? raw.slice(0, shelf.max) : raw;
-      if (entries.length === 0) return emptyShelf();
+      if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
           {renderFoodRail(entries, shelf, hydratedByStoreId, benefitMaps, benefitLabels, markFirstFoodCardPerf, sampleStoreIds)}
@@ -321,7 +312,7 @@ export function StoresHomeCompositionSlotSection({
     case "slot5Food": {
       const entries =
         shelf.max != null ? composition.slot5Food.slice(0, shelf.max) : composition.slot5Food;
-      if (entries.length === 0) return emptyShelf();
+      if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
           {shelf.presentation === "editorial_grid" ?
@@ -364,7 +355,7 @@ export function StoresHomeCompositionSlotSection({
       const raw =
         slot === "slot6NearbyStores" ? composition.slot6NearbyStores : composition.slot6RestStores;
       const stores = shelf.max != null ? raw.slice(0, shelf.max) : raw;
-      if (stores.length === 0) return emptyShelf();
+      if (stores.length === 0) return null;
       const isRestPaidSurface = slot === "slot6RestStores";
       if (
         shelf.presentation === "store_horizontal" ||

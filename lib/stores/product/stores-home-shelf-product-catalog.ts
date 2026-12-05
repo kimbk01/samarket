@@ -49,8 +49,9 @@ export const STORES_HOME_SHELF_PRODUCT_CATALOG: readonly StoresHomeShelfProductD
     composerSlot: "slot0Food",
     defaultTitleKo: "지금 주문 가능",
     defaultTitleEn: "Order now",
-    defaultSubtitleKo: "영업 중 · 배달 또는 포장이 열려 있어요",
-    defaultSubtitleEn: "Open · delivery or pickup available",
+    /** S7 (2026-12-05) — 실제 조건 = 영업 중 + 배달 가능 (포장 전용 매장은 담지 않음). */
+    defaultSubtitleKo: "영업 중 · 배달 가능한 매장이에요",
+    defaultSubtitleEn: "Open · delivery available",
     availability: "available",
     defaultPresentation: "food_horizontal",
     defaultMax: 16,
@@ -254,7 +255,7 @@ export const STORES_HOME_SHELF_PRODUCT_CATALOG: readonly StoresHomeShelfProductD
     supportsCouponIntegration: true,
     supportsAdIntegration: true,
     dataAuthorityNote:
-      "HOME discovery pool remainder — deprioritize slot0 + horizontal_discovery (not permanent exclusion)",
+      "HOME discovery pool remainder — stores already shown in shelves above (slot0 + horizontal_discovery) are excluded; the rest are listed (S16 2026-12-05 · StoresHomeExposureRegistry per-feed dedupe)",
   },
   {
     shelfId: "praise_reviews",

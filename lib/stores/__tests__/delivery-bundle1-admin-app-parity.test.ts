@@ -187,11 +187,18 @@ describe("H-15 전체 보기 = 데이터 소스와 같은 목록", () => {
         productConfig: { showAllEnabled: true, showAllRouteKey: "orderNow" },
       })
     ).toBeNull();
-    const href = resolveHomeShelfShowAllHrefForShelf({
-      dataSource: "high_rating",
-      productConfig: { showAllEnabled: true, showAllRouteKey: "orderNow" },
-    });
-    expect(href).toContain("sort=rating");
+  });
+
+  it("S12 (2026-12-05) — 업종 무관 목록 화면이 없어 모든 선반 전체 보기 끔", () => {
+    for (const source of ["order_now", "popular_menu", "high_rating", "rest_stores"] as const) {
+      expect(showAllRouteKeysForDataSource(source)).toEqual([]);
+      expect(
+        resolveHomeShelfShowAllHrefForShelf({
+          dataSource: source,
+          productConfig: { showAllEnabled: true, showAllRouteKey: "orderNow" },
+        })
+      ).toBeNull();
+    }
   });
 });
 

@@ -137,6 +137,9 @@ export const adminStoresProductRecoveryMessages = {
     admin_stores_home_shelves_save_fail: "저장에 실패했습니다.",
     admin_stores_home_shelves_stale_revision:
       "다른 관리자가 변경했습니다. 새로고침 후 다시 시도하세요.",
+    admin_stores_home_ds_locked_hint: "이 선반은 제목에 맞는 데이터만 씁니다",
+    admin_stores_home_save_err_data_source: "이 선반에 쓸 수 없는 데이터입니다",
+    admin_stores_home_hidden_no_data: "앱에 안 나옴(데이터 없음)",
     admin_stores_category_primary_title: "BROWSE 노출 정책",
     admin_stores_category_primary_desc:
       "업종별 browse 표면의 활성·일정·매장 광고 허용·쿠폰 배지 허용·삽입 간격만 운영합니다. 업종 이름·slug·순서는 업종 관리에서 합니다.",
@@ -343,6 +346,9 @@ export const adminStoresProductRecoveryMessages = {
     admin_stores_home_shelves_save_fail: "Failed to save.",
     admin_stores_home_shelves_stale_revision:
       "Changed by another admin. Refresh and try again.",
+    admin_stores_home_ds_locked_hint: "This shelf only uses data that matches its title",
+    admin_stores_home_save_err_data_source: "This data can't be used for this shelf",
+    admin_stores_home_hidden_no_data: "Not shown in app (no data)",
     admin_stores_category_primary_title: "BROWSE exposure policy",
     admin_stores_category_primary_desc:
       "Operate browse surface enable/schedule/store-ad allow/coupon-badge allow/insertion interval only. Industry names, slugs, and order live under Industries.",

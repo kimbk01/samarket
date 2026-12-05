@@ -35,9 +35,24 @@ function findShelfProduct(
 }
 
 /**
+ * S2 (2026-12-05) — 선반이 실제로 그릴 항목 수(최대 개수로 자른 뒤).
+ * `StoresHomeCompositionSlotSection` 이 그리는 개수와 같은 식 한 곳.
+ */
+export function homeShelfRenderableCount(
+  slot: StoresHomeCompositionSlotKey,
+  composition: StoresHomeFeedComposition,
+  shelf: Pick<StoresHomeShelfResolvedConfig, "max">
+): number {
+  const items = composition[slot];
+  const length = Array.isArray(items) ? items.length : 0;
+  return shelf.max != null ? Math.min(length, Math.max(0, shelf.max)) : length;
+}
+
+/**
  * Enabled policy rows sorted by `order`.
- * 어드민 선반 설정이 있는 슬롯: `customerVisible`(켜짐 + 기간 안 + 사용 가능 선반)만으로 판정 —
- * 매장 0곳이어도 제목·빈 상태로 남는다 (Owner 2026-10-29 10:05, H-01).
+ * 어드민 선반 설정이 있는 슬롯: `customerVisible`(켜짐 + 기간 안 + 사용 가능 선반) **이고**
+ * 그릴 항목이 1개 이상일 때만 남는다. 빈 선반은 숨기고 어드민에 「앱에 안 나옴(데이터 없음)」
+ * 으로 표시한다 (Owner 승인 2026-12-05 C-2 — 10-29 H-01 「제목·빈 상태」 대체).
  * 선반 설정이 없는 슬롯: 기존대로 빈 조합이면 제외.
  */
 export function resolveOrderedVisibleHomeCompositionSlots(
@@ -53,6 +68,7 @@ export function resolveOrderedVisibleHomeCompositionSlots(
     const shelf = findShelfProduct(row.slot, shelfProduct);
     if (shelf) {
       if (!shelf.customerVisible) continue;
+      if (homeShelfRenderableCount(row.slot, composition, shelf) <= 0) continue;
     } else if (!isHomeCompositionSlotVisible(row.slot, composition)) {
       continue;
     }

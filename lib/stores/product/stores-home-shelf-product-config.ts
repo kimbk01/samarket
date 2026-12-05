@@ -105,23 +105,14 @@ export function resolveHomeShelfShowAllHref(routeKey: StoresHomeShelfShowAllRout
 
 /**
  * H-15 — 「전체 보기」 목적지는 선반 데이터 소스와 같은 결과를 주는 목록만 허용.
- * 목록 정렬(`StoreBrowseSortId`)로 같은 집합을 만들 수 있는 소스만 매핑 — 없는 소스는 전체 보기 없음.
+ * S12 (2026-12-05) — 목록 화면은 업종 하나(식당)만 보여 주고 선반은 모든 업종 매장을 담는다 →
+ * 같은 결과를 주는 목록이 없어 모든 소스에서 전체 보기를 끈다(「더 많은 매장」 포함).
+ * 업종을 가리지 않는 목록 화면이 생기면 여기에 매핑을 다시 넣는다.
  */
 export function showAllRouteKeysForDataSource(
-  source: StoresHomeDataSourceId
+  _source: StoresHomeDataSourceId
 ): readonly StoresHomeShelfShowAllRouteKey[] {
-  switch (source) {
-    case "order_now":
-      return ["orderNow"];
-    case "popular_menu":
-      return ["popular"];
-    case "high_rating":
-      return ["topRated"];
-    case "rest_stores":
-      return ["allStores"];
-    default:
-      return [];
-  }
+  return [];
 }
 
 /** 선반 1개의 전체 보기 링크 — 저장 경로가 소스와 맞지 않으면 소스 기준 경로, 소스에 목록이 없으면 null. */
