@@ -27,6 +27,7 @@ import { buildHomeSampleStoreIdSet } from "@/components/stores/home/presentation
 import type { BrowseFeaturedCardItem } from "@/lib/stores/browse-featured-items-types";
 import type { BrowseFeaturedMenuHydrationPhase } from "@/lib/stores/use-browse-featured-items-hydration";
 import { storesHomeShelfByComposerSlot } from "@/lib/stores/product/stores-home-shelf-product-catalog";
+import { homeShelfRenderableItems } from "@/lib/stores/composition/stores-composition-home-section-order";
 import {
   resolveHomeShelfForComposerSlot,
   resolveHomeShelfSubtitle,
@@ -244,11 +245,13 @@ export function StoresHomeCompositionSlotSection({
   if (!shelf) return null;
   if (!shelf.customerVisible) return null;
 
-  /** S2 (2026-12-05) — 빈 선반은 그리지 않는다 (H-01 대체 · 어드민 「앱에 안 나옴(데이터 없음)」). */
+  /**
+   * S2 (2026-12-05) — 빈 선반은 그리지 않는다 (H-01 대체 · 어드민 「앱에 안 나옴(데이터 없음)」).
+   * D19 — 그릴 항목은 칸마다 `homeShelfRenderableItems` 하나 (어드민 미리보기 개수와 같은 함수).
+   */
   switch (slot) {
     case "slot0Food": {
-      const entries =
-        shelf.max != null ? composition.slot0Food.slice(0, shelf.max) : composition.slot0Food;
+      const entries = homeShelfRenderableItems("slot0Food", composition, shelf);
       if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
@@ -265,8 +268,7 @@ export function StoresHomeCompositionSlotSection({
       );
     }
     case "slot1Stores": {
-      const stores =
-        shelf.max != null ? composition.slot1Stores.slice(0, shelf.max) : composition.slot1Stores;
+      const stores = homeShelfRenderableItems("slot1Stores", composition, shelf);
       if (stores.length === 0) return null;
       return wrap(
         <StoresHomePrimaryStoreRowListSection
@@ -295,13 +297,7 @@ export function StoresHomeCompositionSlotSection({
     case "campaignFood":
     case "slot3Food":
     case "slot4Food": {
-      const raw =
-        slot === "slot2Food" ? composition.slot2Food
-        : slot === "newStoreFood" ? composition.newStoreFood
-        : slot === "campaignFood" ? composition.campaignFood
-        : slot === "slot3Food" ? composition.slot3Food
-        : composition.slot4Food;
-      const entries = shelf.max != null ? raw.slice(0, shelf.max) : raw;
+      const entries = homeShelfRenderableItems(slot, composition, shelf);
       if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
@@ -310,8 +306,7 @@ export function StoresHomeCompositionSlotSection({
       );
     }
     case "slot5Food": {
-      const entries =
-        shelf.max != null ? composition.slot5Food.slice(0, shelf.max) : composition.slot5Food;
+      const entries = homeShelfRenderableItems("slot5Food", composition, shelf);
       if (entries.length === 0) return null;
       return wrap(
         <StoresHomeSectionShell title={title} subtitle={subtitle} actionHref={showAllHref} actionLabel={showAllLabel}>
@@ -352,9 +347,7 @@ export function StoresHomeCompositionSlotSection({
     }
     case "slot6NearbyStores":
     case "slot6RestStores": {
-      const raw =
-        slot === "slot6NearbyStores" ? composition.slot6NearbyStores : composition.slot6RestStores;
-      const stores = shelf.max != null ? raw.slice(0, shelf.max) : raw;
+      const stores = homeShelfRenderableItems(slot, composition, shelf);
       if (stores.length === 0) return null;
       const isRestPaidSurface = slot === "slot6RestStores";
       if (
