@@ -119,3 +119,19 @@ describe("S3-09 브랜드 밖 파랑·청록·보라 제거", () => {
     expect(code(rel)).not.toMatch(re);
   });
 });
+
+describe("디픽 S14(2026-12-05) 메뉴판·헤더 검색창 — 같은 값 토큰·모서리 4px (구조 확인)", () => {
+  const board = code("components/stores/home/hub/DeliveryHomeMenuBoard.tsx");
+  const header = code("components/stores/home/hub/StoresHomeHeaderChrome.tsx");
+  it("브랜드 녹색·빨강은 토큰(--sam-primary · --sm-color-danger = #d45252 그대로), 12px 모서리 0", () => {
+    expect(board).not.toMatch(/#0B421A/i);
+    expect(board).not.toMatch(/#D45252/i);
+    expect(board).not.toContain("rounded-[12px]");
+    expect(board).toContain("rounded-ui-rect");
+    expect(header).not.toMatch(/#0B421A/i);
+    expect(src("app/design-tokens.css")).toMatch(/--sm-color-danger:\s*#d45252;/i);
+  });
+  it("아이콘 바탕 #00704A 는 유지 (시안 안 1)", () => {
+    expect(src("components/stores/home/DeliveryMenuGlyph.tsx")).toContain("#00704A");
+  });
+});

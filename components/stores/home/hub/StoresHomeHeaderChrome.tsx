@@ -107,7 +107,7 @@ export function StoresHomeHeaderChrome() {
             type="button"
             data-stores-home-search
             data-global-search-open="delivery"
-            className="flex h-[43px] w-full items-center justify-between rounded-full border-[1.5px] border-[color:#0B421A] bg-white pl-4 pr-3 text-left active:bg-[#F3F5F7]"
+            className="flex h-[43px] w-full items-center justify-between rounded-full border-[1.5px] border-[color:var(--sam-primary)] bg-white pl-4 pr-3 text-left active:bg-[#F3F5F7]"
             onClick={() => openGlobalSearchFromHere(router, { domain: "delivery" })}
           >
             <span className="truncate text-[15px] text-[color:#7E8082]">{t("store_home_search_placeholder")}</span>

@@ -84,7 +84,7 @@ function IconTile({
       data-delivery-home-icon={more ? "more" : "item"}
     >
       <span
-        className="relative flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-[12px]"
+        className="relative flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-ui-rect"
         style={{ backgroundColor: more ? DELIVERY_MENU_ICON_BG : tileBg(iconUrl) }}
       >
         {more ?
@@ -251,12 +251,12 @@ export function DeliveryHomeMenuBoard() {
                 onClick={() => selectRoot(r.slug)}
               >
                 {resolveDeliveryMenuBadgeText(r, language) ?
-                  <span className="absolute -top-[11px] left-0 whitespace-nowrap text-[10px] font-bold leading-none text-[color:#D45252]">
+                  <span className="absolute -top-[11px] left-0 whitespace-nowrap text-[10px] font-bold leading-none text-[color:var(--sm-color-danger)]">
                     {resolveDeliveryMenuBadgeText(r, language)}
                   </span>
                 : null}
                 {resolveDeliveryMenuLabel(r, language)}
-                {on ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-[#0B421A]" /> : null}
+                {on ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-[color:var(--sam-primary)]" /> : null}
               </button>
             );
           })}
@@ -270,7 +270,7 @@ export function DeliveryHomeMenuBoard() {
             <Link
               href={feature.linkTarget ? deliveryMenuLinkHref(feature.linkTarget) : buildDeliveryMenuPageHref(root.slug)}
               prefetch={false}
-              className="relative flex h-[124px] flex-col overflow-hidden rounded-[12px] p-[10px] shadow-[0_2px_6px_rgba(0,0,0,0.12)] active:opacity-85"
+              className="relative flex h-[124px] flex-col overflow-hidden rounded-ui-rect p-[10px] shadow-[0_2px_6px_rgba(0,0,0,0.12)] active:opacity-85"
               data-delivery-home-feature
             >
               {feature.imageUrl ?
@@ -317,7 +317,7 @@ export function DeliveryHomeMenuBoard() {
                   onClick={() => setExpandedRootId(root.id)}
                 >
                   <span
-                    className="flex h-[46px] w-[46px] items-center justify-center rounded-[12px]"
+                    className="flex h-[46px] w-[46px] items-center justify-center rounded-ui-rect"
                     style={{ backgroundColor: DELIVERY_MENU_ICON_BG }}
                   >
                     <MoreGlyph />
@@ -344,16 +344,16 @@ export function DeliveryHomeMenuBoard() {
                 className="flex w-[60px] shrink-0 flex-col items-center gap-1 active:opacity-70"
                 onPointerDown={() => router.prefetch(`/stores/${encodeURIComponent(s.slug)}`)}
               >
-                <span className="relative h-[52px] w-[52px] overflow-hidden rounded-[12px] border border-[color:#E4E6E8] bg-[#F3F5F7]">
+                <span className="relative h-[52px] w-[52px] overflow-hidden rounded-ui-rect border border-[color:#E4E6E8] bg-[#F3F5F7]">
                   {s.imageUrl ?
                     <DeliveryMediaImage src={s.imageUrl} alt="" fill sizes="52px" className="object-cover" />
-                  : <span className="flex h-full w-full items-center justify-center text-[15px] font-bold text-[color:#0B421A]">
+                  : <span className="flex h-full w-full items-center justify-center text-[15px] font-bold text-[color:var(--sam-primary)]">
                       {s.name.slice(0, 1)}
                     </span>}
                 </span>
                 <span className="w-full truncate text-center text-[11px] leading-tight text-[color:#362415]">{s.name}</span>
                 {resolveDeliveryMenuShortcutCaption(s, language) ?
-                  <span className="-mt-[2px] w-full truncate text-center text-[10px] font-bold leading-tight text-[color:#D45252]">
+                  <span className="-mt-[2px] w-full truncate text-center text-[10px] font-bold leading-tight text-[color:var(--sm-color-danger)]">
                     {resolveDeliveryMenuShortcutCaption(s, language)}
                   </span>
                 : null}
