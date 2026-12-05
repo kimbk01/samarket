@@ -11,6 +11,7 @@ import type {
 } from "@/lib/platform-promotion-distribution/types";
 import { emptyDistributionToggles } from "@/lib/platform-promotion-distribution/types";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { invalidateEventHeroBannersSharedCache } from "@/lib/platform-promotion-distribution/event-hero-banners-shared-cache.server";
 
 export async function listDistributionsForEvent(
   sb: SupabaseClient,
@@ -127,6 +128,7 @@ export async function upsertEventChannelDistribution(
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+    invalidateEventHeroBannersSharedCache();
     return mapPromotionDistributionDbRow(data as PromotionDistributionDbRow);
   }
 
@@ -139,5 +141,6 @@ export async function upsertEventChannelDistribution(
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+  invalidateEventHeroBannersSharedCache();
   return mapPromotionDistributionDbRow(data as PromotionDistributionDbRow);
 }

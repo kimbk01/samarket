@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { invalidateHubLoginMethodsCache } from "@/lib/hub/load-hub-public-config.server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
@@ -120,11 +121,14 @@ export async function POST(req: NextRequest) {
     if (secretError) {
       return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers PUT]", secretError);
     }
+    // 비밀값이 바뀌면 「켜진 로그인 방법」 판정이 바뀐다 — 아래 저장이 실패해도 지운다
+    invalidateHubLoginMethodsCache();
   }
   const { error } = await sb.from("auth_providers").upsert(row, { onConflict: "provider" });
   if (error) {
     return internalErrorResponse("temporarily_unavailable", "[/api/admin/auth-providers PUT]", error);
   }
+  invalidateHubLoginMethodsCache();
   const { data: refreshed, error: loadError } = await sb
     .from("auth_providers")
     .select("id, provider, enabled, client_id, client_secret_configured, redirect_uri, scope, sort_order, created_at, updated_at")

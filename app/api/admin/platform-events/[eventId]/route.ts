@@ -14,6 +14,7 @@ import { mapPlatformEventDbRow, type PlatformEventDbRow } from "@/lib/platform-e
 import { ADMIN_STALE_UPDATED_AT, readExpectedUpdatedAt } from "@/lib/admin/concurrency/admin-expected-updated-at";
 import { serializePlatformEventSections } from "@/lib/platform-events/sections";
 import { listDistributionsForEvent } from "@/lib/platform-promotion-distribution/repository";
+import { invalidateEventHeroBannersSharedCache } from "@/lib/platform-promotion-distribution/event-hero-banners-shared-cache.server";
 import {
   isPlatformEventStatus,
   PLATFORM_EVENT_DEFAULT_TIMEZONE,
@@ -235,6 +236,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (error) {
     return internalErrorResponse("save_failed", "[/api/admin/platform-events/[eventId] PATCH]", error);
   }
+  // 이벤트 상태·기간·제목은 히어로 배너에 그대로 쓰인다 — 저장되면 배너 공유 기억을 지운다(0행이어도 해 없음)
+  if (data) invalidateEventHeroBannersSharedCache();
   if (!data) {
     // 0행 — 없음(404) / 상태가 다름(400, action 으로) / 다른 관리자가 먼저 저장(409). 실패 때만 1회 다시 읽는다.
     const { data: cur } = await sb

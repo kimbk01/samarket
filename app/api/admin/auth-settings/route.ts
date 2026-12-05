@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { invalidateHubLoginMethodsCache } from "@/lib/hub/load-hub-public-config.server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { jsonError, jsonOk } from "@/lib/http/api-route";
@@ -154,6 +155,7 @@ export async function PUT(req: NextRequest) {
     if (error) {
       return internalErrorResponse("auth_settings_update_failed", "[/api/admin/auth-settings PUT]", error);
     }
+    invalidateHubLoginMethodsCache();
   }
   if (sessionPolicyInput) {
     const { error: policyError } = await sb.from("auth_duplicate_login_policy").upsert(

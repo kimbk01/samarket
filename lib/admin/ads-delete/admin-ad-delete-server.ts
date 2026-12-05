@@ -27,6 +27,7 @@ import { notifyTradePromotionDecision } from "@/lib/notifications/notify-trade-m
 import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
+import { invalidateEventHeroBannersSharedCache } from "@/lib/platform-promotion-distribution/event-hero-banners-shared-cache.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -148,6 +149,8 @@ async function handleAdminAdDeleteWithoutPoolInvalidate(req: Request): Promise<N
     p_preview: preview,
   });
   invalidatePromotionLiveSharedCache();
+  // DB 함수가 이벤트 배너 배포를 끄거나(삭제) 되돌린다 — 배너 공유 기억도 지운다(2026-12-05 재감사)
+  invalidateEventHeroBannersSharedCache();
   if (error) {
     // 종료 단계 실패는 DB 가 예외로 전부 되돌린다(admin_ad_delete_end_failed) — 원문은 로그만.
     console.error("[admin/ads/delete] rpc failed", error.message);
@@ -198,6 +201,8 @@ async function handleAdminAdUndeleteWithoutPoolInvalidate(req: Request): Promise
     p_reason: parsed.reason,
   });
   invalidatePromotionLiveSharedCache();
+  // DB 함수가 이벤트 배너 배포를 끄거나(삭제) 되돌린다 — 배너 공유 기억도 지운다(2026-12-05 재감사)
+  invalidateEventHeroBannersSharedCache();
   if (error) {
     console.error("[admin/ads/undelete] rpc failed", error.message);
     return adminAdDeleteError("undelete_failed");
