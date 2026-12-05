@@ -106,7 +106,8 @@ describe("P5·P7·P8·P14② — 사장님 Partner 화면 구조 (구조 확인)
   });
 
   it("기간은 PHT 표시 함수로, 서버 영어 상태 문구(statusLabel)는 쓰지 않는다", () => {
-    expect(view).toContain("formatPhtDisplayDateTime(data.membership.periodStart, language)");
+    expect(view).toContain("formatPhtDisplayDateTime(data.membership.periodStart");
+    expect(view).toContain("formatPhtDisplayDateTime(data.membership.periodEnd");
     expect(view).not.toContain("statusLabel");
     expect(view).not.toMatch(/periodEnd\.slice\(0, 10\)/);
   });
