@@ -59,6 +59,7 @@ import { DIBAY_CANONICAL_POPUP_CREATIVE_SIZE } from "@/lib/platform-popup/creati
 import { OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED } from "@/lib/platform-popup/owner-popup-new-sales-gate";
 import { translateBy } from "@/lib/i18n/translate-by";
 import {
+  isOwnerStoreCashBalanceFailed,
   pickOwnerStoreCashBalanceMinor,
   type OwnerStoreCashByStoreId,
 } from "@/lib/stores/advertising/owner-store-cash-balance";
@@ -102,6 +103,14 @@ export function OwnerPlatformPopupApplyView() {
   const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
   const [storeId, setStoreId] = useState(preloadStoreId);
   const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, storeId);
+  /** 디픽 재감사 2026-12-06 D12 — 배너 신청과 같은 판정: 잔액 조회 실패면 「불러오지 못했어요 · 다시 시도」 · 신청 버튼 끔 */
+  const [cashLoadFailed, setCashLoadFailed] = useState(false);
+  const cashBalanceFailed = isOwnerStoreCashBalanceFailed({
+    loadFailed: cashLoadFailed,
+    byStoreId: cashByStoreId,
+    storeId,
+  });
+  const [cashRetrying, setCashRetrying] = useState(false);
   const [request, setRequest] = useState<PlatformPopupOwnerRequestRow | null>(null);
   const [selectedSurfaces, setSelectedSurfaces] = useState<PlatformPopupTargetSurface[]>(["GLOBAL"]);
   const [ctaKind, setCtaKind] = useState<PlatformPopupOwnerCtaKind>("store");
@@ -130,6 +139,7 @@ export function OwnerPlatformPopupApplyView() {
           fetch("/api/me/platform-popup-packages", { credentials: "include" }),
         ]);
         const storesJson = (await storesRes.json().catch(() => ({}))) as {
+          ok?: boolean;
           stores?: EligibleStore[];
           businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
         };
@@ -139,7 +149,9 @@ export function OwnerPlatformPopupApplyView() {
         if (cancelled) return;
         const list = (storesJson.stores ?? []).filter((s) => s.eligible);
         setStores(list);
-        setCashByStoreId(storesJson.businessCash?.byStoreId ?? null);
+        const cashMap = storesRes.ok ? storesJson.businessCash?.byStoreId ?? null : null;
+        setCashByStoreId(cashMap);
+        setCashLoadFailed(cashMap == null);
         setPackages(pkgJson.packages ?? []);
 
         if (preloadRequestId) {
@@ -178,6 +190,11 @@ export function OwnerPlatformPopupApplyView() {
         if ((pkgJson.packages ?? []).length === 1) {
           setPackageId(pkgJson.packages![0]!.id);
         }
+      } catch {
+        if (!cancelled) {
+          setCashByStoreId(null);
+          setCashLoadFailed(true);
+        }
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -208,6 +225,25 @@ export function OwnerPlatformPopupApplyView() {
     selectedPackage != null && cashBalanceMinor != null ? cashBalanceMinor - selectedPackage.priceMinor : null;
   const insufficient =
     selectedPackage != null && cashBalanceMinor != null && cashBalanceMinor < selectedPackage.priceMinor;
+
+  /** 잔액만 다시 받기 — 입력한 신청 내용은 그대로 둔다 */
+  const retryCashBalance = useCallback(async () => {
+    setCashRetrying(true);
+    try {
+      const res = await fetch("/api/me/delivery-ads", { credentials: "include" });
+      const json = (await res.json().catch(() => ({}))) as {
+        businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
+      };
+      const cashMap = res.ok ? json.businessCash?.byStoreId ?? null : null;
+      setCashByStoreId(cashMap);
+      setCashLoadFailed(cashMap == null);
+    } catch {
+      setCashByStoreId(null);
+      setCashLoadFailed(true);
+    } finally {
+      setCashRetrying(false);
+    }
+  }, []);
 
   const ensureDraft = useCallback(async (): Promise<PlatformPopupOwnerRequestRow | null> => {
     if (request) return request;
@@ -339,6 +375,10 @@ export function OwnerPlatformPopupApplyView() {
     setBusy(true);
     setError(null);
     try {
+      if (cashBalanceFailed) {
+        setConfirmOpen(false);
+        return;
+      }
       const draft = await saveDraft();
       if (!draft) return;
       if (insufficient) {
@@ -670,6 +710,23 @@ export function OwnerPlatformPopupApplyView() {
             </dd>
           </div>
         </dl>
+        {cashBalanceFailed ? (
+          <div
+            className="mt-2 rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft px-3 py-3"
+            data-owner-ads-balance-failed="1"
+            role="status"
+          >
+            <p className="text-[13px] font-semibold text-sam-fg">{safeT("owner_ads_balance_load_failed")}</p>
+            <button
+              type="button"
+              className="mt-2 min-h-11 rounded-ui-rect border border-sam-border bg-sam-surface px-4 text-[13px] font-semibold text-sam-fg"
+              disabled={cashRetrying}
+              onClick={() => void retryCashBalance()}
+            >
+              {safeT("common_retry")}
+            </button>
+          </div>
+        ) : null}
         {insufficient ? (
           <Link href={financeHref} className="mt-2 inline-flex text-sm font-semibold text-sam-primary underline">
             {safeT("owner_platform_popup_go_finance")}
@@ -753,8 +810,10 @@ export function OwnerPlatformPopupApplyView() {
               <button
                 type="button"
                 className={OWNER_STORE_ADMIN_FOOTER_PRIMARY_BTN_CLASS}
-                disabled={busy || !storeId || !packageId || !previewUrl}
+                disabled={busy || !storeId || !packageId || !previewUrl || cashBalanceFailed}
+                data-owner-platform-popup-submit="1"
                 onClick={() => {
+                  if (cashBalanceFailed) return;
                   if (insufficient) {
                     setError("INSUFFICIENT_BUSINESS_CASH");
                     return;

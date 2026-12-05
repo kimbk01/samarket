@@ -60,11 +60,12 @@ export async function GET() {
   });
 
   // 디픽 감사 A9 — Cash 는 매장 단위 계정 → 합계 대신 매장별 잔액 (조회 실패 매장 = null, 0 으로 대체 금지 · P0-1)
+  // 디픽 재감사 2026-12-06 D11 — 매장별 잔액은 서로 무관 → 병렬 (예전: 매장 수만큼 직렬)
   const byStoreId: OwnerStoreCashByStoreId = {};
-  for (const sid of storeIds) {
-    const bal = await loadStoreBusinessCashBalance(sb, sid);
-    byStoreId[sid] = bal.balanceMinor ?? null;
-  }
+  const balances = await Promise.all(storeIds.map((sid) => loadStoreBusinessCashBalance(sb, sid)));
+  storeIds.forEach((sid, i) => {
+    byStoreId[sid] = balances[i]?.balanceMinor ?? null;
+  });
 
   const summary = {
     changes_requested: 0,

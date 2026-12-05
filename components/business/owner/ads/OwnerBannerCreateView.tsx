@@ -67,6 +67,7 @@ import {
 import { ownerAdDraftSaveErrorCode, ownerAdErrorKey } from "@/lib/stores/advertising/owner-ad-error-copy";
 import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import {
+  isOwnerStoreCashBalanceFailed,
   pickOwnerStoreCashBalanceMinor,
   type OwnerStoreCashByStoreId,
 } from "@/lib/stores/advertising/owner-store-cash-balance";
@@ -164,8 +165,11 @@ export function OwnerBannerCreateView() {
   const [cashLoadFailed, setCashBalanceFailed] = useState(false);
   const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, storeId);
   /** 고른 매장 잔액 조회 실패도 「조회 실패」 (0 으로 바꾸지 않음 · P0-1) */
-  const cashBalanceFailed =
-    cashLoadFailed || (Boolean(storeId) && cashByStoreId != null && cashBalanceMinor == null);
+  const cashBalanceFailed = isOwnerStoreCashBalanceFailed({
+    loadFailed: cashLoadFailed,
+    byStoreId: cashByStoreId,
+    storeId,
+  });
   const [balanceAttempt, setBalanceAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
