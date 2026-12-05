@@ -5,9 +5,8 @@ import {
   STORE_LIST_SALES_PERMISSION_EMBED,
 } from "@/lib/stores/store-list-sales-permission";
 import {
-  resolveStoreDiscoveryBrowseDisplayStatus,
+  resolveStoreDisplayStatus,
   resolveStoreDiscoveryEligibility,
-  resolveStoreDiscoveryHomeDisplayStatus,
 } from "@/lib/stores/store-discovery-eligibility";
 import { mapBrowseEmbedRows } from "@/lib/stores/stores-browse-build";
 
@@ -64,8 +63,7 @@ describe("DEF-70 store list sales permission", () => {
     expect(el.orderable).toBe(false);
     expect(el.state).toBe("closed");
     expect(el.rank).toBe(resolveStoreDiscoveryEligibility({ ...OPEN_STORE, is_open: false }).rank);
-    expect(resolveStoreDiscoveryBrowseDisplayStatus(suspended)).toBe("closed");
-    expect(resolveStoreDiscoveryHomeDisplayStatus(suspended)).toBe("closed");
+    expect(resolveStoreDisplayStatus(suspended)).toBe("closed");
   });
 
   it("unknown sales permission (null/undefined) keeps existing behavior", () => {

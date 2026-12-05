@@ -14,8 +14,6 @@ export type StoreDiscoveryEligibilityState =
 
 export type StoreDiscoveryBrowseDisplayStatus = "open" | "resting" | "closed" | "preparing";
 
-export type StoreDiscoveryHomeDisplayStatus = "open" | "closed" | "preparing";
-
 export type StoreDiscoveryEligibilityInput = {
   business_hours_json: unknown;
   is_open: boolean | null;
@@ -44,7 +42,6 @@ export type StoreDiscoveryEligibilityResult = {
   orderable: boolean;
   inBreak: boolean;
   browseDisplayStatus: StoreDiscoveryBrowseDisplayStatus;
-  homeDisplayStatus: StoreDiscoveryHomeDisplayStatus;
 };
 
 const ELIGIBILITY_RANK: Record<StoreDiscoveryEligibilityState, number> = {
@@ -76,24 +73,17 @@ function resolveCommerce(input: StoreDiscoveryEligibilityInput) {
   return { commerceState, orderable, displayOpen };
 }
 
-export function resolveStoreDiscoveryBrowseDisplayStatus(
+/**
+ * 매장 표시 상태 4가지 — 목록(browse)·디픽 홈·앱 홈 매장 칸·매장 상세가 같은 함수 (S23 2026-12-05).
+ * 쉬는 시간 = 「휴식중」(resting). 문구는 `storeDisplayStatusLabelKey`.
+ */
+export function resolveStoreDisplayStatus(
   input: StoreDiscoveryEligibilityInput
 ): StoreDiscoveryBrowseDisplayStatus {
   const { commerceState, displayOpen } = resolveCommerce(input);
   if (displayOpen) return "open";
   if (isSalesSuspended(input)) return "closed";
   if (commerceState.inBreak) return "resting";
-  if (!commerceState.isOpenForCommerce) return "closed";
-  return "preparing";
-}
-
-export function resolveStoreDiscoveryHomeDisplayStatus(
-  input: StoreDiscoveryEligibilityInput
-): StoreDiscoveryHomeDisplayStatus {
-  const { commerceState, displayOpen } = resolveCommerce(input);
-  if (displayOpen) return "open";
-  if (isSalesSuspended(input)) return "closed";
-  if (commerceState.inBreak) return "preparing";
   if (!commerceState.isOpenForCommerce) return "closed";
   return "preparing";
 }
@@ -108,8 +98,7 @@ export function resolveStoreDiscoveryEligibility(
   const { commerceState, orderable, displayOpen } = resolveCommerce(input);
   const deliveryAvailable = input.delivery_available === true;
   const outOfRange = input.distanceOutOfRange === true;
-  const browseDisplayStatus = resolveStoreDiscoveryBrowseDisplayStatus(input);
-  const homeDisplayStatus = resolveStoreDiscoveryHomeDisplayStatus(input);
+  const browseDisplayStatus = resolveStoreDisplayStatus(input);
 
   let state: StoreDiscoveryEligibilityState;
   if (displayOpen && deliveryAvailable && !outOfRange) {
@@ -134,7 +123,6 @@ export function resolveStoreDiscoveryEligibility(
     orderable,
     inBreak: commerceState.inBreak,
     browseDisplayStatus,
-    homeDisplayStatus,
   };
 }
 
