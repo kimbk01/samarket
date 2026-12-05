@@ -18,6 +18,7 @@ import {
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { invalidateStoreHomeCompositionSharedCache } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -187,6 +188,8 @@ export async function PUT(req: NextRequest) {
       after: { revision: cas.revision, rowCount: rows.length },
     });
 
+    /** 매장 홈 구성 정책 공유 캐시(공개 콘텐츠 공유 캐시 3단계) — 저장 성공 뒤 지움 */
+    invalidateStoreHomeCompositionSharedCache();
     return NextResponse.json({
       ok: true,
       surface,

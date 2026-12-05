@@ -148,20 +148,34 @@ function listSourceFiles(): string[] {
 const WRITE = [
   /from\(\s*"store_products"\s*\)\s*\.(insert|update|delete|upsert)\(/,
   /from\(\s*STORE_DISCOVERY_CAMPAIGN_TABLE\s*\)\s*\.(insert|update|delete|upsert)\(/,
-  /from\(\s*"store_composition_policy_overrides"\s*\)\s*\.(insert|update|delete|upsert)\(/,
-  /rpc\(\s*"save_store_composition_policy_surface_cas"/,
 ];
+/** 구성 정책 저장 함수(표 쓰기·CAS 함수)를 부르는 곳 — 정책 파일 자체는 클라이언트 화면도 가져가므로 서버 캐시를 가져오지 않는다(재검사 2026-12-06) */
+const COMPOSITION_SAVE_CALL = /upsertCompositionPolicyOverrides(WithCas)?\(/;
+const COMPOSITION_DB_FILE = "lib/stores/composition/stores-composition-policy-db.ts";
 const CLEAR =
   /bumpStorePublicSharedCacheGeneration\(|invalidateStoreHomeExtrasSharedCache\(|invalidateStoreHomeCompositionSharedCache\(/;
 
 describe("매장 홈 공유 캐시 — 쓰기 지점마다 지우기", () => {
   it("상품·이벤트 캠페인·구성 정책을 바꾸는 모든 파일이 캐시를 지운다", () => {
     const writers = listSourceFiles().filter((f) => WRITE.some((rx) => rx.test(readFileSync(f, "utf8"))));
-    expect(writers.length).toBeGreaterThanOrEqual(6);
+    expect(writers.length).toBeGreaterThanOrEqual(5);
     const missing = writers
       .filter((f) => !CLEAR.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(process.cwd().length + 1));
     expect(missing).toEqual([]);
+  });
+
+  it("구성 정책 저장을 부르는 모든 서버 파일이 저장 뒤 구성 캐시를 지운다 · 정책 파일은 서버 캐시를 가져오지 않는다", () => {
+    const callers = listSourceFiles()
+      .map((f) => f.slice(process.cwd().length + 1))
+      .filter((f) => f !== COMPOSITION_DB_FILE && COMPOSITION_SAVE_CALL.test(readFileSync(join(process.cwd(), f), "utf8")));
+    expect(callers.length).toBeGreaterThanOrEqual(3);
+    const missing = callers.filter(
+      (f) => !/invalidateStoreHomeCompositionSharedCache\(/.test(readFileSync(join(process.cwd(), f), "utf8")),
+    );
+    expect(missing).toEqual([]);
+    const db = readFileSync(join(process.cwd(), COMPOSITION_DB_FILE), "utf8");
+    expect(db).not.toMatch(/\.server"|next\/cache/);
   });
 
   it("홈 피드 라우트는 배달 판정 값을 공유 캐시에 넣지 않는다(후보·거리·영역은 그대로 직접)", () => {

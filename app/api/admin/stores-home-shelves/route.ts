@@ -32,6 +32,7 @@ import {
 } from "@/lib/stores/product/stores-home-shelf-admin-tabs";
 import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { invalidateStoreHomeCompositionSharedCache } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -266,6 +267,8 @@ export async function PUT(req: NextRequest) {
       },
     });
 
+    /** 매장 홈 구성 정책 공유 캐시(공개 콘텐츠 공유 캐시 3단계) — 저장 성공 뒤 지움 */
+    invalidateStoreHomeCompositionSharedCache();
     return NextResponse.json({ ok: true, revision: cas.revision, saved: shelves.length });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "save_failed";
