@@ -7,6 +7,7 @@
  * 실패·예외는 모두 삼킨다 — 원래 동작(글 올리기·리뷰·거래·친구)에 영향이 없어야 한다.
  */
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { getActiveCallSessionCallId } from "@/lib/call/active-call-session";
 import {
   APP_REVIEW_NAV_GRACE_MS,
   APP_REVIEW_SETTLE_MS,
@@ -74,10 +75,16 @@ export function noteAppReviewActiveDay(now: Date = new Date()): void {
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-/** 대화상자·시트·키보드 입력 중이면 true (쉬는 지점이 아님) */
-function isScreenBusy(): boolean {
+/**
+ * 쉬는 지점이 아니면 true — 화면 숨김·대화상자·시트·경고(수신 통화 띠·실패 화면)·키보드 입력·
+ * 통화 중(벨 포함, 읽기만)·오프라인·네트워크 안내 띠.
+ */
+export function isAppReviewScreenBusy(): boolean {
   if (document.visibilityState !== "visible") return true;
-  if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"]')) return true;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  if (getActiveCallSessionCallId() !== null) return true;
+  if (document.documentElement.hasAttribute("data-network-notice")) return true;
+  if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="alert"]')) return true;
   const el = document.activeElement;
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return true;
   if (el instanceof HTMLElement && el.isContentEditable) return true;
@@ -104,7 +111,7 @@ async function runAppReviewMoment(): Promise<void> {
   const path = window.location.pathname + window.location.search;
   await wait(APP_REVIEW_SETTLE_MS);
   if (window.location.pathname + window.location.search !== path) return;
-  if (isScreenBusy()) return;
+  if (isAppReviewScreenBusy()) return;
   if (getCurrentUser()?.id !== userId) return;
 
   const res = await fetch(APP_REVIEW_CLAIM_API, {
@@ -121,7 +128,9 @@ async function runAppReviewMoment(): Promise<void> {
   );
   writeMemo(userId, outcome.memo);
   if (!outcome.showPrompt) return;
-  // 선점 뒤 화면이 바뀌었어도 기록은 이미 남았으므로 바로 부른다(다시 물을 기회가 없다).
+  // 기록은 이미 남았다(계정당 1번). 그 사이 통화·대화상자·화면 숨김이 생겼으면 띄우지 않는다 —
+  // 방해보다 1번 놓치는 쪽을 택한다(스토어 정책: 흐름을 끊지 말 것).
+  if (isAppReviewScreenBusy()) return;
   await requestNativeAppReview();
 }
 

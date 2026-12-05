@@ -77,3 +77,31 @@ $$;
 revoke all on function public.claim_app_review_prompt(uuid, text) from public;
 revoke all on function public.claim_app_review_prompt(uuid, text) from anon, authenticated;
 grant execute on function public.claim_app_review_prompt(uuid, text) to service_role;
+
+-- 기록 보호: 앱 사용자(anon·authenticated)는 리뷰 요청 기록 두 열을 직접 쓰거나 지울 수 없다.
+-- 선점 함수(security definer, 소유자 권한)·service_role 만 바꾼다. (재감사 2026-12-06)
+create or replace function public.guard_app_review_prompt_columns()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if current_user not in ('anon', 'authenticated') then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.app_review_prompted_at is not null or new.app_review_prompt_platform is not null then
+      raise exception 'app_review_prompt columns are server-managed' using errcode = '42501';
+    end if;
+  elsif new.app_review_prompted_at is distinct from old.app_review_prompted_at
+     or new.app_review_prompt_platform is distinct from old.app_review_prompt_platform then
+    raise exception 'app_review_prompt columns are server-managed' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_app_review_prompt_columns on public.user_settings;
+create trigger trg_guard_app_review_prompt_columns
+  before insert or update of app_review_prompted_at, app_review_prompt_platform on public.user_settings
+  for each row execute function public.guard_app_review_prompt_columns();

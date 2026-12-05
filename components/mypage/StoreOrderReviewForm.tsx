@@ -283,7 +283,7 @@ export function StoreOrderReviewForm({
       invalidateStoreReviewsPublicClientCaches();
       dispatchWrittenReviewUpdated();
       /** 앱 스토어 리뷰 요청 — 좋은 순간(매장 리뷰 저장 성공) */
-      noteAppReviewMoment("store_review");
+      if (rating >= 4) noteAppReviewMoment("store_review");
       if (onSubmittedSuccess) {
         onSubmittedSuccess();
         return;

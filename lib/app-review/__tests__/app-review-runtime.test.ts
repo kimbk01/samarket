@@ -9,11 +9,15 @@ const requestReview = vi.fn(async () => undefined);
 let platform: "android" | "ios" | null = "android";
 let storeInstall = true;
 let userId: string | null = "user-1";
+let activeCallId: string | null = null;
 
 vi.mock("@/lib/app-review/native-app-review-bridge", () => ({
   resolveAppReviewNativePlatform: () => platform,
   isAppReviewStoreInstall: async () => storeInstall,
   requestNativeAppReview: () => requestReview(),
+}));
+vi.mock("@/lib/call/active-call-session", () => ({
+  getActiveCallSessionCallId: () => activeCallId,
 }));
 vi.mock("@/lib/auth/get-current-user", () => ({
   getCurrentUser: () => (userId ? { id: userId } : null),
@@ -48,6 +52,8 @@ beforeEach(() => {
   platform = "android";
   storeInstall = true;
   userId = "user-1";
+  activeCallId = null;
+  document.documentElement.removeAttribute("data-network-notice");
 });
 
 afterEach(() => {
@@ -108,6 +114,45 @@ describe("앱 리뷰 요청 실행부", () => {
       document.body.appendChild(d);
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("통화 중(벨 포함) → 서버 요청 없음", async () => {
+    const fetchMock = mockClaim("claimed");
+    await runMoment(() => {
+      activeCallId = "call-1";
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestReview).not.toHaveBeenCalled();
+  });
+
+  it("수신 통화 띠·실패 화면(role=alert) → 서버 요청 없음", async () => {
+    const fetchMock = mockClaim("claimed");
+    await runMoment(() => {
+      document.body.innerHTML = '<div role="alert">incoming</div>';
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("네트워크 안내 띠·오프라인 → 서버 요청 없음", async () => {
+    const fetchMock = mockClaim("claimed");
+    await runMoment(() => {
+      document.documentElement.setAttribute("data-network-notice", "offline");
+    });
+    document.documentElement.removeAttribute("data-network-notice");
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await runMoment();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("선점 응답 사이 통화가 오면 → 기록은 남지만 창은 띄우지 않음", async () => {
+    const fetchMock = vi.fn(async () => {
+      activeCallId = "call-2";
+      return new Response(JSON.stringify({ ok: true, result: "claimed" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await runMoment();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestReview).not.toHaveBeenCalled();
   });
 
   it("스토어 설치본 아님(APK·TestFlight) → 서버 기록 없음 (계정 기회를 쓰지 않음)", async () => {
