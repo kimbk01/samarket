@@ -143,7 +143,7 @@ function MyPointsChargePageInner() {
         {loading ? (
           <PointChargeSkeleton />
         ) : loadError ? (
-          <MyStateView kind="error" error={{ message: loadError, onRetry: () => void loadPlans() }} />
+          <MyStateView kind="error" error={{ message: loadError, onRetry: () => loadPlans() }} />
         ) : (
           <PointChargeForm
             layout="screen"

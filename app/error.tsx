@@ -42,6 +42,7 @@ export default function RootError({ error, reset }: ErrorProps) {
       <div className="flex flex-col items-center justify-center text-center">
         <p className="sam-text-body font-medium text-sam-fg">{t("app_error_root_title")}</p>
         <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("app_error_subtitle")}</p>
+        {/* 최상위 오류 화면은 `(main)` 셸(하단 상태 띠) 밖에서 그려진다 — 연결 안내 한 줄 유지(설계 §7-15) */}
         <NetworkDeviceHint className="mt-2 sam-text-body-secondary font-medium text-sam-fg" />
         <div className="mt-8 flex flex-col gap-3">
           <button

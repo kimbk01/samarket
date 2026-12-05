@@ -11,8 +11,15 @@ export const ENTRY_TELEMETRY_ENDPOINT = "/api/telemetry/entry";
 export const ENTRY_TELEMETRY_LOG_TAG = "[dibay-entry]";
 /** 요청 본문 상한 (바이트). 넘으면 버린다. */
 export const ENTRY_TELEMETRY_MAX_BODY_BYTES = 4096;
-/** 실행(문서) 1개당 보낼 수 있는 이벤트 수 상한. */
+/** 실행(문서) 1개당 보낼 수 있는 이벤트 수 상한 (`net_notice` 제외 — 아래 별도 상한). */
 export const ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN = 6;
+/**
+ * 실행(문서) 1개당 `net_notice` 상한 — 진입 기록 6건과 따로 센다(감사 2차 §7-14 · 2026-12-05: 띠 기록이 실패 기록 자리를 쓰던 결함).
+ * 클라이언트 송신·서버 수집 상한 모두 이 값.
+ */
+export const ENTRY_NET_NOTICE_MAX_PER_RUN = 2;
+/** 문서 안 순번(seq) 상한 — 진입 기록과 `net_notice` 가 같은 순번을 쓴다 */
+export const ENTRY_TELEMETRY_MAX_SEQ = ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN + ENTRY_NET_NOTICE_MAX_PER_RUN;
 
 export const ENTRY_EVENT_KINDS = ["cold", "resume"] as const;
 export type EntryEventKind = (typeof ENTRY_EVENT_KINDS)[number];
@@ -23,7 +30,8 @@ export type EntryEventKind = (typeof ENTRY_EVENT_KINDS)[number];
  * update_skip = 복귀 때 새 배포가 있는데(또는 확인 실패) 새로고침하지 않음 — 이유는 `skipReason`
  *   (설계 `app-entry-reaudit-2026-12-04` 10-4 6번 · 재감사 E6: 실제 복귀 2건에서 새로고침이 없었는데 이유 기록이 없었다).
  *   DB 저장 없음(실패 이벤트가 아님) — Vercel 로그 줄만.
- * net_notice = 네트워크 안내 띠 상태가 바뀜 — 상태는 `netState`, 원인은 `netCause`
+ * net_notice = 네트워크 안내 띠 상태가 바뀜 — 상태는 `netState`, 원인은 `netCause`. 정상 복귀 때 1건은 `netState` = 직전 문제 상태,
+ *   `netDurationMs` = 문제 구간 길이(감사 2차 §7-14 — 인터넷이 없는 동안은 보내지 않고 복귀 때 모아 보냄).
  *   (설계 `network-error-ui-ssot-audit-2026-12-05` §2 결함 10 — 띠가 언제 왜 떴는지 운영 기록이 없었다). DB 저장 없음 — Vercel 로그 줄만.
  */
 export const ENTRY_EVENT_TYPES = ["released", "failure", "no_release", "resume", "update_reload", "update_skip", "net_notice"] as const;
@@ -184,6 +192,8 @@ export type EntryTelemetryEvent = {
   /** `net_notice` 에서만 — 그 밖에는 null */
   netState: EntryNetState | null;
   netCause: EntryNetCause | null;
+  /** `net_notice` 정상 복귀 기록에서만 — 문제 구간 길이(ms). 없으면 필드 없음 */
+  netDurationMs?: number;
 };
 
 export const ENTRY_NAV_KINDS = ["rail", "bottom"] as const;
@@ -259,7 +269,7 @@ export function sanitizeEntryTelemetryEvent(raw: unknown): EntryTelemetryEvent |
   const r = raw as Record<string, unknown>;
   if (r.v !== ENTRY_TELEMETRY_SCHEMA_VERSION) return null;
   const run = asToken(r.run);
-  const seq = asCount(r.seq, ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN);
+  const seq = asCount(r.seq, ENTRY_TELEMETRY_MAX_SEQ);
   const kind = asEnum(r.kind, ENTRY_EVENT_KINDS);
   const ev = asEnum(r.ev, ENTRY_EVENT_TYPES);
   const platform = asEnum(r.platform, ENTRY_PLATFORMS);
@@ -276,6 +286,7 @@ export function sanitizeEntryTelemetryEvent(raw: unknown): EntryTelemetryEvent |
   }
 
   const failure = asEnum(r.failure, ENTRY_FAILURE_CLASSES);
+  const netDurationMs = ev === "net_notice" ? asDurationMs(r.netDurationMs) : null;
   return {
     v: ENTRY_TELEMETRY_SCHEMA_VERSION,
     run,
@@ -305,5 +316,6 @@ export function sanitizeEntryTelemetryEvent(raw: unknown): EntryTelemetryEvent |
     skipReason: ev === "update_skip" ? asEnum(r.skipReason, ENTRY_UPDATE_SKIP_REASONS) : null,
     netState: ev === "net_notice" ? asEnum(r.netState, ENTRY_NET_STATES) : null,
     netCause: ev === "net_notice" ? asEnum(r.netCause, ENTRY_NET_CAUSES) : null,
+    ...(netDurationMs != null ? { netDurationMs } : {}),
   };
 }

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { HomeLoadError } from "@/components/home-hub/HomeLoadError";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useHomeTrades } from "@/components/home-hub/HomeTradeRow";
 import { useHomePosts } from "@/components/home-hub/HomePostsSection";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
@@ -109,16 +109,26 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
   const trades = useHomeTrades({ config: { ...layout.trades, count: HOME_V2_GRID_COUNT }, rot, refreshSeq });
   const posts = useHomePosts({ config: { ...layout.posts, count: HOME_V2_POSTS_COUNT }, refreshSeq });
   const popular = layout.posts.sort === "popular";
+  /**
+   * 홈 실패 규칙 (설계 network-error-ui-ssot §7 18번 · 시안 §6③): 내용 없이 실패한 칸은 제목째 접고,
+   * 두 칸(마켓·동네 글)이 모두 내용 없이 실패했을 때만 실패 화면 1개 — 다시 시도 = 두 칸 같이.
+   * 보이던 내용이 있으면 다시 받기가 실패해도 그대로 둔다(훅이 failed=false · 안내는 하단 상태 띠).
+   */
+  const allFailed = trades.failed && posts.failed;
 
   return (
     <>
+      {allFailed ? (
+        <section className="hv2-sec" data-home-v2-load-failure>
+          <div className="hv2-pad">
+            <LoadFailureState onRetry={() => Promise.all([trades.retry(), posts.retry()])} testId="home-load-failure" />
+          </div>
+        </section>
+      ) : null}
+      {trades.failed ? null : (
       <section className="hv2-sec" data-home-v2-trades>
         <SectionHead title={t("home_v2_just_listed")} onAll={() => router.push("/market")} allLabel={t("home_v2_see_all")} />
-        {trades.failed ? (
-          <div className="hv2-pad">
-            <HomeLoadError onRetry={trades.retry} />
-          </div>
-        ) : trades.items == null ? (
+        {trades.items == null ? (
           <div className="hv2-grid feed" aria-busy="true">
             {Array.from({ length: HOME_V2_GRID_COUNT }, (_, i) => (
               <span key={i} className="hv2-pc">
@@ -136,18 +146,16 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
           </div>
         )}
       </section>
+      )}
 
+      {posts.failed ? null : (
       <section className="hv2-sec" data-home-v2-posts>
         <SectionHead
           title={t(popular ? "home_feed_popular_title" : "home_feed_latest_title")}
           onAll={() => router.push("/philife")}
           allLabel={t("home_v2_see_all")}
         />
-        {posts.failed ? (
-          <div className="hv2-pad">
-            <HomeLoadError onRetry={posts.retry} />
-          </div>
-        ) : posts.posts == null ? (
+        {posts.posts == null ? (
           <div className="hv2-nl" aria-busy="true">
             {Array.from({ length: HOME_V2_POSTS_COUNT }, (_, i) => (
               <span key={i} className="hv2-nl-row">
@@ -181,6 +189,7 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
           </div>
         )}
       </section>
+      )}
     </>
   );
 }

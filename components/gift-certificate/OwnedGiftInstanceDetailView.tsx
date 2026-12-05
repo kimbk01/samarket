@@ -153,7 +153,7 @@ export function OwnedGiftInstanceDetailView({ instanceId }: { instanceId: string
       ) : loadState.kind === "error" || !instance ? (
         <MyStateView
           kind="error"
-          error={{ message: t("mypage_oa_gift_load_failed"), onRetry: () => void load() }}
+          error={{ message: t("mypage_oa_gift_load_failed"), onRetry: () => load() }}
         />
       ) : (
         <div className="space-y-4 pb-8">

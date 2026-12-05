@@ -43,7 +43,7 @@ import {
   commitUserAddressListAfterMutation,
   shouldSkipAddressListReloadFromEvent,
 } from "@/lib/addresses/user-addresses-sync";
-import { translateUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
+import { meAddressesListFailureDetail, translateUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
 import { isLinkedSamarketStoreAddressRow } from "@/lib/addresses/is-linked-samarket-store-address";
 import { isStoreOwnerAdminReturnTo } from "@/lib/business/owner-hub-path";
 import {
@@ -415,7 +415,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
             <MyStateView
               kind="error"
               template="list"
-              error={{ message: loadErr, onRetry: () => void load({ force: true }) }}
+              error={{ message: loadErr, detail: meAddressesListFailureDetail(loadErr, t), onRetry: () => load({ force: true }) }}
             />
             {loadErrMigrationHint ? (
               <p className="-mt-8 px-4 pb-4 text-center sam-text-helper text-sam-muted">{t("addr_ui_migration_hint")}</p>

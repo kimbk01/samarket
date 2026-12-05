@@ -75,8 +75,10 @@ async function mount(shell: ReturnType<typeof buildShell>) {
 describe("라운지 상세 키보드 여백 보정", () => {
   it("접는 값 = 셸 스크롤 본문 하단 여백(탭 clearance + 16px)의 음수", () => {
     const shell = MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS.match(/^pb-\[calc\((.+)\)\]$/)?.[1];
-    expect(shell).toBe("var(--app-bottom-nav-clearance)+16px");
-    expect(COMMUNITY_DETAIL_KB_COLLAPSE_MARGIN.replace(/\s/g, "")).toBe(`calc(-1*(${shell}))`);
+    expect(shell).toBe("var(--app-bottom-nav-clearance)+16px+var(--network-status-bar-h,0px)");
+    // 상태 띠 높이 변수는 키보드로 탭이 숨은 동안(`data-shell-bottom-nav-keyboard-hidden`) 비어 0 — 접는 값에 없어도 같은 값 (§7-22)
+    const shellWhileKeyboardOpen = shell!.replace("+var(--network-status-bar-h,0px)", "");
+    expect(COMMUNITY_DETAIL_KB_COLLAPSE_MARGIN.replace(/\s/g, "")).toBe(`calc(-1*(${shellWhileKeyboardOpen}))`);
   });
 
   it("키보드가 닫히는 판정 — 100px 넘게 커질 때만", () => {

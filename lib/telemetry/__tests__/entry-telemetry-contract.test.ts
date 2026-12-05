@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ENTRY_TELEMETRY_LOG_TAG,
   ENTRY_TELEMETRY_MAX_DURATION_MS,
+  ENTRY_NET_NOTICE_MAX_PER_RUN,
   ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN,
+  ENTRY_TELEMETRY_MAX_SEQ,
   sanitizeEntryTelemetryEvent,
 } from "@/lib/telemetry/entry-telemetry-contract";
 import { resetEntryTelemetryRunLimiterForTests } from "@/lib/telemetry/entry-telemetry-run-limiter";
@@ -88,7 +90,7 @@ describe("sanitizeEntryTelemetryEvent", () => {
     expect(sanitizeEntryTelemetryEvent(validEvent({ v: 2 }))).toBeNull();
     expect(sanitizeEntryTelemetryEvent(validEvent({ kind: "boot" }))).toBeNull();
     expect(sanitizeEntryTelemetryEvent(validEvent({ platform: "windows" }))).toBeNull();
-    expect(sanitizeEntryTelemetryEvent(validEvent({ seq: ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN + 1 }))).toBeNull();
+    expect(sanitizeEntryTelemetryEvent(validEvent({ seq: ENTRY_TELEMETRY_MAX_SEQ + 1 }))).toBeNull();
     expect(sanitizeEntryTelemetryEvent(validEvent({ ageMs: -1 }))).toBeNull();
     expect(sanitizeEntryTelemetryEvent(null)).toBeNull();
     expect(sanitizeEntryTelemetryEvent([validEvent()])).toBeNull();
@@ -146,6 +148,38 @@ describe("POST /api/telemetry/entry", () => {
       await POST(req(JSON.stringify(validEvent({ seq: Math.min(i + 1, ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN) }))));
     }
     expect(info).toHaveBeenCalledTimes(ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN);
+  });
+
+  it("감사 2차 §7-14: net_notice 는 진입 기록 6건과 따로 2건 — 진입 기록이 다 차도 받고, net_notice 가 진입 자리를 쓰지 않는다", async () => {
+    for (let i = 0; i < ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN; i += 1) {
+      await POST(req(JSON.stringify(validEvent({ seq: i + 1 }))));
+    }
+    for (let i = 0; i < ENTRY_NET_NOTICE_MAX_PER_RUN + 2; i += 1) {
+      await POST(
+        req(
+          JSON.stringify(
+            validEvent({
+              seq: ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN + Math.min(i + 1, ENTRY_NET_NOTICE_MAX_PER_RUN),
+              ev: "net_notice",
+              kind: "resume",
+              netState: "device_offline",
+              netCause: "device",
+              netDurationMs: 42_000,
+            })
+          )
+        )
+      );
+    }
+    expect(info).toHaveBeenCalledTimes(ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN + ENTRY_NET_NOTICE_MAX_PER_RUN);
+    const last = JSON.parse(String(info.mock.calls.at(-1)![0]).slice(ENTRY_TELEMETRY_LOG_TAG.length + 1));
+    expect(last).toMatchObject({ ev: "net_notice", netState: "device_offline", netCause: "device", netDurationMs: 42_000 });
+  });
+
+  it("감사 2차 §7-14: netDurationMs 는 net_notice 에서만 · 음수·문자는 버림", () => {
+    expect(sanitizeEntryTelemetryEvent(validEvent({ netDurationMs: 5 }))).not.toHaveProperty("netDurationMs");
+    expect(sanitizeEntryTelemetryEvent(validEvent({ ev: "net_notice", netDurationMs: -1 }))).not.toHaveProperty("netDurationMs");
+    expect(sanitizeEntryTelemetryEvent(validEvent({ ev: "net_notice", netDurationMs: "9" }))).not.toHaveProperty("netDurationMs");
+    expect(sanitizeEntryTelemetryEvent(validEvent({ ev: "net_notice", netDurationMs: 1234.4 }))?.netDurationMs).toBe(1234);
   });
 
   it("수집 API 는 인증을 쓰지 않고, DB 는 실패 보존 모듈만 거친다 (소스 계약)", () => {

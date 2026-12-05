@@ -3375,9 +3375,8 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
     },
     [startDirectRoom]
   );
-  const onMessengerHomeRetryStable = useCallback(() => {
-    void refresh();
-  }, [refresh]);
+  /** 실패 화면 「다시 시도」 — 다시 읽기 Promise 를 돌려줘 끝날 때까지 버튼 자리 스피너(설계 network-error-ui-ssot §7-20) */
+  const onMessengerHomeRetryStable = useCallback(() => refresh(), [refresh]);
   const onMessengerPullRefresh = useCallback(() => runMessengerHomePullRefresh(refresh), [refresh]);
   const messengerHomeBootstrapCalls = useMemo(() => data?.calls ?? [], [data?.calls]);
   const onBootstrapCallsChange = useCallback(
@@ -3635,7 +3634,6 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
         onOpenNewConversationStable={onOpenNewConversationStable}
         pageError={pageError}
         loginRequiredText={t("nav_messenger_login_required")}
-        retryText={t("common_try_again_later")}
         onRetry={onMessengerHomeRetryStable}
         entryOriginQuery={entryOriginQuery}
         pillarSummaries={inboxPillarSummaries}

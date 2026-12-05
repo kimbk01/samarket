@@ -5,13 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NeighborhoodCommentNode } from "@/lib/neighborhood/types";
 import { CommunityCommentItem, isOwnComment } from "./CommunityCommentItem";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { CommunityCard } from "@/components/community/ui/CommunityCard";
 import { DibayActionSheet, type DibayActionSheetItem } from "@/components/ui/dibay-overlay/DibayActionSheet";
 import { COMMUNITY_COMMENT_MAX_DEPTH } from "@/lib/community/community-comment-limits";
 import { buildCommunityCommentCanonicalUrl } from "@/lib/community/share/community-share-url";
 import { scrollElementIntoCenter } from "@/lib/ui/scroll-element-into-center";
 import {
-  CM_BTN_GHOST_CLASS,
   CM_SEGMENT_ACTIVE_CLASS,
   CM_SEGMENT_IDLE_CLASS,
 } from "@/lib/community/community-ui-classes";
@@ -51,7 +51,8 @@ type Props = {
   onDeepLinkHandled?: () => void;
   commentsLoading: boolean;
   commentsLoadError?: boolean;
-  onRetryComments?: () => void;
+  /** 댓글 첫 쪽 다시 읽기 — Promise 를 돌려주면 끝날 때까지 실패 화면 버튼 자리 스피너 */
+  onRetryComments?: () => unknown;
   viewerUserId?: string | null;
   viewerIsAdmin?: boolean;
   viewerIsPostAuthor?: boolean;
@@ -292,18 +293,7 @@ export function CommunityCommentSection({
           {t("community_comments_loading")}
         </div>
       ) : listState === "error" ? (
-        <div className="py-6 text-center">
-          <p className="m-0 text-[14px] text-[var(--cm-text)]">{t("community_comments_load_error")}</p>
-          {onRetryComments ? (
-            <button
-              type="button"
-              className={`mt-3 min-h-12 px-4 ${CM_BTN_GHOST_CLASS}`}
-              onClick={() => onRetryComments()}
-            >
-              {t("common_retry")}
-            </button>
-          ) : null}
-        </div>
+        <LoadFailureState compact onRetry={onRetryComments} testId="community-comments-load-failure" />
       ) : listState === "empty" ? (
         <p className="py-6 text-center text-[14px] text-[var(--cm-text-muted)]">{t("community_comment_first")}</p>
       ) : (

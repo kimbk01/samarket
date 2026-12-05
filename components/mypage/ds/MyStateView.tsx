@@ -1,10 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SellerHubEmptyState } from "@/components/mypage/seller/SellerHubEmptyState";
-import { Sam } from "@/lib/ui/sam-component-classes";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MYPAGE_COLUMN_MAX_WIDTH_CLASS, MYPAGE_GUTTER_X_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
 
 /**
@@ -22,9 +20,18 @@ export type MyStateEmpty = {
 };
 
 export type MyStateError = {
-  /** 생략 시 공통 문구 */
+  /**
+   * 예전 화면별 실패 문구 — **표시하지 않는다.** 실패 문구는 표준 실패 화면(`LoadFailureState`)이 연결 판정에 맞춰
+   * 하나로 고른다(설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §7-23). 부르는 쪽 호환을 위해 속성만 남긴다.
+   */
   message?: string;
-  onRetry: () => void;
+  /**
+   * 서버가 알려 준 뜻 있는 이유(로그인 필요·설정 안 됨·이전 안내 등) — 연결이 정상일 때 설명 줄로 보인다(재감사 결함 4).
+   * 화면별 「불러오지 못했어요」 같은 일반 실패 문구는 넣지 않는다(`message` 로).
+   */
+  detail?: string | null;
+  /** 제자리 다시 읽기 — Promise 를 돌려주면 끝날 때까지 버튼 자리 스피너 */
+  onRetry: () => unknown;
 };
 
 export type MyStateViewProps = {
@@ -208,7 +215,6 @@ export function MyRouteSkeleton(props: Pick<MyStateViewProps, "template" | "rows
  * 오류를 빈 목록·0 으로 표시하지 않는다 — 실패는 항상 `kind="error"`.
  */
 export function MyStateView(props: MyStateViewProps) {
-  const { t } = useI18n();
   const { kind } = props;
 
   if (kind === "loading") {
@@ -236,32 +242,6 @@ export function MyStateView(props: MyStateViewProps) {
     );
   }
 
-  const error = props.error;
-  return (
-    <div
-      role="alert"
-      data-testid="my-state-error"
-      className="flex flex-col items-center justify-center gap-3 px-4 pb-12 pt-10 text-center"
-    >
-      {/* 빈 상태 아이콘과 같은 48px 원형 — 위험 토큰 */}
-      <span
-        aria-hidden
-        data-testid="my-state-error-icon"
-        className="mb-9 flex h-12 w-12 items-center justify-center rounded-full bg-sam-danger-soft text-sam-danger"
-      >
-        <AlertCircle className="h-6 w-6" />
-      </span>
-      <p className="sam-text-body text-sam-fg">{error?.message?.trim() || t("mypage_comp_ds_error_default")}</p>
-      {error?.onRetry ? (
-        <button
-          type="button"
-          data-testid="my-state-retry"
-          onClick={error.onRetry}
-          className={`${Sam.btn.secondaryCombo} ${Sam.focusRing} min-w-[120px]`}
-        >
-          {t("common_retry")}
-        </button>
-      ) : null}
-    </div>
-  );
+  /** 오류 = 표준 실패 화면 하나(아이콘·제목·설명 1줄·「다시 시도」) — §7-23 */
+  return <LoadFailureState onRetry={props.error?.onRetry} detail={props.error?.detail} testId="my-state-error" />;
 }

@@ -427,7 +427,7 @@ export function StoreProductPublic({
       <div className="min-h-[100dvh] bg-white px-4 py-6">
         <MyStateView
           kind="error"
-          error={{ message: t("store_product_load_failed_short"), onRetry: () => void loadProductPage({ force: true }) }}
+          error={{ message: t("store_product_load_failed_short"), onRetry: () => loadProductPage({ force: true }) }}
         />
         <Link
           href={`/stores/${encodeURIComponent(storeSlug)}`}

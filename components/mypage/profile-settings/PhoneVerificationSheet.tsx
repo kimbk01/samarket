@@ -76,7 +76,7 @@ export function PhoneVerificationSheet({ open, onClose }: { open: boolean; onClo
         <MyStateView
           kind="error"
           template="form"
-          error={{ message: t("mypage_s05_load_failed"), onRetry: () => void load() }}
+          error={{ message: t("mypage_s05_load_failed"), onRetry: () => load() }}
         />
       ) : !state.settings.enabled ? (
         <p className="py-4 text-[length:var(--overlay-body-1-size)] leading-[1.6] text-[color:var(--overlay-text-secondary)]">

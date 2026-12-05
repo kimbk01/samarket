@@ -162,8 +162,13 @@ describe("body bottom clearance SSOT (H-02 / N-01 / N-06)", () => {
     const { MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS, MAIN_SCROLL_PADDING_HOME_WITH_FLOAT_CLASS } =
       await import("@/lib/main-menu/bottom-nav-config");
     /** 셸 여백 = 단일 토큰(돌출 포함) + 16/22px — 예전 76/82px + 돌출 + safe 와 같은 값 */
-    expect(MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS).toBe("pb-[calc(var(--app-bottom-nav-clearance)+16px)]");
-    expect(MAIN_SCROLL_PADDING_HOME_WITH_FLOAT_CLASS).toBe("pb-[calc(var(--app-bottom-nav-clearance)+22px)]");
+    /** + 네트워크 상태 띠 높이(탭 위 전체 폭 띠일 때만 32px · network-error-ui-ssot §7-22) */
+    expect(MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS).toBe(
+      "pb-[calc(var(--app-bottom-nav-clearance)+16px+var(--network-status-bar-h,0px))]"
+    );
+    expect(MAIN_SCROLL_PADDING_HOME_WITH_FLOAT_CLASS).toBe(
+      "pb-[calc(var(--app-bottom-nav-clearance)+22px+var(--network-status-bar-h,0px))]"
+    );
     const { readFileSync } = await import("node:fs");
     const css = readFileSync("app/app-bottom-nav.css", "utf8");
     /** 크롬 S4 B-R3: 단일 토큰 `--app-bottom-nav-clearance` = 탭 높이 60 + 원형 돌출 + safe-bottom */

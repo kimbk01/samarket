@@ -297,7 +297,7 @@ export function StoreReviewsSection({
     const errorView = (
       <MyStateView
         kind="error"
-        error={{ message: t("store_reviews_load_failed"), onRetry: () => void load() }}
+        error={{ message: t("store_reviews_load_failed"), onRetry: () => load() }}
       />
     );
     if (surface === "orderDetail") return wrapOrderDetail(errorView);

@@ -13,9 +13,11 @@ import { useFormKeyboardFocusVisibility } from "@/lib/ui/use-form-keyboard-focus
  * 버튼 줄이 그 여백만큼 키보드 위로 떠서 입력칸을 가렸다(2026-11-12 Samsung 실기).
  * → 키보드 열림(`html[data-kb-open]`) 동안만 같은 여백만큼 아래로 내려 화면(키보드) 바로 위에 붙인다.
  * 셸 여백 식이 바뀌면 이 값도 같이 바꾼다 — 시험 `moim-sticky-footer.test.ts` 가 대조한다.
+ * 네트워크 상태 띠: 셸 여백에 띠 높이(`--network-status-bar-h`)가 들어 있어, 탭 위로 띠가 떠 있는 동안
+ * 이 줄(`sticky bottom-0`, 여백 위에 붙음)도 띠 위로 같이 올라간다 (network-error-ui-ssot §7-22).
  */
 export const MOIM_STICKY_FOOTER_KB_OFFSET_CLASS =
-  "[html[data-kb-open=true]_&]:bottom-[calc(-1*(var(--app-bottom-nav-clearance)+16px))]";
+  "[html[data-kb-open=true]_&]:bottom-[calc(-1*(var(--app-bottom-nav-clearance)+16px+var(--network-status-bar-h,0px)))]";
 
 /**
  * 모임 화면 하단 고정 버튼 줄 (만들기·글쓰기·댓글·프로필·일정·가입 — 모든 진입점 같은 부품).

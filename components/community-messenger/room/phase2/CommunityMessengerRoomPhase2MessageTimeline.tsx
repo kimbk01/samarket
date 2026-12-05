@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import {
   communityMessengerRoomIsGloballyUsable,
   type CommunityMessengerMessage,
@@ -2286,18 +2287,11 @@ export const CommunityMessengerRoomPhase2MessageTimeline = memo(function Communi
               <DibaySpinner size="lg" />
             </div>
           ) : timelineLoadUi === "retry" ? (
-            <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-              <p className="sam-text-body text-[color:var(--cm-room-text-muted)]">
-                {vm.t("cm_ui_timeline_load_failed")}
-              </p>
-              <button
-                type="button"
-                onClick={() => vm.retryTimelineLoad()}
-                className="rounded-full border border-[color:var(--cm-room-divider)] bg-[color:var(--cm-room-header-bg)] px-4 py-2 sam-text-helper font-semibold text-[color:var(--cm-room-text)] active:opacity-90"
-              >
-                {vm.t("cm_ui_timeline_retry")}
-              </button>
-            </div>
+            <LoadFailureState
+              className="min-h-[40vh]"
+              onRetry={vm.retryTimelineLoad}
+              testId="messenger-room-timeline-load-failure"
+            />
           ) : showTimelineEmptyState ? (
             <div className="px-4 py-12 text-center sam-text-body-secondary text-[color:var(--cm-room-text-muted)]">
               {vm.t("cm_ui_no_messages_yet")}

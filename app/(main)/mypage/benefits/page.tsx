@@ -142,7 +142,7 @@ export default function MypageBenefitsPage() {
               <div>
                 <h2 className="mb-2 sam-text-section-title text-sam-fg">{t("benefits_applied_section")}</h2>
                 {state.kind === "error" ? (
-                  <MyStateView kind="error" error={{ message: t("benefits_load_failed"), onRetry: () => void load() }} />
+                  <MyStateView kind="error" error={{ message: t("benefits_load_failed"), onRetry: () => load() }} />
                 ) : (
                   <MemberBenefitList
                     policies={state.kind === "ready" ? state.policies : []}

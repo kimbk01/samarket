@@ -123,8 +123,8 @@ type Props = {
   onOpenNewConversationStable?: () => void;
   pageError: string | null;
   loginRequiredText: string;
-  retryText: string;
-  onRetry: () => void;
+  /** 실패 화면 「다시 시도」 — Promise 를 돌려주면 끝날 때까지 스피너 */
+  onRetry: () => unknown;
   /** 인박스 진입 시점의 `?from=...` — 묶음 행이 서브 라우트로 진입할 때 보존. */
   entryOriginQuery?: string | null;
   /** 인박스 상단 거래·배달 묶음 행 — pillar 서브 라우트에서는 null */
@@ -158,7 +158,6 @@ function communityMessengerHomeListPanePropsEqual(prev: Props, next: Props): boo
   if (prev.chatKindFilter !== next.chatKindFilter) reasons.push("chatKindFilter");
   if (prev.pageError !== next.pageError) reasons.push("pageError");
   if (prev.loginRequiredText !== next.loginRequiredText) reasons.push("loginRequiredText");
-  if (prev.retryText !== next.retryText) reasons.push("retryText");
   if (prev.entryOriginQuery !== next.entryOriginQuery) reasons.push("entryOriginQuery");
   if (prev.pillarSummaries !== next.pillarSummaries) reasons.push("pillarSummaries");
   if (prev.chatListVisual !== next.chatListVisual) reasons.push("chatListVisual");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -8,7 +9,6 @@ import { HOME_MENU_CATALOG, type HomeLayoutConfig } from "@/lib/home/home-layout
 import { homeCatalogName, type HomeStoreCategory, type HomeTradeCategory } from "@/lib/home/home-catalog-types";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
 import { HOME_SHELF_BRAND_MARK, HomeShelfHead } from "@/components/home-hub/HomeSectionHead";
-import { HomeLoadError } from "@/components/home-hub/HomeLoadError";
 import { HomeTradeShelfCard, useHomeTrades } from "@/components/home-hub/HomeTradeRow";
 import { HomePostMagCard, useHomePosts } from "@/components/home-hub/HomePostsSection";
 import { HomeStoresSection } from "@/components/home-hub/HomeStoresSection";
@@ -53,10 +53,30 @@ export function HomeDiscoverFeed({
   const popular = layout.posts.sort === "popular";
   /** 어드민이 마켓 카테고리를 하나로 고정했으면 알약을 보이지 않는다 */
   const chips = layout.trades.tradeCategoryId ? [] : tradeCategories.slice(0, HOME_TRADE_CHIPS_MAX);
+  /** DIPICK 칸이 내용 없이 실패한 동안의 다시 시도 함수 (칸은 스스로 접힌다) */
+  const [storesRetry, setStoresRetry] = useState<(() => Promise<void>) | null>(null);
+  const storesShown = !(membershipChecking && !memberPending);
+  /** DIPICK 칸이 안내 카드(로그인·주소·지역 밖)면 데이터 칸이 아니다 — 「모든 칸 실패」 판정에서 뺀다(재감사 결함 6) */
+  const [storesGate, setStoresGate] = useState(false);
+  const storesIsDataSection = storesShown && !storesGate;
+  /**
+   * 홈 실패 규칙 (설계 network-error-ui-ssot §7 18번 · 시안 §6③): 내용 없이 실패한 칸은 제목째 접고,
+   * 보이는 데이터 칸(동네 글·마켓·DIPICK 매장)이 모두 내용 없이 실패했을 때만 실패 화면 1개 — 다시 시도 = 모든 칸 같이.
+   * DIPICK 안내 카드는 데이터 칸이 아니므로 세지 않는다(재감사 결함 6 — 비회원은 글·마켓이 다 실패해도 실패 화면이 없었음).
+   */
+  const allFailed = posts.failed && trades.failed && (!storesIsDataSection || storesRetry != null);
+  const retryAll = () =>
+    Promise.all([posts.retry(), trades.retry(), storesIsDataSection && storesRetry ? storesRetry() : undefined]);
 
   return (
     <div data-home-feed>
-      {/* ① 우리 동네 인기글 — 시안 v2 §3-7: 피드는 정보 공유 인기 글로 시작 */}
+      {allFailed ? (
+        <section className="home-shelf" data-home-feed-failure>
+          <LoadFailureState onRetry={retryAll} testId="home-load-failure" />
+        </section>
+      ) : null}
+      {/* ① 우리 동네 인기글 — 시안 v2 §3-7: 피드는 정보 공유 인기 글로 시작 · 내용 없이 실패하면 칸째 접음 */}
+      {posts.failed ? null : (
       <section className="home-shelf" data-home-shelf="posts">
         <HomeShelfHead
           title={t(popular ? "home_feed_popular_title" : "home_feed_latest_title")}
@@ -65,9 +85,7 @@ export function HomeDiscoverFeed({
           allLabel={t("home_see_all")}
           onAll={() => router.push("/philife")}
         />
-        {posts.failed ? (
-          <HomeLoadError onRetry={posts.retry} />
-        ) : posts.posts == null ? (
+        {posts.posts == null ? (
           <div className="home-mag" aria-busy="true">
             {[0, 1].map((i) => (
               <span key={i} className="home-mag-card home-skel" style={{ height: 112 }} />
@@ -83,7 +101,9 @@ export function HomeDiscoverFeed({
           </div>
         )}
       </section>
-      {/* ② 마켓 */}
+      )}
+      {/* ② 마켓 — 내용 없이 실패하면 칸째 접음 */}
+      {trades.failed ? null : (
       <section className="home-shelf" data-home-shelf="trade">
         <HomeShelfHead
           title={t("home_shelf_trade_title", { brand: HOME_SHELF_BRAND_MARK })}
@@ -110,9 +130,7 @@ export function HomeDiscoverFeed({
             )}
           </div>
         ) : null}
-        {trades.failed ? (
-          <HomeLoadError onRetry={trades.retry} />
-        ) : trades.items == null ? (
+        {trades.items == null ? (
           <div className="home-trade-row" aria-busy="true">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <span key={i} className="home-trade-card">
@@ -144,6 +162,7 @@ export function HomeDiscoverFeed({
           </div>
         )}
       </section>
+      )}
 
       {/* ③ DIPICK — 회원 확인 중 비회원 안내 금지 · 로그인 쿠키가 있으면 뼈대로 미리 그리고 요청을 나란히 시작 (설계 2026-12-04 §5-3) */}
       {membershipChecking && !memberPending ? null : (
@@ -154,6 +173,8 @@ export function HomeDiscoverFeed({
           membershipChecking={membershipChecking}
           rot={rot}
           refreshSeq={refreshSeq}
+          onFailureChange={(retry) => setStoresRetry(() => retry)}
+          onGateChange={setStoresGate}
         />
       )}
 

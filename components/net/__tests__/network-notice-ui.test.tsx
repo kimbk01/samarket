@@ -65,7 +65,15 @@ describe("하단 상태 띠 — 시안 대로 상태별 문구·색 · 복귀 2�
     expect(bar?.textContent).toBe("net_bar_unstable");
     expect(bar?.querySelector("button")).toBeNull();
     expect(document.documentElement.getAttribute("data-network-notice")).toBe("device_unstable");
-    expect(noteNotice).toHaveBeenCalledWith("device_unstable", "network");
+    // 기록은 판정 쪽이 정상 복귀 때 구간당 1번 — 띠가 그리거나 다시 마운트해도 보내지 않는다(감사 2차 §7-14)
+    expect(noteNotice).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => root.render(<NetworkStatusBar />));
+    expect(noteNotice).not.toHaveBeenCalled();
+    act(() => noteDibayRequestHealthy());
+    expect(noteNotice).toHaveBeenCalledTimes(1);
+    expect(noteNotice.mock.calls[0]!.slice(0, 2)).toEqual(["device_unstable", "network"]);
   });
 
   it("문제 → 정상: 초록 「다시 연결됨」 2초 뒤 사라짐", async () => {
@@ -110,5 +118,33 @@ describe("실패 화면 — 판정별 문구 하나 · 다시 시도 중 스피�
     });
     expect(btn.disabled).toBe(false);
     expect(btn.textContent).toBe("common_retry");
+  });
+});
+
+describe("재감사 결함 4 — 서버가 알려 준 뜻 있는 이유는 연결이 정상일 때 설명 줄로", () => {
+  it("연결 정상 + detail → 설명 줄 = detail (고치기 전: 버려짐)", () => {
+    act(() => root.render(<LoadFailureState onRetry={() => undefined} detail="로그인이 필요해요" />));
+    const d = host.querySelector("[data-load-failure-detail]");
+    expect(d?.textContent).toBe("로그인이 필요해요");
+  });
+  it("연결 문제(불안정)면 detail 대신 연결 문구", async () => {
+    act(() => root.render(<LoadFailureState onRetry={() => undefined} detail="로그인이 필요해요" />));
+    await act(async () => {
+      await makeUnstable();
+    });
+    expect(host.querySelector("[data-load-failure-detail]")).toBeNull();
+    expect(host.textContent).toContain("load_fail_later_body");
+  });
+});
+
+describe("재감사 결함 5 — 하단 탭 없는 화면도 띠는 안전 영역 바로 위(헤더를 가리지 않음 · 설계 §5-2) · 구조 확인", () => {
+  it("기본 규칙이 위쪽 알약이 아니라 아래 전체 폭", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
+    const base = css.slice(css.indexOf(".network-status-bar {"), css.indexOf("}", css.indexOf(".network-status-bar {")));
+    expect(base).toContain("bottom: var(--safe-bottom, 0px);");
+    expect(base).toContain("left: 0;");
+    expect(base).not.toContain("--safe-top");
+    expect(base).not.toContain("translateX");
   });
 });

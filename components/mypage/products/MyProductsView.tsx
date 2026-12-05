@@ -401,7 +401,7 @@ export function MyProductsView({
       {loading ? (
         <MyProductsSkeleton />
       ) : currentUserId && list.status === "error" ? (
-        <MyStateView kind="error" error={{ onRetry: () => void list.reload() }} />
+        <MyStateView kind="error" error={{ onRetry: () => list.reload() }} />
       ) : products.length === 0 && !list.nextCursor ? (
         renderEmpty()
       ) : (

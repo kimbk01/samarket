@@ -3,7 +3,19 @@
 import { createPortal } from "react-dom";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
-import { decideCommunityFeedFailure } from "@/lib/community/community-feed-failure-policy";
+import { LoadMoreFailedRow } from "@/components/net/LoadMoreFailedRow";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
+import {
+  classifyCommunityFeedParseError,
+  classifyCommunityFeedResponseError,
+  communityFeedContentKey,
+  communityFeedFailureSurface,
+  communityFeedListEnd,
+  communityFeedLoadMoreArmed,
+  communityFeedUsesUntaggedCache,
+  decideCommunityFeedFailure,
+  type CommunityFeedFailureKind,
+} from "@/lib/community/community-feed-failure-policy";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from "react";
 import { HUB_DATA_REVISIT_FRESH_MS, useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
@@ -358,9 +370,12 @@ export function CommunityFeed({
    * 시드는 만든 보는 사람과 지금 보는 사람이 같을 때만 — 손님 시드가 로그인 뒤 보관 화면 재생성·라우터 캐시로
    * 회원에게 다시 적용되지 않게 (목록 서버 첫 목록 설계 §2 G5). hydration 동안 `viewerSig` 는 서버와 같은 `_anon`.
    */
+  /** 해시태그(`?tag=`) — 질의의 일부. 태그 질의는 태그 없는 시드·저장본을 쓰지 않는다(§7-2) */
+  const tagFilter = normalizeCommunityHashtagQuery(searchParams.get("tag"));
   const canBootFromInitialGlobalFeed =
     !!initialGlobalFeedRsc &&
     seedMatchesViewer(initialGlobalFeedRsc, viewerSig) &&
+    communityFeedUsesUntaggedCache(tagFilter) &&
     (!plan.requiresRegion || !!locationKey) &&
     initialBootSelection.authorityReady &&
     initialGlobalFeedRsc.seededCategory === initialBootSelection.category &&
@@ -392,7 +407,6 @@ export function CommunityFeed({
     initialBootSelection.authorityReady
   );
   const [neighborOnly, setNeighborOnly] = useState(false);
-  const tagFilter = normalizeCommunityHashtagQuery(searchParams.get("tag"));
   /** 광고 ② D-29 (2026-11-04): 검색어(해시태그 `tag` · 키워드 `q`)가 있으면 피드 배너를 끼우지 않는다 */
   const feedSearchActive = !communityFeedBannerAllowedForSearch({
     tag: tagFilter,
@@ -419,15 +433,21 @@ export function CommunityFeed({
   const firstCardPaintStartRef = useRef(0);
   const firstCardPaintQueryKeyRef = useRef("");
   const [err, setErr] = useState("");
-  /** 첫 쪽(이어 받기 아님)이 네트워크 실패·시간 초과로 끝났다 — 연결 복귀 자동 다시 읽기 대상 */
-  const [firstPageNetworkFailed, setFirstPageNetworkFailed] = useState(false);
+  /**
+   * 첫 쪽(이어 받기 아님) 실패 뒤 자동 다시 읽기를 등록할 복귀 신호 — null 이면 등록 안 함.
+   * 네트워크 실패 = 연결 복귀·앱 복귀, 글이 보이는 동안 서버 오류 = 앱 복귀만(§7-5). 규칙은 `decideCommunityFeedFailure`.
+   */
+  const [firstPageRetryTriggers, setFirstPageRetryTriggers] = useState<readonly AppResumeTrigger[] | null>(null);
   /**
    * 「내용 없음 + 불러오기 실패」 — 단일 실패 화면(`LoadFailureState`)을 그린다.
    * 내용이 보이는 동안의 실패는 이 값을 켜지 않는다(내용 그대로 + 상태 띠 · 설계 network-error-ui-ssot-audit-2026-12-05 §5-1 A).
    */
-  const [feedLoadFailed, setFeedLoadFailed] = useState(false);
-  /** 다음 쪽이 네트워크로 실패해 무한 스크롤을 멈춤 — 연결 복귀·앱 복귀 때 다시 켠다(멈춘 채 남지 않게) */
-  const [loadMoreNetworkFailed, setLoadMoreNetworkFailed] = useState(false);
+  const [feedLoadFailed, setFeedLoadFailed] = useState<false | "auto" | "forbidden">(false);
+  /**
+   * 다음 쪽 실패(원인 무관) — `hasMore` 는 그대로(거짓 「모든 글을 불러왔어요」 금지), 켜진 동안 무한 스크롤 관찰을 멈추고
+   * 목록 끝에 「불러오지 못했어요 · 다시 시도」. 연결 복귀·앱 복귀 때 풀어 관찰을 다시 켠다(§7-1).
+   */
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [topAds, setTopAds] = useState<ActiveAdFeedItem[]>([]);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef(bootNextOffset);
@@ -466,7 +486,13 @@ export function CommunityFeed({
       ? philifeFeedSessionKeyForLocation(locationKey)
       : "";
   /** 피드 질의 식별자(캐시 키와 같은 축, viewer 제외) — 표시 행이 어느 질의 소유인지 판정한다. */
-  const feedContentKey = `${feedSessionKey}\u001f${category}\u001f${neighborOnly ? "1" : "0"}\u001f${feedSort}`;
+  const feedContentKey = communityFeedContentKey({
+    sessionKey: feedSessionKey,
+    category,
+    neighborOnly,
+    sort: feedSort,
+    tag: tagFilter,
+  });
   /** 현재 `posts` 가 속한 질의. 다른 질의의 행을 새 주제·탭 아래 보여주지 않는다. */
   const postsContentKeyRef = useRef(bootPosts.length > 0 ? feedContentKey : "");
   /** 화면에 그려진 콘텐츠(행·로딩·안내)가 속한 질의 — 스와이프 전환의 목적지 도착 신호 */
@@ -697,19 +723,16 @@ export function CommunityFeed({
         if (!keepHasMoreOnFailure) setHasMore(false);
       };
       /** 불러오기 실패 처리 단일 경로 — 규칙은 `decideCommunityFeedFailure` (설계 network-error-ui-ssot-audit-2026-12-05 §5-1) */
-      const failLoad = (network: boolean) => {
+      const failLoad = (kind: CommunityFeedFailureKind) => {
         const d = decideCommunityFeedFailure({
           append,
           rowsVisible: postsRef.current.length > 0 && postsContentKeyRef.current === feedContentKey,
-          network,
+          kind,
         });
-        if (d.retryFirstPageOnReconnect) setFirstPageNetworkFailed(true);
-        if (d.resumeLoadMoreOnReconnect) setLoadMoreNetworkFailed(true);
-        if (d.showFailureScreen) setFeedLoadFailed(true);
-        if (d.stopLoadMore) {
-          if (append) setHasMore(false);
-          else failHasMore();
-        }
+        if (d.retryFirstPageOn) setFirstPageRetryTriggers(d.retryFirstPageOn);
+        if (d.markLoadMoreFailed) setLoadMoreFailed(true);
+        if (d.showFailureScreen) setFeedLoadFailed(d.failureReason);
+        if (d.stopLoadMore) failHasMore();
       };
       let initialLoadToken = 0;
       if (append) setLoadingMore(true);
@@ -717,7 +740,7 @@ export function CommunityFeed({
         initialLoadToken = ++initialFeedLoadTokenRef.current;
         if (showBlockingLoading) setLoading(true);
         setErr("");
-        setFirstPageNetworkFailed(false);
+        setFirstPageRetryTriggers(null);
       }
       feedAbortRef.current?.abort();
       const controller = new AbortController();
@@ -816,8 +839,8 @@ export function CommunityFeed({
           }
         } catch {
           if (session !== feedSessionRef.current) return "cancelled";
-          /* fetch 실패 ≠ 빈 피드 — 세션 캐시·직전 목록 유지 */
-          failLoad(false);
+          /* fetch 실패 ≠ 빈 피드 — 세션 캐시·직전 목록 유지 · 403 은 권한 실패(§7-3) */
+          failLoad(classifyCommunityFeedParseError(res.status));
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";
@@ -834,9 +857,13 @@ export function CommunityFeed({
             setCategory("");
           }
           /** 코드 → 키만 — 모르는 코드·서버 문장은 일반 실패 문구 (재감사 2026-11-27) */
-          /** 알려진 안내 코드(잘못된 주제·서버 설정·이웃 로그인)만 안내 상자 — 그 밖(5xx 등)은 불러오기 실패 단일 경로 */
-          if (!code || !Object.prototype.hasOwnProperty.call(COMMUNITY_FEED_ERROR_KEYS, code)) {
-            failLoad(false);
+          /**
+           * 안내 상자는 잘못된 주제·이웃 로그인 안내만 — 403(권한)은 버튼 없는 권한 화면, `server_config`·5xx 등 그 밖은
+           * 불러오기 실패 단일 경로(글이 보이면 상자 없음 · §7-3·4). 규칙 `classifyCommunityFeedResponseError`.
+           */
+          const responseError = classifyCommunityFeedResponseError({ status: res.status, code });
+          if (responseError.kind === "failure") {
+            failLoad(responseError.failure);
             return "error";
           }
           const human = resolveApiErrorText({
@@ -860,8 +887,11 @@ export function CommunityFeed({
             return patchedRows;
           });
           postsContentKeyRef.current = feedContentKey;
+          /** 첫 쪽 성공 = 새 목록 — 이전 다음 쪽 실패 표시를 지운다(다음 앱 복귀 때 빈 요청 없음 · §7-6) */
+          setLoadMoreFailed(false);
         } else {
           setPosts((prev) => mergeNeighborhoodFeedById(prev, next, true));
+          setLoadMoreFailed(false);
         }
         const mergeMs = Math.round(performance.now() - tMerge0);
         if (isInitialPage) {
@@ -879,7 +909,13 @@ export function CommunityFeed({
             ? j.nextCursorToken.trim()
             : null;
 
-        if (!append && session === feedSessionRef.current && patchedRows.length > 0 && feedSessionKey) {
+        if (
+          !append &&
+          session === feedSessionRef.current &&
+          patchedRows.length > 0 &&
+          feedSessionKey &&
+          communityFeedUsesUntaggedCache(tagFilter)
+        ) {
           writePhilifeFeedCache(
             feedSessionKey,
             category,
@@ -955,11 +991,11 @@ export function CommunityFeed({
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           if (!timedOut || session !== feedSessionRef.current) return "cancelled";
-          failLoad(true);
+          failLoad("network");
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";
-        failLoad(true);
+        failLoad("network");
         return "error";
       } finally {
         if (typeof timeoutId === "number") window.clearTimeout(timeoutId);
@@ -1014,6 +1050,7 @@ export function CommunityFeed({
       setHasMore(false);
       setLoading(false);
       setFeedLoadFailed(false);
+      setLoadMoreFailed(false);
       setErr(
         safeT("philife_write_err_region_required")
       );
@@ -1027,7 +1064,7 @@ export function CommunityFeed({
      * 새로 마운트된 화면은 기록이 없어 언제나 아래 경로로 받는다.
      */
     /**
-     * 60초 규칙 키 = 회원 + 질의 + 해시태그(`?tag=`). 해시태그는 `feedContentKey` 에 없으므로 따로 넣는다 —
+     * 60초 규칙 키 = 회원 + 질의 + 해시태그(`?tag=`). `feedContentKey` 에도 태그가 들어 있지만(§7-2) 따로 한 번 더 넣어 둔다 —
      * 빠지면 태그 해제(또는 다른 태그) 뒤 60초 안에 이전 태그 목록이 그대로 남는다(2026-11-12 재감사 FAIL 1).
      */
     const feedRevisitKey = `${viewerSig}|${feedContentKey}|${tagFilter}`;
@@ -1055,7 +1092,8 @@ export function CommunityFeed({
       initialGlobalFeedRsc &&
       initialGlobalFeedRsc.seededCategory === plan.category &&
       initialGlobalFeedRsc.seededSort === feedSort &&
-      !neighborOnly;
+      !neighborOnly &&
+      communityFeedUsesUntaggedCache(tagFilter);
 
     /** 보는 사람이 같을 때만 (설계 §2 G5 — 예전 `|| !neighborOnly` 는 위 조건 때문에 늘 참이라 막지 못했다) */
     const canDisplayRscSeedForCurrentQuery =
@@ -1077,7 +1115,7 @@ export function CommunityFeed({
       nextCursorTokenRef.current = s.nextCursorToken?.trim() || null;
       setErr("");
       setFeedLoadFailed(false);
-      setLoadMoreNetworkFailed(false);
+      setLoadMoreFailed(false);
       if (merged.length) {
         writePhilifeFeedCache(
           feedSessionKey,
@@ -1109,7 +1147,8 @@ export function CommunityFeed({
     }
 
     /** Cold=Warm 단일 snapshot — tabEnterInstantBoot 전용 경로와 동일 resolver */
-    const bootSnap = resolveInitialCommunityFeedSnapshot({
+    const usesUntaggedCache = communityFeedUsesUntaggedCache(tagFilter);
+    const bootSnap = !usesUntaggedCache ? null : resolveInitialCommunityFeedSnapshot({
       href:
         typeof window !== "undefined"
           ? `${window.location.pathname}${window.location.search}`
@@ -1120,6 +1159,7 @@ export function CommunityFeed({
     const snapMeta =
       bootSnap?.posts?.length ?
         bootSnap
+      : !usesUntaggedCache ? null
       : readPhilifeFeedCache(
           feedSessionKey,
           category,
@@ -1140,7 +1180,7 @@ export function CommunityFeed({
           : null;
       setErr("");
       setFeedLoadFailed(false);
-      setLoadMoreNetworkFailed(false);
+      setLoadMoreFailed(false);
       setLoading(false);
     } else {
       if (!rowsBelongToQuery) {
@@ -1150,7 +1190,7 @@ export function CommunityFeed({
       }
       setErr("");
       setFeedLoadFailed(false);
-      setLoadMoreNetworkFailed(false);
+      setLoadMoreFailed(false);
     }
     postsContentKeyRef.current = feedContentKey;
     setSettledFeedContentKey(feedContentKey);
@@ -1242,12 +1282,26 @@ export function CommunityFeed({
     feedSessionRef.current += 1;
     return fetchPage(0, false, feedSessionRef.current, true, false);
   }, [fetchPage]);
-  useRetryOnReconnect("community-feed", firstPageNetworkFailed, retryFirstPageAfterNetworkFailure);
-  const resumeLoadMoreAfterNetworkFailure = useCallback(() => {
-    setLoadMoreNetworkFailed(false);
-    setHasMore(true);
+  useRetryOnReconnect(
+    "community-feed",
+    firstPageRetryTriggers !== null,
+    retryFirstPageAfterNetworkFailure,
+    firstPageRetryTriggers ?? undefined
+  );
+  /** 연결 복귀·앱 복귀 — 다음 쪽 실패 표시만 풀어 무한 스크롤 관찰을 다시 켠다(목록 끝이 보이면 자동 1회 · §7-1) */
+  const resumeLoadMoreAfterFailure = useCallback(() => {
+    setLoadMoreFailed(false);
   }, []);
-  useRetryOnReconnect("community-feed-more", loadMoreNetworkFailed, resumeLoadMoreAfterNetworkFailure);
+  useRetryOnReconnect("community-feed-more", loadMoreFailed, resumeLoadMoreAfterFailure);
+  /** 목록 끝 「다시 시도」 — 다음 쪽만 다시 받는다. Promise 를 돌려줘 버튼 스피너가 끝까지 돈다 */
+  const retryLoadMoreAfterFailure = useCallback(() => {
+    setLoadMoreFailed(false);
+    if (loadMoreLockRef.current) return undefined;
+    loadMoreLockRef.current = true;
+    return fetchPage(nextOffsetRef.current, true, feedSessionRef.current).finally(() => {
+      loadMoreLockRef.current = false;
+    });
+  }, [fetchPage]);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {
@@ -1322,7 +1376,7 @@ export function CommunityFeed({
 
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !hasMore || loading || loadingMore) return;
+    if (!el || !communityFeedLoadMoreArmed({ hasMore, loadMoreFailed, loading, loadingMore })) return;
     const obs = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting || loadMoreLockRef.current) return;
@@ -1337,7 +1391,7 @@ export function CommunityFeed({
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [hasMore, loading, loadingMore, fetchPage]);
+  }, [hasMore, loadMoreFailed, loading, loadingMore, fetchPage]);
 
   /**
    * 노출 순서 (§F-5-2): 공지·관리자 고정 > 유료 홍보(topAds 위쪽 1개) > 일반 — 계산은 `planCommunityFeedAdPlacement` 하나.
@@ -1364,6 +1418,14 @@ export function CommunityFeed({
         : planFeedAdSlots(0, "community-ads-disabled"),
     [postsForList.length, feedAdSurface.placement, feedAdSurface.surfaceKey, feedAdSessionId]
   );
+  /** 목록 끝 — 다음 쪽 실패는 「불러오지 못했어요 · 다시 시도」, 정말 끝일 때만 「모든 글을 불러왔어요」(§7-1) */
+  const feedListEnd = communityFeedListEnd({ hasMore, loadMoreFailed, postCount: postsForList.length });
+  const feedFailureSurface = communityFeedFailureSurface({
+    failed: Boolean(feedLoadFailed),
+    noticeShown: Boolean(err),
+    postCount: postsForList.length,
+    operatorPostCount: operatorTopPosts.length,
+  });
   const feedPaintQueryKey = `${category.trim().toLowerCase()}\u001f${neighborOnly ? "1" : "0"}\u001f${feedSort}\u001f${tagFilter || ""}`;
   const searchKeyForNav = searchParams.toString();
 
@@ -2160,13 +2222,21 @@ export function CommunityFeed({
             </div>
           </div>
         ) : null}
-        {feedLoadFailed && !err && postsForList.length === 0 && operatorTopPosts.length === 0 ? (
-          /** 내용 없음 + 불러오기 실패 — 단일 실패 화면 · 「다시 시도」 = 첫 쪽만 제자리 다시 읽기(결함 4) */
-          <LoadFailureState onRetry={retryFirstPageAfterNetworkFailure} testId="community-feed-load-failure" />
+        {feedFailureSurface ? (
+          /**
+           * 피드 글 없음 + 불러오기 실패 — 단일 실패 화면 · 「다시 시도」 = 첫 쪽만 제자리 다시 읽기(결함 4).
+           * 운영 글만 보이면 그 아래 좁은 칸으로(재감사 결함 7).
+           */
+          <LoadFailureState
+            onRetry={feedLoadFailed === "forbidden" ? undefined : retryFirstPageAfterNetworkFailure}
+            reason={feedLoadFailed === "forbidden" ? "forbidden" : "auto"}
+            compact={feedFailureSurface === "compact"}
+            testId="community-feed-load-failure"
+          />
         ) : loading && postsForList.length === 0 && !err ? (
           <CommunityFeedSkeleton rows={5} />
         ) : communityFeedShouldShowEmptyCta({
-            hasError: Boolean(err) || feedLoadFailed,
+            hasError: Boolean(err) || Boolean(feedLoadFailed),
             loading,
             postCount: postsForList.length + operatorTopPosts.length,
           }) ? (
@@ -2218,7 +2288,9 @@ export function CommunityFeed({
             {loadingMore ? (
               <p className="py-4 text-center text-[13px] text-sam-muted">{t("community_feed_loading_more")}</p>
             ) : null}
-            {!hasMore && postsForList.length > 0 ? (
+            {feedListEnd === "load_more_failed" && !loadingMore ? (
+              <LoadMoreFailedRow onRetry={retryLoadMoreAfterFailure} testId="community-feed-load-more-failed" />
+            ) : feedListEnd === "all_loaded" ? (
               <p className="pb-8 pt-2 text-center text-[13px] text-sam-meta">{t("community_feed_all_loaded")}</p>
             ) : null}
           </>

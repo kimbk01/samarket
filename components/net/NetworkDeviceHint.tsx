@@ -11,8 +11,9 @@ import {
 } from "@/lib/net/network-health.client";
 
 /**
- * 오류 화면·오래 걸리는 대기 아래 한 줄 — 휴대폰 연결 문제일 때만(설계 §3-3 P2).
- * DIBAY 쪽 문제(`dibay_unreachable`)는 `includeDibay` 일 때만 보인다(대기 화면). 정상이면 아무것도 그리지 않는다.
+ * 오류 화면 아래 한 줄 — 휴대폰 연결 문제일 때만(설계 §3-3 P2). 정상이면 아무것도 그리지 않는다.
+ * **앱 셸(하단 상태 띠) 밖 화면만** 쓴다 — `app/global-error.tsx`·`app/error.tsx`. 셸 안 대기·오류 화면은 띠가 같은 안내를
+ * 하므로 그리지 않는다(설계 `network-error-ui-ssot-audit-2026-12-05` §7-15). `includeDibay` 는 DIBAY 쪽 문제도 보일 때.
  * `lang` 을 주면 언어 공급자 밖(`global-error`)에서도 쓴다.
  */
 export function NetworkDeviceHint({

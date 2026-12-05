@@ -129,7 +129,8 @@ describe("FavoriteProductsView hook order (D2)", () => {
   it("D10·D11: 조회 오류는 빈 목록·로그인 이동이 아니라 오류 + 다시 시도", async () => {
     pageResult = new Error("500");
     await renderView();
-    expect(container.textContent).toContain("ui_fav_load_failed");
+    /** 표준 실패 화면(설계 network-error-ui-ssot §7-23) — 화면별 문구 대신 공통 제목 */
+    expect(container.textContent).toContain("load_fail_generic_title");
     expect(container.textContent).toContain("common_retry");
     expect(container.textContent).not.toContain("ui_fav_empty_title");
     expect(replace).not.toHaveBeenCalled();

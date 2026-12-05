@@ -281,7 +281,7 @@ function NeighborPostsView({ items }: { items: NeighborItem[] }) {
         <MyStateView
           kind="error"
           template="list"
-          error={{ message: t("mypage_neighbor_load_failed"), onRetry: () => void loadPage(false, null) }}
+          error={{ message: t("mypage_neighbor_load_failed"), onRetry: () => loadPage(false, null) }}
         />
       ) : posts.length === 0 ? (
         <MyStateView kind="empty" template="list" empty={{ title: t("mypage_neighbor_posts_empty") }} />

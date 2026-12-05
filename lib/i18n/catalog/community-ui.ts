@@ -291,7 +291,6 @@ export const communityUiMessages = {
     community_events_loading: "불러오는 중…",
     community_feed_neighbor_strip_hint:
       "글은 지역과 무관하게 모두 보이며, 상단 주제 탭으로 나눠 볼 수 있어요.",
-    community_feed_parse_failed: "응답을 해석하지 못했습니다.",
     community_feed_neighbor_login_required: "관심이웃 필터는 로그인 후 사용할 수 있어요.",
     community_feed_invalid_category:
       "선택한 주제가 더 이상 사용되지 않아요. 상단 주제를 다시 선택해 주세요.",
@@ -642,7 +641,6 @@ export const communityUiMessages = {
     community_events_loading: "Loading…",
     community_feed_neighbor_strip_hint:
       "Posts are shown regardless of region. Use topic tabs at the top to filter.",
-    community_feed_parse_failed: "Could not parse the response.",
     community_feed_neighbor_login_required: "Sign in to use the Following filter.",
     community_feed_invalid_category: "This topic is no longer available. Pick another topic.",
     community_feed_server_config: "Server configuration could not be verified.",

@@ -71,6 +71,7 @@ export function LoadFailureState({
   compact = false,
   testId,
   reason = "auto",
+  detail,
 }: {
   /** 그 화면 첫 쪽 제자리 다시 읽기. Promise 를 돌려주면 끝날 때까지 스피너 */
   onRetry?: () => unknown;
@@ -79,10 +80,16 @@ export function LoadFailureState({
   compact?: boolean;
   testId?: string;
   reason?: LoadFailureReason;
+  /**
+   * 서버가 알려 준 뜻 있는 이유(로그인 필요·설정 안 됨·없는 글 등) — 연결이 정상일 때만 설명 줄 대신 보인다.
+   * 연결 문제(끊김·느림·DIBAY)일 때는 연결 문구가 더 정확하므로 쓰지 않는다(재감사 결함 4).
+   */
+  detail?: string | null;
 }) {
   const { t } = useI18n();
   const health = useHealthWithBrowserOffline();
   const copy = resolveLoadFailureCopy(health, reason);
+  const detailText = detail?.trim() && copy.tone === "generic" && reason !== "forbidden" ? detail.trim() : null;
   const [retrying, setRetrying] = useState(false);
   const aliveRef = useRef(true);
   useEffect(() => {
@@ -119,8 +126,10 @@ export function LoadFailureState({
         <NetworkNoticeIcon tone={copy.tone} className="h-7 w-7" />
       </span>
       <p className="text-[15px] font-bold text-sam-fg">{t(copy.title)}</p>
-      <p className="mt-1 text-[13px] leading-5 text-sam-muted">{t(copy.body)}</p>
-      {reason === "forbidden" ? null : (
+      <p className="mt-1 text-[13px] leading-5 text-sam-muted" data-load-failure-detail={detailText ? "" : undefined}>
+        {detailText ?? t(copy.body)}
+      </p>
+      {reason === "forbidden" || !onRetry ? null : (
       <button
         type="button"
         onClick={handleRetry}

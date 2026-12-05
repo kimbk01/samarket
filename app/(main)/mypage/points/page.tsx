@@ -552,7 +552,7 @@ function MypagePointsPageInner() {
                 /* 오류 — 잔액 "—" + 내역 영역만 오류+재시도 (빈 문구와 동시 표시 금지) */
                 <MyStateView
                   kind="error"
-                  error={{ message: t("mypage_oa_points_load_failed"), onRetry: () => void load() }}
+                  error={{ message: t("mypage_oa_points_load_failed"), onRetry: () => load() }}
                 />
               ) : activeTab === "charges" ? (
                 <div>

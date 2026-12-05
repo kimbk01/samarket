@@ -64,7 +64,7 @@ export function MypageRequiredDibayIdClient() {
       <MyStateView
         kind="error"
         template="form"
-        error={{ message: t("mypage_comp_profile_load_failed_short"), onRetry: () => void load() }}
+        error={{ message: t("mypage_comp_profile_load_failed_short"), onRetry: () => load() }}
       />
     );
   }

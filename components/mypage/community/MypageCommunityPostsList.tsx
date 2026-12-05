@@ -183,7 +183,7 @@ export function MypageCommunityPostsList({
     body = <MyCommunityPostsSkeleton />;
   } else if (list.status === "error") {
     body = (
-      <MyStateView kind="error" error={{ message: t("mypage_r5_cposts_load_failed"), onRetry: () => void reload() }} />
+      <MyStateView kind="error" error={{ message: t("mypage_r5_cposts_load_failed"), onRetry: () => reload() }} />
     );
   } else if (list.items.length === 0) {
     body =

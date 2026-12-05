@@ -50,6 +50,14 @@ const FIT_FAB_HEIGHT_PX = 44;
 /** 하단 탭 위 FAB 여백(`MAIN_BOTTOM_NAV_FAB_BOTTOM_CLASS` 의 +10px) */
 const FIT_FAB_NAV_GAP_PX = 10;
 
+/** 네트워크 상태 띠 높이(`--network-status-bar-h` — 탭 위 전체 폭 띠일 때만 32px, 아니면 비어 0) */
+export function readNetworkStatusBarHeightPx(): number {
+  if (typeof document === "undefined") return 0;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--network-status-bar-h");
+  const n = Number.parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 /**
  * 첫 화면 한 페이지 맞춤 — 배너 위치(처음 잰 값)부터 하단 탭 위까지 남은 높이에서 안내 판·안내 띠를 빼고 사진 높이를 정한다.
  * 고객센터 FAB 가 떠 있으면 FAB 위까지만 쓴다 — 안내 띠가 FAB 에 가리지 않게 (Owner 2026-11-29 「FAB 와 겹침 개선」).
@@ -79,7 +87,9 @@ function useFitViewportImageHeight(
     const apply = () => {
       if (topRef.current == null) topRef.current = Math.max(0, root.getBoundingClientRect().top);
       const nav = document.querySelector("[data-app-bottom-nav]");
-      const navTop = nav ? nav.getBoundingClientRect().top : 0;
+      // 네트워크 상태 띠가 탭 위 전체 폭으로 떠 있으면 그 높이만큼 덜 쓴다 — FAB 도 같은 높이만큼 올라간다 (§7-22)
+      const statusBarPx = readNetworkStatusBarHeightPx();
+      const navTop = nav ? nav.getBoundingClientRect().top - statusBarPx : 0;
       const fab = document.querySelector("[data-support-fab]");
       const fabTop = fab
         ? fab.getBoundingClientRect().top - FIT_FAB_GAP_PX
@@ -103,10 +113,14 @@ function useFitViewportImageHeight(
     window.addEventListener("resize", apply);
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
     ro?.observe(panel);
+    // 상태 띠가 뜨고 걷힐 때(html `data-network-notice`) 다시 잰다
+    const barMo = typeof MutationObserver === "undefined" ? null : new MutationObserver(apply);
+    barMo?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-network-notice"] });
     return () => {
       window.removeEventListener("resize", apply);
       window.clearTimeout(stopMo);
       mo?.disconnect();
+      barMo?.disconnect();
       ro?.disconnect();
     };
   }, [enabled, reserveFab, rootRef, panelRef]);

@@ -149,7 +149,7 @@ export function FavoriteStoresView({ embedded = false }: { embedded?: boolean } 
 
   if (loadError) {
     return (
-      <MyStateView kind="error" error={{ message: t("ui_fav_load_failed"), onRetry: () => void load() }} />
+      <MyStateView kind="error" error={{ message: t("ui_fav_load_failed"), onRetry: () => load() }} />
     );
   }
 

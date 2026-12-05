@@ -41,6 +41,14 @@ export function resolveStoreOrdersLoadErrorKey(code: string | null | undefined):
     : "mypage_oa_orders_load_failed";
 }
 
+/**
+ * 실패 화면 설명 줄로 보일 뜻 있는 이유 — 매장 주문 기능 설정 안 됨만. 일반 실패는 null(표준 실패 화면이 연결 판정으로 고름 ·
+ * 네트워크 오류 안내 재감사 결함 4).
+ */
+export function storeOrdersLoadFailureDetail(key: MessageKey, translate: (key: MessageKey) => string): string | null {
+  return key === "mypage_comp_orders_supabase_unconfigured" ? translate(key) : null;
+}
+
 /** 취소 요청 사유 — 2~500자 (기존 textarea 규칙 그대로) */
 export const STORE_ORDER_CANCEL_REASON_MIN = 2;
 export const STORE_ORDER_CANCEL_REASON_MAX = 500;

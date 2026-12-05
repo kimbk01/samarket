@@ -123,7 +123,7 @@ describe("S45 상품권 상세 — 네트워크 오류도 끝난다(무한 로�
       )
     );
     await act(async () => {
-      q("my-state-retry")!.click();
+      q("my-state-error")!.querySelector("button")!.click();
     });
     expect(q("gift-card")).not.toBeNull();
     expect(q("my-sticky-cta-primary")).not.toBeNull();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  type AppResumeContext,
   createAppResumeCoordinator,
   decideTask,
   type AppResumeCoordinatorDeps,
@@ -283,23 +284,61 @@ describe("연결 복귀 신호 (설계 resume-network-recovery-2026-12-03 §5-2 
     await flush();
     expect(run).toHaveBeenCalledTimes(1);
   });
-  it("실행 중에 온 신호는 버린다 · 끝난 뒤 신호는 다시 실행", async () => {
+  it("감사 2차 §7-10: 실행 중에 온 신호는 버리지 않고 1개만 미뤄 끝난 뒤 1번 더 — 여러 개 와도 1번", async () => {
     const { deps } = makeDeps();
     const c = createAppResumeCoordinator(deps, { visible: true });
-    let release!: () => void;
-    const run = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const releases: (() => void)[] = [];
+    const run = vi.fn((_ctx: AppResumeContext) => new Promise<void>((r) => releases.push(r)));
     c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
     c.noteReconnected("online");
     await flush();
     c.noteReconnected("health_ok");
+    c.noteReconnected("health_ok");
+    c.noteReconnected("online");
     await flush();
     expect(run).toHaveBeenCalledTimes(1);
-    release();
+    releases[0]!();
     await flush();
     await flush();
+    expect(run).toHaveBeenCalledTimes(2); // 미룬 1개
+    expect(run.mock.calls[1]![0].source).toBe("online"); // 마지막 신호
+    releases[1]!();
+    await flush();
+    await flush();
+    expect(run).toHaveBeenCalledTimes(2); // 더 미룬 것 없음
     c.noteReconnected("health_ok");
     await flush();
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+  it("감사 2차 §7-10: 미룬 신호가 있는 채 숨기면 다음 보임에 함께 실행", async () => {
+    const { deps, advance } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn((_ctx: AppResumeContext) => new Promise<void>(() => {}));
+    c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
+    c.noteReconnected("online");
+    await flush();
+    c.noteReconnected("health_ok");
+    c.noteHidden("h");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    advance(1_000);
+    c.noteVisible("v");
+    await flush();
     expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1]![0].trigger).toBe("resume");
+  });
+  it("감사 2차 §7-9: 실행 전에 해제된 작업은 실행하지 않는다", async () => {
+    let idle!: () => void;
+    const { deps } = makeDeps({ waitForIdle: vi.fn(() => new Promise<void>((r) => (idle = r))) });
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn();
+    const off = c.register({ id: "bg", lane: "background", auth: "none", triggers: ["reconnect"], run });
+    c.noteReconnected("online");
+    await flush();
+    off();
+    idle();
+    await flush();
+    expect(run).not.toHaveBeenCalled();
   });
   it("복귀·연결 복귀가 겹쳐도 같은 작업은 동시에 1번만", async () => {
     const { deps, advance } = makeDeps();

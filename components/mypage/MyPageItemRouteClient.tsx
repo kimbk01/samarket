@@ -137,7 +137,7 @@ export function MyPageItemRouteClient({
       <MyStateView
         kind="error"
         template={template}
-        error={{ message: t("mypage_home_load_failed"), onRetry: () => void load({ force: true }) }}
+        error={{ message: t("mypage_home_load_failed"), onRetry: () => load({ force: true }) }}
       />,
     );
   }

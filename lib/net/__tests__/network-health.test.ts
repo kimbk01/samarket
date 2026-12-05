@@ -250,8 +250,22 @@ describe("문제 상태 다시 판정 (D2 ②)", () => {
     await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
     expect(rawFetch).not.toHaveBeenCalled();
   });
-  it("dibay_unreachable 에서 DIBAY 확인 요청이 8초 안 성공 → ok", async () => {
+  it("감사 2차 §7-7: dibay_unreachable 에서는 DB 안 쓰는 확인 요청을 보내지 않고 상태 유지", async () => {
     await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    expect(await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 })).toBe(false);
+    expect(rawFetch).not.toHaveBeenCalled();
+    expect(getNetworkHealthState()).toBe("dibay_unreachable");
+  });
+  it("device_unstable 에서 DIBAY 확인 요청이 8초 안 성공 → ok", async () => {
+    const clock = { t: 0 };
+    await evaluateAfterDibayTrouble(
+      deps(async () => {
+        clock.t = 9_000;
+        return {};
+      }, clock)
+    );
+    expect(getNetworkHealthState()).toBe("device_unstable");
     const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
     await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
     expect(rawFetch).toHaveBeenCalledWith(NETWORK_HEALTH_RECHECK_PATH, expect.objectContaining({ cache: "no-store" }));

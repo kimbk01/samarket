@@ -37,12 +37,24 @@
  *   세어 정상 네트워크에서 「불안정」 띠가 남던 경로(단위 시험 재현 · 운영 iPhone 숨김 453초 기록과 같은 조건).
  * - 결함 9: 띠가 떠 있는 동안 화면이 보이면 같은 DIBAY 확인 요청을 8초 간격 최대 3번 보낸다(보이는 구간·문제 사건마다).
  *   예전에는 화면에 머물면 다른 요청이 우연히 성공하거나 앱을 숨겼다 열 때까지 띠·실패 화면이 남았다. 평상시(정상) 0건.
- * - 결함 10: 상태가 왜 바뀌었는지(`getNetworkHealthCause`)를 남겨 안내 띠가 진입 기록 1줄로 보낸다(Vercel 로그만).
+ * - 결함 10: 상태가 왜 바뀌었는지(`getNetworkHealthCause`)를 남겨 진입 기록 1줄로 보낸다(Vercel 로그만).
+ *
+ * 남은 위험 감사 2차 (2026-12-05 · 같은 설계 §7 7·11·12·13·14):
+ * - 7: 다시 판정 반복·보임 즉시 다시 판정은 **휴대폰 문제(`device_offline`·`device_unstable`)일 때만**. `dibay_unreachable` 은
+ *   DB 를 쓰지 않는 `/api/app/web-version` 성공으로 풀지 않는다 — 실제 DIBAY 요청 성공(관찰 `request`) 또는 기기 `online` 확인으로만.
+ *   (승인 설계 결함 9 「띠가 떠 있는 동안」과 다름 — 서버가 힘들 때 8~16초마다 거짓 「다시 연결됨」·복귀 신호가 반복되던 결함.)
+ * - 11: 다시 보임 때 새 배포 확인(`web-version-resume`)이 바로 돌 조건이면 즉시 다시 판정을 건너뛴다(같은 순간 web-version 2건 방지).
+ *   그 확인 요청도 관찰 대상이라 성공하면 휴대폰 문제 상태는 풀린다(DIBAY 상태는 위 7 대로 안 풀림).
+ * - 12: `online`·네이티브 인터넷 복귀 확인이 끝났는데도 휴대폰 문제 상태이고 화면이 보이면 다시 판정 반복을 이어 붙인다.
+ * - 13: 통화 화면 경로에서는 다시 판정 반복을 돌리지 않는다(관찰 제외와 같은 경로 판정 — 통화 코드 무변경).
+ * - 14: `net_notice` 기록은 여기서만(띠 다시 마운트 중복 없음). 문제 구간(상태·원인·시작 시각)을 기억했다가 정상으로
+ *   돌아올 때 구간당 1건(마지막 문제 상태·원인·지속 시간)만 보낸다. 문제 시작 때는 보내지 않는다.
  */
 import { NAVIGATION_STALL_DEADLINE_MS, isCallPathForNavigationStall } from "@/lib/net/navigation-stall-policy";
 import { classifyRequestFailure } from "@/lib/net/classify-request-failure";
 import { resolveCapacitorShellPlatform } from "@/lib/platform/capacitor-native";
 import { dispatchConnectivityRestored } from "@/lib/net/connectivity-restored-event";
+import { noteEntryNetworkNotice } from "@/lib/telemetry/entry-telemetry.client";
 
 export type NetworkHealthState = "ok" | "device_offline" | "device_unstable" | "dibay_unreachable";
 
@@ -83,11 +95,60 @@ let recheckInFlight = false;
 /** 문서가 숨겨질 때마다 1 증가 — 요청 도중 숨김 여부 판정 */
 let hiddenSerial = 0;
 
+/** 휴대폰 쪽 문제(끊김·불안정) — 다시 판정 반복·보임 즉시 다시 판정은 이 상태에서만(§7-7) */
+export function isDeviceNetworkProblem(s: NetworkHealthState): boolean {
+  return s === "device_offline" || s === "device_unstable";
+}
+
+/** 통화 화면·통화 요청 경로 — 관찰 제외와 다시 판정 반복 제외가 같이 쓴다(통화 변경 규정 · §7-13) */
+export function isCallScreenPathForNetworkHealth(pathname: string): boolean {
+  return /call/i.test(pathname) || isCallPathForNavigationStall(pathname);
+}
+
+/** 기록용 벽시계 — 시험에서 바꾼다 */
+let noticeNow: () => number = () => Date.now();
+/** 지금 열린 문제 구간(정상 → 문제 ~ 정상) — 정상 복귀 때 1건으로 보낸다(§7-14) */
+let noticeEpisode: { state: Exclude<NetworkHealthState, "ok">; cause: NetworkHealthCause | null; startedAt: number } | null = null;
+
+function sendNetNotice(netState: NetworkHealthState, netCause: NetworkHealthCause | null, durationMs?: number): void {
+  try {
+    noteEntryNetworkNotice(netState, netCause, durationMs);
+  } catch {
+    /* 기록 실패는 판정에 영향 없음 */
+  }
+}
+
+/**
+ * 문제 구간당 1건(§7-14) — 정상 복귀 때만 마지막 문제 상태·원인·지속 시간을 보낸다(문서당 2건 = 구간 2개).
+ * 문제 시작 때는 인터넷이 있어도 보내지 않는다. 문제 상태로 숨김·종료되면 보내지 않는다.
+ */
+function noteNetNoticeTransition(prev: NetworkHealthState, next: NetworkHealthState): void {
+  try {
+    if (next === "ok") {
+      const ep = noticeEpisode;
+      noticeEpisode = null;
+      if (!ep || prev === "ok" || isInternetUnavailable()) return;
+      sendNetNotice(ep.state, ep.cause, Math.max(0, noticeNow() - ep.startedAt));
+      return;
+    }
+    /** 문제 시작·문제 사이 이동 때는 보내지 않는다 — 구간당 1건(정상 복귀 때, 마지막 문제 상태) */
+    if (noticeEpisode) {
+      noticeEpisode.state = next;
+      noticeEpisode.cause = lastCause;
+    } else {
+      noticeEpisode = { state: next, cause: lastCause, startedAt: noticeNow() };
+    }
+  } catch {
+    /* 기록 실패는 판정에 영향 없음 */
+  }
+}
+
 function setState(next: NetworkHealthState, cause?: NetworkHealthCause): void {
   if (next === state) return;
   const prev = state;
   state = next;
   if (cause) lastCause = cause;
+  noteNetNoticeTransition(prev, next);
   if (prev !== "ok" && next === "ok") dispatchConnectivityRestored("health_ok");
   for (const l of listeners) {
     try {
@@ -235,6 +296,25 @@ export function noteDibayRequestHealthy(cause: NetworkHealthCause = "request"): 
   setState("ok", cause);
 }
 
+/**
+ * DB 를 쓰지 않는 도달 확인(`/api/app/web-version`)이 8초 안에 성공 — 휴대폰 문제 상태만 풀고 DIBAY 서버 상태는 그대로(§7-7).
+ * 새 배포 확인(`web-version-resume`)이 전역 fetch 로 보내 관찰에 잡히는 경로.
+ */
+function noteReachabilityHealthy(): void {
+  if (state === "dibay_unreachable") return;
+  probeSpent = false;
+  setState("ok", state === "ok" ? "request" : "recheck");
+}
+
+function requestPathname(input: RequestInfo | URL, pageOrigin: string): string | null {
+  try {
+    const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    return new URL(raw, pageOrigin).pathname;
+  } catch {
+    return null;
+  }
+}
+
 function supabaseOrigin(): string | null {
   try {
     const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -253,7 +333,7 @@ export function isObservedDibayRequest(
   try {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, env.pageOrigin);
-    if (/call/i.test(url.pathname) || isCallPathForNavigationStall(url.pathname)) return false;
+    if (isCallScreenPathForNetworkHealth(url.pathname)) return false;
     if (isLongRunningDibayApiPath(url.pathname)) return false;
     let headers: Headers | null = null;
     try {
@@ -286,7 +366,10 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
   const observed = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
     const result = inner.call(this ?? globalThis, input, init);
     try {
-      if (!deps.isObserved(input, init, deps.env())) return result;
+      const env = deps.env();
+      if (!deps.isObserved(input, init, env)) return result;
+      /** 도달 확인 주소는 DIBAY 서버 상태를 풀지 않는다(§7-7) */
+      const reachabilityOnly = requestPathname(input, env.pageOrigin) === NETWORK_HEALTH_RECHECK_PATH;
       const started = deps.now();
       const serialAtStart = deps.hiddenSerial?.() ?? 0;
       /** 요청 도중 문서가 숨겨졌거나 지금 숨겨져 있음 — 잠든 시간은 멈춤이 아니다 */
@@ -303,7 +386,10 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
           settled = true;
           clearTimeout(stallTimer);
           if (res.status >= 500) return;
-          if (deps.now() - started < deps.stallMs || spannedHidden()) noteDibayRequestHealthy();
+          if (deps.now() - started < deps.stallMs || spannedHidden()) {
+            if (reachabilityOnly) noteReachabilityHealthy();
+            else noteDibayRequestHealthy();
+          }
         },
         (err: unknown) => {
           settled = true;
@@ -331,13 +417,14 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
 type RecheckDeps = Pick<NetworkHealthDeps, "rawFetch" | "now" | "stallMs">;
 
 /**
- * 띠가 문제 상태일 때만 DIBAY 확인 요청 1건 → 8초 안 성공이면 정상. 시험에서 직접 부른다.
+ * 휴대폰 문제 상태(`device_offline`·`device_unstable`)일 때만 DIBAY 확인 요청 1건 → 8초 안 성공이면 정상. 시험에서 직접 부른다.
+ * `dibay_unreachable` 은 보내지 않는다 — DB 를 쓰지 않는 이 주소의 성공은 DIBAY 서버 회복이 아니다(§7-7).
  * `device_offline` 은 기기가 「연결됨」(navigator·네이티브)일 때만 — 끊긴 기기에서 요청을 보내지 않는다.
- * `afterOnline` = 기기 `online` 직후 확인 — 정상 상태여도 보내고, 성공하면 연결 복귀 신호.
+ * `afterOnline` = 기기 `online` 직후 확인 — 어느 상태여도 보내고(기기가 다시 붙음 = 새 판정), 성공하면 연결 복귀 신호.
  * 실패·느림이면 상태를 바꾸지 않는다(다음 신호에서 다시). 성공했으면 true.
  */
 export async function recheckWhileTroubled(deps: RecheckDeps, opts: { afterOnline?: boolean } = {}): Promise<boolean> {
-  if (!opts.afterOnline && state === "ok") return false;
+  if (!opts.afterOnline && !isDeviceNetworkProblem(state)) return false;
   if (recheckInFlight || deviceReportsOffline()) return false;
   recheckInFlight = true;
   let ok = false;
@@ -371,25 +458,27 @@ let onlineVerifyRun = 0;
  * 기기 `online` 뒤 확인 — 1·2·4초 뒤(이후 4초 간격) 보내고 성공하면 멈춤. 실제로 보낸 확인 3번 · 기다림 합계 30초가 상한(요청 시간 별도).
  * 기기가 아직 「인터넷 없음」이거나 다른 확인이 진행 중이라 못 보낸 차례는 3번에 세지 않는다.
  * 새 `online` 이 오면 이전 순서는 버린다. 시험에서 직접 부른다.
+ * 반환: 이 순서가 끝까지 돌았으면 true(새 `online` 에 밀려 버려졌으면 false) — 끝난 뒤 다시 판정 반복을 이어 붙일지 판단(§7-12).
  */
 export async function verifyAfterOnline(
   deps: RecheckDeps,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
-): Promise<void> {
+): Promise<boolean> {
   const run = ++onlineVerifyRun;
   const delays = NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS;
   let sent = 0;
   let waited = 0;
   for (let i = 0; sent < delays.length; i += 1) {
     const delay = delays[Math.min(i, delays.length - 1)]!;
-    if (waited + delay > NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS) return;
+    if (waited + delay > NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS) return run === onlineVerifyRun;
     await wait(delay);
     waited += delay;
-    if (run !== onlineVerifyRun) return;
+    if (run !== onlineVerifyRun) return false;
     if (deviceReportsOffline() || recheckInFlight) continue;
     sent += 1;
-    if (await recheckWhileTroubled(deps, { afterOnline: true })) return;
+    if (await recheckWhileTroubled(deps, { afterOnline: true })) return run === onlineVerifyRun;
   }
+  return run === onlineVerifyRun;
 }
 
 /** 결함 9 — 띠가 떠 있는 동안 화면이 보이면 다시 판정하는 간격·횟수(8초 = 기존 멈춤 상한 · 3번 = `online` 뒤 확인과 같은 상한) */
@@ -401,18 +490,21 @@ export const NETWORK_HEALTH_TROUBLED_RECHECK_MAX_TURNS = 4;
 let troubledRecheckRun = 0;
 
 /**
- * 띠가 문제 상태인 동안 화면이 보이면 8초 간격으로 다시 판정(최대 3번 · 성공·정상·숨김이면 멈춤).
+ * 휴대폰 문제 상태(끊김·불안정)인 동안 화면이 보이면 8초 간격으로 다시 판정(최대 3번 · 성공·정상·DIBAY 상태·숨김·통화 화면이면 멈춤).
  * 새 문제 사건·다시 보임마다 새로 시작하고 이전 순서는 버린다. 시험에서 직접 부른다.
  */
 export async function recheckWhileTroubledVisible(
-  deps: RecheckDeps & Pick<NetworkHealthDeps, "isHidden">,
+  deps: RecheckDeps & Pick<NetworkHealthDeps, "isHidden"> & { isCallScreen?: () => boolean },
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
 ): Promise<void> {
   const run = ++troubledRecheckRun;
+  const stop = () =>
+    run !== troubledRecheckRun || !isDeviceNetworkProblem(state) || deps.isHidden?.() === true || deps.isCallScreen?.() === true;
+  if (stop()) return;
   /** 기기 끊김 중 건너뛴 차례도 세는 전체 상한 — 끊김이 이어져도 타이머가 끝없이 돌지 않게(`verifyAfterOnline` 의 기다림 상한과 같은 뜻) */
   for (let sent = 0, turns = 0; sent < NETWORK_HEALTH_TROUBLED_RECHECK_MAX && turns < NETWORK_HEALTH_TROUBLED_RECHECK_MAX_TURNS; turns += 1) {
     await wait(NETWORK_HEALTH_TROUBLED_RECHECK_INTERVAL_MS);
-    if (run !== troubledRecheckRun || state === "ok" || deps.isHidden?.() === true) return;
+    if (stop()) return;
     if (deviceReportsOffline() || recheckInFlight) continue;
     sent += 1;
     if (await recheckWhileTroubled(deps)) return;
@@ -425,7 +517,15 @@ export function installNetworkHealthObserver(): void {
     if ((window.fetch as unknown as Record<string, boolean>)[INSTALLED_MARK]) return;
     const rawFetch = window.fetch.bind(window);
     const sbOrigin = supabaseOrigin();
-    const deps: NetworkHealthDeps = {
+    const isCallScreen = () => {
+      try {
+        return isCallScreenPathForNetworkHealth(window.location?.pathname ?? "");
+      } catch {
+        return true;
+      }
+    };
+    const deps: NetworkHealthDeps & { isCallScreen: () => boolean } = {
+      isCallScreen,
       rawFetch,
       checkUrl: () =>
         resolveConnectivityCheckUrl({
@@ -442,17 +542,22 @@ export function installNetworkHealthObserver(): void {
       isObserved: isObservedDibayRequest,
       env: () => ({ pageOrigin: window.location.origin, supabaseOrigin: sbOrigin }),
     });
+    const isVisible = () => typeof document !== "undefined" && document.visibilityState === "visible";
+    /** 휴대폰 문제 상태·보임·통화 화면 아님일 때만 다시 판정 반복(§7-7·13) */
+    const startVisibleRecheck = () => {
+      if (isDeviceNetworkProblem(state) && isVisible() && !isCallScreen()) void recheckWhileTroubledVisible(deps);
+    };
+    /** `online`·네이티브 복귀 확인 — 끝났는데 아직 휴대폰 문제면 반복을 이어 붙인다(§7-12) */
+    const verifyThenContinue = () => {
+      probeSpent = false; // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
+      void verifyAfterOnline(deps).then((finished) => {
+        if (finished) startVisibleRecheck();
+      });
+    };
     if (deviceReportsOffline()) setState("device_offline", "device");
     window.addEventListener("offline", () => setState("device_offline", "device"));
-    window.addEventListener("online", () => {
-      // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
-      probeSpent = false;
-      void verifyAfterOnline(deps);
-    });
-    window.addEventListener(NATIVE_NETWORK_AVAILABLE_EVENT, () => {
-      probeSpent = false;
-      void verifyAfterOnline(deps);
-    });
+    window.addEventListener("online", verifyThenContinue);
+    window.addEventListener(NATIVE_NETWORK_AVAILABLE_EVENT, verifyThenContinue);
     const onHide = () => {
       hiddenSerial += 1;
       troubledRecheckRun += 1; // 숨김 → 다시 판정 순서 중단
@@ -461,14 +566,16 @@ export function installNetworkHealthObserver(): void {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") onHide();
       else {
-        void recheckWhileTroubled(deps);
-        if (state !== "ok") void recheckWhileTroubledVisible(deps);
+        /**
+         * 새 배포 확인이 지금 web-version 을 보낼 차례면 그 결과(관찰)에 맡긴다 — 같은 순간 2건 방지(§7-11).
+         * 숨김 시간은 그 모듈이 자기 숨김 기록으로 잰다 — 여기서 따로 재면 pagehide·첫 숨김 기준이 달라 판단이 어긋난다(재감사 결함 9).
+         */
+        if (!isResumeWebVersionCheckImminent()) void recheckWhileTroubled(deps);
+        startVisibleRecheck();
       }
     });
-    // 문제 상태로 바뀌면(보이는 동안) 다시 판정 순서 시작 — 결함 9
-    subscribeNetworkHealth(() => {
-      if (state !== "ok" && document.visibilityState === "visible") void recheckWhileTroubledVisible(deps);
-    });
+    // 휴대폰 문제 상태로 바뀌면(보이는 동안) 다시 판정 순서 시작 — 결함 9 · §7-7
+    subscribeNetworkHealth(startVisibleRecheck);
   } catch {
     /* 설치 실패 → 기존 fetch 그대로 */
   }
@@ -492,6 +599,30 @@ export function networkFailureMessageKey(
   return "common_network_error";
 }
 
+/**
+ * 다시 보임 때 새 배포 확인(`web-version-resume`)이 web-version 을 곧 보낼지 — 그 모듈이 등록한다(순환 import 방지).
+ * 등록 전·모를 때는 false(즉시 다시 판정 유지).
+ */
+let resumeWebVersionCheckImminent: (() => boolean) | null = null;
+
+export function registerResumeWebVersionCheckPredicate(fn: (() => boolean) | null): void {
+  resumeWebVersionCheckImminent = fn;
+}
+
+function isResumeWebVersionCheckImminent(): boolean {
+  if (!resumeWebVersionCheckImminent) return false;
+  try {
+    return resumeWebVersionCheckImminent() === true;
+  } catch {
+    return false;
+  }
+}
+
+/** 시험 전용 — 기록 시계 */
+export function __setNetworkHealthNoticeClockForTest(fn: (() => number) | null): void {
+  noticeNow = fn ?? (() => Date.now());
+}
+
 /** 시험 전용 */
 export function __resetNetworkHealthForTest(): void {
   state = "ok";
@@ -504,4 +635,7 @@ export function __resetNetworkHealthForTest(): void {
   lastCause = null;
   pendingTroubleCause = "network";
   listeners.clear();
+  noticeEpisode = null;
+  noticeNow = () => Date.now();
+  resumeWebVersionCheckImminent = null;
 }

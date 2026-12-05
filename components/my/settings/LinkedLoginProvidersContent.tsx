@@ -150,7 +150,7 @@ export function LinkedLoginProvidersContent({ onLoaded }: { onLoaded?: () => voi
       <MyStateView
         kind="error"
         template="list"
-        error={{ message: t("mypage_s10_linked_load_failed"), onRetry: () => void refresh() }}
+        error={{ message: t("mypage_s10_linked_load_failed"), onRetry: () => refresh() }}
       />
     );
   }

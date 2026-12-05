@@ -24,7 +24,10 @@
  * 연결 복귀 (2026-12-03 · 설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D1 · Owner 「PR A 구현」):
  * - `noteReconnected(source)` — 「연결이 돌아왔다」 신호(`online`·안내 띠 정상 복귀·네이티브). 작업이 `triggers` 에
  *   `"reconnect"` 를 넣었을 때만 받는다. 기본값 `["resume"]` → 기존 작업은 동작 무변경.
- * - 숨김 중에 온 신호는 다음 보임(복귀 epoch)에 함께 실행한다. 진행 중인 연결 복귀 실행이 있으면 새 신호는 버린다(중복 없음).
+ * - 숨김 중에 온 신호는 다음 보임(복귀 epoch)에 함께 실행한다.
+ * - 진행 중인 연결 복귀 실행이 있으면 새 신호는 **1개만 미뤄** 그 실행이 끝난 뒤 1번 더 돈다(감사 2차 §7-10 · 2026-12-05 —
+ *   최대 28초 걸리는 다시 읽기 동안 온 신호를 버려 그 뒤 실패한 화면이 안 살아나던 결함). 미룬 신호는 최대 1개.
+ * - 해제된 작업은 실행하지 않는다(감사 2차 §7-9 — 실패 화면이 정상으로 풀려 해제한 뒤 늦게 도는 다시 읽기 방지).
  * - 같은 작업 ID 가 이미 실행 중이면(복귀·연결 복귀가 겹침) 다시 부르지 않는다.
  * - 연결 복귀에는 `ui` 레인·숨김 시간 조건을 쓰지 않는다. 보류(defer) 작업은 다음 복귀로 넘긴다(폐기).
  *
@@ -152,6 +155,8 @@ export function createAppResumeCoordinator(
   let current: EpochState | null = null;
   let currentReconnect: EpochState | null = null;
   let pendingReconnect = false;
+  /** 연결 복귀 실행 중 온 신호 — 최대 1개 미뤄 끝난 뒤 1번 더(§7-10) */
+  let queuedReconnectSource: string | null = null;
   /**
    * 지금 실행 중인 작업 ID → 그 실행의 상태. 복귀·연결 복귀 실행이 겹쳐도 같은 작업은 동시에 1번만.
    * 이미 취소된(숨김·로그아웃) 실행은 겹침으로 보지 않는다 — 얼어붙은 이전 실행이 새 복귀를 막지 않게(독립 재감사 F4).
@@ -177,6 +182,8 @@ export function createAppResumeCoordinator(
   const runOne = async (st: EpochState, task: AppResumeTask, session: AppResumeSessionOutcome) => {
     if (st.controller.signal.aborted) return;
     if (st.executed.has(task.id)) return;
+    /** 해제된(또는 같은 ID 로 다시 등록된) 작업은 건너뜀 — §7-9 */
+    if (tasks.get(task.id) !== task) return;
     const running = inFlight.get(task.id);
     if (running && running !== st && !running.controller.signal.aborted) return;
     st.executed.add(task.id);
@@ -260,7 +267,19 @@ export function createAppResumeCoordinator(
       await Promise.all([publicRun, sessionRun]);
     } finally {
       st.running = false;
+      if (st.trigger === "reconnect" && currentReconnect === st && queuedReconnectSource !== null) {
+        const source = queuedReconnectSource;
+        queuedReconnectSource = null;
+        if (!st.controller.signal.aborted && !hidden) startReconnect(source);
+      }
     }
+  };
+
+  const startReconnect = (source: string) => {
+    abortReconnect();
+    const st = newState("reconnect", null, source, false);
+    currentReconnect = st;
+    void dispatch(st);
   };
 
   const newState = (trigger: AppResumeTrigger, hiddenMs: number | null, source: string, includeReconnect: boolean): EpochState => ({
@@ -289,6 +308,11 @@ export function createAppResumeCoordinator(
       hiddenAt = deps.now();
       abortCurrent();
       abortReconnect();
+      /** 미뤄 둔 연결 복귀 신호는 다음 보임에 함께 실행 */
+      if (queuedReconnectSource !== null) {
+        pendingReconnect = true;
+        queuedReconnectSource = null;
+      }
     },
     noteVisible(source) {
       // 같은 보이는 구간의 중복 신호(visibilitychange + appStateChange + pageshow)는 무시.
@@ -315,11 +339,11 @@ export function createAppResumeCoordinator(
         pendingReconnect = true;
         return;
       }
-      if (currentReconnect && !currentReconnect.controller.signal.aborted && currentReconnect.running) return;
-      abortReconnect();
-      const st = newState("reconnect", null, source, false);
-      currentReconnect = st;
-      void dispatch(st);
+      if (currentReconnect && !currentReconnect.controller.signal.aborted && currentReconnect.running) {
+        queuedReconnectSource = source; // 최대 1개 — 끝난 뒤 1번 더
+        return;
+      }
+      startReconnect(source);
     },
     noteSessionEvent(_kind) {
       const st = current;
@@ -346,6 +370,7 @@ export function createAppResumeCoordinator(
       abortCurrent();
       abortReconnect();
       pendingReconnect = false;
+      queuedReconnectSource = null;
     },
     getState() {
       return { epoch, hidden, running: current?.running ?? false, deferred: current?.deferred.length ?? 0 };

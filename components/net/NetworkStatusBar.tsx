@@ -4,13 +4,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { NetworkNoticeIcon, type NetworkNoticeTone } from "@/components/net/network-status-icons";
 import {
-  getNetworkHealthCause,
   getNetworkHealthServerState,
   getNetworkHealthState,
   subscribeNetworkHealth,
   type NetworkHealthState,
 } from "@/lib/net/network-health.client";
-import { noteEntryNetworkNotice } from "@/lib/telemetry/entry-telemetry.client";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 /**
@@ -19,6 +17,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
  * 레거시 앱 실측(유튜브·페이스북, 12-05)과 같은 구조: 내용은 그대로 두고 아래쪽 한 줄로만 알린다 · 누를 버튼 없음 ·
  * 연결이 돌아오면 초록 「다시 연결됨」 2초 → 사라짐. 위치·색은 `app/app-bottom-nav.css` `.network-status-bar`.
  * 판정은 `lib/net/network-health.client.ts` 하나. 화면 안 실패 상자와 같이 띄우지 않는다(화면은 `LoadFailureState`).
+ * 진입 기록(`net_notice`)은 판정 쪽(`network-health`)이 상태가 바뀔 때 1번 보낸다 — 띠 다시 마운트 중복 없음(감사 2차 §7-14).
  * 통화 화면은 이 띠를 그리지 않는다 — `WebConnectivityBanner` 가 예전 띠를 그대로 그린다(통화 변경 규정).
  */
 export const NETWORK_STATUS_BAR_RESTORED_MS = 2_000;
@@ -62,7 +61,6 @@ export function NetworkStatusBar() {
   const problem = resolveNetworkNoticeProblem(health, browserOnline);
   const [restored, setRestored] = useState(false);
   const prevProblemRef = useRef<typeof problem>(null);
-  const lastNotedRef = useRef<NetworkHealthState>("ok");
 
   /** 문제 → 정상 전환에서만 「다시 연결됨」 2초 */
   useEffect(() => {
@@ -77,13 +75,6 @@ export function NetworkStatusBar() {
     const timer = window.setTimeout(() => setRestored(false), NETWORK_STATUS_BAR_RESTORED_MS);
     return () => window.clearTimeout(timer);
   }, [problem]);
-
-  /** 진입 기록 1줄 — 판정 상태가 바뀔 때(문서당 상한은 기록 쪽) */
-  useEffect(() => {
-    if (health === lastNotedRef.current) return;
-    lastNotedRef.current = health;
-    noteEntryNetworkNotice(health, getNetworkHealthCause());
-  }, [health]);
 
   const tone: NetworkNoticeTone | null = problem ?? (restored ? "restored" : null);
 

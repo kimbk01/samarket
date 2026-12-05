@@ -5,7 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
 
 /**
- * 목록 끝 「더 불러오지 못했어요 · 다시 시도」 한 줄 — 다음 쪽 실패 단일 정의
+ * 목록 끝 「불러오지 못했어요 · 다시 시도」 한 줄 — 다음 쪽 실패 단일 정의
  * (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §7-1 · 시안 §6① · Owner 「24건 모두 구현」 2026-12-05).
  *
  * 다음 쪽 실패를 「목록 끝」으로 보이지 않는다(거짓 「모두 불러옴」 금지). 누르면 그 다음 쪽만 다시 받는다.
