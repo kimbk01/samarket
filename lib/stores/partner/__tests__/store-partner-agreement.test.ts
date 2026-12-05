@@ -615,12 +615,20 @@ describe("어드민 목록 규칙", () => {
     storeCategoryId: null,
     storeTopicId: null,
     feePercentAfter: 7,
+    fixedFeePhpAfter: null,
     source: "application" as const,
     agreedAt: "2026-11-09T00:00:00Z",
   };
-  it("승인 전 + 무료 남음 = 「승인 시 생성」 · 정책 있으면 정책 · 승인 매장 정책 없음 = 없음", () => {
-    expect(buildAdminPartnerAgreementRow({ store, agreements: [ag], overrideFreeUntil: null, launchPolicy: null, currentVersion: "1.0" }).launchPolicyState).toBe("on_approval");
-    expect(buildAdminPartnerAgreementRow({ store, agreements: [ag], overrideFreeUntil: null, launchPolicy: { endsAt: "x" }, currentVersion: "1.0" }).launchPolicyState).toBe("policy");
+  it("P12 무료 적용 칸 — 승인 전·약속이 덮음 = promise_on_approval · 승인 전 서명이 더 김 = store_on_approval · 승인·매장 규칙 = store · 없음", () => {
+    const promise = { endsAt: "2100-02-28T16:00:00Z", source: "promise" as const };
+    const covered = buildAdminPartnerAgreementRow({ store, agreements: [ag], overrideFreeUntil: null, launchPolicy: promise, currentVersion: "1.0" });
+    expect(covered.launchPolicyState).toBe("promise_on_approval");
+    expect(covered.launchFreeDay).toBe("2100-02-28");
+    const longer = buildAdminPartnerAgreementRow({ store, agreements: [{ ...ag, freeUntil: "2100-06-30" }], overrideFreeUntil: null, launchPolicy: promise, currentVersion: "1.0" });
+    expect(longer.launchPolicyState).toBe("store_on_approval");
+    expect(longer.launchFreeDay).toBe("2100-06-30");
+    expect(buildAdminPartnerAgreementRow({ store: { ...store, approvalStatus: "approved" }, agreements: [ag], overrideFreeUntil: null, launchPolicy: { endsAt: "2100-01-01T16:00:00Z", source: "store" }, currentVersion: "1.0" }).launchPolicyState).toBe("store");
+    expect(buildAdminPartnerAgreementRow({ store: { ...store, approvalStatus: "approved" }, agreements: [ag], overrideFreeUntil: null, launchPolicy: promise, currentVersion: "1.0" }).launchPolicyState).toBe("promise");
     expect(buildAdminPartnerAgreementRow({ store: { ...store, approvalStatus: "approved" }, agreements: [ag], overrideFreeUntil: null, launchPolicy: null, currentVersion: "1.0" }).launchPolicyState).toBe("none");
   });
   it("재동의 필요 필터 = 승인 매장 중 현재 버전 미동의", () => {

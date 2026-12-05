@@ -33,6 +33,14 @@ const FILTER_LABEL: Record<AdminPartnerAgreementFilter, MessageKey> = {
 const TH = "whitespace-nowrap px-3 py-2 text-left text-[12px] font-semibold text-sam-muted";
 const TD = "align-top whitespace-nowrap px-3 py-2.5 text-[13px] text-sam-fg";
 
+/** 「무료 적용」 칸 상태별 문구 (P12, 2026-12-05) */
+const ADMIN_LAUNCH_FREE_STATE_KEY = {
+  promise: "admin_partner_free_promise_until",
+  store: "admin_partner_free_store_until",
+  promise_on_approval: "admin_partner_free_promise_on_approval",
+  store_on_approval: "admin_partner_free_store_on_approval",
+} as const;
+
 /** 정책 종료 시각(다음날 00:00 PHT) → 마지막 무료 날짜 (PHT) */
 function manilaDateBeforeEnd(iso: string | null): string {
   const ms = Date.parse(String(iso ?? ""));
@@ -182,11 +190,11 @@ export function AdminStorePartnerAgreementsPage() {
                     </td>
                     <td className={TD}>{pct ? `${pct}%` : "—"}</td>
                     <td className={TD}>
-                      {r.launchPolicyState === "policy"
-                        ? t("admin_partner_policy_until", { date: manilaDateBeforeEnd(r.launchPolicyEndsAt) })
-                        : r.launchPolicyState === "on_approval"
-                          ? t("admin_partner_on_approval")
-                          : t("admin_partner_none")}
+                      {r.launchPolicyState === "none"
+                        ? t("admin_partner_none")
+                        : t(ADMIN_LAUNCH_FREE_STATE_KEY[r.launchPolicyState], {
+                            date: r.launchFreeDay ?? manilaDateBeforeEnd(r.launchPolicyEndsAt),
+                          })}
                     </td>
                     <td className={TD}>
                       <AdminToneBadge tone={review.tone}>{review.label}</AdminToneBadge>

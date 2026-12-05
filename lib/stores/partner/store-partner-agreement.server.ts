@@ -308,7 +308,7 @@ export async function loadStoreLaunchFreeOverride(
 export async function loadStoreLaunchFreePolicy(
   sb: AnySb,
   storeId: string
-): Promise<{ id: string; endsAt: string | null; isActive: boolean } | null> {
+): Promise<{ id: string; endsAt: string | null; isActive: boolean; source: "promise" | "store" } | null> {
   const { data, error } = await sb
     .from("store_fee_policies")
     .select("id, ends_at, is_active, is_archived, created_at")
@@ -318,12 +318,12 @@ export async function loadStoreLaunchFreePolicy(
     .order("created_at", { ascending: false })
     .limit(1);
   // 예전 0% 정책 행(지난 것 제외)과 감면 규칙 중 더 늦게 끝나는 쪽 = 실제 무료 끝 (2026-11-30 · 재감사 2회차)
-  let legacy: { id: string; endsAt: string | null; isActive: boolean } | null = null;
+  let legacy: { id: string; endsAt: string | null; isActive: boolean; source: "promise" | "store" } | null = null;
   if (!error && Array.isArray(data) && data.length > 0) {
     const r = data[0] as Record<string, unknown>;
     const endsAt = typeof r.ends_at === "string" ? r.ends_at : null;
     if (!endsAt || Date.parse(endsAt) > Date.now()) {
-      legacy = { id: String(r.id ?? ""), endsAt, isActive: r.is_active === true };
+      legacy = { id: String(r.id ?? ""), endsAt, isActive: r.is_active === true, source: "store" };
     }
   }
   const { data: st } = await sb.from("stores").select("approval_status").eq("id", storeId).maybeSingle();
@@ -333,7 +333,7 @@ export async function loadStoreLaunchFreePolicy(
   ]);
   const hit = cov.ok ? cov.byStore.get(storeId) : undefined;
   if (hit && (!legacy || (legacy.endsAt && Date.parse(hit.endsAt) > Date.parse(legacy.endsAt)))) {
-    return { id: hit.id, endsAt: hit.endsAt, isActive: true };
+    return { id: hit.id, endsAt: hit.endsAt, isActive: true, source: hit.source };
   }
   return legacy;
 }
