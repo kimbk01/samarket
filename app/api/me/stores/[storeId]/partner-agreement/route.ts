@@ -7,13 +7,15 @@ import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import {
   checkStorePartnerAgreementInput,
   normalizePartnerLocale,
+  PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR,
   parseStorePartnerAgreementInput,
-  storeHasAgreedToVersion,
+  resolvePartnerConsentNeed,
 } from "@/lib/stores/partner/store-partner-agreement-contract";
 import {
   buildStorePartnerOfferForStore,
   listStorePartnerAgreements,
   loadLegalDocumentsByIds,
+  loadStoreKindForPartnerGate,
   loadStoreLaunchFreeOverride,
   recordStorePartnerAgreement,
 } from "@/lib/stores/partner/store-partner-agreement.server";
@@ -30,6 +32,8 @@ type OwnerCtx =
       storeId: string;
       categoryId: string | null;
       topicId: string | null;
+      /** stores.store_kind — 실매장(real)만 입점 계약 대상 (P2) */
+      storeKind: string;
       taxonomy: { category: TaxonomyName | null; topic: TaxonomyName | null };
     };
 
@@ -69,11 +73,13 @@ async function ownerContext(context: { params: Promise<{ storeId: string }> }): 
     store_categories?: unknown;
     store_topics?: unknown;
   };
+  const storeKind = await loadStoreKindForPartnerGate(sb, sid);
   return {
     ok: true,
     sb,
     userId,
     storeId: sid,
+    storeKind,
     categoryId: row.store_category_id ?? null,
     topicId: row.store_topic_id ?? null,
     taxonomy: { category: taxonomyName(row.store_categories), topic: taxonomyName(row.store_topics) },
@@ -82,7 +88,7 @@ async function ownerContext(context: { params: Promise<{ storeId: string }> }): 
 
 /**
  * 사장님 「입점 계약」 — 내가 동의한 계약 목록(버전·동의 시각·무료 종료일·무료 후 요율·원문) +
- * 지금 게시된 약관과 조건 + 재동의 필요 여부. 동의하지 않아도 다른 기능은 막지 않는다 (안내만).
+ * 지금 게시된 약관과 조건 + 동의 필요 이유(`consentNeed`, 실매장만 — P2·P3). 동의하지 않아도 다른 기능은 막지 않는다 (안내만).
  */
 export async function GET(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
   const ctx = await ownerContext(context);
@@ -106,7 +112,13 @@ export async function GET(req: NextRequest, context: { params: Promise<{ storeId
     ctx.sb,
     list.rows.map((r) => r.legalDocumentId)
   );
-  const currentVersion = offer.offer.terms?.version ?? null;
+  const consentNeed = resolvePartnerConsentNeed({
+    storeKind: ctx.storeKind,
+    agreements: list.rows,
+    currentVersion: offer.offer.terms?.version ?? null,
+    storeCategoryId: ctx.categoryId,
+    storeTopicId: ctx.topicId,
+  });
   return NextResponse.json(
     {
       ok: true as const,
@@ -118,21 +130,30 @@ export async function GET(req: NextRequest, context: { params: Promise<{ storeId
         agreedAt: r.agreedAt,
         freeUntil: r.freeUntil,
         feePercentAfter: r.feePercentAfter,
+        fixedFeePhpAfter: r.fixedFeePhpAfter,
         documentId: r.legalDocumentId,
       })),
       documents,
       taxonomy: ctx.taxonomy,
       current: offer.offer,
-      needsReconsent: Boolean(currentVersion) && !storeHasAgreedToVersion(list.rows, currentVersion),
+      consentNeed,
+      partnerEligible: ctx.storeKind === "real",
+      needsReconsent: consentNeed != null,
     },
     { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } }
   );
 }
 
-/** 재동의 — 본문 `{ documentId, version, locale, agreeTerms: true, agreeFee: true }` → source 'reconsent' 1행 */
+/**
+ * 재동의 — 본문 `{ documentId, version, locale, agreeTerms: true, agreeFee: true }` → source 'reconsent' 1행.
+ * 샘플·시험 매장은 409 `partner_agreement_not_real_store` (P2). 같은 버전이어도 업종이 바뀌었으면 다시 서명 (P3).
+ */
 export async function POST(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
   const ctx = await ownerContext(context);
   if (!ctx.ok) return ctx.response;
+  if (ctx.storeKind !== "real") {
+    return NextResponse.json({ ok: false, error: PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR }, { status: 409 });
+  }
   let body: unknown;
   try {
     body = await req.json();
@@ -160,7 +181,14 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
   const check = checkStorePartnerAgreementInput(offer.offer.terms, input);
   if (!check.ok) return NextResponse.json({ ok: false, error: check.error }, { status: 400 });
   if (!check.required) return NextResponse.json({ ok: false, error: "partner_terms_not_published" }, { status: 409 });
-  if (storeHasAgreedToVersion(list.rows, check.terms.version)) {
+  const need = resolvePartnerConsentNeed({
+    storeKind: ctx.storeKind,
+    agreements: list.rows,
+    currentVersion: check.terms.version,
+    storeCategoryId: ctx.categoryId,
+    storeTopicId: ctx.topicId,
+  });
+  if (need == null) {
     return NextResponse.json({ ok: true as const, already: true });
   }
 
@@ -172,6 +200,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
     storeCategoryId: ctx.categoryId,
     storeTopicId: ctx.topicId,
     feePercentAfter: offer.offer.feePercentAfter,
+    fixedFeePhpAfter: offer.offer.fixedFeePhpAfter,
     source: "reconsent",
   });
   if (!recorded.ok) {
