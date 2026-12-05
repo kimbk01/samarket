@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { OWNER_STORE_STACK_Y_CLASS } from "@/lib/business/owner-store-stack";
 import { DELIVERY_AD_OWNER_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
 import { PLATFORM_POPUP_OWNER_ROUTES } from "@/lib/platform-popup/platform-popup-owner-routes";
@@ -94,7 +95,7 @@ const ENDED_HUB_CAMPAIGN_STATUSES = new Set<HubCampaign["lifecycleStatus"]>([
 ]);
 
 export function OwnerDeliveryAdsHubView() {
-  const { t, safeT } = useI18n();
+  const { t, safeT, language } = useI18n();
   const searchParams = useSearchParams();
   const routeStoreId = searchParams.get("storeId")?.trim() ?? "";
   const [loaded, setLoaded] = useState(false);
@@ -426,7 +427,7 @@ export function OwnerDeliveryAdsHubView() {
                               {cardTitle}
                             </p>
                             <p className="mt-1 text-[12px] text-sam-meta">
-                              {c.startAt.slice(0, 10)} ~ {c.endAt.slice(0, 10)}
+                              {formatPhtDisplayDateTime(c.startAt, language === "en" ? "en" : "ko")} ~ {formatPhtDisplayDateTime(c.endAt, language === "en" ? "en" : "ko")}
                             </p>
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-1">
@@ -499,7 +500,7 @@ export function OwnerDeliveryAdsHubView() {
                                   {storeLabel} · {productLabel}
                                 </p>
                                 <p className="mt-1 text-[11px] text-sam-meta">
-                                  {c.startAt.slice(0, 10)} ~ {c.endAt.slice(0, 10)}
+                                  {formatPhtDisplayDateTime(c.startAt, language === "en" ? "en" : "ko")} ~ {formatPhtDisplayDateTime(c.endAt, language === "en" ? "en" : "ko")}
                                 </p>
                               </div>
                               <DeliveryAdOwnerStatusBadge status={c.lifecycleStatus} />
