@@ -211,6 +211,28 @@ export async function loadLatestPartnerMembershipForStore(
   return mapDeliveryAdPartnerMembershipRow(data as Record<string, unknown>);
 }
 
+/**
+ * D6 — 가입 대기 신청 취소 확인창용: 그 신청의 이용료 Cash 펀딩이 아직 잡혀 있는지(SECURED)와 금액.
+ * DB 함수 `owner_withdraw_partner_membership` 과 같은 기준 — (product_kind='partner', application_id) 1행, SECURED 일 때만 환불.
+ * 펀딩 없음(옛 행)·REFUNDED → secured false. 읽기 실패 → null (화면은 금액 없이 환불 없음 문구를 쓰지 않도록 호출부가 판단).
+ */
+export async function loadPartnerMembershipWithdrawRefund(
+  sb: SupabaseClient,
+  membershipId: string
+): Promise<{ fundingSecured: boolean; feeMinor: number | null } | null> {
+  const { data, error } = await sb
+    .from(DELIVERY_AD_CANONICAL_BC_FUNDINGS_TABLE)
+    .select("status, amount_minor")
+    .eq("product_kind", "partner")
+    .eq("application_id", membershipId)
+    .maybeSingle();
+  if (error) return null;
+  const row = data as { status?: unknown; amount_minor?: unknown } | null;
+  if (!row || String(row.status ?? "") !== "SECURED") return { fundingSecured: false, feeMinor: null };
+  const amount = Math.trunc(Number(row.amount_minor));
+  return { fundingSecured: true, feeMinor: Number.isFinite(amount) ? amount : null };
+}
+
 export async function listPartnerMembershipsForAdmin(
   sb: SupabaseClient,
   filters: {

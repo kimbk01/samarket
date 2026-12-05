@@ -20,6 +20,11 @@ import {
 } from "@/lib/apple-iap/use-ios-digital-purchase-blocked";
 import { DELIVERY_AD_PARTNER_PERIOD_DAYS_DEFAULT } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
+import {
+  resolvePartnerWithdrawConfirmCopy,
+  resolvePartnerWithdrawDoneCopy,
+  type PartnerWithdrawCopy,
+} from "@/lib/stores/advertising/owner-partner-withdraw-copy";
 
 /** P7 — 가입 버튼 대신 보여 줄 안내 (already_open 은 상태 줄이 이미 보이므로 없음) */
 const PARTNER_APPLY_BLOCKED_KEY: Partial<Record<string, MessageKey>> = {
@@ -57,6 +62,8 @@ type PartnerPayload = {
   canRequestCancel?: boolean;
   /** P5 — 가입 대기 중 신청 취소 가능 */
   canWithdraw?: boolean;
+  /** D6 — 신청 취소 시 돌려줄 이용료 (null = 읽기 실패·가입 대기 아님) */
+  withdrawRefund?: { fundingSecured: boolean; feeMinor: number | null } | null;
 };
 
 type HubStore = {
@@ -83,6 +90,8 @@ export function OwnerDeliveryAdPartnerView() {
   const [storesLoaded, setStoresLoaded] = useState(false);
   const [storesFailed, setStoresFailed] = useState(false);
   const [confirm, setConfirm] = useState<"cancel_request" | "withdraw" | null>(null);
+  /** D6 — 신청 취소 완료 안내 (서버가 실제로 돌려준 금액) */
+  const [doneNotice, setDoneNotice] = useState<PartnerWithdrawCopy | null>(null);
 
   const loadStores = useCallback(async () => {
     let json: {
@@ -164,6 +173,7 @@ export function OwnerDeliveryAdPartnerView() {
     if (!storeId) return;
     setBusy(true);
     setError(null);
+    setDoneNotice(null);
     if (op === "apply" && !applyRequestIdRef.current) {
       applyRequestIdRef.current =
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -184,7 +194,7 @@ export function OwnerDeliveryAdPartnerView() {
           expectedFeeMinor: op === "apply" ? (data?.config?.monthlyFeeMinor ?? undefined) : undefined,
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; amountMinor?: number };
       if (!res.ok || !json.ok) {
         /** 회비가 바뀌었으면 새 회비를 다시 불러와 보여 준다(다시 누르면 새 회비·새 키로 신청) — 불러오기가 오류를 지우므로 그 뒤에 표시 */
         if (json.error === "price_changed") {
@@ -200,6 +210,7 @@ export function OwnerDeliveryAdPartnerView() {
       }
       if (op === "apply") applyRequestIdRef.current = null;
       await load(storeId);
+      if (op === "withdraw") setDoneNotice(resolvePartnerWithdrawDoneCopy(json.amountMinor));
     } catch {
       setError("network");
     } finally {
@@ -214,6 +225,11 @@ export function OwnerDeliveryAdPartnerView() {
     if (data?.canApply) return 2;
     return 1;
   }, [data]);
+
+  const withdrawConfirmCopy = resolvePartnerWithdrawConfirmCopy({
+    fundingSecured: data?.withdrawRefund?.fundingSecured,
+    feeMinor: data?.withdrawRefund?.feeMinor,
+  });
 
   const discountPercent =
     data?.membership?.advertisingDiscountPercentSnapshot ??
@@ -300,6 +316,10 @@ export function OwnerDeliveryAdPartnerView() {
         <p className="mt-3 text-[13px] text-sam-danger" role="alert">
           {/* 언어 재감사 2026-11-27: 오류 코드를 괄호로 붙이지 않는다 — 코드별 키 */}
           {t(ownerPartnerErrorKey(error) ?? "owner_ads_error_generic")}
+        </p>
+      ) : doneNotice ? (
+        <p className="mt-3 text-[13px] text-sam-fg" role="status" data-owner-partner-withdraw-done="1">
+          {t(doneNotice.key, doneNotice.params)}
         </p>
       ) : null}
 
@@ -429,7 +449,7 @@ export function OwnerDeliveryAdPartnerView() {
       >
         <p className="text-[14px] text-sam-fg" data-owner-partner-confirm-body="1">
           {confirm === "withdraw"
-            ? t("owner_ads_partner_withdraw_confirm_body", { amount: data?.membership?.feeSnapshotLabel ?? "" })
+            ? t(withdrawConfirmCopy.key, withdrawConfirmCopy.params)
             : t("owner_ads_partner_cancel_confirm_body", {
                 date: formatPhtDisplayDateTime(data?.membership?.periodEnd, language),
               })}
@@ -450,6 +470,7 @@ export function OwnerDeliveryAdPartnerView() {
                 type="button"
                 onClick={() => {
                   setStoreId(s.id);
+                  setDoneNotice(null);
                   setStoreSheetOpen(false);
                 }}
                 data-selected={storeId === s.id ? "true" : undefined}
