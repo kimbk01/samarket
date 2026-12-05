@@ -25,7 +25,12 @@ import { computeDeliveryMenuStoreIds } from "@/lib/stores/delivery-menus/deliver
 import {
   DELIVERY_MENU_LINK_TARGET_LABEL_KEYS,
   DELIVERY_MENU_LINK_TARGETS,
+  deliveryMenuLinkEmptyReasonKey,
+  isDeliveryMenuLinkTarget,
+  isDeliveryMenuLinkTargetEmpty,
+  readDeliveryMenuLinkAvailability,
   type DeliveryMenuAdminRow,
+  type DeliveryMenuLinkAvailability,
 } from "@/lib/stores/delivery-menus/delivery-menu-types";
 import { MIRROR_GOLD } from "@/lib/design/delivery-browse-chrome";
 import {
@@ -74,6 +79,33 @@ function moveInList<T extends { id: string }>(list: T[], id: string, delta: -1 |
   return next;
 }
 
+/** S24 — 연결 대상 데이터가 없어 앱에서 빠지면 이유 문구 키, 아니면 null */
+function linkHiddenReasonKey(target: string | null | undefined, availability: DeliveryMenuLinkAvailability | null) {
+  if (!target || !isDeliveryMenuLinkTarget(target)) return null;
+  return isDeliveryMenuLinkTargetEmpty(target, availability) ? deliveryMenuLinkEmptyReasonKey(target) : null;
+}
+
+/** S24 — 「누르면」 줄 끝 빨간 표시 「앱에 안 나옴(데이터 없음)」 + 이유 한 줄 */
+export function DeliveryMenuLinkHiddenMark({
+  ko,
+  target,
+  availability,
+}: {
+  ko: boolean;
+  target: string | null | undefined;
+  availability: DeliveryMenuLinkAvailability | null;
+}) {
+  const reasonKey = linkHiddenReasonKey(target, availability);
+  if (!reasonKey) return null;
+  const lang = ko ? "ko" : "en";
+  return (
+    <span className="flex flex-col" data-admin-delivery-menu-hidden-no-data="1">
+      <span className="text-[12px] font-semibold text-sam-danger">{translateBy(lang, "admin_stores_delivery_menu_hidden_no_data")}</span>
+      <span className="text-[12px] text-sam-danger">{translateBy(lang, reasonKey)}</span>
+    </span>
+  );
+}
+
 export function AdminDeliveryMenusPage() {
   const { t, language } = useI18n();
   const ko = language === "ko";
@@ -84,6 +116,24 @@ export function AdminDeliveryMenusPage() {
   const canWrite = useAdminRouteAction("/admin/delivery-menus").allowed;
   const [screen, setScreen] = useState<DeliveryMenuPreviewScreen>({ kind: "home", rootId: null });
   const [pick, setPick] = useState<Pick | null>(null);
+  /** S24 — 고객 메뉴와 같은 판정(공개 taxonomy 응답, 서버 메모리 캐시). 못 읽으면 null = 표시 없음. */
+  const [linkAvailability, setLinkAvailability] = useState<DeliveryMenuLinkAvailability | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/stores/taxonomy", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: unknown) => {
+        if (cancelled || !json || typeof json !== "object") return;
+        setLinkAvailability(
+          readDeliveryMenuLinkAvailability((json as { deliveryMenuLinkAvailability?: unknown }).deliveryMenuLinkAvailability)
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const reload = useCallback(async () => {
     const r = await fetchDeliveryMenusAdmin();
@@ -189,12 +239,18 @@ export function AdminDeliveryMenusPage() {
           badgeText: m.badge_text,
           feature:
             m.parent_id == null && m.show_feature && (m.feature_title ?? "").trim()
-              ? { title: m.feature_title ?? "", imageUrl: m.feature_image_url, bg: m.feature_bg }
+              ? {
+                  title: m.feature_title ?? "",
+                  imageUrl: m.feature_image_url,
+                  bg: m.feature_bg,
+                  hiddenReasonKey: linkHiddenReasonKey(m.feature_link_target, linkAvailability),
+                }
               : null,
           storeCount: count,
+          hiddenReasonKey: m.parent_id != null ? linkHiddenReasonKey(m.link_target, linkAvailability) : null,
         };
       }),
-    [menus, computed, storeById]
+    [menus, computed, storeById, linkAvailability]
   );
 
   const toPreviewStore = useCallback(
@@ -379,6 +435,7 @@ export function AdminDeliveryMenusPage() {
                     ko={ko}
                     busy={busy || !canWrite}
                     root={root}
+                    linkAvailability={linkAvailability}
                     onSave={(patch) => run(() => updateDeliveryMenu(root.id, patch))}
                     onUpload={(file) => run(() => uploadDeliveryMenuImage("menu_feature", root.id, file))}
                     onDeleteImage={() => run(() => deleteDeliveryMenuImage("menu_feature", root.id))}
@@ -392,6 +449,7 @@ export function AdminDeliveryMenusPage() {
               ko={ko}
               busy={busy || !canWrite}
               menu={pickedMenu}
+              linkAvailability={linkAvailability}
               roots={roots}
               siblings={childrenOf(pickedMenu.parent_id ?? "")}
               allMenus={menus}
@@ -640,10 +698,12 @@ function FeatureEditor({
   onSave,
   onUpload,
   onDeleteImage,
+  linkAvailability,
 }: {
   ko: boolean;
   busy: boolean;
   root: DeliveryMenuAdminRow;
+  linkAvailability: DeliveryMenuLinkAvailability | null;
   onSave: (patch: Record<string, unknown>) => void;
   onUpload: (file: File) => void;
   onDeleteImage: () => void;
@@ -678,6 +738,7 @@ function FeatureEditor({
             </option>
           ))}
         </select>
+        <DeliveryMenuLinkHiddenMark ko={ko} target={root.feature_link_target} availability={linkAvailability} />
       </div>
       <AdminActionButton
         variant="primary"
@@ -713,6 +774,7 @@ function MenuEditor({
   ko,
   busy,
   menu,
+  linkAvailability,
   roots,
   siblings,
   allMenus,
@@ -727,6 +789,7 @@ function MenuEditor({
   ko: boolean;
   busy: boolean;
   menu: DeliveryMenuAdminRow;
+  linkAvailability: DeliveryMenuLinkAvailability | null;
   roots: DeliveryMenuAdminRow[];
   siblings: DeliveryMenuAdminRow[];
   allMenus: DeliveryMenuAdminRow[];
@@ -793,6 +856,7 @@ function MenuEditor({
             </option>
           ))}
         </select>
+        <DeliveryMenuLinkHiddenMark ko={ko} target={menu.link_target} availability={linkAvailability} />
       </div>
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_show_on_home")}</span>

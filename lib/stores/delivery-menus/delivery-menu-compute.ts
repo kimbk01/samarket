@@ -4,7 +4,9 @@
  */
 import {
   isDeliveryMenuLinkTarget,
+  isDeliveryMenuLinkTargetEmpty,
   type DeliveryMenuFeatureCard,
+  type DeliveryMenuLinkAvailability,
   type DeliveryMenuLinkTarget,
   type DeliveryMenuPublic,
   type DeliveryMenuShortcut,
@@ -135,12 +137,15 @@ function sortByOrder(a: DeliveryMenuDbRow, b: DeliveryMenuDbRow): number {
 
 /**
  * 고객 메뉴 — 활성·기간 안. 숨긴 1단의 2단 제외. 매장 0곳 매장 목록 메뉴 제외(자동 숨김).
+ * S24 (2026-12-05): 연결 대상 데이터가 비면(판매 상품권 0·진행 이벤트 0) 연결 칸·대표 카드도 제외
+ * (`linkAvailability` 없음 = 지금처럼 보임). 어드민은 같은 판정으로 「앱에 안 나옴(데이터 없음)」 표시.
  * 보일 2단·대표 카드가 하나도 없는 1단 제외.
  */
 export function buildDeliveryMenusPublic(
   dataset: DeliveryMenuDataset,
   visibleStores: readonly DeliveryMenuVisibleStore[],
-  nowMs: number
+  nowMs: number,
+  linkAvailability?: DeliveryMenuLinkAvailability | null
 ): DeliveryMenuPublic[] {
   const storeById = new Map(visibleStores.map((s) => [String(s.id), s]));
   const { byMenu } = computeDeliveryMenuStoreIds(dataset, visibleStores);
@@ -157,6 +162,7 @@ export function buildDeliveryMenusPublic(
         ? ids.filter((id) => storeById.get(id)?.pickup_available !== false).length
         : ids.length;
       if (!linkTarget && storeCount === 0) continue;
+      if (linkTarget && isDeliveryMenuLinkTargetEmpty(linkTarget, linkAvailability)) continue;
       children.push({
         id: m.id,
         slug: m.slug,
@@ -176,13 +182,16 @@ export function buildDeliveryMenusPublic(
         shortcuts: [],
       });
     }
+    const featureLink = linkTargetOrNull(root.feature_link_target);
     const feature: DeliveryMenuFeatureCard | null =
-      root.show_feature === true && (root.feature_title ?? "").trim()
+      root.show_feature === true &&
+      (root.feature_title ?? "").trim() &&
+      !(featureLink && isDeliveryMenuLinkTargetEmpty(featureLink, linkAvailability))
         ? {
             title: (root.feature_title ?? "").trim(),
             imageUrl: root.feature_image_url,
             bg: root.feature_bg,
-            linkTarget: linkTargetOrNull(root.feature_link_target),
+            linkTarget: featureLink,
           }
         : null;
     if (children.length === 0 && !feature) continue;

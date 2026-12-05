@@ -150,6 +150,35 @@ describe("메뉴 매장 계산 — 하나씩 지정 · 업종 무관 · 중복 �
   });
 });
 
+describe("S24 연결 대상 데이터 없음 → 자동 숨김 (2026-12-05)", () => {
+  const events = menu({ id: "m-events", slug: "events", name_ko: "이벤트", parent_id: "r-gift", link_target: "events" });
+  const owned = menu({ id: "m-owned", slug: "gift-owned", name_ko: "선물함", parent_id: "r-gift", link_target: "gift_owned" });
+  const withLinks: DeliveryMenuDataset = { ...dataset, menus: [...dataset.menus, events, owned] };
+
+  it("상품권 0·이벤트 0 → 연결 칸·대표 카드 없음, 개인 화면(선물함)은 남음", () => {
+    const pub = buildDeliveryMenusPublic(withLinks, stores, Date.now(), { gift_mall: false, events: false });
+    expect(pub.some((m) => m.slug === "gift-mall")).toBe(false);
+    expect(pub.some((m) => m.slug === "events")).toBe(false);
+    expect(pub.some((m) => m.slug === "gift-owned")).toBe(true);
+    expect(pub.find((m) => m.slug === "gift")?.feature).toBeNull();
+  });
+
+  it("상품권 있음 → 남음 · 값 없음(조회 실패) → 지금처럼 보임", () => {
+    const yes = buildDeliveryMenusPublic(withLinks, stores, Date.now(), { gift_mall: true, events: true });
+    expect(yes.some((m) => m.slug === "gift-mall")).toBe(true);
+    expect(yes.find((m) => m.slug === "gift")?.feature).not.toBeNull();
+    const unknown = buildDeliveryMenusPublic(withLinks, stores, Date.now(), {});
+    expect(unknown.some((m) => m.slug === "gift-mall")).toBe(true);
+    expect(unknown.some((m) => m.slug === "events")).toBe(true);
+  });
+
+  it("보일 2단·대표 카드가 모두 빠지면 1단도 빠짐", () => {
+    const onlyGift: DeliveryMenuDataset = { ...dataset, menus: [gift, giftMall] };
+    const pub = buildDeliveryMenusPublic(onlyGift, stores, Date.now(), { gift_mall: false });
+    expect(pub).toEqual([]);
+  });
+});
+
 describe("고객 읽기 — 홈 아이콘·페이지 탭·주소", () => {
   const pub = buildDeliveryMenusPublic(dataset, stores, Date.now());
   const json = JSON.parse(JSON.stringify({ deliveryMenus: pub }));

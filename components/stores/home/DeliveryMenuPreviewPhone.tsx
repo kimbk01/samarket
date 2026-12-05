@@ -6,6 +6,7 @@
  * 고객 화면 부품 폴더에 두는 이유: 고객 앱 모양(색·크기)을 그대로 재현하는 앱 UI 이기 때문 (관리자 표준 래칫 대상 밖).
  */
 
+import type { MessageKey } from "@/lib/i18n/messages";
 import { DeliveryMediaImage } from "@/components/dibay/DeliveryMediaImage";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DeliveryFeatureCardArt } from "@/components/stores/home/DeliveryFeatureCardArt";
@@ -25,9 +26,11 @@ export type DeliveryMenuPreviewItem = {
   linkTarget: string | null;
   pickupOnly: boolean;
   badgeText: string | null;
-  feature: { title: string; imageUrl: string | null; bg: string | null } | null;
+  feature: { title: string; imageUrl: string | null; bg: string | null; hiddenReasonKey?: MessageKey | null } | null;
   /** 2단 매장 수 (고객에게 보이는 매장) */
   storeCount: number;
+  /** S24 — 연결 대상 데이터가 없어 앱에 안 나옴: 이유 문구 키 (null = 보임) */
+  hiddenReasonKey?: MessageKey | null;
 };
 
 export type DeliveryMenuPreviewStore = { id: string; name: string; imageUrl: string | null; caption?: string | null };
@@ -184,7 +187,7 @@ export function DeliveryMenuPreviewPhone({
                         className={sel(isPicked({ kind: "menu", id: m.id }))}
                         onClick={() => onPick({ kind: "menu", id: m.id })}
                       >
-                        <Tile slug={m.slug} label={m.nameKo} iconUrl={m.iconUrl} dim={!m.isActive || (!m.linkTarget && m.storeCount === 0)} />
+                        <Tile slug={m.slug} label={m.nameKo} iconUrl={m.iconUrl} dim={!m.isActive || (!m.linkTarget && m.storeCount === 0) || Boolean(m.hiddenReasonKey)} />
                       </button>
                     ))}
                   <button
@@ -204,6 +207,21 @@ export function DeliveryMenuPreviewPhone({
                     <AddTile label={t("stores_menu_preview_add_menu")} />
                   </button>
                 </div>
+                {(() => {
+                  /** S24 — 데이터가 없어 앱에서 빠지는 대표 카드·연결 칸 (운영 메뉴 값은 그대로) */
+                  const reasons = new Set<MessageKey>();
+                  if (root.feature?.hiddenReasonKey) reasons.add(root.feature.hiddenReasonKey);
+                  for (const m of children) if (m.hiddenReasonKey) reasons.add(m.hiddenReasonKey);
+                  if (reasons.size === 0) return null;
+                  return (
+                    <div className="mt-2 rounded-[4px] border border-sam-danger bg-sam-danger-soft px-2 py-1.5" data-delivery-menu-preview-hidden-no-data="1">
+                      <p className="text-[11px] font-bold text-sam-danger">{t("admin_stores_delivery_menu_hidden_no_data")}</p>
+                      {[...reasons].map((key) => (
+                        <p key={key} className="text-[10px] text-sam-danger">{t(key)}</p>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
               <button
                 type="button"

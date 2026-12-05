@@ -15,8 +15,12 @@ import {
   peekDeliveryMenuServerCache,
   setDeliveryMenuServerCache,
 } from "@/lib/stores/delivery-menus/delivery-menu-server-cache";
+import { loadGiftMallProducts } from "@/lib/gift-certificate/load-gift-mall-products";
+import { paginatePlatformEventBoard } from "@/lib/platform-events/board";
+import { listPlatformEventBoardCandidates } from "@/lib/platform-events/load-event";
 import {
   isDeliveryMenuLinkTarget,
+  type DeliveryMenuLinkAvailability,
   type DeliveryMenuAdminDefault,
   type DeliveryMenuAdminRow,
   type DeliveryMenuAdminShortcut,
@@ -67,12 +71,50 @@ export async function loadDeliveryMenuVisibleStores(sb: SupabaseClient): Promise
 
 export async function loadDeliveryMenusPublic(
   sb: SupabaseClient,
-  input?: { nowMs?: number }
+  input?: { nowMs?: number; linkAvailability?: DeliveryMenuLinkAvailability | null }
 ): Promise<DeliveryMenuPublic[]> {
   const dataset = await loadDeliveryMenuDataset(sb);
   if (!dataset || dataset.menus.length === 0) return [];
   const stores = await loadDeliveryMenuVisibleStores(sb);
-  return buildDeliveryMenusPublic(dataset, stores, input?.nowMs ?? Date.now());
+  return buildDeliveryMenusPublic(dataset, stores, input?.nowMs ?? Date.now(), input?.linkAvailability);
+}
+
+/**
+ * S24 (2026-12-05) — 메뉴 연결 대상의 데이터 유무. 병렬 2건:
+ * ① 상품권몰 판매 상품(상품권몰 화면과 같은 판정 `loadGiftMallProducts`) → 전체·DIBAY·매장
+ * ② 진행 중 이벤트(`/api/platform-events` 와 같은 판정) → 1건 이상.
+ * 실패한 쪽은 값을 넣지 않는다(= 보임). `failed` 면 호출처는 결과를 캐시하지 않는다.
+ */
+export async function loadDeliveryMenuLinkAvailability(
+  sb: SupabaseClient,
+  nowMs: number = Date.now()
+): Promise<{ availability: DeliveryMenuLinkAvailability; failed: boolean }> {
+  const availability: DeliveryMenuLinkAvailability = {};
+  let failed = false;
+  const [gift, events] = await Promise.all([
+    loadGiftMallProducts(sb, { limit: 100 }).catch((e: unknown) => ({
+      ok: false as const,
+      error: e instanceof Error ? e.message : "gift_load_failed",
+    })),
+    listPlatformEventBoardCandidates("ongoing", nowMs).catch((e: unknown) => ({
+      ok: false as const,
+      error: e instanceof Error ? e.message : "events_load_failed",
+    })),
+  ]);
+  if (gift.ok) {
+    availability.gift_mall = gift.products.length > 0;
+    availability.gift_platform = gift.products.some((p) => p.giftScope === "PLATFORM");
+    availability.gift_store = gift.products.some((p) => p.giftScope === "STORE");
+  } else {
+    failed = true;
+  }
+  if (events.ok) {
+    const page = paginatePlatformEventBoard(events.rows, { state: "ongoing", limit: 1, nowMs });
+    availability.events = page.items.length > 0;
+  } else {
+    failed = true;
+  }
+  return { availability, failed };
 }
 
 type DeliveryMenuPageCacheValue = { dataset: DeliveryMenuDataset | null; stores: DeliveryMenuVisibleStore[] };
