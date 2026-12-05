@@ -95,6 +95,35 @@ describe("하단 상태 띠 — 시안 대로 상태별 문구·색 · 복귀 2�
   });
 });
 
+describe("최종 감사 2026-12-06 낮음 16 — 정상으로 바뀌는 순간 띠가 사라졌다 다시 나오지 않는다", () => {
+  it("문제 → 다시 연결됨: 띠가 한 번도 빠지지 않고 · html 표시도 한 번도 빠지지 않는다(내용 32px 튐 없음)", async () => {
+    vi.useFakeTimers();
+    act(() => root.render(<NetworkStatusBar />));
+    await act(async () => {
+      await makeUnstable();
+    });
+    expect(host.querySelector(".network-status-bar")).not.toBeNull();
+    let barGone = 0;
+    const countBar = (records: MutationRecord[]) => {
+      for (const r of records) {
+        r.removedNodes.forEach((n) => {
+          if (n instanceof HTMLElement && n.classList.contains("network-status-bar")) barGone += 1;
+        });
+      }
+    };
+    const domObserver = new MutationObserver(countBar);
+    domObserver.observe(host, { childList: true, subtree: true });
+    const removeAttr = vi.spyOn(document.documentElement, "removeAttribute");
+    act(() => noteDibayRequestHealthy());
+    countBar(domObserver.takeRecords());
+    domObserver.disconnect();
+    const noticeGone = removeAttr.mock.calls.filter(([name]) => name === "data-network-notice").length;
+    removeAttr.mockRestore();
+    expect(host.querySelector(".network-status-bar")?.getAttribute("data-tone")).toBe("restored");
+    expect([barGone, noticeGone]).toEqual([0, 0]);
+  });
+});
+
 describe("실패 화면 — 판정별 문구 하나 · 다시 시도 중 스피너·중복 누름 막음", () => {
   it("문구 선택", () => {
     expect(resolveLoadFailureCopy("device_offline").title).toBe("load_fail_offline_title");
@@ -184,5 +213,21 @@ describe("최종 감사 2026-12-06 결함 2 — 하단 탭 없는 화면: 띠가
     expect(css).not.toContain("html[data-network-notice]:not([data-shell-bottom-nav]) .dibay-toast-stack");
     const at = css.indexOf("html:not([data-shell-bottom-nav]) .dibay-toast-stack {");
     expect(css.slice(at, css.indexOf("}", at))).toContain("bottom: calc(var(--safe-bottom) + 1rem);");
+  });
+  it("구조 확인 · 낮음 14: 시트·팝업 안에서는 띠 높이를 빼고 기기 안전 영역만 (띠보다 위에 그려지므로 시트 아래 32px 빈 칸 없음)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/dibay-overlay.css`, "utf8");
+    const head = 'html[data-network-notice]:not([data-shell-bottom-nav]):not([data-kb-open="true"]) .dibay-overlay-root {';
+    const at = css.indexOf(head);
+    expect(at).toBeGreaterThan(-1);
+    const block = css.slice(at, css.indexOf("}", at));
+    expect(block).toContain("--safe-bottom: var(--safe-bottom-device, 0px);");
+    expect(block).toContain("--kb-safe-bottom: var(--safe-bottom-device, 0px);");
+    // 시트(1300)가 띠(1250)보다 위 — 띠 자리를 비울 필요가 없다는 전제
+    const nav = readFileSync(`${process.cwd()}/lib/main-menu/bottom-nav-config.ts`, "utf8");
+    expect(nav).toContain('export const MAIN_BOTTOM_NAV_SHEET_Z_CLASS = "z-[1300]";');
+    const bar = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
+    const barAt = bar.indexOf(".network-status-bar {");
+    expect(bar.slice(barAt, bar.indexOf("}", barAt))).toContain("z-index: 1250;");
   });
 });

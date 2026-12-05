@@ -183,6 +183,13 @@ export function CommunityDetail({
   /** 키보드 열림 동안 하단 여백 보정 대상 (`CommunityDetailKeyboardGap`) */
   const detailRootRef = useRef<HTMLDivElement | null>(null);
 
+  /**
+   * 알림 칸(`community_post`) 지우기는 위 `postNotificationThreadRead`(read-thread) 하나로 한다.
+   * read-thread 는 안 읽은 알림이 0개여도 같은 칸을 같은 DB 함수로 지운다
+   * (`notify-read-service.ts` → `clearNotificationTargetsAfterThreadRead`). 예전에는 여기서
+   * `/api/me/notification-targets/clear` 를 한 번 더 불러 같은 일을 두 번 했다 (라운지 호출 줄이기 설계 2026-12-06 ②).
+   */
+
   useEffect(() => {
     setLikeCount(post.like_count);
     setViewCount(post.view_count);

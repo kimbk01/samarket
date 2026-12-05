@@ -148,13 +148,22 @@ export async function appendUserNotification(
      * 생략 = 지금과 같음(다른 호출처 영향 없음).
      */
     bell_only?: boolean;
+    /**
+     * 호출처가 이 요청 안에서 방금(기억 없이) 「받는 사람 ↔ 이 행위자」 두 방향 차단 없음을 확인했을 때만
+     * 그 행위자 id 를 넣는다 → 같은 두 사람 차단 조회를 다시 하지 않는다 (라운지 호출 줄이기 설계 2026-12-06 ④).
+     * 행에서 찾은 행위자와 다르면 무시하고 지금처럼 조회한다. 푸시 직전 안전 확인은 그대로다.
+     * 생략 = 지금과 같음(다른 호출처 영향 없음).
+     */
+    block_checked_actor_id?: string | null;
   }
 ): Promise<boolean> {
   const uid = row.user_id.trim();
   if (!uid) return false;
 
   const actorId = extractActorUserIdFromNotificationRow(row);
-  if (await shouldSuppressNotificationForBlock(uid, actorId)) {
+  const checkedActor = typeof row.block_checked_actor_id === "string" ? row.block_checked_actor_id.trim() : "";
+  const blockAlreadyChecked = Boolean(checkedActor && actorId && checkedActor === actorId);
+  if (!blockAlreadyChecked && (await shouldSuppressNotificationForBlock(uid, actorId))) {
     return false;
   }
 

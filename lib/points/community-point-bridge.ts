@@ -74,15 +74,25 @@ export async function applyCommunityPointRewardOnCommentWrite(input: {
   postId: string;
   commentId: string;
   content: string;
+  /**
+   * 호출처(댓글 라우트)가 방금 읽은 같은 글의 칸 — 있으면 같은 글을 다시 읽지 않는다
+   * (라운지 호출 줄이기 설계 2026-12-06 ①). 없으면 지금처럼 읽는다.
+   */
+  post?: { user_id?: string | null; is_question?: boolean | null; topic_slug?: string | null } | null;
 }): Promise<void> {
   await withServiceClient(async (sb) => {
     const author = await loadAuthorProfile(sb, input.userId);
-    const { data: post } = await sb
-      .from("community_posts")
-      .select("user_id, is_question, topic_slug")
-      .eq("id", input.postId)
-      .maybeSingle();
-    const row = post as { user_id?: string; is_question?: boolean; topic_slug?: string } | null;
+    let row: { user_id?: string | null; is_question?: boolean | null; topic_slug?: string | null } | null;
+    if (input.post) {
+      row = input.post;
+    } else {
+      const { data: post } = await sb
+        .from("community_posts")
+        .select("user_id, is_question, topic_slug")
+        .eq("id", input.postId)
+        .maybeSingle();
+      row = post as { user_id?: string; is_question?: boolean; topic_slug?: string } | null;
+    }
     await applyCommunityCommentReward({
       sb,
       userId: input.userId,
@@ -92,7 +102,7 @@ export async function applyCommunityPointRewardOnCommentWrite(input: {
       commentId: input.commentId,
       content: input.content,
       topicSlug: row?.topic_slug,
-      isQuestion: row?.is_question,
+      isQuestion: row?.is_question as boolean | undefined,
       postAuthorId: row?.user_id,
     });
   });

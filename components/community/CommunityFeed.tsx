@@ -6,7 +6,7 @@ import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { LoadMoreFailedRow } from "@/components/net/LoadMoreFailedRow";
 import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 import {
-  classifyCommunityFeedParseError,
+  classifyCommunityFeedBodyError,
   classifyCommunityFeedResponseError,
   communityFeedContentKey,
   communityFeedFailureSurface,
@@ -837,10 +837,15 @@ export function CommunityFeed({
           if (isInitialPage) {
             recordPhilifeCommunityPhase("community_list_fetch_json_ms", jsonParseMs, isInitialPage);
           }
-        } catch {
+        } catch (bodyError) {
           if (session !== feedSessionRef.current) return "cancelled";
-          /* fetch 실패 ≠ 빈 피드 — 세션 캐시·직전 목록 유지 · 403 은 권한 실패(§7-3) */
-          failLoad(classifyCommunityFeedParseError(res.status));
+          /** 교체로 끊긴 요청(시간 초과 아님) = 취소 — 아래 첫 요청 catch 와 같은 규칙 */
+          if (bodyError instanceof DOMException && bodyError.name === "AbortError" && !timedOut) return "cancelled";
+          /*
+           * fetch 실패 ≠ 빈 피드 — 세션 캐시·직전 목록 유지 · 403 은 권한 실패(§7-3).
+           * 본문 받다 끊김·시간 초과 = 네트워크(연결 복귀 자동 다시 읽기 대상), JSON 아님 = 서버 (재감사 낮음 6)
+           */
+          failLoad(classifyCommunityFeedBodyError(bodyError, res.status, timedOut));
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";

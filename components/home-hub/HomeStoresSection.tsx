@@ -25,6 +25,8 @@ import { useHomeReloadWaiters } from "@/components/home-hub/use-home-reload-wait
 import { homeStoreMenuImageSrc } from "@/lib/home/home-feed-image";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { useFailureCollapsed } from "@/lib/net/use-network-notice-problem";
 
 /** 후보 거르기는 서버(`/api/home/stores-shelf`)로 옮겼다 — 기존 가져오는 곳을 위해 다시 내보낸다 */
 export { filterHomeStorePool } from "@/lib/home/home-store-pool";
@@ -64,6 +66,7 @@ export function HomeStoresSection({
   refreshSeq,
   onFailureChange,
   onGateChange,
+  collapseFailure = false,
 }: {
   config: HomeStoresConfig;
   /** 어드민 업종(순서·그림) — 비로그인·주소 없음·지역 밖 안내 옆 칸 (수정안 #8) */
@@ -83,6 +86,11 @@ export function HomeStoresSection({
    * (네트워크 오류 안내 재감사 결함 6).
    */
   onGateChange?: (gate: boolean) => void;
+  /**
+   * 모든 칸 실패로 홈 피드가 실패 화면 1개를 이미 그릴 때 true — 칸째 접는다. 연결 문제 때 접는 것은 이 칸이 스스로 정한다
+   * (`useFailureCollapsed`). 둘 다 아니면 칸 자리에 작은 실패 화면(재감사 낮음 5).
+   */
+  collapseFailure?: boolean;
 }) {
   const { t, language } = useI18n();
   const router = useRouter();
@@ -101,6 +109,8 @@ export function HomeStoresSection({
     return waiters.wait();
   }, [waiters]);
   const failed = state.kind === "error";
+  /** 연결 문제로 접힌 실패는 다시 읽기가 시작될 때까지 접힌 채 (`useFailureCollapsed`) */
+  const failureCollapsed = useFailureCollapsed(failed);
   /** 복귀 조정자는 기다리지 않는다(예전과 같음) — 다시 읽기가 오래 걸려도 조정자 줄을 막지 않는다 */
   const retryOnReconnect = useCallback(() => {
     void retryLoading();
@@ -303,8 +313,17 @@ export function HomeStoresSection({
       </section>
     );
   }
-  // 내용 없이 실패 = 칸째 접음(제목·실패 상자 없음) — 모든 칸 실패일 때 실패 화면 1개는 홈 피드가 그린다 (§7 18번)
-  if (state.kind === "error") return null;
+  // 내용 없이 실패 = 연결 문제(띠가 보임)·모든 칸 실패(홈 피드가 실패 화면 1개)면 칸째 접음 (§7 18번),
+  // 그 밖(연결 정상 · 서버 실패)은 칸 자리에 작은 실패 화면 — 자동 다시 읽기는 위 `useRetryOnReconnect` 가 하므로 끈다
+  if (state.kind === "error") {
+    if (collapseFailure || failureCollapsed) return null;
+    return (
+      <section className="home-shelf" data-home-stores data-home-stores-failure>
+        {head}
+        <LoadFailureState compact onRetry={retryLoading} testId="home-stores-load-failure" autoRetryOnReconnect={false} />
+      </section>
+    );
+  }
   if (state.kind === "empty") {
     return (
       <section className="home-shelf" data-home-stores data-home-stores-empty>

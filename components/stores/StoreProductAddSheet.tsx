@@ -2,6 +2,7 @@
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 
 import Link from "next/link";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type AddStoreCartLineInput,
@@ -791,17 +792,8 @@ export function StoreProductAddSheet({
             {awaitingOptionHydration ? (
               <StoreProductSheetOptionsSkeleton />
             ) : optionHydrationFailed ? (
-              <div className="border-t-[8px] border-[color:var(--overlay-secondary)] px-4 py-6 text-center">
-                <p className="text-[length:var(--overlay-body-2-size)] font-medium text-[color:var(--overlay-text-secondary)]">
-                  {t("store_product_option_load_failed")}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => detail.retry()}
-                  className={`mt-3 ${OverlayUi.textAction}`}
-                >
-                  {t("common_retry")}
-                </button>
+              <div className="border-t-[8px] border-[color:var(--overlay-secondary)]">
+                <LoadFailureState compact onRetry={detail.retry} testId="store-product-sheet-options-load-failure" />
               </div>
             ) : optionGroups.length > 0 ? (
               <div className="border-t-[8px] border-[color:var(--overlay-secondary)]">

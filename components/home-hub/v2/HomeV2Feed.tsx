@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { useFailureCollapsed } from "@/lib/net/use-network-notice-problem";
 import { useHomeTrades } from "@/components/home-hub/HomeTradeRow";
 import { useHomePosts } from "@/components/home-hub/HomePostsSection";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
@@ -114,8 +115,14 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
    * 홈 실패 규칙 (설계 network-error-ui-ssot §7 18번 · 시안 §6③): 내용 없이 실패한 칸은 제목째 접고,
    * 두 칸(마켓·동네 글)이 모두 내용 없이 실패했을 때만 실패 화면 1개 — 다시 시도 = 두 칸 같이.
    * 보이던 내용이 있으면 다시 받기가 실패해도 그대로 둔다(훅이 failed=false · 안내는 하단 상태 띠).
+   * 칸을 접는 것은 하단 띠가 연결 문제를 보일 때만 — 연결이 정상인데 실패(서버 500 등)면 띠가 안 뜨므로
+   * 그 칸 자리에 작은 실패 화면을 그린다(재감사 낮음 5 · 안내 없이 칸이 사라지지 않게).
+   * 연결 복귀·앱 복귀 다시 읽기는 훅(`useRetryOnReconnect`)이 이미 하므로 실패 화면 자동 다시 읽기는 끈다.
    */
   const allFailed = trades.failed && posts.failed;
+  /** 연결 문제로 접힌 실패는 다시 읽기가 시작될 때까지 접힌 채(연결 복귀 순간 실패 화면이 끼었다 빠지지 않게) */
+  const tradesCollapsed = useFailureCollapsed(trades.failed);
+  const postsCollapsed = useFailureCollapsed(posts.failed);
 
   return (
     <>
@@ -127,6 +134,14 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
               testId="home-load-failure"
               autoRetryOnReconnect={false}
             />
+          </div>
+        </section>
+      ) : null}
+      {trades.failed && !allFailed && !tradesCollapsed ? (
+        <section className="hv2-sec" data-home-v2-trades-failure>
+          <SectionHead title={t("home_v2_just_listed")} />
+          <div className="hv2-pad">
+            <LoadFailureState compact onRetry={trades.retry} testId="home-trades-load-failure" autoRetryOnReconnect={false} />
           </div>
         </section>
       ) : null}
@@ -153,6 +168,14 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
       </section>
       )}
 
+      {posts.failed && !allFailed && !postsCollapsed ? (
+        <section className="hv2-sec" data-home-v2-posts-failure>
+          <SectionHead title={t(popular ? "home_feed_popular_title" : "home_feed_latest_title")} />
+          <div className="hv2-pad">
+            <LoadFailureState compact onRetry={posts.retry} testId="home-posts-load-failure" autoRetryOnReconnect={false} />
+          </div>
+        </section>
+      ) : null}
       {posts.failed ? null : (
       <section className="hv2-sec" data-home-v2-posts>
         <SectionHead

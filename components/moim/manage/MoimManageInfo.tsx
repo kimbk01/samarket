@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { philifeUploadImageUrl } from "@/lib/philife/api";
 import { uploadCommunityImageFile } from "@/lib/philife/client-image-resize";
@@ -190,9 +191,7 @@ function InfoForm({ detail, reload }: { detail: MoimDetailDto; reload: () => voi
           <>
             <span className={label}>{t("moim_manage_info_category_label")}</span>
             {categories.state.status === "error" ? (
-              <button type="button" className="mt-2 text-[13px] text-sam-primary underline" onClick={categories.reload}>
-                {t("moim_manage_retry_btn")}
-              </button>
+              <LoadFailureState compact onRetry={categories.reload} testId="moim-manage-info-categories-load-failure" />
             ) : (
               <p className={hint}>{t("moim_manage_loading")}</p>
             )}

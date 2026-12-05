@@ -21,6 +21,11 @@ vi.mock("@/lib/community-feed/queries", () => ({
   // 숨김·삭제 글은 canonical 해석이 null 을 돌려준다(현행 `is_hidden=false` 조건)
   resolveCanonicalCommunityPostId: async (raw: string) =>
     (db.community_posts ?? []).some((p) => p.id === raw && p.is_hidden !== true && p.status === "active") ? raw : null,
+  // POST 공감은 id 확인과 글 칸을 한 번에 읽는다(라운지 호출 줄이기 설계 ①) — 같은 조건, 행을 함께 돌려준다
+  resolveCommunityPostGateRow: async (raw: string) => {
+    const row = (db.community_posts ?? []).find((p) => p.id === raw && p.is_hidden !== true && p.status === "active");
+    return row ? { id: raw, row } : null;
+  },
 }));
 vi.mock("@/lib/community-messenger/social-relations", () => ({ isBlockedEitherWay: () => isBlockedEitherWay() }));
 vi.mock("@/lib/notifications/community-social-inapp-notify", () => ({ notifyCommunityPostLikeReceived: vi.fn() }));

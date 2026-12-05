@@ -90,6 +90,20 @@ export function classifyCommunityFeedParseError(status: number): Exclude<Communi
   return status === 403 ? "forbidden" : "server";
 }
 
+/**
+ * 응답 본문 받기·해석 실패 — 응답 머리(200 등)는 왔는데 본문에서 실패한 경우 (재감사 낮음 6).
+ * - 시간 초과(우리 타이머가 끊음)·TypeError(본문 받다 연결 끊김)·AbortError(DOMException 포함) = **네트워크** —
+ *   연결 복귀 자동 다시 읽기 대상. 예전엔 전부 「서버 실패」로 분류돼 연결이 돌아와도 실패 화면이 남았다.
+ * - SyntaxError(본문은 다 왔는데 JSON 이 아님) 등 그 밖 = 지금처럼 403 이면 권한, 아니면 서버 실패.
+ * 교체로 끊긴 요청(시간 초과 아님 AbortError)을 「취소」로 볼지는 부르는 쪽이 먼저 가린다(첫 요청 catch 와 같은 규칙).
+ */
+export function classifyCommunityFeedBodyError(err: unknown, status: number, timedOut: boolean): CommunityFeedFailureKind {
+  if (timedOut) return "network";
+  if (err instanceof TypeError) return "network";
+  if (typeof err === "object" && err !== null && (err as { name?: unknown }).name === "AbortError") return "network";
+  return classifyCommunityFeedParseError(status);
+}
+
 /** 무한 스크롤 관찰을 켤지 — 다음 쪽 실패 표시가 켜진 동안은 꺼서 실패 요청을 되풀이하지 않는다 */
 export function communityFeedLoadMoreArmed(input: {
   hasMore: boolean;

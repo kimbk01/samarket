@@ -66,7 +66,9 @@ describe("mypage home — timeout lands on existing error UX (no endless skeleto
       <MyPageHomeDashboard projection={null} loadFailed onProfileRefresh={() => {}} />,
     );
     expect(html).toContain('data-testid="mypage-home-load-failed"');
-    expect(html).toContain("mypage_home_load_failed");
+    // 2026-12-06: 공통 실패 화면(LoadFailureState) — 문구는 연결 판정 키
+    expect(html).toContain('data-testid="mypage-home-load-failure"');
+    expect(html).toContain("load_fail_");
     expect(html).toContain("common_retry");
     expect(html).not.toContain('data-testid="mypage-account-rows-skeleton"');
     expect(html).not.toContain('data-testid="mypage-profile-summary-skeleton"');
