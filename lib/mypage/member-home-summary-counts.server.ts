@@ -6,7 +6,7 @@ import type { MypageSummaryTrust } from "@/lib/mypage/mypage-summary-types";
 /**
  * 2026-12-06 수정 D (Owner 「1·2·3번 구현 승인」) — 내정보 요약·홈 회원 카드 숫자를 DB 함수 1번으로.
  * `member_home_summary_counts` 는 지금 로더와 같은 조건·같은 상한으로 개수만 돌려준다
- * (대응표: `supabase/migrations/20271206200000_member_home_summary_counts.sql` 머리).
+ * (대응표: `supabase/migrations/20271206200100_member_home_summary_counts.sql` 머리).
  * null = 함수 없음(적용 전)·오류·모양 다름 → 호출부는 지금 경로(목적지 화면 함수)로 계산한다.
  */
 export const MEMBER_HOME_SUMMARY_COUNTS_RPC = "member_home_summary_counts";
