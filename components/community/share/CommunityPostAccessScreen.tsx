@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { CommunityPostAccessReason } from "@/lib/community/share/community-post-access";
 import { philifeAppPaths } from "@/lib/philife/paths";
 import { CM_CARD_CLASS, CM_CARD_PAD_CLASS } from "@/lib/community/community-ui-classes";
+import { CommunityPostUnavailableHeader } from "@/components/community/post-detail/CommunityPostDetailHeader";
 
 type Props = {
   reason: CommunityPostAccessReason;
@@ -31,6 +32,7 @@ export function CommunityPostAccessScreen({ reason, canonicalPath }: Props) {
 
   return (
     <div className="flex min-h-[50vh] items-center justify-center px-4 py-12">
+      <CommunityPostUnavailableHeader />
       <div className={`mx-auto w-full max-w-md text-center ${CM_CARD_CLASS} ${CM_CARD_PAD_CLASS}`}>
         <p className="text-[16px] font-semibold text-[var(--cm-text)]">{t(key)}</p>
         {reason === "login_required" ? (

@@ -32,6 +32,8 @@ vi.mock("@/components/notifications/Tier1NotificationAnchor", () => ({
 }));
 
 import { RegionBar } from "@/components/layout/RegionBar";
+import { MainTier1ExtrasProvider } from "@/contexts/MainTier1ExtrasContext";
+import { CommunityPostAccessScreen } from "@/components/community/share/CommunityPostAccessScreen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,6 +69,7 @@ describe("라운지 글 기본 머리줄 — 제목은 화면 읽기 전용", ()
     const box = titleBox();
     expect(box.querySelector(".sr-only")).toBeNull();
     expect(box.textContent).toBe("tier1_trade");
+    expect(host.querySelector("[data-dibay-header-share-pending]")).toBeNull();
   });
 
   it("/philife/:id 오른쪽 칸 = 누를 수 없는 공유 그림 + 라운지 알림 (실제 글 머리줄과 같은 순서·같은 틀)", () => {
@@ -78,6 +81,7 @@ describe("라운지 글 기본 머리줄 — 제목은 화면 읽기 전용", ()
     expect(pending?.getAttribute("aria-hidden")).toBe("true");
     expect(pending?.querySelector("svg")).not.toBeNull();
     expect(right.querySelector("button")).toBeNull();
+    expect(pending?.className).toContain("pointer-events-none");
     const bell = right.querySelector('[data-testid="bell"]');
     expect(bell?.getAttribute("data-surface")).toBe("bottom_nav_community");
     expect(pending!.compareDocumentPosition(bell!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -88,5 +92,25 @@ describe("라운지 글 기본 머리줄 — 제목은 화면 읽기 전용", ()
     act(() => root.render(<RegionBar />));
     const right = host.querySelector('[data-testid="right"]') as HTMLElement;
     expect(right.querySelector("[data-dibay-header-share-pending]")).not.toBeNull();
+  });
+
+  it("글을 볼 수 없는 화면(삭제·로그인 필요 등)은 제목을 보이게 하고 공유 그림 없이 알림만", () => {
+    nav.pathname = "/community/posts/9efdc0d9-1a7a-44d3-b78b-66025208d9f3";
+    for (const reason of ["deleted", "login_required", "not_found"] as const) {
+      act(() =>
+        root.render(
+          <MainTier1ExtrasProvider>
+            <RegionBar />
+            <CommunityPostAccessScreen reason={reason} canonicalPath={nav.pathname} />
+          </MainTier1ExtrasProvider>
+        )
+      );
+      const box = host.querySelector('[data-testid="title"]') as HTMLElement;
+      expect(box.querySelector(".sr-only")).toBeNull();
+      expect(box.textContent).toBe("tier1_community");
+      const right = host.querySelector('[data-testid="right"]') as HTMLElement;
+      expect(right.querySelector("[data-dibay-header-share-pending]")).toBeNull();
+      expect(right.querySelector('[data-testid="bell"]')?.getAttribute("data-surface")).toBe("bottom_nav_community");
+    }
   });
 });

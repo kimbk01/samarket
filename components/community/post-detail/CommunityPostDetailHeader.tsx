@@ -66,13 +66,42 @@ export function CommunityPostDetailHeaderTrailing({ onShare }: { onShare?: () =>
           glyphClassName={SAM_TIER1_HEADER_ICON_GLYPH_CLASS}
         />
       ) : (
-        <span className={SAM_TIER1_HEADER_ACTION_BTN_CLASS} aria-hidden data-dibay-header-share-pending="">
+        <span
+          className={`${SAM_TIER1_HEADER_ACTION_BTN_CLASS} pointer-events-none`}
+          aria-hidden
+          data-dibay-header-share-pending=""
+        >
           <Share2 className={SAM_TIER1_HEADER_ICON_GLYPH_CLASS} strokeWidth={2} aria-hidden />
         </span>
       )}
       <Tier1NotificationAnchor surface="bottom_nav_community" />
     </div>
   );
+}
+
+/**
+ * 글을 볼 수 없는 화면(없음·삭제·비공개·차단·로그인 필요 — `CommunityPostAccessScreen`) 머리줄.
+ * 앱 셸 기본 머리줄은 글이 붙을 것으로 보고 제목을 숨기고 공유 자리를 비워 두므로, 글이 끝내 안 붙는 이 화면에서는
+ * 제목(라운지)을 보이게 하고 오른쪽은 알림만 둔다 — 누를 수 없는 공유 그림이 남지 않게.
+ */
+export function CommunityPostUnavailableHeader() {
+  const setMainTier1Extras = useSetMainTier1ExtrasOptional();
+  useLayoutEffect(() => {
+    if (!setMainTier1Extras) return;
+    setMainTier1Extras({
+      tier1: {
+        titleText: "tier1_community",
+        showHubQuickActions: false,
+        rightSlot: (
+          <div className={samTier1HeaderIconCluster}>
+            <Tier1NotificationAnchor surface="bottom_nav_community" />
+          </div>
+        ),
+      },
+    });
+    return () => setMainTier1Extras(null);
+  }, [setMainTier1Extras]);
+  return null;
 }
 
 /** 상세 1단 — ‹(정확한 출처) · 제목은 화면 읽기만 · 오른쪽 `CommunityPostDetailHeaderTrailing` */
