@@ -99,7 +99,8 @@ export async function notifyCommunityKeywordAlertsForNewPost(
     const vars = { keyword: m.keyword, title };
     await appendUserNotification(sb, {
       user_id: m.user_id,
-      notification_type: "system",
+      /** 라운지 댓글·좋아요 알림과 같은 종류 — "system" 이면 알림 목록 아이콘이 자물쇠(시스템)로 나온다 (2026-12-05 실기) */
+      notification_type: "report",
       push_kind: "community",
       domain: "community_chat",
       ref_id: args.postId,
