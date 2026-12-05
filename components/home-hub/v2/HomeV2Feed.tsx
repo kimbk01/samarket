@@ -16,7 +16,7 @@ import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import type { YoutubeNewsItem } from "@/lib/news/youtube-news-contract";
 import { philifeAppPaths } from "@/lib/philife/paths";
-import { resolveTradeCardCityAreaLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { formatPrice } from "@/lib/utils/format";
@@ -45,7 +45,7 @@ function SectionHead({ title, onAll, allLabel }: { title: ReactNode; onAll?: () 
 function MarketCard({ post, language }: { post: PostWithMeta; language: string }) {
   const router = useRouter();
   const img = homeTradeCardImageSrc(post.thumbnail_url || post.images?.[0] || "");
-  const place = resolveTradeCardCityAreaLine({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city });
+  const place = formatTradePostPublicCity({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city });
   const meta = [place, formatRelativeTimeAgo(post.created_at, language as AppLanguageCode)].filter(Boolean).join(" · ");
   const price = post.price == null ? "" : formatPrice(post.price, resolveTradePostCurrency((post as { meta?: unknown }).meta, "PHP"));
   return (

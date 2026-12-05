@@ -44,7 +44,10 @@ vi.mock("@/lib/points/community-point-bridge", () => ({
 }));
 vi.mock("@/lib/addresses/community-public-region-label", () => ({
   publicRegionLabelLeaksPrivateDetail: () => false,
-  resolveCommunityPublicRegionLabelForUser: async () => "Makati",
+}));
+vi.mock("@/lib/community/community-post-public-region", () => ({
+  communityPublicCityFromLguId: () => "Makati",
+  resolveCommunityPostRegionForUser: async () => ({ regionLabel: "Makati", regionLguId: null }),
 }));
 vi.mock("@/lib/philife/post-body-images", () => ({ resolveMemberPostImages: () => ({ ok: true, images: [] }) }));
 vi.mock("@/lib/community/member-rich-body", () => ({
@@ -52,7 +55,6 @@ vi.mock("@/lib/community/member-rich-body", () => ({
 }));
 vi.mock("@/lib/neighborhood/lgu-location.server", () => ({
   parseLguLocationKey: () => "137602000",
-  lguPublicName: () => "Makati",
   ensureLguLocationId: async () => "loc-1",
   legacyLocationRowToLguId: () => null,
 }));

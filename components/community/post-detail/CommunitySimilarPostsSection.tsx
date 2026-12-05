@@ -8,6 +8,7 @@ import { formatTimeAgo } from "@/lib/utils/format";
 import { philifeAppPaths } from "@domain/philife/paths";
 import { normalizeFeedListBodyPreview } from "../feed-list-layouts";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { communityRegionLabelText } from "@/lib/community/community-display-fallbacks";
 import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 
 type Props = {
@@ -35,8 +36,10 @@ export function CommunitySimilarPostsSection({ currentPostId, topicLabel, posts 
           timeLabel:
             hydrated && p.created_at && !Number.isNaN(Date.parse(p.created_at)) ? formatTimeAgo(p.created_at, language) : "",
           preview: normalizeFeedListBodyPreview(p.summary || ""),
+          /** 공개 지역(시) — 저장 호환값 「동네」는 화면 언어 키로 (주소 단일 정의 2단계) */
+          region: communityRegionLabelText(p.location_label, t),
         })),
-    [posts, currentPostId, language, hydrated]
+    [posts, currentPostId, language, hydrated, t]
   );
   if (rows.length === 0) return null;
 
@@ -46,7 +49,7 @@ export function CommunitySimilarPostsSection({ currentPostId, topicLabel, posts 
         {t("community_topic_popular_posts", { topic: topicLabel })}
       </h2>
       <ul className="m-0 mt-1 list-none divide-y divide-[var(--cm-border)] p-0">
-        {rows.map(({ post: p, timeLabel, preview }) => (
+        {rows.map(({ post: p, timeLabel, preview, region }) => (
           <li key={p.id}>
             <Link href={philifeAppPaths.post(p.id)} className="block min-w-0 py-3 active:opacity-80">
               <p className="m-0 line-clamp-1 text-[16px] font-semibold leading-[1.4] text-[var(--cm-text)]">
@@ -57,12 +60,12 @@ export function CommunitySimilarPostsSection({ currentPostId, topicLabel, posts 
               ) : null}
               <p className="m-0 mt-1 flex min-w-0 items-center gap-1 text-[13px] text-[var(--cm-text-muted)]">
                 <span className="min-w-0 truncate">
-                  {p.location_label}
-                  {p.location_label && timeLabel ? " · " : null}
+                  {region}
+                  {region && timeLabel ? " · " : null}
                   {timeLabel}
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-0.5">
-                  {p.location_label || timeLabel ? " · " : null}
+                  {region || timeLabel ? " · " : null}
                   <ThumbsUp className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
                   {p.like_count}
                 </span>

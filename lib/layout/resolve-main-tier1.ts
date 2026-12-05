@@ -481,10 +481,6 @@ function resolveMainTier1SubpageInner(
     return backHome({ titleText: "tier1_myinfo", showHubQuickActions: true });
   }
 
-  if (p === "/address/select") {
-    return backMypage({ titleText: "tier1_address_setup", showHubQuickActions: false });
-  }
-
   if (p === "/mypage/addresses") {
     return backMypage({
       titleText: "address_manage_title",

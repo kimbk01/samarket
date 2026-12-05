@@ -1,21 +1,12 @@
 /**
- * ADDRESS DISPLAY LEVELS SSOT — Owner 2026-11-09 「주소 1단계(표시 통일)」.
- *
- * 주소 한 건(회원 대표 주소·매장 주소)을 화면에 보일 때는 이 파일의 3단계만 쓴다.
- * 예) 「Ra Cafe, 24k mansion, Sct. Tuason Street, Diliman, Quezon City, Metro Manila」
- *   ① 공개 지역  formatAddressPublicArea   → "Quezon City"            (홈·커뮤니티·거래·채팅·공개 프로필)
- *   ② 배달 지역  formatAddressDeliveryArea → "Diliman, Quezon City"   (배달 헤더·매장 카드·매장 상세 지역)
- *   ③ 전체 주소  formatAddressFullLines    → 장소, 도로, 바랑가이, 시 + 세부 줄 (결제·주문 배달 주소·매장 주소)
- *
- * 시/군 이름 = 거래 공개 도시와 같은 이름(`resolveTradeListingPublicCityLabel` — LGU id 기준), 없으면 저장된 시/군 글자.
+ * 매장 행 지역 칸 해석 — 매장 지역 칸 두 형식(오너 폼·Google)을 같은 칸(시/군 LGU·바랑가이·도로)으로 푼다.
+ * 화면 문장은 만들지 않는다 — 표시는 `lib/addresses/address-format.ts` (`formatAddress`) 하나 (주소 단일 정의 2단계).
+ * 쓰는 곳: 매장 위치 칸 저장(`computeStoreLocationColumns`)·예전 매장 행 시 보충(`storeAddressRecord`)·글 지역 이름(`addLocationCities`).
  * Client-safe (서버 전용 LGU 데이터 미사용).
  */
-import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
-import { resolveTradeListingPublicCityLabel } from "@/lib/posts/post-listing-location-label";
 import { resolveTradeLguCityFromInternal } from "@/lib/trade/location/trade-lgu-city-rollup";
 import { REGIONS } from "@/lib/products/form-options";
-import { formatLguPublicDisplayName } from "@/lib/trade/location/national/lgu-public-display-name";
-import { isKrRegionId, krRegionDisplayName, krRegionShortName } from "@/lib/addresses/kr/kr-sigungu";
+import { addressCityName } from "@/lib/addresses/address-format";
 
 export type AddressDisplayParts = {
   /** 주소 나라 — 없으면 필리핀. 한국(KR)은 도로명 한 줄이 시도·시/군/구를 이미 담는다 */
@@ -47,11 +38,6 @@ function clean(v: string | null | undefined): string {
 const PROVINCE_OR_COUNTRY_RE =
   /^(metro\s*manila|kalakhang\s*maynila|ncr|national\s*capital\s*region|philippines|필리핀|republic\s+of\s+the\s+philippines|대한민국|south\s*korea|korea)$/i;
 
-const COUNTRY_EDGE_RE = /^(필리핀|philippines|the\s+philippines|republic\s+of\s+the\s+philippines)\s+/i;
-const COUNTRY_TAIL_RE = /\s+(필리핀|philippines)$/i;
-const POSTAL_ONLY_RE =
-  /^\d{4}(\s+(metro\s*manila|kalakhang\s*maynila|ncr|national\s*capital\s*region))?$/i;
-
 function sameToken(a: string, b: string): boolean {
   const k = (s: string) =>
     s
@@ -71,139 +57,6 @@ function isStreetLike(s: string): boolean {
     /^\d+[a-z]?\s+\S+/i.test(s) ||
     /\+/.test(s)
   );
-}
-
-/** 바랑가이 표시 — 「Barangay Diliman」→「Diliman」, 숫자 바랑가이(「Barangay 171」)는 그대로 */
-export function formatBarangayLabel(raw: string | null | undefined): string {
-  const t = clean(raw);
-  if (!t) return "";
-  const stripped = t.replace(/^(barangay|brgy\.?)\s+/i, "").trim();
-  if (!stripped) return "";
-  return /[a-z가-힣]/i.test(stripped) ? stripped : t;
-}
-
-/** ① 시/군 이름 — LGU id 우선(거래와 같은 이름), 없으면 저장 글자 */
-export function resolvePublicCityName(input: { cityLguId?: string | null; cityText?: string | null }): string | null {
-  const id = clean(input.cityLguId);
-  /** 한국 시/군/구 — 「서울 강남구」 (같은 이름 구가 여러 시도에 있어 시도 줄임말을 붙임) */
-  if (isKrRegionId(id)) return krRegionDisplayName(id) ?? (clean(input.cityText) || null);
-  if (id) {
-    const byId = resolveTradeListingPublicCityLabel({ tradeLguId: id });
-    /** 전국 데이터 「City of Bacoor」 → 「Bacoor City」 (거래 rollup 「Makati City」와 같은 표기) */
-    if (byId) return formatLguPublicDisplayName(byId);
-  }
-  const text = clean(input.cityText);
-  if (!text || PROVINCE_OR_COUNTRY_RE.test(text) || /^(barangay|brgy\.?)\b/i.test(text)) return null;
-  return text;
-}
-
-/** ① 공개 지역 — "Quezon City" */
-export function formatAddressPublicArea(parts: AddressDisplayParts | null | undefined): string | null {
-  if (!parts) return null;
-  return resolvePublicCityName(parts);
-}
-
-/** ② 배달 지역 — "Diliman, Quezon City" (바랑가이 없으면 시/군만) */
-export function formatAddressDeliveryArea(parts: AddressDisplayParts | null | undefined): string | null {
-  if (!parts) return null;
-  /** 한국 — 「역삼동, 강남구」 (시/군/구는 시도 없이) */
-  const city = isKrRegionId(parts.cityLguId)
-    ? krRegionShortName(parts.cityLguId) ?? resolvePublicCityName(parts)
-    : resolvePublicCityName(parts);
-  const brgy = formatBarangayLabel(parts.barangay);
-  const out: string[] = [];
-  if (brgy && !(city && sameToken(brgy, city)) && !PROVINCE_OR_COUNTRY_RE.test(brgy)) out.push(brgy);
-  if (city) out.push(city);
-  return out.length > 0 ? out.join(", ") : null;
-}
-
-/** ③ 전체 주소 — main: 장소, 도로, 바랑가이, 시/군 · detail: 세부 */
-export function formatAddressFullLines(parts: AddressDisplayParts | null | undefined): {
-  main: string | null;
-  detail: string | null;
-} {
-  if (!parts) return { main: null, detail: null };
-  const city = resolvePublicCityName(parts);
-  const detail = clean(parts.detail) || null;
-  /** 한국 — 「장소, 도로명 주소(시도 시/군/구 도로 번호)」 · 시/군/구를 다시 붙이지 않는다 */
-  if (parts.country === "KR") {
-    const kr: string[] = [];
-    for (const raw of [parts.placeName, clean(parts.street) || clean(parts.fallbackLine)]) {
-      const t = clean(raw);
-      if (t && !kr.some((x) => x === t || x.includes(t)) && !(detail && t === detail)) kr.push(t);
-    }
-    return { main: kr.join(", ") || (city ?? null), detail };
-  }
-  const segs: string[] = [];
-  const push = (raw: string | null | undefined) => {
-    const t = clean(raw);
-    if (!t) return;
-    if (detail && sameToken(t, detail)) return;
-    if (segs.some((s) => sameToken(s, t))) return;
-    segs.push(t);
-  };
-  /**
-   * H2 (2026-11-09): 도로·바랑가이 칸이 없는 예전 행은 Google 한 줄 주소가 큰 줄 — 시/군만 남던 결함(주문 주소 「Quezon City」).
-   * 시/군이 한 줄 주소에 없으면 끝에 붙인다(같은 이름이면 한 번만).
-   */
-  const hasStreetOrBarangay = Boolean(clean(parts.street) || clean(parts.barangay));
-  if (!hasStreetOrBarangay && clean(parts.fallbackLine)) {
-    const fb = clean(parts.fallbackLine)
-      .split(/[,\n]/)
-      /** 한국어 순서(「필리핀 1008 Metro Manila, Manila, …」) — 구간 앞뒤의 국가 이름을 뗀다 */
-      .map((x) => x.trim().replace(COUNTRY_EDGE_RE, "").replace(COUNTRY_TAIL_RE, "").trim())
-      /** 「1008 Metro Manila」「1008」처럼 우편번호(+도 이름)만인 구간은 위치와 상관없이 뺀다 — 번지(「1001 Paterno St」)는 남긴다 */
-      .filter((x) => x && !PROVINCE_OR_COUNTRY_RE.test(x) && !POSTAL_ONLY_RE.test(x));
-    /** 우편번호는 Google 형식 마지막 구간(「4102 Cavite」)에도 — 번지(「1001 Paterno St」)는 지우지 않는다 */
-    if (fb.length > 0 && /^\d{4}(\s|$)/.test(fb[fb.length - 1]!) && !/\b(st\.?|street|ave\.?|avenue|rd\.?|road)\b/i.test(fb[fb.length - 1]!)) fb.pop();
-    push(parts.placeName);
-    for (const s of fb) push(s);
-    push(city);
-    return { main: segs.join(", ") || null, detail };
-  }
-  push(parts.placeName);
-  push(parts.street);
-  push(formatBarangayLabel(parts.barangay));
-  push(city);
-  return { main: segs.join(", ") || null, detail };
-}
-
-/** ③ 한 줄 — "세부 · 장소, 도로, 바랑가이, 시" 가 아니라 main 뒤에 세부를 붙이지 않는다(세부는 따로 줄) */
-export function formatAddressFullOneLine(parts: AddressDisplayParts | null | undefined): string | null {
-  const { main, detail } = formatAddressFullLines(parts);
-  return [detail, main].filter(Boolean).join(", ") || null;
-}
-
-/* ───────── 입력 어댑터 ───────── */
-
-/** 저장된 building_name 이 실제 장소 이름일 때만 (도로와 같거나 국가·지역이면 제외) — canonical-address-display 와 같은 규칙(순환 import 회피용 사본) */
-function placeNameFromStoredBuilding(buildingName: string | null | undefined, streetAddress: string | null | undefined): string | null {
-  const b = clean(buildingName);
-  if (!b) return null;
-  const street = clean(streetAddress);
-  if (street && sameToken(b, street)) return null;
-  if (/^(unnamed road|philippines|필리핀|metro manila)$/i.test(b)) return null;
-  return b;
-}
-
-/** 회원 주소(대표 주소) → 표시 칸 */
-export function addressDisplayPartsFromUserAddress(a: UserAddressDTO | null | undefined): AddressDisplayParts | null {
-  if (!a?.id) return null;
-  const detailParts: string[] = [];
-  for (const raw of [a.unitFloorRoom, a.detailAddress]) {
-    const t = clean(raw);
-    if (t && !detailParts.some((d) => sameToken(d, t))) detailParts.push(t);
-  }
-  return {
-    country: clean(a.countryCode).toUpperCase() === "KR" ? "KR" : "PH",
-    placeName: placeNameFromStoredBuilding(a.buildingName, a.streetAddress),
-    street: clean(a.streetAddress) || null,
-    barangay: clean(a.barangay) || clean(a.neighborhoodName) || null,
-    cityLguId: clean(a.canonicalLguId) || null,
-    cityText: clean(a.cityMunicipality) || clean(a.locationCityMunicipality) || null,
-    detail: detailParts.join(", ") || null,
-    fallbackLine: clean(a.formattedAddress) || clean(a.fullAddress) || clean(a.roadAddress) || null,
-  };
 }
 
 type StoreLocationRow = {
@@ -279,7 +132,7 @@ export function addressDisplayPartsFromStoreRow(row: StoreLocationRow | null | u
   const storedBrgy = clean(row.barangay);
   if (storedLgu) {
     cityLguId = storedLgu;
-    cityText = resolvePublicCityName({ cityLguId: storedLgu, cityText: cityText }) ?? cityText;
+    cityText = addressCityName({ cityLguId: storedLgu, cityText }) ?? cityText;
   }
   if (storedBrgy) barangay = storedBrgy;
 

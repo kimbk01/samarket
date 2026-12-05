@@ -23,7 +23,7 @@ import {
   messengerDeliveryProgressFillRatio,
   messengerDeliveryProgressSteps,
 } from "@/lib/store-order-chat/messenger-delivery-progress";
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import { normalizeStoreOrderCancelKind, orderStatusName } from "@/lib/stores/store-order-process-model";
@@ -296,11 +296,9 @@ export function CommunityMessengerRoomPhase2StoreOrderChrome({ keyboardCompact }
           null
         }
         addressLine={
-          snapshot?.orderCard?.addressLines?.[0] ??
-          formatStoreOrderDeliveryAddressPlain({
-            summary: snapshot?.buyerOrder?.delivery_address_summary,
-            detail: snapshot?.buyerOrder?.delivery_address_detail,
-          }) ??
+          /** 주소 단일 정의 2단계 — 카드 주소 줄(전체 단계)을 한 줄로, 없으면 주문 사본 → 한 줄 단계 */
+          (snapshot?.orderCard?.addressLines?.length ? snapshot.orderCard.addressLines.join(", ") : null) ??
+          formatAddress(addressRecordFromOrder(snapshot?.buyerOrder), "oneLine") ??
           ""
         }
       />

@@ -49,7 +49,7 @@ import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export const COMMUNITY_POST_ADMIN_ROW_SELECT =
   "id, user_id, origin_kind, status, is_reported, title, content, content_blocks, images, thumbnail_url, topic_id, topic_slug, category, " +
-  "location_id, region_label, is_question, " +
+  "location_id, region_label, region_lgu_id, is_question, " +
   "is_notice, notice_starts_at, notice_ends_at, pinned_at, pinned_until, pin_scope, pin_rank, " +
   "moderated_by, moderated_at, moderation_reason, last_edited_by, last_edited_role, last_edit_reason, last_admin_edit_at, updated_at";
 
@@ -294,9 +294,14 @@ export async function applyCommunityPostAdminPatch(
     if (isImported) return { status: 400, body: { ok: false, error: "location_native_only" } };
     const loc = await resolveAdminPostLocation(sb, body.locationLguId);
     if (!loc.ok) return { status: loc.error === "location_invalid" ? 400 : 500, body: { ok: false, error: loc.error } };
-    if (loc.locationId !== before.location_id || loc.regionLabel !== before.region_label) {
+    if (
+      loc.locationId !== before.location_id ||
+      loc.regionLabel !== before.region_label ||
+      loc.regionLguId !== (before.region_lgu_id ?? null)
+    ) {
       patch.location_id = loc.locationId;
       patch.region_label = loc.regionLabel;
+      patch.region_lgu_id = loc.regionLguId;
       contentEdited = true;
     }
   }
@@ -478,7 +483,7 @@ export async function applyCommunityPostAdminPatch(
       topic_id: before.topic_id ?? null,
       topic_slug: before.topic_slug ?? null,
       ...(patch.images !== undefined ? { images: before.images ?? null } : {}),
-      ...(patch.location_id !== undefined ? { location_id: before.location_id ?? null, region_label: before.region_label ?? null } : {}),
+      ...(patch.location_id !== undefined ? { location_id: before.location_id ?? null, region_label: before.region_label ?? null, region_lgu_id: before.region_lgu_id ?? null } : {}),
       ...(patch.is_question !== undefined ? { is_question: before.is_question ?? null } : {}),
       ...(!isImported && patch.content_blocks !== undefined ? { content_blocks: before.content_blocks ?? null } : {}),
       user_id: before.user_id ?? null,

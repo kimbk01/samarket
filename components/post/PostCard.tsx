@@ -54,7 +54,7 @@ import {
   ownerLockKeyFromResponse,
 } from "@/lib/posts/post-list-owner-menu";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
-import { resolveTradeCardCityAreaLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { isPostEligibleForPromotionBoost, postHasTradePromotionOverlay } from "@/lib/promotion/trade-promotion-overlay";
 import { normalizeSellerListingState } from "@/lib/products/seller-listing-state";
 import { isTradeListingNew, tradeListingAgeLabel } from "@/lib/trade/marketplace/trade-listing-age";
@@ -308,8 +308,8 @@ export const PostCard = memo(function PostCard({
     suppressNextClickRef.current = true;
     setMenuOpen((prev) => (prev ? prev : true));
   };
-  /** P-6: 목록 카드 지역 = 「도시 › 동네」 */
-  const locationLine = resolveTradeCardCityAreaLine({
+  /** 목록 카드 지역 = 공개 단계(시) — 주소 단일 정의 2단계 */
+  const locationLine = formatTradePostPublicCity({
     tradeLguId: post.trade_lgu_id,
     region: post.region,
     city: post.city,

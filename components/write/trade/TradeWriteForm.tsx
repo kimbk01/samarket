@@ -1,7 +1,6 @@
 "use client";
 
 import { OVERLAY_Z_CLASS } from "@/lib/ui/dibay-overlay-contract";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CategoryWithSettings } from "@/lib/categories/types";
@@ -226,7 +225,8 @@ import {
 } from "@/lib/auth/client-access-flow";
 import { getAppSettings } from "@/lib/app-settings";
 import { getCurrencyUnitLabel, formatPriceInput } from "@/lib/utils/format";
-import { REGIONS, getLocationLabel } from "@/lib/products/form-options";
+import { REGIONS } from "@/lib/products/form-options";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { WriteScreenTier1Sync } from "../WriteScreenTier1Sync";
 import { useWriteScreenEmbeddedTier1 } from "../useWriteScreenEmbeddedTier1";
 import { AutoGrowTextarea } from "../shared/AutoGrowTextarea";
@@ -2198,8 +2198,13 @@ function TradeMarketplaceWriteFormInner({
                 ? t("trade_write_auto_title_sell", { detail: carModel.trim() })
                 : t("trade_write_auto_title_sell_only")
               : "";
-        const locShort = getLocationLabel(submitRegion, submitCity).trim();
-        const bn = buildingName.trim();
+        /** 공개 지역(시) — 주소 단일 정의 2단계 D3: 부동산 자동 제목은 건물 이름 대신 시 */
+        const locShort =
+          formatTradePostPublicCity({
+            tradeLguId: tradeAddressSsot.tradeLguId,
+            region: submitRegion,
+            city: submitCity,
+          }) ?? "";
         /**
          * 감사 R8 (2026-11-22): 자동 제목의 거래 유형은 작성 화면 언어 라벨로(저장값 「임대」·「판매」를 그대로 넣지 않는다).
          * 제목은 작성자가 올린 글이라 저장 뒤에는 그대로 보인다.
@@ -2209,15 +2214,11 @@ function TradeMarketplaceWriteFormInner({
           : "";
         const postTitle =
           skinKey === "real-estate"
-            ? bn
+            ? locShort
               ? dt
-                ? `${bn} · ${dt}`
-                : bn
-              : locShort
-                ? dt
-                  ? `${locShort} · ${dt}`
-                  : locShort
-                : dt || ""
+                ? `${locShort} · ${dt}`
+                : locShort
+              : dt || ""
             : isUsedCarSkin
               ? usedCarPostTitle
               : isRentCarSkin
@@ -2433,10 +2434,17 @@ function TradeMarketplaceWriteFormInner({
 
   const tradeWriteHeaderTitle = useMemo(() => {
     if (editPostId) return `${categoryLabel} · ${t("trade_write_header_edit_suffix")}`;
-    if (effectiveTradeRegionId && effectiveTradeCityId && hasLocation) {
-      return t("trade_write_header_post_in_region", {
-        region: getLocationLabel(effectiveTradeRegionId, effectiveTradeCityId),
-      });
+    /** 작성 머리말 지역 = 공개 단계(시) — 주소 단일 정의 2단계 D4 (예전 동네표 「Manila · Makati」 대신) */
+    const publicCity =
+      hasLocation
+        ? formatTradePostPublicCity({
+            tradeLguId: tradeAddressSsot.tradeLguId,
+            region: effectiveTradeRegionId,
+            city: effectiveTradeCityId,
+          })
+        : null;
+    if (publicCity) {
+      return t("trade_write_header_post_in_region", { region: publicCity });
     }
     return `${categoryLabel} · ${t("trade_write_header_post_suffix")}`;
   }, [
@@ -2445,6 +2453,7 @@ function TradeMarketplaceWriteFormInner({
     effectiveTradeRegionId,
     effectiveTradeCityId,
     hasLocation,
+    tradeAddressSsot.tradeLguId,
     t,
   ]);
 
@@ -2478,7 +2487,7 @@ function TradeMarketplaceWriteFormInner({
         onAddressResolved={setTradeAddressSsot}
         fixedLocationLine={
           locationLocked
-            ? resolveTradePostListingLocationLine(ownerEditSnapshot?.meta ?? null, region, city, null)
+            ? formatTradePostPublicCity({ region, city })
             : undefined
         }
         meetSpotUi={hasLocation}

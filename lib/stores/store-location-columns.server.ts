@@ -7,6 +7,7 @@ import { addressDisplayPartsFromStoreRow } from "@/lib/addresses/address-display
 import { legacyLocationRowToLguId } from "@/lib/neighborhood/lgu-location.server";
 import { resolveCanonicalLguIdForAddressWrite } from "@/lib/addresses/address-lgu-resolve";
 import { resolveStoreHomeLguId } from "@/lib/delivery/service-area/candidate-discovery";
+import { matchPhBarangay } from "@/lib/addresses/ph-barangay-registry.server";
 
 export function computeStoreLocationColumns(row: {
   region?: string | null;
@@ -16,7 +17,7 @@ export function computeStoreLocationColumns(row: {
   formatted_address?: string | null;
   /** Google 구성에서 이미 아는 바랑가이(회원 주소 연결 저장) */
   barangayHint?: string | null;
-}): { barangay: string | null; canonical_lgu_id: string | null } {
+}): { barangay: string | null; barangay_code: string | null; canonical_lgu_id: string | null } {
   const region = (row.region ?? "").trim();
   const city = (row.city ?? "").trim();
   const parts = addressDisplayPartsFromStoreRow({
@@ -31,7 +32,15 @@ export function computeStoreLocationColumns(row: {
     (city ? resolveCanonicalLguIdForAddressWrite({ cityMunicipality: city, province: region || null }) : null) ??
     (city ? resolveCanonicalLguIdForAddressWrite({ cityMunicipality: city, province: null }) : null);
   const barangay = (row.barangayHint ?? "").trim() || (parts?.barangay ?? "").trim() || null;
-  return { barangay, canonical_lgu_id: lgu };
+  /**
+   * 주소 단일 정의 2단계 (설계 §2·§4-1): 바랑가이 코드는 PSGC 목록 대조가 정확히 1곳일 때만.
+   * 일치하면 이름은 목록 공식 이름, 아니면 코드 없이 기존 글자 그대로(표시는 시만 — formatAddress 지역 단계).
+   */
+  const match = lgu && barangay ? matchPhBarangay(lgu, [barangay]) : null;
+  if (match?.kind === "matched") {
+    return { barangay: match.barangay.name, barangay_code: match.barangay.code, canonical_lgu_id: lgu };
+  }
+  return { barangay, barangay_code: null, canonical_lgu_id: lgu };
 }
 
 /**

@@ -6,7 +6,7 @@ import { resolveRiderApiErrorText } from "@/lib/rider/rider-api-error-text";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dibayPrompt } from "@/components/ui/dibay-overlay";
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { Sam } from "@/lib/ui/sam-component-classes";
 
 type DetailPayload = {
@@ -17,6 +17,24 @@ type DetailPayload = {
   store?: Record<string, unknown> | null;
 };
 
+function strOrNull(v: unknown): string | null {
+  return typeof v === "string" ? v : null;
+}
+
+/** 라이더 주문 응답(느슨한 JSON) → 주문 배달 주소 사본 칸 */
+function riderOrderAddressSource(ord: Record<string, unknown>) {
+  return {
+    delivery_lgu_id: strOrNull(ord.delivery_lgu_id),
+    delivery_city_name: strOrNull(ord.delivery_city_name),
+    delivery_barangay: strOrNull(ord.delivery_barangay),
+    delivery_barangay_code: strOrNull(ord.delivery_barangay_code),
+    delivery_street: strOrNull(ord.delivery_street),
+    delivery_place_name: strOrNull(ord.delivery_place_name),
+    delivery_detail_address: strOrNull(ord.delivery_detail_address),
+    delivery_address_detail: strOrNull(ord.delivery_address_detail),
+    delivery_address_summary: strOrNull(ord.delivery_address_summary),
+  };
+}
 export function RiderOrderDetailClient(props: { orderId: string }) {
   const { t } = useI18n();
   const oid = props.orderId.trim();
@@ -205,12 +223,8 @@ export function RiderOrderDetailClient(props: { orderId: string }) {
         <div className="flex justify-between gap-2">
           <span className="text-sam-muted shrink-0">{t("ui_rider_delivery_address")}</span>
           <span data-copyable="" className="text-right text-sam-fg text-xs">
-            {formatStoreOrderDeliveryAddressPlain({
-              summary:
-                typeof ord.delivery_address_summary === "string" ? ord.delivery_address_summary : null,
-              detail:
-                typeof ord.delivery_address_detail === "string" ? ord.delivery_address_detail : null,
-            }) || "—"}
+            {/* 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 한 줄 단계 */}
+            {formatAddress(addressRecordFromOrder(riderOrderAddressSource(ord)), "oneLine") || "—"}
           </span>
         </div>
         <dl className="pt-2 border-t border-sam-border space-y-1 text-xs text-sam-muted">

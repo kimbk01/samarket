@@ -8,7 +8,7 @@
 import { loadNeighborhoodLocationRowsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deterministicUuid } from "@/lib/server/deterministic-uuid";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 import { REGIONS } from "@/lib/products/form-options";
 import { appLocationIdsToCanonicalLguId } from "@/lib/addresses/app-location-lgu";
 import { isKrRegionId } from "@/lib/addresses/kr/kr-sigungu";
@@ -26,11 +26,6 @@ export function lguLocationKey(lguId: string): string {
   return `lgu:${lguId.trim()}:`;
 }
 
-/** 시/군 이름 (거래 공개 도시와 같은 이름) */
-export function lguPublicName(lguId: string): string | null {
-  return resolvePublicCityName({ cityLguId: lguId, cityText: null });
-}
-
 /** 앱 동네 목록 (지역 이름, 동네 이름) → 시/군 PSGC */
 export function legacyLocationRowToLguId(regionName: string | null | undefined, areaName: string | null | undefined): string | null {
   const r = (regionName ?? "").trim();
@@ -45,13 +40,13 @@ export function legacyLocationRowToLguId(regionName: string | null | undefined, 
 
 /** 시/군 LGU 의 `locations` 행 id — 결정적 uuid(같은 LGU 면 같은 id). DB 조회·쓰기 없음. */
 export function lguLocationRowId(lguId: string): string | null {
-  if (!lguPublicName(lguId)) return null;
+  if (!formatAddress(addressRecordFromRegion({ cityLguId: lguId }), "public")) return null;
   return deterministicUuid("samarket_neighborhood_location", lguLocationKey(lguId));
 }
 
 /** 시/군 LGU 의 `locations` 행 id. 없으면 만든다 — **글쓰기 경로 전용**(조회에서 부르지 않는다 · M3). */
 export async function ensureLguLocationId(sb: SupabaseClient<any>, lguId: string): Promise<string | null> {
-  const name = lguPublicName(lguId);
+  const name = formatAddress(addressRecordFromRegion({ cityLguId: lguId }), "public");
   if (!name) return null;
   const id = deterministicUuid("samarket_neighborhood_location", lguLocationKey(lguId));
   const { data } = await sb.from("locations").select("id").eq("id", id).maybeSingle();

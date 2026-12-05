@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatAddressBookLine,
-  formatAddressBookLineSegments,
-} from "@/lib/addresses/address-book-line";
+import { formatAddressBookLineSegments } from "@/lib/addresses/address-book-line";
 import { formatAddressBookCardPresentation } from "@/lib/addresses/address-book-card-presentation";
-import { formatDeliveryAddress, formatPublicAddress } from "@/lib/addresses/user-address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
 function addr(partial: Partial<UserAddressDTO> = {}): UserAddressDTO {
@@ -54,11 +50,11 @@ function addr(partial: Partial<UserAddressDTO> = {}): UserAddressDTO {
   };
 }
 
-describe("formatAddressBookLine — compact continuous / no country / detail first", () => {
+describe("formatAddressBookLineSegments — compact continuous / no country / detail first", () => {
   it("Pasig fixture matches expected compact continuous string", () => {
-    const plain = formatAddressBookLine(addr());
+    const plain = formatAddressBookLineSegments(addr())?.plain;
     expect(plain).toBe(
-      "Unit 4B, Greenview Subdivision, 123 Maharlika Street, San Antonio, Pasig City",
+      "Unit 4B, Greenview Subdivision, 123 Maharlika Street, Pasig City",
     );
     expect(plain).not.toMatch(/PHILIPPINES|Philippines|필리핀/i);
     expect(plain).not.toMatch(/,\s*,/);
@@ -69,7 +65,7 @@ describe("formatAddressBookLine — compact continuous / no country / detail fir
     const seg = formatAddressBookLineSegments(addr());
     expect(seg?.detail).toBe("Unit 4B");
     expect(seg?.rest).toBe(
-      "Greenview Subdivision, 123 Maharlika Street, San Antonio, Pasig City",
+      "Greenview Subdivision, 123 Maharlika Street, Pasig City",
     );
     const card = formatAddressBookCardPresentation(addr());
     expect(card?.gatePrefix).toBe("Unit 4B");
@@ -77,18 +73,11 @@ describe("formatAddressBookLine — compact continuous / no country / detail fir
   });
 
   it("omits empty tokens; works without detail", () => {
-    const plain = formatAddressBookLine(
+    const plain = formatAddressBookLineSegments(
       addr({ unitFloorRoom: null, detailAddress: null, buildingName: null }),
-    );
-    expect(plain).toBe("123 Maharlika Street, San Antonio, Pasig City");
+    )?.plain;
+    expect(plain).toBe("123 Maharlika Street, Pasig City");
     expect(formatAddressBookLineSegments(addr({ unitFloorRoom: null, detailAddress: null }))?.detail).toBeNull();
   });
 
-  it("PUBLIC and DELIVERY stay separate contracts", () => {
-    const row = addr();
-    expect(formatPublicAddress(row)).toBe("Pasig City");
-    expect(formatDeliveryAddress(row).split("\n")[0]).toBe("Unit 4B");
-    expect(formatDeliveryAddress(row)).toMatch(/PHILIPPINES/);
-    expect(formatAddressBookLine(row)).not.toMatch(/PHILIPPINES/i);
-  });
 });

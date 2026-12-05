@@ -18,11 +18,9 @@ import {
 } from "@/lib/stores/store-detail-meta";
 import { parseMediaUrlsJson } from "@/lib/stores/parse-media-urls-json";
 import { useOwnerManagementHref } from "@/lib/stores/use-owner-management-href";
-import {
-  formatStoreAddressDetailOnly,
-  formatStoreAddressStreetDisplay,
-  resolveStoreRegionCityLabels,
-} from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { AddressLines } from "@/components/addresses/AddressLines";
 import { openGoogleMapsDrivingDirectionsFromUserTo } from "@/lib/stores/google-maps-store-links";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { formatPhMobileDisplay, parsePhMobileInput, telHrefFromLoosePhPhone } from "@/lib/utils/ph-mobile";
@@ -50,6 +48,10 @@ export type StoreInfoRow = {
   district: string | null;
   address_line1: string | null;
   address_line2: string | null;
+  /** 주소 단일 정의 — 바랑가이(코드 있을 때만 표시)·시 코드 */
+  barangay?: string | null;
+  barangay_code?: string | null;
+  canonical_lgu_id?: string | null;
   lat: number | null;
   lng: number | null;
   business_hours_json: unknown;
@@ -221,30 +223,9 @@ export function StoreDetailInfoPublic({
   const deliveryAvailable = store?.delivery_available === true;
   const pickupAvailable = store?.pickup_available !== false;
 
-  const { regionLabel, neighborhoodLabel } = useMemo(
-    () =>
-      store
-        ? resolveStoreRegionCityLabels(store)
-        : { regionLabel: null as string | null, neighborhoodLabel: null as string | null },
-    [store]
-  );
-
-  const addressStreetDisplay = useMemo(
-    () => (store ? formatStoreAddressStreetDisplay(store) : ""),
-    [store]
-  );
-  const addressDetailOnly = useMemo(
-    () => (store ? formatStoreAddressDetailOnly(store.address_line2) : ""),
-    [store]
-  );
-
-  const clipboardAddress = useMemo(() => {
-    /** 필리핀 표기: 상세(동·호) → 가로·district → 동네 → 메트로·지역 */
-    const parts = [addressDetailOnly, addressStreetDisplay, neighborhoodLabel, regionLabel]
-      .map((x) => (typeof x === "string" ? x.trim() : ""))
-      .filter(Boolean);
-    return parts.join(" · ");
-  }, [regionLabel, neighborhoodLabel, addressStreetDisplay, addressDetailOnly]);
+  /** 주소 단일 정의 2단계 (설계 §8 배달 매장 상세 · D7) — 매장 행 → 전체 단계 3줄, 복사는 한 줄 단계 */
+  const storeAddress = useMemo(() => storeAddressRecord(store), [store]);
+  const clipboardAddress = useMemo(() => formatAddress(storeAddress, "oneLine") ?? "", [storeAddress]);
 
   const canOpenDirections = useMemo(() => {
     if (!store) return false;
@@ -448,31 +429,8 @@ export function StoreDetailInfoPublic({
           <div className="flex gap-3 border-b border-sam-border-soft py-3.5">
             <dt className="w-[100px] shrink-0 pt-0.5 sam-text-body-secondary text-sam-meta">{t("store_location")}</dt>
             <dd className="min-w-0 flex-1 space-y-2 sam-text-body leading-relaxed text-sam-fg">
-              <div className="space-y-1.5">
-                <div className="flex gap-2">
-                  <span className="w-[7rem] shrink-0 pt-0.5 sam-text-helper leading-snug text-sam-meta">
-                    {t("store_public_address_detail_label")}
-                  </span>
-                  <span data-copyable="" className="min-w-0">
-                    {addressDetailOnly ? addressDetailOnly : "—"}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="w-[7rem] shrink-0 pt-0.5 sam-text-helper leading-snug text-sam-meta">
-                    {t("store_public_address_street_label")}
-                  </span>
-                  <span data-copyable="" className="min-w-0">
-                    {addressStreetDisplay ? addressStreetDisplay : "—"}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="w-11 shrink-0 sam-text-body-secondary text-sam-meta">{t("store_neighborhood")}</span>
-                  <span className="min-w-0 font-medium">{neighborhoodLabel ?? "—"}</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="w-11 shrink-0 sam-text-body-secondary text-sam-meta">{t("store_region_label")}</span>
-                  <span className="min-w-0 font-medium">{regionLabel ?? "—"}</span>
-                </div>
+              <div data-copyable="" className="min-w-0">
+                {storeAddress && clipboardAddress ? <AddressLines record={storeAddress} /> : "—"}
               </div>
               {clipboardAddress || canOpenDirections ? (
                 <div className="flex flex-wrap gap-2">

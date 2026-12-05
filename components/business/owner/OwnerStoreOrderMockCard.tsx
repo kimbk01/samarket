@@ -47,7 +47,7 @@ import { resolveOwnerNextOrderAction } from "@/lib/business/owner-order-stepper-
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { formatPhMobileDisplay, parsePhMobileInput, telHrefFromLoosePhPhone } from "@/lib/utils/ph-mobile";
 import { formatBuyerPaymentDisplay } from "@/lib/stores/payment-methods-config";
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { orderLineOptionsSummary } from "@/lib/stores/product-line-options";
 import {
   OwnerOrderItemFeedbackBadge,
@@ -114,10 +114,8 @@ export function OwnerStoreOrderMockCard({
   const phoneDisplay =
     phoneRaw && phoneDigits.length === 11 ? formatPhMobileDisplay(phoneDigits) : phoneRaw;
   const phoneTel = phoneRaw ? telHrefFromLoosePhPhone(phoneRaw) : null;
-  const address = formatStoreOrderDeliveryAddressPlain({
-    summary: order.delivery_address_summary,
-    detail: order.delivery_address_detail,
-  });
+  /** 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 한 줄 단계 */
+  const address = formatAddress(addressRecordFromOrder(order), "oneLine") ?? "";
   const menuSummary = summarizeMenu(order.items, t);
   const itemSubtotal = order.items.reduce(
     (sum, it) => sum + Math.max(0, Math.round(Number(it.subtotal || it.price_snapshot * it.qty) || 0)),

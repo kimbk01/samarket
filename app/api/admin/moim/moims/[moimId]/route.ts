@@ -21,7 +21,7 @@ import {
 import { moimAdminUpdateInfo, type MoimAdminInfoPatch } from "@/lib/moim/server/moim-rpc.server";
 import { moimNotifyLink, moimPaths, notifyMoimAfterResponse, notifyMoimMany } from "@/lib/moim/server/moim-notify.server";
 import { moimViewStateFromRpc } from "@/lib/moim/moim-view-rule";
-import { lguPublicName } from "@/lib/neighborhood/lgu-location.server";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,7 +84,7 @@ function toPatch(raw: Record<string, unknown>): MoimAdminInfoPatch | "moim_regio
   if ("lguId" in raw) {
     const lgu = (str(raw.lguId, 80) ?? "").trim();
     /** R5 D7: 동네 이름이 나오는 코드만 (SQL 은 형식만 마지막으로 본다) */
-    if (!lgu || !lguPublicName(lgu)) return "moim_region_invalid";
+    if (!lgu || !formatAddress(addressRecordFromRegion({ cityLguId: lgu }), "public")) return "moim_region_invalid";
     out.lguId = lgu;
   }
   if ("questions" in raw) {

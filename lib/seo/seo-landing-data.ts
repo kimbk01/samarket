@@ -5,7 +5,7 @@ import { listNeighborhoodFeed } from "@/lib/neighborhood/queries";
 import { loadPhilifeHiddenTopicSlugsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
 import { resolveDefaultTradeHomePostsSeedForServerComponent } from "@/lib/posts/home-posts-route-core";
 import type { SeoLandingFeed, SeoLandingLanguage } from "@/lib/seo/seo-landing-pages";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 
 /**
  * 키워드 안내 화면·사이트맵이 보여 줄 실제 공개 글 (설계 `docs/marketing/google-seo-plan-2026-12-03.md` §2).
@@ -107,7 +107,7 @@ async function loadMarketLatest(limit?: number): Promise<SeoLandingPostItem[]> {
     return {
       id: p.id,
       title: p.title.trim(),
-      label: (resolveTradePostListingLocationLine(meta, p.region, p.city, p.trade_lgu_id) || "").trim(),
+      label: (formatTradePostPublicCity({ tradeLguId: p.trade_lgu_id, region: p.region, city: p.city }) || "").trim(),
       href: `/post/${p.id}`,
       updatedAt: p.updated_at ?? p.created_at ?? null,
     };

@@ -16,15 +16,11 @@ import {
   fetchMeAddressesListSingleFlight,
   prefetchMeAddressListIntoCache,
 } from "@/lib/addresses/address-list-client-cache";
-import { formatUserAddressTitle } from "@/lib/addresses/user-address-display-ssot";
 import { AddressKindHeadPin } from "@/components/addresses/AddressKindHeadPin";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
 import { fetchAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
 import { useAddressDefaultsBootRetry } from "@/lib/addresses/use-address-defaults-boot-retry";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressPublicArea,
-} from "@/lib/addresses/address-display-levels";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { usePathname } from "next/navigation";
 
 function pickAddressForTradeWrite(defaults: { master?: unknown } | undefined): UserAddressDTO | null {
@@ -37,7 +33,7 @@ function applyAddressToTradeRegion(
   addr: UserAddressDTO,
   sync: (regionId: string, cityId: string) => void,
 ): { line: string | null; regionId: string; cityId: string } {
-  const line = formatUserAddressTitle(addr)?.trim() ?? "";
+  const line = formatAddress(addressRecordFromUser(addr), "title")?.trim() ?? "";
   const inferred = mapUserAddressToAppLocation(addr);
   // Local Area is optional enrichment — clear when not in catalog (e.g. Davao).
   sync(inferred?.regionId ?? "", inferred?.cityId ?? "");
@@ -181,7 +177,7 @@ export function TradeDefaultLocationBlock({
               : null;
           if (row) {
             national = await resolveNationalLguFromAddress(row);
-            setPublicCityLine(formatAddressPublicArea(addressDisplayPartsFromUserAddress(row)));
+            setPublicCityLine(formatAddress(addressRecordFromUser(row), "public"));
           }
         } catch {
           /* national resolve best-effort */
@@ -229,7 +225,7 @@ export function TradeDefaultLocationBlock({
       if (requestGeneration !== requestGenerationRef.current) return;
       displayLineRef.current = next.line;
       setDisplayLine(next.line);
-      setPublicCityLine(formatAddressPublicArea(addressDisplayPartsFromUserAddress(addr)));
+      setPublicCityLine(formatAddress(addressRecordFromUser(addr), "public"));
       const nationalOk = national.status === "resolved" && !!national.tradeLguId;
       resolvedRef.current?.({
         ready: true,

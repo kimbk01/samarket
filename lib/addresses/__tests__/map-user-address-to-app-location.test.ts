@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapUserAddressToAppLocation } from "@/lib/addresses/map-user-address-to-app-location";
 import { inferAppLocationIdsFromUserAddress } from "@/lib/addresses/infer-app-location-from-user-address";
-import { formatPublicAddress, formatDeliveryAddress } from "@/lib/addresses/user-address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
 function addr(partial: Partial<UserAddressDTO>): UserAddressDTO {
@@ -65,15 +64,5 @@ describe("mapUserAddressToAppLocation ONE taxonomy mapper", () => {
   it("inferAppLocationIdsFromUserAddress aliases the same mapper", () => {
     const a = addr({ appRegionId: null, appCityId: null });
     expect(inferAppLocationIdsFromUserAddress(a)).toEqual(mapUserAddressToAppLocation(a));
-  });
-});
-
-describe("PUBLIC vs DELIVERY formatter", () => {
-  it("public omits unit/detail; delivery keeps them", () => {
-    const a = addr({});
-    const pub = formatPublicAddress(a) ?? "";
-    const del = formatDeliveryAddress(a);
-    expect(pub.toLowerCase()).not.toMatch(/unit\s*1203/);
-    expect(del.toLowerCase()).toMatch(/unit/);
   });
 });

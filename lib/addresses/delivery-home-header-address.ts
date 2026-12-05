@@ -6,11 +6,7 @@
  */
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import type { UserAddressDefaultsDTO } from "@/lib/addresses/user-address-types";
-import { formatUserAddressTitle } from "@/lib/addresses/user-address-display-ssot";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressDeliveryArea,
-} from "@/lib/addresses/address-display-levels";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 
 function isDisplayNullish(s: string | null | undefined): boolean {
   const t = s?.trim();
@@ -64,13 +60,14 @@ export function buildDeliveryHomeHeaderAddressLine(a: UserAddressDTO | null | un
 }
 
 /**
- * 배달 홈·매장 목록 헤더 칩 — **② 배달 지역**「Diliman, Quezon City」(Owner 2026-11-09 「배달은 Diliman, Quezon City 까지 거리 문제로」).
- * 이전 TITLE(장소 이름 「Ra Cafe」)은 거리 판단이 안 돼 교체. 주소 표시 SSOT `address-display-levels`.
+ * 배달 홈·매장 목록 헤더 칩 — **지역 단계**「San Antonio, Pasig City」(Owner 2026-11-09 「배달은 바랑가이, 시 까지 거리 문제로」).
+ * 주소 단일 정의 2단계 (설계 §5·§8 배달 머리말): `formatAddress(record, "area")` — 바랑가이는 **코드가 있을 때만**, 없으면 시만.
+ * 시도 없는 예전 행만 제목 단계.
  */
 export function resolveDeliveryHomeHeaderDisplayLine(a: UserAddressDTO | null | undefined): string | null {
   if (!a?.id) return null;
-  const area = formatAddressDeliveryArea(addressDisplayPartsFromUserAddress(a));
-  return normalizeDeliveryHomeHeaderDisplayLine(area ?? formatUserAddressTitle(a));
+  const record = addressRecordFromUser(a);
+  return normalizeDeliveryHomeHeaderDisplayLine(formatAddress(record, "area") ?? formatAddress(record, "title"));
 }
 
 function pickDefaultAddressRow(

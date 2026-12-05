@@ -120,7 +120,6 @@ export const DIBAY_CHROME_TITLE_COVERAGE_ROUTES: readonly string[] = [
   "/onboarding/address",
   "/onboarding/profile",
   "/onboarding/username",
-  "/address/select",
   "/u/user",
   "/f/Q7mK2pX9vT4rN8wB5hLd3s",
   "/my/ads/apply",
@@ -222,7 +221,7 @@ export function resolveChromeTitleAuthority(pathname: string): ChromeTitleAuthor
 
 describe("dibay chrome title coverage", () => {
   it("covers inventory routes with non-missing title authority", () => {
-    expect(DIBAY_CHROME_TITLE_COVERAGE_ROUTES.length).toBeGreaterThanOrEqual(108) /* 거래 후기 경로 2개 제거(Owner 2026-10-28) */;
+    expect(DIBAY_CHROME_TITLE_COVERAGE_ROUTES.length).toBeGreaterThanOrEqual(107) /* 거래 후기 경로 2개 제거(Owner 2026-10-28) */;
     const missing: string[] = [];
     for (const route of DIBAY_CHROME_TITLE_COVERAGE_ROUTES) {
       try {

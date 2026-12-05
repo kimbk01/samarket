@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   resolveDeliveryHomeHeaderStateFromSnapshot,
   resolveExplorationAddressLineFromSnapshot,
-  resolveRepresentativeFullAddressLineFromSnapshot,
   shouldRetryAddressDefaultsSnapshotFetch,
 } from "@/lib/addresses/address-defaults-snapshot-resolvers";
 import type { AddressDefaultsSnapshot } from "@/lib/addresses/address-defaults-snapshot";
@@ -126,8 +125,8 @@ describe("address-defaults-snapshot-resolvers", () => {
     expect(state.status).toBe("ready");
     if (state.status !== "ready") throw new Error("expected ready");
     expect(state.hasLinkedAddress).toBe(true);
-    // master 행 사용(delivery 행 Ermita 아님) — ② 배달 지역 「바랑가이, 시/군」
-    expect(state.line).toBe("Malate, Manila");
+    // master 행 사용(delivery 행 Ermita 아님) — 지역 단계: 바랑가이 코드가 없는 행은 시만 (주소 단일 정의 2단계)
+    expect(state.line).toBe("Manila");
   });
 
   it("does not fall back to delivery or life neighborhood when master is missing", () => {
@@ -148,21 +147,6 @@ describe("address-defaults-snapshot-resolvers", () => {
       line: null,
       hasLinkedAddress: false,
     });
-  });
-
-  it("FULL 내정보 line is master only — no trade fallback", () => {
-    const line = resolveRepresentativeFullAddressLineFromSnapshot(
-      snapshot({
-        defaults: {
-          trade: addr({
-            id: "t1",
-            detailAddress: "Unit 5",
-            formattedAddress: "123 Sample St, Quezon City, Metro Manila, Philippines",
-          }),
-        },
-      })
-    );
-    expect(line).toBeNull();
   });
 
   it("flags auth failures for boot retry", () => {

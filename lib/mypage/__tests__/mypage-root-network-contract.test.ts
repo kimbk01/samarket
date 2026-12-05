@@ -127,7 +127,7 @@ describe("mypage root network contract", () => {
       path.join(process.cwd(), "components/mypage/home/MypageRequiredInfoSummary.tsx"),
       "utf8",
     );
-    expect(src).not.toMatch(/useRepresentativeAddressPresentation/);
+    expect(src).not.toMatch(/use-representative-address-line/);
     expect(src).not.toMatch(/fetchAddressDefaultsSnapshot\s*\(/);
     expect(src).toMatch(/mypage-account-control-card/);
     expect(src).not.toMatch(/mypage-required-info-complete/);

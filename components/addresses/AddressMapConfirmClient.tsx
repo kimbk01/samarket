@@ -16,10 +16,8 @@ import {
   writeAddressPlatformV2Draft,
   type AddressPlatformV2DraftPayload,
 } from "@/lib/addresses/canonical-address-draft-storage";
-import {
-  displayInputFromDraft,
-  resolveCanonicalDisplayLines,
-} from "@/lib/addresses/canonical-address-display";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { addressRecordFromDraft } from "@/lib/addresses/address-record-from-draft";
 import { resolveCurrentPinCanonicalAddress } from "@/lib/addresses/resolve-current-pin-canonical-address";
 import {
   buildMypageAddressEditHref,
@@ -147,7 +145,8 @@ function AddressMapConfirmInner() {
   }
 
   const lines = useMemo(
-    () => (draft ? resolveCanonicalDisplayLines(displayInputFromDraft(draft)) : null),
+    /** 주소 단일 정의 2단계 — 제목 + 주소(세부 없음). 바랑가이 코드는 저장 화면에서 확정 */
+    () => (draft ? formatAddress(addressRecordFromDraft(draft), "full") : null),
     [draft],
   );
 
@@ -196,8 +195,8 @@ function AddressMapConfirmInner() {
         ) : (
           <>
             {lines.title ? <p className="text-[18px] font-bold leading-snug text-sam-fg">{lines.title}</p> : null}
-            {lines.addressLine ? (
-              <p className="mt-1 sam-text-body-secondary leading-snug text-sam-muted">{lines.addressLine}</p>
+            {lines.address ? (
+              <p className="mt-1 sam-text-body-secondary leading-snug text-sam-muted">{lines.address}</p>
             ) : null}
             {/* 시·지방만 고른 경우(건물·도로 없음 = 정밀도 「지역」) — 핀을 집 위치로 (설계 §6 ② · 시안 ④ · P3) */}
             {draft && draft.countryCode !== "KR" && !(draft.placeName ?? "").trim() && !(draft.streetAddress ?? "").trim() ? (

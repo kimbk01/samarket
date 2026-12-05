@@ -1,4 +1,4 @@
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { orderLineOptionsSummary } from "@/lib/stores/product-line-options";
 import { orderStatusLabelForSummary } from "@/lib/store-order-chat/store-order-summary-timeline";
@@ -21,6 +21,14 @@ export type ChatSummaryOrderFields = {
   fulfillment_type?: string;
   delivery_address_summary?: string | null;
   delivery_address_detail?: string | null;
+  /** 주소 단일 정의 — 주문 배달 주소 칸별 사본 (있으면 한 줄 사본 대신 이것으로 그림) */
+  delivery_street?: string | null;
+  delivery_place_name?: string | null;
+  delivery_barangay?: string | null;
+  delivery_barangay_code?: string | null;
+  delivery_city_name?: string | null;
+  delivery_lgu_id?: string | null;
+  delivery_detail_address?: string | null;
   buyer_phone?: string | null;
   buyer_note?: string | null;
   payment_amount?: number;
@@ -66,10 +74,8 @@ export function formatStoreOrderSummaryText(
       : order.order_status;
     lines.push(tr("store_order_summary_status", { status: labeled }));
   }
-  const deliveryAddr = formatStoreOrderDeliveryAddressPlain({
-    summary: order.delivery_address_summary,
-    detail: order.delivery_address_detail,
-  });
+  /** 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 한 줄 단계 (한 줄 사본을 쉼표로 다시 자르지 않음) */
+  const deliveryAddr = formatAddress(addressRecordFromOrder(order), "oneLine");
   if (deliveryAddr) {
     lines.push(tr("store_order_summary_address", { address: deliveryAddr }));
   }

@@ -11,7 +11,7 @@
  */
 
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 export type CommunityLocalFilterSource = "seed" | "explicit";
 
@@ -36,7 +36,7 @@ export function communityLocalFilterStorageKey(userId: string): string {
 
 function isUsableLguId(raw: string | null | undefined): raw is string {
   const id = (raw ?? "").trim();
-  return PSGC_RE.test(id) && Boolean(resolvePublicCityName({ cityLguId: id, cityText: null }));
+  return PSGC_RE.test(id) && Boolean(formatAddress(addressRecordFromRegion({ cityLguId: id }), "public"));
 }
 
 function isValidState(raw: unknown): raw is CommunityLocalFilterState {
@@ -149,5 +149,5 @@ export function communityLocalFilterLocationMeta(state: CommunityLocalFilterStat
 /** 「보는 동네」 표시 = 시/군 이름 (① 공개 지역) */
 export function formatCommunityLocalFilterLabel(state: CommunityLocalFilterState | null): string {
   if (!state) return "";
-  return resolvePublicCityName({ cityLguId: state.lguId, cityText: null }) ?? "";
+  return formatAddress(addressRecordFromRegion({ cityLguId: state.lguId }), "public") ?? "";
 }

@@ -14,12 +14,7 @@ import {
 import { parseKrGoogleAddress, stripKoreaCountry } from "@/lib/addresses/kr/kr-google-address";
 import { deriveAddressLocation } from "@/lib/addresses/address-location-ssot.server";
 import { rowToUserAddressDTO } from "@/lib/addresses/user-address-mapper";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressDeliveryArea,
-  formatAddressFullLines,
-  formatAddressPublicArea,
-} from "@/lib/addresses/address-display-levels";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { resolveDeliveryViewerGate } from "@/lib/stores/delivery-viewer-gate";
 import data from "@/data/kr-sigungu/kr-sigungu.json";
 
@@ -98,13 +93,13 @@ describe("저장 위치 · 표시 (기존 칸 그대로)", () => {
       canonicalLguId: "KR:11680",
     });
   });
-  it("① 「서울 강남구」 ② 「역삼동, 강남구」 ③ 「장소, 도로명」 + 상세", () => {
-    const parts = addressDisplayPartsFromUserAddress({ ...kr, canonicalLguId: "KR:11680" });
-    expect(formatAddressPublicArea(parts)).toBe("서울 강남구");
-    expect(formatAddressDeliveryArea(parts)).toBe("역삼동, 강남구");
-    expect(formatAddressFullLines(parts)).toEqual({
-      main: "강남파이낸스센터, 서울특별시 강남구 테헤란로 152",
-      detail: "12층 1201호",
+  it("① 「서울 강남구」 ③ 「장소」·「도로명」·「상세 (동, 건물)」", () => {
+    const record = addressRecordFromUser({ ...kr, canonicalLguId: "KR:11680" });
+    expect(formatAddress(record, "public")).toBe("서울 강남구");
+    expect(formatAddress(record, "full")).toEqual({
+      title: "강남파이낸스센터",
+      address: "서울특별시 강남구 테헤란로 152",
+      detail: "12층 1201호 (역삼동, 강남파이낸스센터)",
     });
   });
   it("필리핀 주소는 그대로", () => {

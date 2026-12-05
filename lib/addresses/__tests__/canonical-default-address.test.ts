@@ -7,7 +7,8 @@ import {
 } from "@/lib/addresses/canonical-default-address";
 import { userAddressInsertPayloadWithoutDefaultFlags } from "@/lib/addresses/user-address-service";
 import { payloadToInsertRow } from "@/lib/addresses/user-address-mapper";
-import { buildExplorationRegionSubtitleLine, buildTradePublicLine } from "@/lib/addresses/user-address-format";
+import { buildPublicAllowListAddressLine } from "@/lib/addresses/public-address-allow-list";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import type { UserAddressWritePayload } from "@/lib/addresses/user-address-types";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
@@ -149,8 +150,8 @@ describe("region display contract", () => {
       unitFloorRoom: "101동 1203호",
       buildingName: "Gangnam Station",
     });
-    const region = buildExplorationRegionSubtitleLine(row) ?? "";
-    const trade = buildTradePublicLine(row);
+    const region = formatAddress(addressRecordFromUser(row), "public") ?? "";
+    const trade = buildPublicAllowListAddressLine(row) ?? "";
     expect(region).not.toMatch(/101동/);
     expect(region).not.toMatch(/1203호/);
     expect(trade).not.toMatch(/101동/);

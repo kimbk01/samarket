@@ -13,7 +13,8 @@ import {
 import { buildBrowseStoreCommerceSnapshot } from "@/lib/stores/browse-store-commerce-snapshot";
 import { formatStoreBrowseDeliveryFeeLine, formatStoreBrowseDeliveryFeeStrikePhp, parseCommerceExtrasFromHoursJson } from "@/lib/stores/store-commerce-extras";
 import { buildBrowseStoreListEtaLabel } from "@/lib/stores/store-delivery-eta-label";
-import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { syncStorePublicReadCachesWithSharedGeneration } from "@/lib/stores/store-public-shared-cache-generation";
 import {
@@ -462,7 +463,7 @@ export async function GET(req: Request) {
       const maxDeliveryDistanceKm = svc.maxDeliveryDistanceKm;
       const rowOutOfRange = svc.outOfRange;
 
-      const regionLabel = formatStoreLocationLine(r) ?? translate(uiLang, "store_location_unregistered");
+      const regionLabel = formatAddress(storeAddressRecord(r), "area") ?? translate(uiLang, "store_location_unregistered");
 
       const effective = effectiveById.get(r.id) ?? r;
       const isSameAddress = isSameDeliveryAddressForList(origin, effective);

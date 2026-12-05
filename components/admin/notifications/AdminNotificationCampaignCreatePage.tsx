@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
@@ -1247,7 +1247,7 @@ export function AdminNotificationCampaignCreatePage({
             <div className="block text-sm">
               <span className="text-sam-muted">{t("admin_notif_label_region_code")}</span>
               <p className="mt-1 font-medium text-sam-fg" data-admin-campaign-region-selected={regionCode || ""}>
-                {regionCode ? resolvePublicCityName({ cityLguId: regionCode, cityText: null }) ?? regionCode : "—"}
+                {regionCode ? formatAddress(addressRecordFromRegion({ cityLguId: regionCode }), "public") ?? regionCode : "—"}
               </p>
               <AdminCampaignRegionLguSelect value={regionCode} onChange={setRegionCode} fieldClass={fieldClass} />
             </div>
@@ -1648,7 +1648,7 @@ function AdminCampaignRegionLguSelect({
       >
         <option value="">—</option>
         {value && !hits.some((h) => h.canonicalId === value) ? (
-          <option value={value}>{resolvePublicCityName({ cityLguId: value, cityText: null }) ?? value}</option>
+          <option value={value}>{formatAddress(addressRecordFromRegion({ cityLguId: value }), "public") ?? value}</option>
         ) : null}
         {hits.map((h) => (
           <option key={h.canonicalId} value={h.canonicalId}>

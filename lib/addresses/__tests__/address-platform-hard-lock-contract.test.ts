@@ -5,7 +5,8 @@ import {
   isCanonicalDefaultAddressSnapshotComplete,
   isCanonicalDefaultMasterPresent,
 } from "@/lib/addresses/canonical-default-address";
-import { buildExplorationRegionSubtitleLine, buildTradePublicLine } from "@/lib/addresses/user-address-format";
+import { buildPublicAllowListAddressLine } from "@/lib/addresses/public-address-allow-list";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { toPublicUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
@@ -119,23 +120,24 @@ describe("ADDR-005 public region no detail leak", () => {
       unitFloorRoom: "Unit 1203",
       formattedAddress: "Commonwealth Avenue, Quezon City",
     });
-    const region = buildExplorationRegionSubtitleLine(row) ?? "";
-    const trade = buildTradePublicLine(row);
+    const region = formatAddress(addressRecordFromUser(row), "public") ?? "";
+    const trade = buildPublicAllowListAddressLine(row) ?? "";
     expect(region).not.toMatch(/Unit 1203|Room 4/i);
     expect(trade).not.toMatch(/Unit 1203|Room 4/i);
   });
 });
 
 describe("ADDRESS BOOK COMPACT FLOW SSOT", () => {
-  it("owner list surfaces share AddressUserRowLineText + formatAddressBookLine", () => {
+  it("owner list surfaces share 주소 함수 하나(AddressLines)", () => {
     const listBody = read("components/addresses/AddressListRowBody.tsx");
     const philife = read("components/philife/PhilifeAddressManageMenuItem.tsx");
     const cart = read("components/stores/cart/StoreCartCheckoutAddressRowBody.tsx");
-    expect(listBody).toContain("resolveCanonicalDisplayLines");
-    expect(listBody).toContain("displayInputFromDto");
+    /** 주소 단일 정의 2단계 — 주소록 행 = `<AddressLines record={addressRecordFromUser(row)} />` */
+    expect(listBody).toContain("<AddressLines");
+    expect(listBody).toContain("addressRecordFromUser(row)");
     expect(philife).toContain("buildMypageAddressesHrefFromPath");
-    expect(cart).toContain("AddressUserRowLineText");
-    expect(read("lib/addresses/format-user-address-list-line.ts")).toContain("formatAddressBookLine");
+    expect(cart).toContain("<AddressLines");
+    expectMissing("lib/addresses/format-user-address-list-line.ts");
     expect(read("lib/addresses/address-book-line.ts")).toContain("ADDRESS BOOK COMPACT FLOW SSOT");
   });
 
@@ -218,7 +220,7 @@ describe("ADDRESS BOOK COMPACT FLOW SSOT", () => {
     const tradeForm = read("components/write/trade/TradeWriteForm.tsx");
     const jobsForm = read("components/write/trade/generic/JobsExtendedWriteFields.tsx");
     const exchangeForm = read("components/write/trade/generic/ExchangeExtendedWriteFields.tsx");
-    expect(tradeLocation).toContain("formatUserAddressTitle");
+    expect(tradeLocation).toContain('formatAddress(addressRecordFromUser(addr), "title")');
     expect(tradeLocation).toContain("openMemberAddressBook");
     expect(tradeLocation).toContain("consumeTradeWriteRegionApplyHandoff");
     expect(tradeLocation).toContain("tradeWriteRestore");
@@ -226,7 +228,6 @@ describe("ADDRESS BOOK COMPACT FLOW SSOT", () => {
     expect(tradeLocation).toContain("SAMARKET_ADDRESSES_UPDATED_EVENT");
     expect(tradeLocation).not.toContain("defaults?.trade");
     expect(tradeLocation).not.toContain("neighborhoodFromLife");
-    expect(tradeLocation).not.toContain("buildExplorationRegionSubtitleLine");
     expect(tradeLocation).not.toContain("AddressBookPickerList");
     expect(tradeLocation).not.toContain("trade_write_location_select_region");
     expect(tradeLocation).not.toContain("trade_write_manage_addresses");
@@ -329,7 +330,6 @@ describe("ADDR-008 store vs member", () => {
     const src = read("lib/business/derive-store-address-from-user-address-master.ts");
     expect(src).toContain("STORE DOMAIN EXCLUDED");
     expect(src).toMatch(/deriveStoreAddressFieldsFromUserAddressMaster[\s\S]*return null;/);
-    expect(src).not.toContain("formatUserAddressFull");
     expect(src).not.toContain("inferAppLocationIdsFromUserAddress");
   });
 });
@@ -337,7 +337,10 @@ describe("ADDR-008 store vs member", () => {
 describe("ADMIN MEMBER ADDRESS", () => {
   it("admin member address list uses canonical full display for user_addresses rows", () => {
     const src = read("components/admin/users/AdminMemberAddressPanel.tsx");
-    expect(src).toContain("formatUserAddressFull");
+    /** 주소 단일 정의 2단계 D12 — 전체 단계 부품, 숫자 코드를 주소로 보이지 않음 */
+    expect(src).toContain("<AddressLines");
+    expect(src).toContain("addressRecordFromUser(addr)");
+    expect(src).not.toContain("profileAddress.regionCode ||");
     expect(src).not.toContain("addr.fullAddress || addr.formattedAddress");
   });
 });
@@ -389,15 +392,6 @@ describe("ADDR-013 Address Platform V2", () => {
     expect(src).toContain("initial.detailAddress ?? initial.unitFloorRoom");
     const draftBlock = src.slice(src.indexOf("if (props.draft)"), src.indexOf("if (mode === \"edit\""));
     expect(draftBlock).not.toContain("return;");
-  });
-
-  it("AddressSelect pin reverse-geocode uses CURRENT PIN resolver only", () => {
-    const src = read("components/map/AddressSelectClient.tsx");
-    expect(src).toContain("resolveCurrentPinCanonicalAddress");
-    expect(src).not.toContain("preferredRef");
-    expect(src).not.toContain("resolvePinMoveAgainstSelectedIdentity");
-    expect(src).not.toContain("addr_v2_identity_keep_selected");
-    expect(src).not.toContain("selectedPlaceIdentityFromDraft");
   });
 
   it("Detail pin drag re-resolves CURRENT PIN and never KEEP old search identity", () => {

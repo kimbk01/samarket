@@ -164,6 +164,13 @@ type StoreOrderSummaryRow = StoreOrderMessengerOrderRow & {
   created_at?: unknown;
   delivery_address_summary?: unknown;
   delivery_address_detail?: unknown;
+  delivery_street?: unknown;
+  delivery_place_name?: unknown;
+  delivery_barangay?: unknown;
+  delivery_barangay_code?: unknown;
+  delivery_city_name?: unknown;
+  delivery_lgu_id?: unknown;
+  delivery_detail_address?: unknown;
   buyer_phone?: unknown;
   buyer_note?: unknown;
   delivery_fee_amount?: unknown;
@@ -182,7 +189,7 @@ async function loadStoreOrderSummaryFields(
   const { data, error } = await sb
     .from("store_orders")
     .select(
-      "id, order_no, order_status, cancel_kind, fulfillment_type, payment_amount, total_amount, discount_amount, created_at, accepted_at, estimated_prep_minutes, estimated_ready_at, delivery_address_summary, delivery_address_detail, buyer_phone, buyer_note, delivery_fee_amount, buyer_payment_method, buyer_payment_method_detail, stores(store_name)"
+      "id, order_no, order_status, cancel_kind, fulfillment_type, payment_amount, total_amount, discount_amount, created_at, accepted_at, estimated_prep_minutes, estimated_ready_at, delivery_address_summary, delivery_address_detail, delivery_detail_address, delivery_street, delivery_place_name, delivery_barangay, delivery_barangay_code, delivery_city_name, delivery_lgu_id, buyer_phone, buyer_note, delivery_fee_amount, buyer_payment_method, buyer_payment_method_detail, stores(store_name)"
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -206,6 +213,14 @@ async function loadStoreOrderSummaryFields(
       typeof row.delivery_address_summary === "string" ? row.delivery_address_summary : null,
     delivery_address_detail:
       typeof row.delivery_address_detail === "string" ? row.delivery_address_detail : null,
+    /** 주소 단일 정의 — 주문 배달 주소 칸별 사본 */
+    delivery_street: trimText(row.delivery_street) || null,
+    delivery_place_name: trimText(row.delivery_place_name) || null,
+    delivery_barangay: trimText(row.delivery_barangay) || null,
+    delivery_barangay_code: trimText(row.delivery_barangay_code) || null,
+    delivery_city_name: trimText(row.delivery_city_name) || null,
+    delivery_lgu_id: trimText(row.delivery_lgu_id) || null,
+    delivery_detail_address: trimText(row.delivery_detail_address) || null,
     buyer_phone: typeof row.buyer_phone === "string" ? row.buyer_phone : null,
     buyer_note: typeof row.buyer_note === "string" ? row.buyer_note : null,
     payment_amount: Number(row.payment_amount ?? row.total_amount ?? 0) || 0,

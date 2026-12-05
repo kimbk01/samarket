@@ -63,8 +63,7 @@ import {
   parseFiniteLongitude,
 } from "@/lib/geo/parse-finite-geographic-coord";
 import {
-  formatStoreAddressDetailOnly,
-  formatStoreAddressStreetDisplay,
+  storeAddressEditFields,
 } from "@/lib/stores/store-location-label";
 import { OwnerBasicInfoBrandingHero } from "@/components/business/owner/OwnerBasicInfoBrandingHero";
 import { OwnerStoreAdminConfirmModal } from "@/components/business/owner/OwnerStoreAdminConfirmModal";
@@ -241,12 +240,7 @@ function serializeFormSnapshot(input: {
 
 function rowToBasicValues(row: StoreRow): BasicValues {
   const { intro, kakao } = splitStoreDescriptionAndKakao(row.description, row.kakao_id ?? null);
-  const street = formatStoreAddressStreetDisplay({
-    district: row.district,
-    address_line1: row.address_line1,
-    address_line2: row.address_line2,
-  });
-  const detail = formatStoreAddressDetailOnly(row.address_line2);
+  const { street, detail } = storeAddressEditFields(row);
   return {
     shopName: row.store_name ?? "",
     description: intro ?? "",
@@ -811,11 +805,7 @@ export function OwnerStoreBasicInfoForm({
          * 가로 주소·시/주를 바꾸면 이전 Google place_id·formatted_address 가 남지 않도록
          * 같은 PATCH 에서 place_id 해제 + 새 가로 주소로 formatted_address 재구성 (Policy A: lat/lng 동반).
          */
-        const savedStreet = formatStoreAddressStreetDisplay({
-          district: row.district,
-          address_line1: row.address_line1,
-          address_line2: row.address_line2,
-        }).trim();
+        const savedStreet = storeAddressEditFields(row).street.trim();
         const nextStreet = values.addressStreetLine.trim();
         const streetIdentityChanged =
           addressTouched &&

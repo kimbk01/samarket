@@ -1,11 +1,8 @@
 import type { BusinessProfile, BusinessProfileStatus } from "@/lib/types/business";
 import type { BusinessProduct } from "@/lib/types/business";
 import { splitStoreDescriptionAndKakao } from "@/lib/stores/split-store-description-kakao";
-import {
-  formatStoreAddressDetailOnly,
-  formatStoreAddressStreetDisplay,
-  formatStoreDetailAddressLine,
-} from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 
 type RelEmbed = { name: string; slug: string } | { name: string; slug: string }[] | null;
 
@@ -57,6 +54,10 @@ export type StoreRow = {
   place_id?: string | null;
   formatted_address?: string | null;
   detail_address?: string | null;
+  /** 주소 단일 정의 — 매장 바랑가이(공식 이름)·PSGC 코드·시 코드 */
+  barangay?: string | null;
+  barangay_code?: string | null;
+  canonical_lgu_id?: string | null;
   lat?: number | null;
   lng?: number | null;
   profile_image_url: string | null;
@@ -92,11 +93,9 @@ export function dbStoreToBusinessProfile(row: StoreRow): BusinessProfile {
   const topicName = embedName(row.store_topics ?? null);
   const categoryLine =
     catName && topicName ? `${catName} · ${topicName}` : catName ?? row.business_type ?? "";
-  const addressParts = {
-    district: row.district,
-    address_line1: row.address_line1,
-    address_line2: row.address_line2,
-  };
+  /** 주소 단일 정의 2단계 — 매장 행 → 전체 단계 (설계 §5) */
+  const addressRecord = storeAddressRecord(row);
+  const addressFull = formatAddress(addressRecord, "full");
   return {
     id: row.id,
     ownerUserId: row.owner_user_id,
@@ -110,9 +109,9 @@ export function dbStoreToBusinessProfile(row: StoreRow): BusinessProfile {
     region: row.region ?? "",
     city: row.city ?? "",
     barangay: row.district ?? "",
-    addressStreetLine: formatStoreAddressStreetDisplay(addressParts),
-    addressDetail: formatStoreAddressDetailOnly(row.address_line2),
-    addressLabel: formatStoreDetailAddressLine(addressParts),
+    addressStreetLine: [addressFull.title, addressFull.address].filter(Boolean).join(", "),
+    addressDetail: addressFull.detail ?? "",
+    addressLabel: formatAddress(addressRecord, "oneLine") ?? "",
     category: categoryLine || row.business_type || "",
     storeCategoryName: catName,
     storeTopicName: topicName,

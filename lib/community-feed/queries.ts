@@ -25,7 +25,7 @@ import { normalizeCommunityFeedListSkin } from "./topic-feed-skin";
 import { parsePostgresBool } from "./parse-postgres-bool";
 import { parseCommunityTopicFeedSortMode } from "./feed-sort-mode";
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
-import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 import { communityPostPublicPublishedAt } from "@/lib/community/community-publication-time";
 import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
@@ -254,7 +254,7 @@ export async function listCommunityFeedPosts(options: {
     let q = sb
       .from("community_posts")
       .select(
-        `id, section_slug, topic_slug, title, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} )`
+        `id, section_slug, topic_slug, title, summary, region_label, region_lgu_id, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} )`
       )
       .eq("section_slug", sectionSlug)
       .eq("is_hidden", false);
@@ -349,7 +349,8 @@ export async function listCommunityFeedPosts(options: {
       title: String(r.title ?? ""),
       content: summaryRaw,
       summary: summaryRaw || "",
-      region_label: formatCommunityPublicRegionLabel({
+      region_label: communityPostPublicRegionLabel({
+        regionLguId: communityPostRegionLguIdOf(r),
         regionLabel: String(r.region_label ?? ""),
       }),
       is_question: !!r.is_question,
@@ -459,7 +460,7 @@ export async function getCommunityPostDetail(postId: string): Promise<CommunityP
   const selDetail = (topicCols: string, withOrigin: boolean, withPublishedAt: boolean) => {
     const origin = withOrigin ? `, ${COMMUNITY_ORIGIN_SELECT}` : "";
     const published = withPublishedAt ? ", published_at" : "";
-    return `id, section_slug, topic_slug, title, content, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} ), community_post_images ( id, image_url, sort_order )`;
+    return `id, section_slug, topic_slug, title, content, summary, region_label, region_lgu_id, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} ), community_post_images ( id, image_url, sort_order )`;
   };
 
   let withPublishedAt = true;
@@ -553,7 +554,8 @@ export async function getCommunityPostDetail(postId: string): Promise<CommunityP
     title: String(row.title ?? ""),
     content,
     summary: storedSummary || summarizeCommunityPostContent(content, 160),
-    region_label: formatCommunityPublicRegionLabel({
+    region_label: communityPostPublicRegionLabel({
+      regionLguId: communityPostRegionLguIdOf(row),
       regionLabel: String(row.region_label ?? ""),
     }),
     is_question: !!row.is_question,

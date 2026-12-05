@@ -64,7 +64,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ orderI
   const { data: order, error: oErr } = await sb
     .from("store_orders")
     .select(
-      "id, order_no, order_status, store_id, fulfillment_type, delivery_address_summary, delivery_address_detail, buyer_phone, payment_amount, buyer_note"
+      "id, order_no, order_status, store_id, fulfillment_type, delivery_address_summary, delivery_address_detail, delivery_detail_address, delivery_street, delivery_place_name, delivery_barangay, delivery_barangay_code, delivery_city_name, delivery_lgu_id, buyer_phone, payment_amount, buyer_note"
     )
     .eq("id", oid)
     .maybeSingle();

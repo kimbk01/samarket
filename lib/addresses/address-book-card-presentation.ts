@@ -1,7 +1,7 @@
 import {
   formatAddressBookLineSegments,
+  type FormatPhAddressCardOneLineOpts,
 } from "@/lib/addresses/address-book-line";
-import type { FormatPhAddressCardOneLineOpts } from "@/lib/addresses/ph-address-display";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
 /**

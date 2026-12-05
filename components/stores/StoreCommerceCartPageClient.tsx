@@ -186,7 +186,7 @@ import {
   readStoreFulfillmentPref,
   writeStoreFulfillmentPref,
 } from "@/lib/stores/store-fulfillment-pref";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeFullAddressLines } from "@/lib/stores/store-location-label";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
 import { getUserAddressDesignationPlainText } from "@/components/addresses/UserAddressDesignationTitle";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
@@ -206,7 +206,11 @@ import {
   fetchMeAddressesListSingleFlight,
   writeCachedMeAddressList,
 } from "@/lib/addresses/address-list-client-cache";
-import { formatStoreOrderDeliveryAddressMultiline } from "@/lib/addresses/store-order-delivery-address-display";
+import {
+  addressRecordFromUser,
+  formatAddress,
+  formatAddressFullText,
+} from "@/lib/addresses/address-format";
 import { fetchApprovedStoresByIdMap } from "@/lib/addresses/fetch-approved-stores-map";
 import { useRequireAuthAction } from "@/hooks/use-require-auth-action";
 import { useRegionViewerUserId } from "@/hooks/useRegionViewerUserId";
@@ -678,15 +682,8 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
 
   const storePickupLines = useMemo(
     () =>
-      store ?
-        formatStorePickupAddressLines({
-          region: store.region,
-          city: store.city,
-          district: store.district,
-          address_line1: store.address_line1,
-          address_line2: store.address_line2,
-        })
-      : [],
+      /** 주소 단일 정의 2단계 — 매장 픽업 주소 = 매장 행 전체 단계 */
+      store ? storeFullAddressLines(store) : [],
     [store]
   );
 
@@ -746,14 +743,22 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
     return savedAddresses.find((a) => a.id === id) ?? null;
   }, [profileSnap?.userAddressId, savedAddresses]);
 
+  /** 주소 단일 정의 2단계 (D8) — 저장 주소 없이 연락처 한 줄만 있을 때도 전체 단계로(예전 한 줄 = legacyLine) */
   const profileAddressFallbackParts = useMemo(() => {
     if (!profileSnap || profileLinkedAddressRow) return null;
-    const primaryLines: string[] = [];
-    const region = getLocationLabelIfValid(profileSnap.region, profileSnap.city)?.trim();
-    if (region) primaryLines.push(region);
-    if (profileSnap.freeSummaryLine.trim()) primaryLines.push(profileSnap.freeSummaryLine.trim());
-    const detailLine = profileSnap.addressDetail.trim() || null;
-    return { primaryLines, detailLine };
+    const full = formatAddress(
+      {
+        country: "PH",
+        legacyLine:
+          profileSnap.freeSummaryLine.trim() ||
+          getLocationLabelIfValid(profileSnap.region, profileSnap.city)?.trim() ||
+          null,
+        unit: profileSnap.addressDetail.trim() || null,
+      },
+      "full",
+    );
+    const primaryLines = [full.title, full.address].filter((x): x is string => Boolean(x));
+    return { primaryLines, detailLine: full.detail };
   }, [profileSnap, profileLinkedAddressRow]);
 
   const linkedStoreIdsForCart = useMemo(() => {
@@ -788,19 +793,23 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
     };
   }, [linkedStoreIdsForCart]);
 
-  const resolvedCheckoutGeo = useMemo(() => {
+  /** 선택된 배달 주소 행(대표 주소) — 배달 위치 판정·확인 창 주소가 같은 행을 쓴다 */
+  const checkoutDeliveryAddressRow = useMemo((): UserAddressDTO | null => {
     const savedId = parseUserAddressIdFromDeliverySelection(selectedAddressId);
     const master = findCartMasterDeliveryAddress(savedAddresses);
-    const row =
-      selectedAddressId === PROFILE_DELIVERY_SELECTION_ID
-        ? profileLinkedAddressRow && profileLinkedAddressRow.isDefaultMaster
-          ? profileLinkedAddressRow
-          : master && profileSnap?.userAddressId === master.id
-            ? master
-            : null
-        : savedId && master && master.id === savedId
+    return selectedAddressId === PROFILE_DELIVERY_SELECTION_ID
+      ? profileLinkedAddressRow && profileLinkedAddressRow.isDefaultMaster
+        ? profileLinkedAddressRow
+        : master && profileSnap?.userAddressId === master.id
           ? master
-          : null;
+          : null
+      : savedId && master && master.id === savedId
+        ? master
+        : null;
+  }, [selectedAddressId, savedAddresses, profileLinkedAddressRow, profileSnap?.userAddressId]);
+
+  const resolvedCheckoutGeo = useMemo(() => {
+    const row = checkoutDeliveryAddressRow;
     if (row) return resolveCheckoutDeliveryGeoFromUserAddress(row);
 
     if (selectedAddressId === PROFILE_DELIVERY_SELECTION_ID && profileSnap) {
@@ -825,12 +834,7 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
       }
     }
     return null;
-  }, [
-    selectedAddressId,
-    savedAddresses,
-    profileLinkedAddressRow,
-    profileSnap,
-  ]);
+  }, [checkoutDeliveryAddressRow, selectedAddressId, profileSnap]);
 
   const region = resolvedCheckoutGeo?.regionId ?? "";
   const city = resolvedCheckoutGeo?.cityId ?? "";
@@ -1785,11 +1789,13 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
       : phoneDigits.length > 0
         ? t("store_checkout_phone_partial", { phone: formatPhMobileDisplayPlus63(phoneDigits) })
         : t("store_checkout_not_entered");
+    /** 주소 단일 정의 2단계 — 확인 창 주소 = 전체 단계(저장 행 기준, 없으면 예전 한 줄) */
     const addrDisp =
-      formatStoreOrderDeliveryAddressMultiline({
-        summary: summaryForSubmit,
-        detail: addressDetail.trim(),
-      }) || t("store_checkout_not_entered");
+      formatAddressFullText(
+        checkoutDeliveryAddressRow
+          ? addressRecordFromUser(checkoutDeliveryAddressRow)
+          : { country: "PH", legacyLine: summaryForSubmit || null, unit: addressDetail.trim() || null },
+      ) || t("store_checkout_not_entered");
     const payLabel =
       checkoutPaymentOptions.find((o) => o.id === selectedPaymentMethod)?.label ?? selectedPaymentMethod;
     /** CRT-05 — 확인창 총액 = 푸터 결제 예정액(쿠폰·상품권 반영) */

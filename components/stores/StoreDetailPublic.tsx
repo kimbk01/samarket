@@ -83,7 +83,8 @@ import {
   resolveStoreDetailCtaEntryTarget,
   STORE_DETAIL_PROMO_ANCHOR_ID,
 } from "@/lib/stores/store-detail-cta-entry-target";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import { decodeSlugSegment, isStoreSlugOrderMenuRoot } from "@/lib/stores/store-consumer-route";
 import { useStoreDetailMenuTabsViewport } from "@/lib/stores/use-store-detail-menu-tabs-viewport";
 import { useStoreDetailScrollRootScroll } from "@/lib/stores/use-store-detail-scroll-root-scroll";
@@ -2245,14 +2246,8 @@ export function StoreDetailPublic({
           })
     : null;
 
-  const storeAddressLines = formatStorePickupAddressLines({
-    region: detailStore.region,
-    city: detailStore.city,
-    district: detailStore.district,
-    address_line1: detailStore.address_line1,
-    address_line2: detailStore.address_line2,
-  });
-  const storeAddressLine = storeAddressLines.length > 0 ? storeAddressLines.join(" · ") : "";
+  /** 주소 단일 정의 2단계 — 매장 행 → 한 줄 단계(요약 칸은 한 줄 글자) */
+  const storeAddressLine = formatAddress(storeAddressRecord(detailStore), "oneLine") ?? "";
   const la = typeof detailStore.lat === "number" ? detailStore.lat : Number(detailStore.lat);
   const ln = typeof detailStore.lng === "number" ? detailStore.lng : Number(detailStore.lng);
   const hasStoreCoords = Number.isFinite(la) && Number.isFinite(ln);

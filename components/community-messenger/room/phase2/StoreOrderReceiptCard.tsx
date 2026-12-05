@@ -145,7 +145,7 @@ function StoreOrderBuyerInfoForChatCard({
       ? parsePhMobileInput(String(view.buyerPhone))
       : "";
   const phoneDisplay = phone09 ? formatPhMobileDisplay(phone09) : view.buyerPhone?.trim() || t("store_none");
-  const addressText = view.addressLines.filter(Boolean).join(" ") || t("store_none");
+  const addressText = view.addressLines.filter(Boolean).join(", ") || t("store_none");
   return (
     <dl className="space-y-2 text-[11px] leading-[1.45]">
       <DetailRow label={t("store_delivery_address_heading")} value={addressText} />
@@ -172,7 +172,7 @@ function StoreOrderFulfillmentInfo({
       : "";
   const phoneDisplay = phone09 ? formatPhMobileDisplay(phone09) : null;
   const addressTitle = view.isDelivery ? deliveryAddressTitle : pickupAddressTitle;
-  const addressText = view.addressLines.filter(Boolean).join(" ") || "—";
+  const addressText = view.addressLines.filter(Boolean).join(", ") || "—";
   return (
     <dl className="space-y-2.5 sam-text-xxs leading-relaxed">
       <DetailRow label={addressTitle} value={addressText} />

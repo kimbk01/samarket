@@ -88,7 +88,6 @@ export type ConditionalAppShellResolvedFlags = {
   isCommunityMessengerRoom: boolean;
   isCommunityMessengerCallPage: boolean;
   suppressIncomingCallOverlay: boolean;
-  isAddressMapSelect: boolean;
   isMypageAddressEditPage: boolean;
   /** `/mypage/addresses*` 뷰포트 잠금 흐름 — 로컬 헤더 기기 폭 (설계서 §12) */
   isMypageAddressFlowPage: boolean;
@@ -177,12 +176,10 @@ export function resolveConditionalAppShellFlags(
   const isCommunityMessengerRoom = isCommunityMessengerRoomPathname(pathname);
   const isCommunityMessengerCallPage = Boolean(pathname?.match(/^\/community-messenger\/calls\/[^/]+$/));
   const suppressIncomingCallOverlay = resolveSuppressIncomingCallOverlay(pathname);
-  const isAddressMapSelect = pathname === "/address/select";
   const isViewportLockedChatDetail =
     isMypageTradeChatRoom ||
     isCommunityMessengerRoom ||
     isCommunityMessengerCallPage ||
-    isAddressMapSelect ||
     Boolean(
       pathname?.match(/^\/chats\/[^/]+$/) && pathname !== "/chats/new" && pathname !== "/chats/order"
     );
@@ -305,7 +302,6 @@ export function resolveConditionalAppShellFlags(
     isCommunityMessengerRoom,
     isCommunityMessengerCallPage,
     suppressIncomingCallOverlay,
-    isAddressMapSelect,
     isMypageAddressEditPage,
     isMypageAddressFlowPage,
     isViewportLockedChatDetail,

@@ -154,6 +154,7 @@ const HOME_DISCOVERY_SELECT = `
   address_line1,
   address_line2,
   barangay,
+  barangay_code,
   canonical_lgu_id,
   lat,
   lng,

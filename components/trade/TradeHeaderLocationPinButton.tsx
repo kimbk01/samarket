@@ -28,6 +28,7 @@ import {
   TRADE_LOCATION_SHEET_QUERY_PARAM,
 } from "@/lib/trade/location/trade-location-sheet-event";
 import { replacePerformanceMark } from "@/lib/performance/performance-mark-replace";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 async function fetchNationalLguLabel(canonicalId: string): Promise<string | null> {
   const cached = peekTradeLguDisplayLabel(canonicalId);
@@ -243,9 +244,18 @@ export function TradeHeaderLocationPinButton({
           : committedScope.mode === "invalid"
             ? "invalid"
             : "all",
-    cityLabel: committedLabel,
+    /** 위치 이름 = 공개 단계(「Bacoor City」, 「City of Bacoor」 아님) — 주소 단일 정의 2단계 D5 */
+    cityLabel:
+      committedScope.mode === "city"
+        ? formatAddress(
+            addressRecordFromRegion({ cityLguId: committedScope.canonicalId, cityText: committedLabel }),
+            "public",
+          )
+        : committedLabel,
     radiusKm: committedScope.mode === "city" ? committedScope.radiusKm : null,
-    userPlaceLabel: myRegion?.displayName ?? null,
+    userPlaceLabel: myRegion
+      ? formatAddress(addressRecordFromRegion({ cityLguId: myRegion.canonicalId, cityText: myRegion.displayName }), "public")
+      : null,
     allLabel: locationUnset ? t("trade_location_resolving_city") : t("trade_location_all"),
     fallbackPlaceLabel: t("trade_location_section_region"),
     invalidLabel: t("trade_location_invalid"),

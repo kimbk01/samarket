@@ -157,6 +157,7 @@ export function buildStoreLocationPatchFields(
       formatted_address: pick("formatted_address"),
     });
     patch.barangay = cols.barangay;
+    patch.barangay_code = cols.barangay_code;
     patch.canonical_lgu_id = cols.canonical_lgu_id;
   }
 

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   legacyLocationRowToLguId,
   lguLocationKey,
-  lguPublicName,
   parseLguLocationKey,
 } from "@/lib/neighborhood/lgu-location.server";
 import { parsePhFromGooglePlaceResult } from "@/lib/addresses/ph-google-place-address-components";
@@ -15,7 +14,6 @@ describe("커뮤니티 동네 키 = 시/군 LGU", () => {
     expect(lguLocationKey("1381300000")).toBe("lgu:1381300000:");
     expect(parseLguLocationKey("lgu:1381300000:")).toBe("1381300000");
     expect(parseLguLocationKey("quezon:q1:")).toBeNull();
-    expect(lguPublicName("1381300000")).toBe("Quezon City");
   });
 
   it("운영 locations 행(지역 이름, 동네 이름) → 같은 시/군", () => {

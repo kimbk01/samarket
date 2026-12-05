@@ -3,15 +3,10 @@
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { getUserAddressDesignationPlainText } from "@/components/addresses/UserAddressDesignationTitle";
-import { buildAddressListDetailLine } from "@/lib/addresses/user-address-format";
-import {
-  formatUserAddressListPlainLine,
-  isPhUserAddressRow,
-  resolveUserAddressCardPresentation,
-} from "@/lib/addresses/format-user-address-list-line";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { ADDR_BODY } from "@/lib/ui/address-flow-viber";
 import { AddressKindHeadPin } from "@/components/addresses/AddressKindHeadPin";
-import { AddressUserRowLineText } from "@/components/addresses/AddressPhCardLineText";
+import { AddressLines } from "@/components/addresses/AddressLines";
 
 const ADDR_BADGE_BASE =
   "inline-flex shrink-0 items-center rounded-[4px] border px-2 py-0.5 text-[10px] font-bold leading-snug";
@@ -66,12 +61,18 @@ function ProfileFallbackBody(props: {
   );
 }
 
-function ProfileDetailLabeledLine({ detail }: { detail: string }) {
+function ProfileDetailLabeledLine({
+  detail,
+  labelKey = "addr_ui_detail_address_label",
+}: {
+  detail: string;
+  labelKey?: "addr_ui_detail_address_label" | "addr_v2_landmark_label" | "addr_v3_delivery_note_label";
+}) {
   const { t } = useI18n();
   return (
     <div className="mt-2 flex min-w-0 max-w-full flex-nowrap items-end gap-2">
       <span className="shrink-0 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-sam-primary">
-        {t("addr_ui_detail_address_label")}
+        {t(labelKey)}
       </span>
       <span
         className="min-w-0 flex-1 border-b border-sam-primary-border/55 pb-0.5 text-left text-[12px] font-bold text-sam-fg [overflow-wrap:anywhere]"
@@ -104,22 +105,20 @@ export function StoreCartCheckoutAddressRowBody(props: {
     });
     const linkedStoreId = row.linkedStoreId?.trim() ?? "";
     const isStoreAddress = row.labelType === "shop" && Boolean(linkedStoreId);
-    const isPh = isPhUserAddressRow(row);
     const isShopLinked = row.labelType === "shop" && Boolean(linkedStoreId);
 
-    const phOpts = {
-      suppressGateBuildingIfMatchesSamarketStore: linkedSamarketStoreDisplayName?.trim() || null,
-    };
-
-    const sub = isPh ? "" : formatUserAddressListPlainLine(row, phOpts);
-    const detailLine = isPh ? null : buildAddressListDetailLine(row, sub);
+    /**
+     * 주소 단일 정의 2단계 (설계 §8 배달 장바구니 · D8): 전체 단계 3줄 + 찾아오는 길·배달 요청은 아래 따로
+     * (세부 줄에 섞지 않음 — 설계 §5 규칙).
+     */
+    const addressRecord = addressRecordFromUser(row);
+    const full = formatAddress(addressRecord, "full");
+    const landmark = row.landmark?.trim() || null;
+    const deliveryNote = row.deliveryNote?.trim() || null;
 
     const headKind = isShopLinked ? "store" : row.isDefaultMaster ? "master" : "general";
 
-    const presentation = resolveUserAddressCardPresentation(row, phOpts);
-    const hasPhStreet = isPh && Boolean(presentation?.gatePrefix || presentation?.streetBody);
-    const hasNonPhBody = Boolean(sub && sub !== "—");
-    const hasBody = hasPhStreet || hasNonPhBody || detailLine;
+    const hasBody = Boolean(full.title || full.address || full.detail);
 
     const recipientName = row.recipientName?.trim() ?? "";
     const phoneRaw = row.phoneNumber?.trim() ?? "";
@@ -170,11 +169,17 @@ export function StoreCartCheckoutAddressRowBody(props: {
         <div className={`mt-1.5 flex gap-2 ${ADDR_LIST_ADDRESS_TEXT}`}>
           <AddressKindHeadPin kind={headKind} className="pt-0.5" />
           <div className="min-w-0 flex-1 whitespace-normal break-words">
-            <AddressUserRowLineText row={row} opts={phOpts} />
+            <AddressLines
+              record={addressRecord}
+              titleClassName="block font-bold leading-snug text-sam-fg"
+              addressClassName="mt-0.5 block leading-snug text-sam-muted"
+              detailClassName="mt-0.5 block leading-snug text-sam-fg"
+            />
           </div>
         </div>
 
-        {detailLine ? <ProfileDetailLabeledLine detail={detailLine} /> : null}
+        {landmark ? <ProfileDetailLabeledLine detail={landmark} labelKey="addr_v2_landmark_label" /> : null}
+        {deliveryNote ? <ProfileDetailLabeledLine detail={deliveryNote} labelKey="addr_v3_delivery_note_label" /> : null}
       </>
     );
   }

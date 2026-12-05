@@ -3,10 +3,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { fetchAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
 import { coerceUserAddressDTO } from "@/lib/addresses/coerce-user-address-dto";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressPublicArea,
-} from "@/lib/addresses/address-display-levels";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 
 /**
  * 새 상품(`/products/new`) 거래 지역 — 대표 주소의 시/군(① 공개 지역)만 보여 준다 (M5 · 주소 SSOT 2026-11-09).
@@ -33,7 +30,7 @@ export function ProductLocationSelect({ onReadyChange, error }: ProductLocationS
       }).catch(() => null);
       if (cancelled) return;
       const master = snap?.ok ? coerceUserAddressDTO(snap.defaults?.master ?? null) : null;
-      const city = formatAddressPublicArea(addressDisplayPartsFromUserAddress(master));
+      const city = formatAddress(addressRecordFromUser(master), "public");
       const ready = Boolean(master && (master.canonicalLguId ?? "").trim() && city);
       setLine(ready ? city : null);
       setLoaded(true);

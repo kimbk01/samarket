@@ -10,6 +10,7 @@ import {
   readPostDetailShared,
 } from "@/lib/posts/post-detail-shared-cache.server";
 import { queryPromotionLiveForTarget } from "@/lib/promotion/promotion-live-target";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 
 /**
  * 라운지 글 상세 공유 캐시 읽기 — 설계 2026-12-01 §4 1단계 (`post-detail-shared-cache.server.ts`).
@@ -83,7 +84,7 @@ export async function loadCommunityTopicPopularRows(
     const { data, error } = await sb
       .from("community_posts")
       .select(
-        "id, user_id, title, summary, images, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, published_at, created_at"
+        "id, user_id, title, summary, images, region_label, region_lgu_id, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, published_at, created_at"
       )
       .eq("status", COMMUNITY_POST_FEED_STATUS_ACTIVE)
       .eq("topic_slug", slug)
@@ -97,7 +98,11 @@ export async function loadCommunityTopicPopularRows(
       title: String(r.title ?? ""),
       summary: String(r.summary ?? ""),
       images: Array.isArray(r.images) ? (r.images as unknown[]).filter((x): x is string => typeof x === "string") : [],
-      region_label: String(r.region_label ?? ""),
+      /** 공개 지역(시) — 주소 단일 정의 2단계: 글 시 코드 → 공개 단계, 없으면 저장 글자 정리 */
+      region_label: communityPostPublicRegionLabel({
+        regionLguId: communityPostRegionLguIdOf(r),
+        regionLabel: String(r.region_label ?? ""),
+      }),
       is_question: Boolean(r.is_question),
       view_count: Number(r.view_count ?? 0),
       like_count: Number(r.like_count ?? 0),
@@ -106,7 +111,7 @@ export async function loadCommunityTopicPopularRows(
     }));
   };
   const shared = await readPostDetailShared(
-    ["community-topic-popular:v1", slug.toLowerCase()],
+    ["community-topic-popular:v2", slug.toLowerCase()],
     [COMMUNITY_FEED_PAGE_SHARED_TAG, COMMUNITY_POST_DETAIL_ALL_TAG],
     load
   );

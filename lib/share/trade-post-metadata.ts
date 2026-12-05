@@ -9,7 +9,7 @@
 import type { Metadata } from "next";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { imageResolveTradePostDetailImageUrls } from "@/lib/image";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { formatPrice } from "@/lib/utils/format";
 import { buildShareUrl } from "@/lib/share/share-url";
@@ -40,7 +40,7 @@ export function buildTradePostPageMetadata(
     : item.price != null
       ? formatPrice(item.price, resolveTradePostCurrency(item.meta, "PHP"))
       : "";
-  const locationText = resolveTradePostListingLocationLine(meta, item.region, item.city, item.trade_lgu_id) || "";
+  const locationText = formatTradePostPublicCity({ tradeLguId: item.trade_lgu_id, region: item.region, city: item.city }) || "";
   const shortLine = [priceText, locationText].filter(Boolean).join(" · ");
   /** 검색 설명 = 가격·동네 + 본문 앞부분(2026-12-04: 가격·동네만이라 검색어와 맞을 글자가 없었다) */
   const searchDescription = buildTradePostSearchDescription(shortLine, item.content) || undefined;

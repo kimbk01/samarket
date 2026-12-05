@@ -11,6 +11,7 @@
  */
 import type { UserAddressPrecision, UserAddressWritePayload } from "@/lib/addresses/user-address-types";
 import { isKoreaLatLng } from "@/lib/addresses/kr/kr-sigungu";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import {
   MANILA_LGU_ID,
   findManilaSubmunicipality,
@@ -118,6 +119,38 @@ export function normalizeAddressWrite(input: NormalizeAddressWriteInput): Partia
     out.postalCode = null;
     if (pinMoved || barangayInput) {
       Object.assign(out, resolvePhBarangayFields({ full, incoming, lguId }));
+    }
+  }
+
+  /**
+   * 한 줄 사본 (설계 §3-2-7) — 구글 원문 대신 문장 함수 한 줄을 세 열에 같은 값으로.
+   * 위치·세부·바랑가이가 바뀌는 저장에서만 다시 만든다(이름·대표만 바꾸면 그대로).
+   */
+  if (locationChanged || out.unitFloorRoom !== undefined || out.barangayCode !== undefined) {
+    const merged = { ...full, ...out };
+    const line = formatAddress(
+      addressRecordFromUser({
+        countryCode: merged.countryCode ?? "PH",
+        province: merged.province ?? null,
+        canonicalLguId: lguId,
+        cityMunicipality: merged.cityMunicipality ?? null,
+        barangay: merged.barangay ?? null,
+        barangayCode: merged.barangayCode ?? null,
+        neighborhoodName: merged.neighborhoodName ?? null,
+        streetAddress: merged.streetAddress ?? null,
+        buildingName: merged.buildingName ?? null,
+        unitFloorRoom: merged.unitFloorRoom ?? null,
+        detailAddress: merged.detailAddress ?? null,
+        formattedAddress: full.formattedAddress ?? null,
+        fullAddress: full.fullAddress ?? null,
+        roadAddress: full.roadAddress ?? null,
+      }),
+      "oneLine",
+    );
+    if (line) {
+      out.formattedAddress = line;
+      out.roadAddress = line;
+      out.fullAddress = line;
     }
   }
 

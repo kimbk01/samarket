@@ -27,13 +27,13 @@ import {
 } from "@/lib/auth/member-account-state";
 import {
   publicRegionLabelLeaksPrivateDetail,
-  resolveCommunityPublicRegionLabelForUser,
 } from "@/lib/addresses/community-public-region-label";
 
 import { resolveMemberPostImages } from "@/lib/philife/post-body-images";
 import { resolveMemberRichBody } from "@/lib/community/member-rich-body";
 
-import { ensureLguLocationId, legacyLocationRowToLguId, lguPublicName, parseLguLocationKey } from "@/lib/neighborhood/lgu-location.server";
+import { ensureLguLocationId, legacyLocationRowToLguId, parseLguLocationKey } from "@/lib/neighborhood/lgu-location.server";
+import { communityPublicCityFromLguId, resolveCommunityPostRegionForUser } from "@/lib/community/community-post-public-region";
 import type { ResolveNeighborhoodLocationResult } from "@/lib/neighborhood/ensure-location";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
    */
   const lguFromKey = parseLguLocationKey(locationKey);
   const lguIdForPost = lguFromKey
-    ? (lguPublicName(lguFromKey) ? lguFromKey : null)
+    ? (communityPublicCityFromLguId(lguFromKey) ? lguFromKey : null)
     : (() => {
         const [regionPart, cityPart] = locationKey.split(":").map((x) => x.trim());
         return legacyLocationRowToLguId(regionPart, cityPart);
@@ -240,8 +240,10 @@ export async function POST(req: NextRequest) {
       content,
       ...(richBody.contentBlocks ? { content_blocks: richBody.contentBlocks } : {}),
       summary: summarizeCommunityPostContent(content),
-      region_label: (lguIdForPost ? lguPublicName(lguIdForPost) : null) ??
-        (await resolveCommunityPublicRegionLabelForUser(sb, auth.userId)),
+      region_label: communityPublicCityFromLguId(lguIdForPost) ??
+        (await resolveCommunityPostRegionForUser(sb, auth.userId)).regionLabel,
+      /** 작성 당시 시 코드 — 공개 지역 표기의 기준 (주소 단일 정의 2단계 D1) */
+      region_lgu_id: lguIdForPost,
       location_id: locationId,
       category: categoryForDb,
       images,

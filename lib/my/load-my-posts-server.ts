@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { normalizePostImages } from "@/lib/posts/post-normalize";
-import { getLocationLabelIfValid } from "@/lib/products/form-options";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import {
   collectActivePromotionTargetIds,
   filterMyProductsByListingAxis,
@@ -93,7 +93,8 @@ export type MyPostsPageResult =
 function mapMyPostRow(r: Record<string, unknown>): MyPostListRow {
   const region = String(r.region ?? "").trim();
   const city = String(r.city ?? "").trim();
-  const locLine = getLocationLabelIfValid(region, city)?.trim() ?? "";
+  /** 공개 단계(시) — 주소 단일 정의 2단계 */
+  const locLine = formatTradePostPublicCity({ tradeLguId: (r.trade_lgu_id as string | null) ?? null, region, city }) ?? "";
   const fromImages = normalizePostImages(r.images) ?? [];
   const thumbCol =
     typeof r.thumbnail_url === "string" && r.thumbnail_url.trim().length > 0 ? r.thumbnail_url.trim() : "";

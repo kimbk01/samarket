@@ -1,7 +1,5 @@
-import {
-  buildPhFriendlyAddress,
-  isSuitableEstablishmentDisplayName,
-} from "@/lib/map/ph-friendly-address";
+import { isSuitableEstablishmentDisplayName } from "@/lib/map/ph-friendly-address";
+import { formatAddressFullText, type AddressRecord } from "@/lib/addresses/address-format";
 import {
   PLACE_FIELDS_DISPLAY_DETAIL,
   fetchPlaceDetailsAsLegacyPlaceResult,
@@ -9,6 +7,43 @@ import {
 } from "@/lib/map/places-new-api";
 import { loadGoogleMaps } from "@/lib/map/load-google-maps";
 import { GOOGLE_MAPS_ADDRESS_LANGUAGE } from "@/lib/map/google-maps-address-locale";
+
+function componentByTypes(components: google.maps.GeocoderAddressComponent[], types: string[]): string | null {
+  for (const type of types) {
+    const hit = components.find((c) => c.types?.includes(type));
+    const v = (hit?.long_name ?? hit?.short_name ?? "").replace(/\s+/g, " ").trim();
+    if (v) return v;
+  }
+  return null;
+}
+
+/**
+ * 거래 약속 장소 문장 — 주소 단일 정의 2단계 (설계 §5 · 부록 A 「거래 약속 장소 문장」).
+ * 구글 칸을 회원 주소와 같은 record 칸으로 옮겨 `formatAddress(record, "full")` 줄(제목·주소)을 줄바꿈으로 잇는다.
+ * 저장 값 모양(줄바꿈 한 문자열)은 그대로. 바랑가이는 PSGC 코드가 없으므로 그리지 않는다(§4-1 짐작 금지).
+ */
+export function formatTradeMeetSpotDisplayLine(input: {
+  components: google.maps.GeocoderAddressComponent[];
+  placeName?: string | null;
+}): string {
+  const { components } = input;
+  const name = (input.placeName ?? "").trim();
+  const streetNumber = componentByTypes(components, ["street_number"]);
+  const route = componentByTypes(components, ["route"]);
+  const street =
+    [streetNumber, route].filter(Boolean).join(" ").trim() || componentByTypes(components, ["premise", "subpremise"]);
+  const countryShort = components.find((c) => c.types?.includes("country"))?.short_name?.trim().toUpperCase();
+  const record: AddressRecord = {
+    country: countryShort === "KR" ? "KR" : "PH",
+    province: componentByTypes(components, ["administrative_area_level_1"]),
+    cityText: componentByTypes(components, ["locality", "administrative_area_level_2", "administrative_area_level_1"]),
+    barangay: componentByTypes(components, ["sublocality_level_2"]),
+    barangayCode: null,
+    street,
+    placeName: name && isSuitableEstablishmentDisplayName(name, components) ? name : null,
+  };
+  return formatAddressFullText(record).trim();
+}
 
 /** 근처 POI 후보 — `establishment` 만이 아닌 상점·시설 유형 포함 */
 const NEARBY_POI_TYPES = new Set([
@@ -230,10 +265,10 @@ export async function resolveTradeMeetSpotDisplayLine(
     }
   }
 
-  const displayLine = buildPhFriendlyAddress({
+  const displayLine = formatTradeMeetSpotDisplayLine({
     components: streetComponents,
     placeName,
-  }).trim();
+  });
 
   return {
     displayLine,

@@ -8,10 +8,8 @@ import {
   stripSelectedPlaceIdentity,
   type CanonicalAddressDraft,
 } from "@/lib/addresses/canonical-address-draft";
-import {
-  displayInputFromDraft,
-  resolveCanonicalDisplayLines,
-} from "@/lib/addresses/canonical-address-display";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { addressRecordFromDraft } from "@/lib/addresses/address-record-from-draft";
 
 const ROOT = process.cwd();
 function read(rel: string): string {
@@ -65,10 +63,10 @@ describe("canonical resolver Place Details → draft", () => {
     expect(draft?.identitySource).toBe("place_details");
     expect(draft?.streetAddress).toBe("Seaside Boulevard");
     expect(draft?.cityMunicipality).toBe("Pasay");
-    const lines = resolveCanonicalDisplayLines(displayInputFromDraft(draft!));
+    const lines = formatAddress(addressRecordFromDraft(draft!), "full");
     expect(lines.title).toBe("SM Mall of Asia");
-    expect(lines.addressLine).toContain("Seaside Boulevard");
-    expect(lines.addressLine).toContain("Pasay");
+    expect(lines.address).toContain("Seaside Boulevard");
+    expect(lines.address).toContain("Pasay");
   });
 
   it("RESIDENTIAL: no Place name → street is title, barangay/city is address", () => {
@@ -91,10 +89,9 @@ describe("canonical resolver Place Details → draft", () => {
     expect(draft?.placeName).toBeNull();
     expect(draft?.identitySource).toBe("address_only");
     expect(draft?.streetAddress).toBe("123 Sampaguita Street");
-    const lines = resolveCanonicalDisplayLines(displayInputFromDraft(draft!));
+    const lines = formatAddress(addressRecordFromDraft(draft!), "full");
     expect(lines.title).toBe("123 Sampaguita Street");
-    expect(lines.addressLine).toContain("San Antonio");
-    expect(lines.addressLine).toContain("Pasig");
+    expect(lines.address).toContain("Pasig");
   });
 });
 
@@ -130,7 +127,7 @@ describe("CURRENT PIN SSOT — pin move never keeps old search identity", () => 
       cityMunicipality: "Pasig",
       identitySource: "place_details",
     });
-    expect(resolveCanonicalDisplayLines(displayInputFromDraft(selected)).title).toBe("Tycoon Center Bldg.");
+    expect(formatAddress(addressRecordFromDraft(selected), "full").title).toBe("Tycoon Center Bldg.");
   });
 
   it("legacy A+C helper now always returns location_only (old search is not authority)", () => {
@@ -169,42 +166,28 @@ describe("CURRENT PIN SSOT — pin move never keeps old search identity", () => 
     );
     expect(cleared.placeName).toBeNull();
     expect(cleared.placeId).toBeNull();
-    expect(resolveCanonicalDisplayLines(displayInputFromDraft(cleared)).title).toBe("1 Garden Way");
+    expect(formatAddress(addressRecordFromDraft(cleared), "full").title).toBe("1 Garden Way");
   });
 
-  it("road-only / barangay-only titles without inventing POI", () => {
+  it("road-only titles without inventing POI", () => {
     expect(
-      resolveCanonicalDisplayLines(
-        displayInputFromDraft(
+      formatAddress(
+        addressRecordFromDraft(
           draft({
             placeName: null,
             streetAddress: "Sct. Limbaga Street",
             barangay: "Diliman",
           }),
         ),
+        "full",
       ).title,
     ).toBe("Sct. Limbaga Street");
-    expect(
-      resolveCanonicalDisplayLines(
-        displayInputFromDraft(
-          draft({
-            placeName: null,
-            streetAddress: null,
-            route: null,
-            barangay: "Diliman",
-          }),
-        ),
-      ).title,
-    ).toBe("Barangay Diliman");
   });
 
   it("Detail/Select wire CURRENT PIN resolver, not KEEP/USE", () => {
     /** 주소 입력 시안: 핀 이동은 지도 위치 확인 단계(AddressMapConfirmClient) */
     const detail = read("components/addresses/AddressMapConfirmClient.tsx");
-    const select = read("components/map/AddressSelectClient.tsx");
     expect(detail).toContain("resolveCurrentPinCanonicalAddress");
-    expect(select).toContain("resolveCurrentPinCanonicalAddress");
     expect(detail).not.toContain("addr_v2_identity_keep_selected");
-    expect(select).not.toContain("addr_v2_identity_keep_selected");
   });
 });

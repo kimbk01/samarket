@@ -22,12 +22,12 @@ export const RECENT_ORDER_STATUSES = [
 const STORE_PUBLIC_TAXONOMY_EMBED = ", store_categories ( slug, name )";
 
 export const STORE_SELECT_LEGACY_DETAIL =
-  "id, owner_user_id, store_name, slug, business_type, description, phone, region, city, district, address_line1, address_line2, barangay, canonical_lgu_id, lat, lng, business_hours_json, profile_image_url, gallery_images_json, is_open, delivery_available, pickup_available, visit_available, reservation_available, rating_avg, review_count, approval_status, is_visible, store_kind, created_at, updated_at" +
+  "id, owner_user_id, store_name, slug, business_type, description, phone, region, city, district, address_line1, address_line2, barangay, barangay_code, canonical_lgu_id, lat, lng, business_hours_json, profile_image_url, gallery_images_json, is_open, delivery_available, pickup_available, visit_available, reservation_available, rating_avg, review_count, approval_status, is_visible, store_kind, created_at, updated_at" +
   STORE_PUBLIC_TAXONOMY_EMBED;
 
 /** `GET /api/stores/:slug/summary` — 메뉴 없이 상단·배달 메타용 (2차 업종 포함) */
 export const STORE_SELECT_SUMMARY =
-  "id, owner_user_id, store_name, slug, business_type, description, phone, region, city, district, address_line1, address_line2, barangay, canonical_lgu_id, lat, lng, business_hours_json, profile_image_url, gallery_images_json, is_open, delivery_available, pickup_available, visit_available, reservation_available, rating_avg, review_count, approval_status, is_visible, store_kind, created_at, updated_at" +
+  "id, owner_user_id, store_name, slug, business_type, description, phone, region, city, district, address_line1, address_line2, barangay, barangay_code, canonical_lgu_id, lat, lng, business_hours_json, profile_image_url, gallery_images_json, is_open, delivery_available, pickup_available, visit_available, reservation_available, rating_avg, review_count, approval_status, is_visible, store_kind, created_at, updated_at" +
   STORE_PUBLIC_TAXONOMY_EMBED +
   ", store_topics ( slug, name )";
 
@@ -36,7 +36,7 @@ export const STORE_SELECT_ID_SLUG_GATE = "id, slug, approval_status, is_visible"
 
 /** `generateMetadata`·OG — 최소 컬럼만 (집계·메뉴 없음) */
 export const STORE_SELECT_SEO =
-  "store_name, slug, description, region, city, district, profile_image_url, approval_status, is_visible, store_kind";
+  "store_name, slug, description, region, city, district, barangay, barangay_code, canonical_lgu_id, profile_image_url, approval_status, is_visible, store_kind";
 
 /** `GET /api/stores/[slug]/menus` — 공개 store 블록 + 품절 정렬 플래그 */
 export const STORE_SELECT_MENUS_STORE =

@@ -141,9 +141,9 @@ describe("재감사 2 — 사진 정리가 수정 이력 images 칸도 참조로
 describe("재감사 9 — 같은 동네를 다시 고르면 바뀐 것이 아니다", () => {
   it("저장된 이름과 같으면 false · 다르면 true · 안 골랐으면 false", async () => {
     const { isCommunityPostLocationPickChanged } = await import("@/components/admin/community/posts/CommunityPostLocationField");
-    const { resolvePublicCityName } = await import("@/lib/addresses/address-display-levels");
+    const { addressCityName } = await import("@/lib/addresses/address-format");
     const lgu = "0722170000";
-    const name = resolvePublicCityName({ cityLguId: lgu, cityText: null }) ?? "Cebu City";
+    const name = addressCityName({ cityLguId: lgu, cityText: null }) ?? "Cebu City";
     expect(isCommunityPostLocationPickChanged({ lguId: lgu, name }, name)).toBe(false);
     expect(isCommunityPostLocationPickChanged({ lguId: lgu, name }, "Manila")).toBe(true);
     expect(isCommunityPostLocationPickChanged(null, "Manila")).toBe(false);

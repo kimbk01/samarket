@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatTradeMeetSpotLineForList,
-  resolveTradeListingPublicCityLabel,
-  resolveTradePostListingLocationLine,
-} from "@/lib/posts/post-listing-location-label";
+import { resolveTradeListingPublicCityLabel } from "@/lib/posts/post-listing-location-label";
 import { buildTradeMeetSpotMetaForPersist } from "@/lib/posts/trade-meet-spot-types";
 
 describe("resolveTradeListingPublicCityLabel", () => {
@@ -14,21 +10,6 @@ describe("resolveTradeListingPublicCityLabel", () => {
       city: "m20",
     });
     expect(label).toBe("Pasig City");
-  });
-
-  it("ignores meet_spot even when passed via deprecated wrapper", () => {
-    const label = resolveTradePostListingLocationLine(
-      {
-        trade_meet_spot: {
-          display_line: "123 Fake Street\nUnit 5\nPayatas, Quezon City",
-        },
-      },
-      "manila",
-      "m20",
-      "1381200000"
-    );
-    expect(label).toBe("Pasig City");
-    expect(label).not.toMatch(/Fake|Unit|Payatas|123/i);
   });
 
   it("falls back to rollup City when trade_lgu_id is null", () => {
@@ -51,21 +32,8 @@ describe("resolveTradeListingPublicCityLabel", () => {
     expect(label?.toLowerCase()).toContain("davao");
   });
 
-  it("never returns raw coordinates as City", () => {
-    const label = resolveTradePostListingLocationLine(
-      { trade_meet_spot: { display_line: "14.5995, 120.9842", lat: 14.5995, lng: 120.9842 } },
-      null,
-      null,
-      null
-    );
-    expect(label).toBeNull();
-  });
-});
-
-describe("formatTradeMeetSpotLineForList", () => {
-  it("still shortens meet lines for non-card consumers", () => {
-    const short = formatTradeMeetSpotLineForList("SM Megamall\nEDSA\nOrtigas, Pasig City");
-    expect(short).toBe("SM Megamall · Pasig City");
+  it("returns null when no city source exists", () => {
+    expect(resolveTradeListingPublicCityLabel({ tradeLguId: null, region: null, city: null })).toBeNull();
   });
 });
 

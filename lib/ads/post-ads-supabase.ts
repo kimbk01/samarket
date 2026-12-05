@@ -14,7 +14,7 @@ import type {
 } from "@/lib/ads/types";
 import { fetchAdProductByIdFromDb } from "@/lib/ads/ad-products-supabase";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
-import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 /** 레거시 `PostAd` DTO → 어드민 목록 행 (DB 경로는 `mapJoinedPostAdRow`) */
@@ -131,6 +131,7 @@ type ActiveAdFeedRow = {
     summary?: string | null;
     content?: string | null;
     region_label?: string | null;
+    region_lgu_id?: string | null;
   } | null;
 };
 
@@ -159,7 +160,7 @@ export async function fetchActiveTopFixedAdFeedPostsFromDb(
       priority,
       start_at,
       end_at,
-      community_posts ( title, summary, content, region_label )
+      community_posts ( title, summary, content, region_label, region_lgu_id )
     `
     )
     .eq("board_key", bk)
@@ -234,7 +235,8 @@ export async function fetchActiveTopFixedAdFeedPostsFromDb(
       postTitle: title,
       postSummary,
       postImages,
-      locationLabel: formatCommunityPublicRegionLabel({
+      locationLabel: communityPostPublicRegionLabel({
+        regionLguId: communityPostRegionLguIdOf(post),
         regionLabel: String(post?.region_label ?? "").trim(),
       }),
       boardKey: row.board_key ?? bk,

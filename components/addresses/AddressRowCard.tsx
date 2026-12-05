@@ -6,11 +6,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibayActionSheet } from "@/components/ui/dibay-overlay/DibayActionSheet";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { getUserAddressDesignationPlainText } from "@/components/addresses/UserAddressDesignationTitle";
-import { buildAddressListDetailLine } from "@/lib/addresses/user-address-format";
-import {
-  formatUserAddressListPlainLine,
-  isPhUserAddressRow,
-} from "@/lib/addresses/format-user-address-list-line";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { AddressListRowBody } from "@/components/addresses/AddressListRowBody";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import {
@@ -61,23 +57,18 @@ export function AddressRowCard(props: {
     row.labelType === "shop" && linkedStoreId
       ? (approvedStoresById?.get(linkedStoreId)?.trim() ?? "")
       : "";
-  const phOpts = {
-    suppressGateBuildingIfMatchesSamarketStore: samarketStoreDisplayName || null,
-  };
-
-  const sub = formatUserAddressListPlainLine(row, phOpts);
-  const detailLine = isPhUserAddressRow(row) ? null : buildAddressListDetailLine(row, sub);
+  /** 읽어 주기 글 — 화면과 같은 주소 함수 한 줄 단계(세부 포함) */
+  const sub = formatAddress(addressRecordFromUser(row), "oneLine") ?? "";
 
   const designationPlain = getUserAddressDesignationPlainText(row, {
     linkedSamarketStoreDisplayName: samarketStoreDisplayName || null,
   });
 
-  const detailPart = detailLine ? t("addr_ui_aria_detail_part", { detail: detailLine }) : "";
   const ariaPrimary = onSetAsRepresentative
     ? row.isDefaultMaster
-      ? `${designationPlain}, ${t("addr_ui_aria_current_master")}, ${sub}${detailPart}`
-      : `${designationPlain}, ${t("addr_ui_aria_tap_master")}, ${sub}${detailPart}`
-    : `${designationPlain}, ${t("addr_ui_aria_store_linked")}${row.isDefaultMaster ? `, ${t("addr_ui_aria_current_master")}` : ""}, ${sub}${detailPart}`;
+      ? `${designationPlain}, ${t("addr_ui_aria_current_master")}, ${sub}`
+      : `${designationPlain}, ${t("addr_ui_aria_tap_master")}, ${sub}`
+    : `${designationPlain}, ${t("addr_ui_aria_store_linked")}${row.isDefaultMaster ? `, ${t("addr_ui_aria_current_master")}` : ""}, ${sub}`;
 
   const primaryClass =
     "min-w-0 flex-1 rounded-ui-rect px-0 py-0 pr-1 text-left sm:pr-0" +

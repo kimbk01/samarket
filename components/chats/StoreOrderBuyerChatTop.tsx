@@ -30,6 +30,14 @@ export type StoreOrderBuyerOrderPayload = {
   store_pickup_address_lines?: string[];
   delivery_address_summary?: string | null;
   delivery_address_detail?: string | null;
+  /** 주소 단일 정의 — 주문 배달 주소 칸별 사본 */
+  delivery_street?: string | null;
+  delivery_place_name?: string | null;
+  delivery_barangay?: string | null;
+  delivery_barangay_code?: string | null;
+  delivery_city_name?: string | null;
+  delivery_lgu_id?: string | null;
+  delivery_detail_address?: string | null;
   buyer_phone?: string | null;
   buyer_note?: string | null;
   payment_amount: number;
@@ -228,9 +236,7 @@ export function StoreOrderBuyerChatTop({
                   </span>
                   <StoreOrderDeliveryAddressDisplay
                     className="mt-0.5"
-                    summary={order.delivery_address_summary}
-                    detail={order.delivery_address_detail}
-                    showDetailLabel={false}
+                    order={order}
                   />
                 </span>
               </li>

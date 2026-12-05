@@ -30,7 +30,7 @@ import {
 } from "@/lib/community-points/content-acceptance";
 import { applyCommunityPointRewardOnPostWrite } from "@/lib/points/community-point-bridge";
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
-import { resolveCommunityPublicRegionLabelForUser } from "@/lib/addresses/community-public-region-label";
+import { resolveCommunityPostRegionForUser } from "@/lib/community/community-post-public-region";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -154,8 +154,11 @@ export async function POST(req: NextRequest) {
   }
 
   let region_label: string;
+  let region_lgu_id: string | null;
   try {
-    region_label = await resolveCommunityPublicRegionLabelForUser(sb, auth.userId);
+    const region = await resolveCommunityPostRegionForUser(sb, auth.userId);
+    region_label = region.regionLabel;
+    region_lgu_id = region.regionLguId;
   } catch (e) {
     console.error("[community-posts] region_label", e);
     return jsonError("region_label_resolve_failed", { status: 500, code: "region_label_resolve_failed" });
@@ -173,6 +176,7 @@ export async function POST(req: NextRequest) {
       content,
       summary: summarizeCommunityPostContent(content),
       region_label,
+      region_lgu_id,
       category: categoryForDb,
       images: [],
       is_question,

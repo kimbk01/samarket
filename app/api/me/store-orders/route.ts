@@ -1,12 +1,7 @@
 import { randomBytes } from "crypto";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { DELIVERY_RECRUITING_ORDER_ERROR } from "@/lib/delivery/launch/delivery-launch-contract";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressPublicArea,
-  formatBarangayLabel,
-} from "@/lib/addresses/address-display-levels";
-import { formatStoreOrderDeliveryAddressMultiline } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { after, NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBuyerStoreOrderTabCounts } from "@/lib/delivery/customer/load-buyer-store-order-tab-counts";
@@ -542,8 +537,13 @@ export async function POST(req: NextRequest) {
   /** 주소 SSOT: 주문 시점 배달지 위치(대표 주소 그대로) — 주문 생성 뒤 같은 행에 기록 */
   let deliveryLocationColumns: {
     delivery_barangay: string | null;
+    delivery_barangay_code: string | null;
     delivery_city_name: string | null;
     delivery_lgu_id: string | null;
+    delivery_place_name: string | null;
+    delivery_street: string | null;
+    /** 세부(Unit/Floor) — 기존 칸 그대로(새 delivery_unit 칸 없음). 대표 주소에 세부가 없으면 덮어쓰지 않음 */
+    delivery_detail_address?: string;
   } | null = null;
 
   /** L5: 배달 대표 주소 행 — 아래 배달지 스냅샷이 같은 행을 다시 읽지 않고 이 값을 쓴다(위치값도 주소 SSOT 로 채워진 값) */
@@ -559,11 +559,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "delivery_user_address_not_master" }, { status: 400 });
     }
     masterCheckoutPayload = toCheckoutDeliveryPayload(masterRow);
-    const locParts = addressDisplayPartsFromUserAddress(masterRow);
+    /**
+     * 주소 단일 정의 2단계 (설계 §2 「주문도 같은 칸」 · D9): 대표 주소 칸을 주문 행에 칸별로 복사 —
+     * 화면은 `addressRecordFromOrder` → `formatAddress` 로 그리고 한 줄 사본을 쉼표로 다시 자르지 않는다.
+     */
+    const rec = addressRecordFromUser(masterRow);
+    const unit = (masterRow.unitFloorRoom ?? "").trim();
     deliveryLocationColumns = {
-      delivery_barangay: formatBarangayLabel(locParts?.barangay) || null,
-      delivery_city_name: formatAddressPublicArea(locParts),
+      delivery_barangay: rec?.barangay ?? null,
+      delivery_barangay_code: rec?.barangayCode ?? null,
+      delivery_city_name: formatAddress(rec, "public"),
       delivery_lgu_id: (masterRow.canonicalLguId ?? "").trim() || null,
+      delivery_place_name: rec?.placeName ?? null,
+      delivery_street: rec?.street ?? null,
+      ...(unit ? { delivery_detail_address: unit } : {}),
     };
   }
 
@@ -1034,11 +1043,11 @@ export async function POST(req: NextRequest) {
     invalidateStorePublicMenusAfterOrderStockChange(storeId, "store_menus_stock.auto_sold_out");
   }
 
-  const composedPlain = formatStoreOrderDeliveryAddressMultiline({
-    summary: delivery_address_summary,
-    detail: delivery_address_detail,
-  });
-  const composedAddress = composedPlain === "—" ? null : composedPlain;
+  /** 연락처 주소(시험 계정 보조) — 대표 주소 배달이면 한 줄 단계, 본문 입력 경로는 입력 그대로 */
+  const composedAddress =
+    (deliveryMasterRow ? formatAddress(addressRecordFromUser(deliveryMasterRow), "oneLine") : null) ||
+    [delivery_address_summary, delivery_address_detail].filter(Boolean).join(", ") ||
+    null;
   const profilePatch: { contact_phone?: string; contact_address?: string } = {};
   if (buyer_phone_norm) profilePatch.contact_phone = buyer_phone_norm;
   if (composedAddress) profilePatch.contact_address = composedAddress;

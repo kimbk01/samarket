@@ -442,7 +442,7 @@ export async function setUserAddressAsDefault(
 }
 
 export type { CheckoutDeliveryPayload } from "@/lib/addresses/user-address-format";
-export { buildTradePublicLine, buildDeliveryDetailLines, toCheckoutDeliveryPayload } from "@/lib/addresses/user-address-format";
+export { toCheckoutDeliveryPayload } from "@/lib/addresses/user-address-format";
 
 /** 같은 client_request_id 로 이미 만든 주소 — 재시도·연타 시 새 행 대신 반환 (ADDR-DATA-003) */
 async function findUserAddressByClientRequestId(

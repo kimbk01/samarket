@@ -65,7 +65,6 @@ export function isProfileSetupGateExcludedPath(pathname: string | null | undefin
   if (!p) return false;
   if (isProfileEditPath(p)) return true;
   if (isMypageAddressFlowPath(p)) return true;
-  if (p === "/address/select" || p.startsWith("/address/select/")) return true;
   if (p === "/my/addresses" || p.startsWith("/my/addresses/")) return true;
   if (p === "/onboarding/address" || p.startsWith("/onboarding/address/")) return true;
   if (p === "/mypage/logout" || p.startsWith("/mypage/logout/")) return true;

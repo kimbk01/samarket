@@ -39,19 +39,15 @@ type WeatherState = { tempC: number; code: number; place: string | null } | null
 
 /**
  * 대표 주소 좌표·지역 이름 — 이미 받은 주소 스냅샷만(머리글 주소와 같은 값).
- * 이름 = 시 → 동네(바랑가이) → 주소 칩 첫 부분. 좌표가 없을 때만 「마닐라」 (설계 v2 §3-2, W8).
+ * 이름 = 공개 단계(시) 하나 — 주소 단일 정의 2단계 D11 (저장 글자·바랑가이를 직접 꺼내지 않는다).
+ * 좌표가 없을 때만 「마닐라」 (설계 v2 §3-2, W8).
  */
 function masterCoord(snap: AddressDefaultsSnapshot | null): { lat: number; lng: number; place: string | null } | null {
-  const m = snap?.defaults?.master as
-    | { latitude?: unknown; longitude?: unknown; cityMunicipality?: unknown; barangay?: unknown }
-    | null
-    | undefined;
+  const m = snap?.defaults?.master as { latitude?: unknown; longitude?: unknown } | null | undefined;
   const lat = roundWeatherCoord(m?.latitude as number | null, 90);
   const lng = roundWeatherCoord(m?.longitude as number | null, 180);
   if (lat == null || lng == null) return null;
-  const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-  const chipFirst = resolveExplorationAddressLineFromSnapshot(snap)?.split(/[,·]/)[0]?.trim() || null;
-  const place = pick(m?.cityMunicipality) ?? pick(m?.barangay) ?? chipFirst;
+  const place = resolveExplorationAddressLineFromSnapshot(snap);
   return { lat, lng, place: place ? shortWeatherPlace(place) : null };
 }
 

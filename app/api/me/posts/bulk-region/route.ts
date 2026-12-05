@@ -3,7 +3,7 @@ import { POSTS_TABLE_WRITE } from "@/lib/posts/posts-db-tables";
 import { tradeApiError } from "@/lib/trade/trade-api-error-response";
 import { NextResponse } from "next/server";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { resolveTradePostLocationForUser } from "@/lib/trade/location/resolve-trade-post-location.server";
 import { deriveTradeLifecycleStatus, type TradeLifecycleStatus } from "@/lib/trade/trade-lifecycle-policy";
@@ -76,7 +76,7 @@ export async function POST() {
       regionId: location.region ?? "",
       cityId: location.city ?? "",
       /** ① 공개 지역(시/군) — 주소 표시 SSOT */
-      label: resolvePublicCityName({ cityLguId: location.tradeLguId, cityText: null }) ?? "",
+      label: formatAddress(addressRecordFromRegion({ cityLguId: location.tradeLguId }), "public") ?? "",
       barangayLabel: null,
       source: "master_address" as const,
     },

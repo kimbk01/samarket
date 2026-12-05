@@ -1,4 +1,4 @@
-import { formatStoreOrderDeliveryAddressMultiline } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { orderLineOptionsSummary } from "@/lib/stores/product-line-options";
 import { formatPhMobileDisplay, parsePhMobileInput, telHrefFromPhDb09 } from "@/lib/utils/ph-mobile";
 import { formatStoreOrderCheckoutEtaSummary } from "@/lib/stores/format-store-order-checkout-display";
@@ -34,6 +34,14 @@ export type ApiStoreOrderRow = {
   buyer_payment_method_detail?: string | null;
   delivery_address_summary?: string | null;
   delivery_address_detail?: string | null;
+  /** 주소 단일 정의 — 주문 배달 주소 칸별 사본 */
+  delivery_street?: string | null;
+  delivery_place_name?: string | null;
+  delivery_barangay?: string | null;
+  delivery_barangay_code?: string | null;
+  delivery_city_name?: string | null;
+  delivery_lgu_id?: string | null;
+  delivery_detail_address?: string | null;
   created_at: string;
   auto_complete_at?: string | null;
   checkout_eta_minutes?: number | null;
@@ -43,12 +51,9 @@ export type ApiStoreOrderRow = {
   items?: ApiOrderItem[];
 };
 
-function formatDeliveryAddressForOwner(
-  summary: string | null | undefined,
-  detail: string | null | undefined
-): string | null {
-  const plain = formatStoreOrderDeliveryAddressMultiline({ summary, detail });
-  return plain === "—" ? null : plain;
+/** 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 한 줄 단계 (예전 주문만 한 줄 사본) */
+function formatDeliveryAddressForOwner(row: Parameters<typeof addressRecordFromOrder>[0]): string | null {
+  return formatAddress(addressRecordFromOrder(row), "oneLine");
 }
 
 function fulfillmentToOrderType(ft: string): OwnerOrderType {
@@ -133,10 +138,7 @@ export function mapApiOrderToOwnerOrder(
     total_amount: total,
     delivery_courier_label: row.delivery_courier_label?.trim() || null,
     request_message: row.buyer_note,
-    delivery_address: formatDeliveryAddressForOwner(
-      row.delivery_address_summary,
-      row.delivery_address_detail
-    ),
+    delivery_address: formatDeliveryAddressForOwner(row),
     pickup_note: null,
     created_at: row.created_at,
     updated_at: row.created_at,

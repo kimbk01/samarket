@@ -182,10 +182,10 @@ describe("CUT 4 delivery browse origin authority", () => {
     const feed = readFileSync(join(process.cwd(), "components/community/CommunityFeed.tsx"), "utf8");
     expect(feed).toContain("useCommunityLocalFilter");
     const city = readFileSync(
-      join(process.cwd(), "lib/addresses/community-public-region-label.ts"),
+      join(process.cwd(), "lib/community/community-post-public-region.ts"),
       "utf8",
     );
-    expect(city).toContain("formatPublicAddress");
+    expect(city).toContain('formatAddress(addressRecordFromUser(master), "public")');
   });
 
   it("server browse origin: logged-in path never falls through to query GPS", () => {
