@@ -41,7 +41,8 @@ describe("FavoriteStoresView", () => {
     result = { items: [], authenticated: true, error: true };
     await render();
     expect(container.querySelector("[data-testid=my-state-error]")).not.toBeNull();
-    expect(container.textContent).toContain("ui_fav_load_failed");
+    /** 표준 실패 화면(설계 network-error-ui-ssot §7-23) — 화면별 문구 대신 공통 제목 */
+    expect(container.textContent).toContain("load_fail_generic_title");
     expect(replace).not.toHaveBeenCalled();
   });
   it("비로그인 → 로그인 이동", async () => {

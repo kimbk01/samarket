@@ -75,7 +75,7 @@ export function MypageRequiredPhoneClient() {
       <MyStateView
         kind="error"
         template="form"
-        error={{ message: t("mypage_s05_load_failed"), onRetry: () => void load() }}
+        error={{ message: t("mypage_s05_load_failed"), onRetry: () => load() }}
       />
     );
   }

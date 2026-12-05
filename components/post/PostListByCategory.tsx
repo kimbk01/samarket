@@ -946,7 +946,8 @@ export function PostListByCategory({
         <TradeListErrorState
           onRetry={() => {
             listFeedEpochRef.current += 1;
-            void load(1);
+            /** Promise 반환 — 끝날 때까지 버튼 자리 스피너(§7-20) */
+            return load(1);
           }}
         />
       </>

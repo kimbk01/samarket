@@ -132,7 +132,7 @@ export function SupportCasesHistoryList({
       <MyStateView
         kind="error"
         template="list"
-        error={{ message: supportErrorLabel(safeT, "load_failed"), onRetry: () => void list.reload() }}
+        error={{ message: supportErrorLabel(safeT, "load_failed"), onRetry: () => list.reload() }}
       />
     );
   } else if (list.items.length === 0) {

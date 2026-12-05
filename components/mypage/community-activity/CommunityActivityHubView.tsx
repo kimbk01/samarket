@@ -336,7 +336,7 @@ export function CommunityActivityHubView({
     body = (
       <MyStateView
         kind="error"
-        error={{ message: t("mypage_r5_activity_load_failed"), onRetry: () => void reload() }}
+        error={{ message: t("mypage_r5_activity_load_failed"), onRetry: () => reload() }}
       />
     );
   } else if (list.items.length === 0) {

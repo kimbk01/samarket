@@ -119,7 +119,8 @@ describe("C-04 — 메뉴판 빈·오류 상태 분리", () => {
     const onRetry = vi.fn();
     const el = render(<StoreMenuBoardList {...boardBase} loadFailed onRetry={onRetry} />);
     expect(el.querySelector('[data-store-menu-state="load_failed"]')).not.toBeNull();
-    expect(el.textContent).toContain(t("store_menu_load_failed"));
+    /** 표준 실패 화면(설계 network-error-ui-ssot §7-23) — 화면별 문구 대신 공통 제목 */
+    expect(el.textContent).toContain(t("load_fail_generic_title"));
     expect(el.textContent).not.toContain(t("store_menu_search_no_results"));
     const retry = Array.from(el.querySelectorAll("button")).find((b) =>
       b.textContent?.includes(t("common_retry"))

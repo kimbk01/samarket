@@ -36,6 +36,7 @@ import { buyerOrderStatusLabel } from "@/lib/stores/buyer-order-status-labels";
 import {
   resolveStoreOrderMutationErrorKey,
   resolveStoreOrdersLoadErrorKey,
+  storeOrdersLoadFailureDetail,
 } from "@/lib/mypage/my-store-orders-ui";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
 import { SupportContextProvider } from "@/components/support/SupportContextProvider";
@@ -440,7 +441,8 @@ export function MyStoreOrderExpandPanel({
                 ? "mypage_order_detail_load_failed"
                 : "mypage_comp_orders_supabase_unconfigured"
             ),
-            onRetry: () => void load({ force: true }),
+            detail: storeOrdersLoadFailureDetail(resolveStoreOrdersLoadErrorKey(state.message), t),
+            onRetry: () => load({ force: true }),
           }}
         />
       </div>

@@ -1,6 +1,9 @@
 "use client";
 
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { LoadMoreFailedRow } from "@/components/net/LoadMoreFailedRow";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -218,6 +221,11 @@ export function MyNotificationsView({
   }, []);
   const [hasMore, setHasMore] = useState(false);
   const [loadMoreBusy, setLoadMoreBusy] = useState(false);
+  /**
+   * 다음 쪽 실패 — 「더 보기」(`hasMore`)와 따로 둔다. 켜진 동안 자동 다음 쪽 찾기·「더 보기」를 멈추고 목록 끝에
+   * 「불러오지 못했어요 · 다시 시도」 한 줄(설계 network-error-ui-ssot §7-1 · 재감사 4차 — 실패 뒤 자동 요청 끝없이 반복 막음).
+   */
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [offerActionBusyId, setOfferActionBusyId] = useState<string | null>(null);
   /** 알림 최종 설계 §2-4 — 탭별 「모두 읽음」 확인 창 */
   const [confirmMarkAll, setConfirmMarkAll] = useState(false);
@@ -237,6 +245,8 @@ export function MyNotificationsView({
   const serverOffsetRef = useRef(0);
   /** Drops responses from a previous category / superseded reload. */
   const loadSeqRef = useRef(0);
+  /** 지금 보이는 목록을 받은 조건(화면 종류|카테고리) — 같은 조건 다시 받기 실패 때 목록을 남길지 정한다(§7-21) */
+  const rowsQueryKeyRef = useRef<string | null>(null);
   const load = useCallback(
     async (silent = false, forceFetch = false, append = false, offsetForAppend = 0) => {
       const seq = append ? loadSeqRef.current : ++loadSeqRef.current;
@@ -258,6 +268,21 @@ export function MyNotificationsView({
           ? Math.min(serverOffsetRef.current, 100)
           : INBOX_PAGE_SIZE;
       const requestOffset = append ? offsetForAppend : 0;
+      const queryKey = `${variant}|${categoryFilter}`;
+      /**
+       * 다시 받기 실패 — 같은 조건 목록이 보이고 있으면 지우지 않는다(내용 그대로 + 하단 상태 띠).
+       * 실패 화면은 보여 줄 목록이 없을 때만(설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §7-21).
+       */
+      const failVisibleLoad = (code: string) => {
+        if (rowsQueryKeyRef.current === queryKey && rowsLengthRef.current > 0) return;
+        setLoadMoreFailed(false);
+        setError(code);
+        rowsLengthRef.current = 0;
+        serverOffsetRef.current = 0;
+        rowsQueryKeyRef.current = null;
+        setRows((prev) => (prev.length === 0 ? prev : []));
+      };
+      const visibleListKept = () => rowsQueryKeyRef.current === queryKey && rowsLengthRef.current > 0;
       try {
         // INAPP-02: category filter + pagination run on the server (push_kind = member domain).
         const { status, json: raw } = await fetchMeNotificationsListDeduped({
@@ -274,7 +299,9 @@ export function MyNotificationsView({
         const j = raw as { ok?: boolean; error?: string; notifications?: Row[]; has_more?: boolean };
         if (status === 401) {
           setPollEnabled(false);
+          setLoadMoreFailed(false);
           setError("login_required");
+          rowsQueryKeyRef.current = null;
           rowsLengthRef.current = 0;
           serverOffsetRef.current = 0;
           setRows((prev) => (prev.length === 0 ? prev : []));
@@ -282,13 +309,17 @@ export function MyNotificationsView({
           return;
         }
         if (!j?.ok) {
-          if (!silent && !append) {
-            setError(typeof j?.error === "string" ? j.error : "load_failed");
-            rowsLengthRef.current = 0;
-            serverOffsetRef.current = 0;
-            setRows((prev) => (prev.length === 0 ? prev : []));
+          if (append) {
+            /** 다음 쪽 실패 — 「더 보기」 값은 두고 실패 표시만 켠다(자동 찾기·버튼 멈춤 · 재감사 4차) */
+            if (visibleListKept()) setLoadMoreFailed(true);
+            else setHasMore(false);
+            return;
           }
-          setHasMore(false);
+          if (!silent) {
+            failVisibleLoad(typeof j?.error === "string" ? j.error : "load_failed");
+          }
+          /** 보이던 목록을 남겼으면 「더 보기」도 남긴다 — 다음 성공까지 사라지지 않게(재감사 3차 낮음 2) */
+          if (!visibleListKept()) setHasMore(false);
           return;
         }
         const batchRaw = (j.notifications ?? []) as Row[];
@@ -322,19 +353,21 @@ export function MyNotificationsView({
           rowsLengthRef.current = next.length;
           return next;
         });
+        rowsQueryKeyRef.current = queryKey;
         if (!keepLoadedTail) setHasMore(j?.has_more === true);
+        if (append || !keepLoadedTail) setLoadMoreFailed(false);
         setError(null);
         setPollEnabled(true);
         void refreshTabCounts(forceFetch);
       } catch {
         if (isStale()) return;
         if (!silent && !append) {
-          setError("network_error");
-          rowsLengthRef.current = 0;
-          serverOffsetRef.current = 0;
-          setRows((prev) => (prev.length === 0 ? prev : []));
+          failVisibleLoad("network_error");
         }
-        if (!append) setHasMore(false);
+        if (append) {
+          if (visibleListKept()) setLoadMoreFailed(true);
+          else setHasMore(false);
+        } else if (!visibleListKept()) setHasMore(false);
       } finally {
         if (!isStale() && !silent && !append) setLoading((prev) => (prev ? false : prev));
         if (append) setLoadMoreBusy(false);
@@ -346,6 +379,14 @@ export function MyNotificationsView({
   useEffect(() => {
     void load(false, true, false, 0);
   }, [load]);
+
+  /** 목록 없이 실패한 화면 「다시 시도」·연결 복귀 자동 다시 읽기 — 같은 함수(Promise 반환 → 버튼 자리 스피너) */
+  const retryInboxLoad = useCallback(() => load(false, true), [load]);
+  useRetryOnReconnect(
+    `notifications-inbox:${variant}`,
+    error !== null && error !== "login_required",
+    retryInboxLoad
+  );
 
   const broadcastNotificationsUpdated = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -408,9 +449,20 @@ export function MyNotificationsView({
   );
 
   const loadMore = useCallback(() => {
-    if (!hasMore || loadMoreBusy) return;
+    if (!hasMore || loadMoreBusy || loadMoreFailed) return;
     void load(true, false, true, serverOffsetRef.current);
-  }, [hasMore, loadMoreBusy, load]);
+  }, [hasMore, loadMoreBusy, loadMoreFailed, load]);
+
+  /** 목록 끝 「다시 시도」 — 실패 캐시를 건너뛰고(force) 그 다음 쪽만 다시 받는다. Promise 반환 → 버튼 자리 스피너 */
+  const retryLoadMore = useCallback(() => {
+    setLoadMoreFailed(false);
+    return load(true, true, true, serverOffsetRef.current);
+  }, [load]);
+  /**
+   * 연결이 돌아오거나 앱이 다시 보이면 그 다음 쪽을 강제로 1번 다시 받는다(복귀 순번당 1회 · §7-1).
+   * 표시만 풀면 20초 저장된 실패 응답을 그대로 받아 실제로는 다시 받지 않는다(재감사 5차 낮음).
+   */
+  useRetryOnReconnect(`notifications-inbox-more:${variant}`, loadMoreFailed, retryLoadMore);
 
   /** `opened` = 회원이 알림을 눌러 연 경우만 (운영자 알림 열람 기록 · 확정 설계 B-1). 밀어서 읽음·제안 처리는 보내지 않는다. */
   const markIdsRead = useCallback(async (ids: string[], opts?: { opened?: boolean }): Promise<boolean> => {
@@ -508,12 +560,13 @@ export function MyNotificationsView({
   useEffect(() => {
     if (!targetNotificationId || loading || loadMoreBusy) return;
     if (targetRow) return;
-    if (!hasMore) return;
+    if (!hasMore || loadMoreFailed) return;
     void load(true, false, true, serverOffsetRef.current);
   }, [
     hasMore,
     load,
     loadMoreBusy,
+    loadMoreFailed,
     loading,
     rows.length,
     targetNotificationId,
@@ -665,17 +718,8 @@ export function MyNotificationsView({
       ) : (
       <>
       {error ? (
-        /** 로드 오류 = 본문 하나 + 다시 시도. 목록과 동시에 그리지 않는다 */
-        <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-sm text-sam-danger">{notifErrorMessage(error)}</p>
-          <button
-            type="button"
-            onClick={() => void load(false, true)}
-            className="rounded-ui-rect border border-sam-border bg-sam-surface px-4 py-2 text-[13px] font-semibold text-sam-fg transition active:bg-sam-pressed-surface"
-          >
-            {t("common_retry")}
-          </button>
-        </div>
+        /** 로드 오류 = 표준 실패 화면 하나(목록과 동시에 그리지 않는다 — 목록이 있으면 오류로 바꾸지 않음 §7-21) */
+        <LoadFailureState onRetry={retryInboxLoad} testId="notifications-inbox-load-failure" />
       ) : grouped.length === 0 ? (
         variant === "notification_center" ? (
           categoryFilter === "all" ? (
@@ -751,7 +795,9 @@ export function MyNotificationsView({
       )}
       </>
       )}
-      {!loading && hasMore && grouped.length > 0 ? (
+      {!loading && loadMoreFailed && grouped.length > 0 ? (
+        <LoadMoreFailedRow onRetry={retryLoadMore} testId="notifications-inbox-load-more-failed" />
+      ) : !loading && hasMore && grouped.length > 0 ? (
         <div className="flex justify-center pb-2">
           <button
             type="button"

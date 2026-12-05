@@ -31,7 +31,7 @@ export async function POST(req: Request): Promise<Response> {
 
     const event = sanitizeEntryTelemetryEvent(JSON.parse(text));
     if (!event) return noContent();
-    if (!admitEntryTelemetryRun(event.run)) return noContent();
+    if (!admitEntryTelemetryRun(event.run, event.ev)) return noContent();
 
     const meta = {
       deploymentId: (process.env.VERCEL_DEPLOYMENT_ID ?? "").trim() || null,

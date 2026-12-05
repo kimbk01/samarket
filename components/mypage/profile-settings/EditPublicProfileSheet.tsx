@@ -245,7 +245,7 @@ export function EditPublicProfileSheet({ open, onClose }: { open: boolean; onClo
           <MyStateView
             kind="error"
             template="form"
-            error={{ message: t("mypage_comp_profile_load_failed_short"), onRetry: () => void load() }}
+            error={{ message: t("mypage_comp_profile_load_failed_short"), onRetry: () => load() }}
           />
         ) : (
           <div className="space-y-5">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_CLASS } from "@/lib/main-menu/bottom-nav-config";
+import { BOTTOM_NAV_FIX_OFFSET_ABOVE_STATUS_BAR_CLASS } from "@/lib/main-menu/bottom-nav-config";
 import { DibayOverlayButton } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import type { IncomingGroupInvitePopupEntry } from "@/lib/community-messenger/stores/incoming-friend-request-popup-store";
@@ -29,7 +29,7 @@ export function MessengerIncomingGroupInvitePopup({
   const outerClass =
     layout === "stack"
       ? "pointer-events-auto relative w-full max-w-lg shrink-0 self-center"
-      : `pointer-events-auto fixed inset-x-0 z-[94] px-3 sm:px-4 ${BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_CLASS}`;
+      : `pointer-events-auto fixed inset-x-0 z-[94] px-3 sm:px-4 ${BOTTOM_NAV_FIX_OFFSET_ABOVE_STATUS_BAR_CLASS}`;
 
   return (
     <div

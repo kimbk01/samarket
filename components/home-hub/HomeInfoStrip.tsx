@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Cloud, CloudFog, CloudLightning, CloudRain, Sun, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { fetchExchangeRatesViaApp, type ExchangeRates } from "@/lib/exchange/fetchExchangeRates";
@@ -20,6 +20,11 @@ import {
 } from "@/lib/home/home-info-strip";
 import { HomeRateCalcSheet } from "@/components/home-hub/HomeRateCalcSheet";
 import { FlagKR, FlagPH } from "@/components/home-hub/home-flags";
+import {
+  getNetworkHealthServerState,
+  getNetworkHealthState,
+  subscribeNetworkHealth,
+} from "@/lib/net/network-health.client";
 
 const WEATHER_ICON: Record<HomeWeatherKind, LucideIcon> = {
   clear: Sun,
@@ -149,6 +154,28 @@ function storeHomeWeather(v: StoredHomeWeather): void {
   }
 }
 
+/**
+ * 하단 상태 띠가 문제(끊김·불안정·DIBAY 연결 안 됨)를 보이는 중인가 — 판정 + 브라우저 끊김 신호.
+ * 그동안 환율 실패 칸을 숨겨 같은 안내를 두 번 보이지 않는다 (설계 network-error-ui-ssot §7 18번).
+ */
+function useNetworkTroubled(): boolean {
+  const health = useSyncExternalStore(subscribeNetworkHealth, getNetworkHealthState, getNetworkHealthServerState);
+  const [browserOffline, setBrowserOffline] = useState(false);
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    setBrowserOffline(navigator.onLine === false);
+    const on = () => setBrowserOffline(false);
+    const off = () => setBrowserOffline(true);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return health !== "ok" || browserOffline;
+}
+
 export function HomeInfoStrip({
   isMember,
   memberPending = false,
@@ -169,6 +196,7 @@ export function HomeInfoStrip({
   const [weather, setWeather] = useState<WeatherState>(null);
   const [weatherFailed, setWeatherFailed] = useState(false);
   const defaultPlace = t("home_info_weather_default_place");
+  const networkTroubled = useNetworkTroubled();
 
   const loadRate = useCallback(async () => {
     setRateStatus((s) => (s === "ok" ? s : "loading"));
@@ -274,12 +302,17 @@ export function HomeInfoStrip({
 
   const pct = rate ? krwChangePercent(rate.KRW, rate.prevKRW) : null;
   const showWeather = !weatherFailed;
+  const rateFailed = rateStatus === "fail" && !rate;
+  /** 상태 띠가 문제를 보이는 동안 환율 실패 칸은 숨긴다 — 띠가 걷히면 실패 칸·「다시 시도」 그대로 */
+  const showRate = !(rateFailed && networkTroubled);
   const kind = weather ? weatherKindFromWmo(weather.code) : null;
   const WIcon = kind ? WEATHER_ICON[kind] : null;
 
+  if (!showRate && !showWeather) return null;
+
   return (
-    <section className={`home-info${showWeather ? "" : " home-info--solo"}`} data-home-info-strip>
-      {rateStatus === "fail" && !rate ? (
+    <section className={`home-info${showWeather && showRate ? "" : " home-info--solo"}`} data-home-info-strip>
+      {!showRate ? null : rateFailed ? (
         <div className="home-info-cell home-info-cell--fail" data-home-info-rate-failed>
           <span className="min-w-0 truncate">{t("home_info_rate_failed")}</span>
           <button type="button" className="home-press home-info-retry home-hit" onClick={() => void loadRate()}>

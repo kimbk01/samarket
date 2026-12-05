@@ -134,7 +134,7 @@ export function UserListContent({ type, emptyMessage }: UserListContentProps) {
   }
 
   if (loadError) {
-    return <MyStateView kind="error" template="list" error={{ message: loadError, onRetry: () => void load() }} />;
+    return <MyStateView kind="error" template="list" error={{ message: loadError, onRetry: () => load() }} />;
   }
 
   if (items.length === 0) {

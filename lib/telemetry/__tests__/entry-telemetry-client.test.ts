@@ -9,12 +9,18 @@ import {
   ENTRY_NO_RELEASE_OBSERVE_MS,
   ENTRY_RESUME_MIN_HIDDEN_MS,
   noteEntryFailure,
+  noteEntryNetworkNotice,
   noteEntryReleased,
   noteNavigationStall,
   resetEntryTelemetryForTests,
   startEntryTelemetry,
 } from "@/lib/telemetry/entry-telemetry.client";
-import { ENTRY_TELEMETRY_ENDPOINT, ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN } from "@/lib/telemetry/entry-telemetry-contract";
+import {
+  ENTRY_NET_NOTICE_MAX_PER_RUN,
+  ENTRY_TELEMETRY_ENDPOINT,
+  ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN,
+  sanitizeEntryTelemetryEvent,
+} from "@/lib/telemetry/entry-telemetry-contract";
 
 type Sent = { url: string; body: Record<string, unknown> };
 
@@ -129,6 +135,20 @@ describe("entry telemetry client", () => {
     await flush();
     await Promise.resolve();
     expect(sent.length).toBeLessThanOrEqual(ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN);
+  });
+
+  it("감사 2차 §7-14: net_notice 는 따로 2건 — 진입 기록 6건을 쓰지 않고, 진입 기록이 다 차도 보낸다 · 지속 시간 포함", async () => {
+    for (let i = 0; i < ENTRY_NET_NOTICE_MAX_PER_RUN + 3; i += 1) noteEntryNetworkNotice("device_offline", "device", 42_000);
+    await flush();
+    for (let i = 0; i < ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN + 3; i += 1) noteEntryFailure("error_boundary");
+    await flush();
+    const notices = sent.filter((s) => s.body.ev === "net_notice");
+    const failures = sent.filter((s) => s.body.ev === "failure");
+    expect(notices).toHaveLength(ENTRY_NET_NOTICE_MAX_PER_RUN);
+    expect(failures).toHaveLength(ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN);
+    expect(notices[0]!.body).toMatchObject({ netState: "device_offline", netCause: "device", netDurationMs: 42_000 });
+    // 서버 계약도 통과(순번 상한 포함)
+    for (const s of sent) expect(sanitizeEntryTelemetryEvent(s.body)).not.toBeNull();
   });
 
   it("짧은 백그라운드는 복귀로 기록하지 않고, 긴 백그라운드는 1건", async () => {

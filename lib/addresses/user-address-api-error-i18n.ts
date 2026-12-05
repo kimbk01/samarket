@@ -148,6 +148,20 @@ export function shouldShowMeAddressesListMigrationHint(result: MeAddressesListFe
   return /(user_addresses|relation|schema cache|table_missing|마이그레이션)/i.test(err);
 }
 
+/**
+ * 실패 화면 설명 줄로 보일 뜻 있는 이유만 — 일반 실패·연결 실패 문구면 null(표준 실패 화면이 연결 판정으로 고름).
+ * 로그인 필요·이전 안내 같은 이유는 살린다(네트워크 오류 안내 재감사 결함 4).
+ */
+export function meAddressesListFailureDetail(
+  message: string | null | undefined,
+  translate: (key: MessageKey) => string,
+): string | null {
+  const m = String(message ?? "").trim();
+  if (!m) return null;
+  if (m === translate("addr_ui_list_err_network") || m === translate("address_load_failed")) return null;
+  return m;
+}
+
 /** `fetchMeAddressesListSingleFlight` 실패 시 사용자 표시용 메시지 */
 export function describeMeAddressesListFailure(
   result: MeAddressesListFetchResult,

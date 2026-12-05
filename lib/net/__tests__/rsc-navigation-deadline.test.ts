@@ -9,6 +9,7 @@ import {
   hasRscNavigationHeldForConnectivity,
   resolveRscNavigationDeadlineTarget,
   wrapFetchWithRscNavigationDeadline,
+  type RscReconnectSignalKind,
 } from "@/lib/net/rsc-navigation-deadline.client";
 import { NAVIGATION_STALL_DEADLINE_MS } from "@/lib/net/navigation-stall-policy";
 
@@ -141,10 +142,10 @@ describe("상한 동작", () => {
 describe("인터넷 없음 보류", () => {
   let offline = true;
   let here = HERE;
-  let listeners: (() => void)[] = [];
-  const fire = () => {
+  let listeners: ((kind: RscReconnectSignalKind) => void)[] = [];
+  const fire = (kind: RscReconnectSignalKind = "online") => {
     const ls = [...listeners];
-    for (const l of ls) l();
+    for (const l of ls) l(kind);
   };
   const deps = () => ({
     deadlineMs: NAVIGATION_STALL_DEADLINE_MS,
@@ -152,7 +153,7 @@ describe("인터넷 없음 보류", () => {
     hasLiveCall: () => false,
     onStall: () => void stallCount++,
     isOffline: () => offline,
-    subscribeReconnect: (l: () => void) => {
+    subscribeReconnect: (l: (kind: RscReconnectSignalKind) => void) => {
       listeners.push(l);
       return () => {
         listeners = listeners.filter((x) => x !== l);
@@ -292,6 +293,113 @@ describe("인터넷 없음 보류", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("감사 2차 §7-8 · 재감사 결함 2 — 연결 신호로 다시 보내기는 보이는 구간·신호 종류당 1번", () => {
+    it("같은 구간에 같은 종류 신호가 되풀이돼도 1번 · 다음 구간엔 다시 1번", async () => {
+      let period = 1;
+      const ok = new Response("ok");
+      let n = 0;
+      const base = vi.fn(() => (++n <= 2 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+      const f = wrapFetchWithRscNavigationDeadline(base, { ...deps(), visiblePeriod: () => period });
+      let done: unknown = "pending";
+      void f("/home?_rsc=1", nav).then(
+        (r) => (done = r),
+        (e) => (done = e)
+      );
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("online"); // 기기 online — 아직 인터넷 없음 → 실패 → 다시 보류
+      await vi.waitFor(() => expect(base).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("online"); // 같은 구간의 같은 신호
+      fire("online");
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(base).toHaveBeenCalledTimes(2);
+      expect(done).toBe("pending");
+      period = 2; // 숨김 → 다시 보임
+      offline = false;
+      fire("online");
+      await vi.waitFor(() => expect(done).toBe(ok));
+      expect(base).toHaveBeenCalledTimes(3);
+    });
+
+    it("online 다시 보내기가 실패한 뒤 진짜 연결 복귀(health_ok)가 오면 60초 상한을 기다리지 않고 바로 1번 · 그 뒤 health_ok 되풀이는 무시", async () => {
+      // 고치기 전: 구간당 1번이라 health_ok 를 버려 상한(60초)까지 화면 이동이 멈춤
+      const ok = new Response("ok");
+      let n = 0;
+      const base = vi.fn(() => (++n <= 3 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+      const f = wrapFetchWithRscNavigationDeadline(base, { ...deps(), visiblePeriod: () => 1, holdCapMs: 60_000 });
+      let done: unknown = "pending";
+      void f("/home?_rsc=1", nav).then(
+        (r) => (done = r),
+        (e) => (done = e)
+      );
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("online");
+      await vi.waitFor(() => expect(base).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("health_ok"); // 다른 종류 — 바로 1번(아직 실패)
+      await vi.waitFor(() => expect(base).toHaveBeenCalledTimes(3));
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("health_ok");
+      fire("online");
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(base).toHaveBeenCalledTimes(3); // 한 구간 최대 2번
+      expect(done).toBe("pending");
+    });
+
+    it("health_ok 한 번으로 성공하면 바로 이동", async () => {
+      const ok = new Response("ok");
+      let n = 0;
+      const base = vi.fn(() => (++n <= 2 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+      const f = wrapFetchWithRscNavigationDeadline(base, { ...deps(), visiblePeriod: () => 1 });
+      let done: unknown = "pending";
+      void f("/home?_rsc=1", nav).then(
+        (r) => (done = r),
+        (e) => (done = e)
+      );
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      fire("online");
+      await vi.waitFor(() => expect(base).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+      offline = false;
+      fire("health_ok");
+      await vi.waitFor(() => expect(done).toBe(ok));
+      expect(base).toHaveBeenCalledTimes(3);
+    });
+
+    it("구간당 1번을 써도 상한(60초) 뒤 1번은 그대로", async () => {
+      vi.useFakeTimers();
+      try {
+        const ok = new Response("ok");
+        let n = 0;
+        const base = vi.fn(() => (++n <= 2 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+        let deviceOffline = true;
+        const f = wrapFetchWithRscNavigationDeadline(base, {
+          ...deps(),
+          visiblePeriod: () => 1,
+          holdCapMs: 60_000,
+          isDeviceOffline: () => deviceOffline,
+        });
+        let done: unknown = "pending";
+        void f("/home?_rsc=1", nav).then(
+          (r) => (done = r),
+          (e) => (done = e)
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        fire();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(base).toHaveBeenCalledTimes(2);
+        deviceOffline = false;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(base).toHaveBeenCalledTimes(3);
+        expect(done).toBe(ok);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("보류 보완 — 재감사 10-4 (1단계)", () => {

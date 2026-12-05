@@ -134,7 +134,7 @@ export function MyStoreInquiriesView() {
     return (
       <MyStateView
         kind="error"
-        error={{ message: t("mypage_oa_inquiries_load_failed"), onRetry: () => void load() }}
+        error={{ message: t("mypage_oa_inquiries_load_failed"), onRetry: () => load() }}
       />
     );
   }

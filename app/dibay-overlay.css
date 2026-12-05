@@ -1016,10 +1016,13 @@ html[data-shell-overlay-open] [data-admin-posts-mgmt-bottom-hscroll] {
 /**
  * 짧은 안내 토스트 위치 (P-08) — 하단 탭이 실제로 마운트되면 탭(+safe·궤도 돌출) 위 12px,
  * 탭이 없으면 safe-bottom 위 16px. 고정 `max(5rem, safe)` 는 safe>20px 기기에서 탭과 겹쳤다.
+ * + 네트워크 상태 띠가 탭 위 전체 폭으로 떠 있는 동안 그 높이(`--network-status-bar-h`, 아니면 0) — 토스트가 띠에 가리지 않게
+ * (network-error-ui-ssot §7-22).
  */
 .dibay-toast-stack {
   bottom: calc(
-    var(--app-bottom-nav-height, 60px) + var(--safe-bottom) + var(--main-scroll-nav-overhang, 0px) + 0.75rem
+    var(--app-bottom-nav-height, 60px) + var(--safe-bottom) + var(--main-scroll-nav-overhang, 0px) + 0.75rem +
+      var(--network-status-bar-h, 0px)
   );
 }
 

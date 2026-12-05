@@ -12,6 +12,7 @@ import type { MoimBoardDto, MoimCategoryDto } from "@/lib/moim/moim-api-types";
 import type { MoimRole } from "@/lib/moim/moim-permission-contract";
 import { moimCls } from "@/components/moim/moim-classes";
 import { MoimEmptyStateFrame } from "@/components/moim/MoimListSkeleton";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 
 export { moimCls };
 
@@ -94,13 +95,45 @@ export function MoimCover({ url, className }: { url: string | null | undefined; 
 
 export { MoimListSkeleton } from "@/components/moim/MoimListSkeleton";
 
-export function MoimErrorState({ messageKey, onRetry }: { messageKey?: MessageKey; onRetry?: () => void }) {
+/**
+ * 모임 화면 실패 문구 구분 (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §7-23).
+ * - 일시 실패(문구 없음·알 수 없음·잠시 뒤·요청 많음) → 표준 실패 화면, 문구는 연결 판정이 고른다.
+ * - 권한 없음 → 표준 실패 화면 `forbidden`(다시 시도 없음).
+ * - 그 밖의 모임 서버 답(없는 모임·삭제·종료·차단·제한 등) → 연결 문제가 아니라 확정 답이므로 그 문구를 그대로 보인다.
+ */
+/**
+ * 문자열 묶음으로 둔다 — `Set<MessageKey>` 는 문구 키 전체 유니언끼리 비교하느라 타입 검사기가 깊이 한계에 걸려 멈춘다
+ * (2026-12-05 typecheck:build 「Map maximum size exceeded」 실측).
+ */
+const MOIM_TRANSIENT_ERROR_KEYS: ReadonlySet<string> = new Set<string>([
+  "moim_screen_load_failed",
+  "moim_err_moim_unknown",
+  "moim_err_moim_rooms_unavailable",
+  "moim_err_moim_rate_limited",
+]);
+/** 「모임 멤버만」(`moim_err_moim_not_member`)은 가입하면 풀리는 확정 답이라 그 문구 그대로(재감사 3차 낮음 3) */
+const MOIM_FORBIDDEN_ERROR_KEYS: ReadonlySet<string> = new Set<string>(["moim_err_moim_forbidden"]);
+
+export function resolveMoimErrorPresentation(messageKey: MessageKey | undefined): "load_failure" | "forbidden" | "message" {
+  if (!messageKey || MOIM_TRANSIENT_ERROR_KEYS.has(messageKey)) return "load_failure";
+  if (MOIM_FORBIDDEN_ERROR_KEYS.has(messageKey)) return "forbidden";
+  return "message";
+}
+
+export function MoimErrorState({ messageKey, onRetry }: { messageKey?: MessageKey; onRetry?: () => unknown }) {
   const { t } = useI18n();
+  const presentation = resolveMoimErrorPresentation(messageKey);
+  if (presentation === "load_failure") {
+    return <LoadFailureState onRetry={onRetry} testId="moim-load-failure" />;
+  }
+  if (presentation === "forbidden") {
+    return <LoadFailureState reason="forbidden" testId="moim-load-failure" />;
+  }
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center" data-testid="moim-error-message">
       <p className="text-[14px] text-sam-muted">{t(messageKey ?? "moim_screen_load_failed")}</p>
       {onRetry ? (
-        <button type="button" className={`${moimCls.btnSecondary} ${moimCls.btnSm}`} onClick={onRetry}>
+        <button type="button" className={`${moimCls.btnSecondary} ${moimCls.btnSm}`} onClick={() => void onRetry()}>
           {t("common_retry")}
         </button>
       ) : null}

@@ -302,7 +302,7 @@ export function StoreDetailInfoPublic({
         <StoreSubpageHeaderBar title={t("store_shop_info_title")} storeSlug={slug} />
         <MyStateView
           kind="error"
-          error={{ message: t("store_detail_load_failed"), onRetry: () => void load() }}
+          error={{ message: t("store_detail_load_failed"), onRetry: () => load() }}
         />
       </div>
     );

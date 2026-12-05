@@ -59,6 +59,7 @@ import {
 } from "@/lib/delivery/customer/store-orders-hub-filter";
 import { MyListPager } from "@/components/mypage/ds/MyListPager";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useMypageTabParam } from "@/lib/mypage/use-mypage-tab-param";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
 import { invalidateMypageSummary } from "@/lib/mypage/mypage-home-summary-client";
@@ -66,6 +67,7 @@ import {
   MEMBER_ORDER_TAB_VALUES,
   resolveStoreOrderMutationErrorKey,
   resolveStoreOrdersLoadErrorKey,
+  storeOrdersLoadFailureDetail,
 } from "@/lib/mypage/my-store-orders-ui";
 import {
   peekMypageListPageCache,
@@ -1083,30 +1085,16 @@ export function MyStoreOrdersView({
 
         {state.kind === "error" && errorKey ? (
           isMypageScreen ? (
-            <MyStateView kind="error" error={{ message: t(errorKey), onRetry: () => void load() }} />
+            <MyStateView
+              kind="error"
+              error={{ message: t(errorKey), detail: storeOrdersLoadFailureDetail(errorKey, t), onRetry: () => load() }}
+            />
           ) : (
-            <div
-              role="alert"
-              className={`space-y-2 rounded-ui-rect border ${FB_DIVIDER} bg-[color:var(--sol-box-bg)] px-4 py-4`}
-            >
-              {/* 오류 코드·영문 메시지 노출 금지 — i18n 문구만 (C.0.2) */}
-              <p
-                className={`sam-text-body ${
-                  errorKey === "mypage_oa_orders_load_failed"
-                    ? "text-[color:var(--sol-danger)]"
-                    : "text-[color:var(--sol-note-fg)]"
-                }`}
-              >
-                {t(errorKey)}
-              </p>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="sam-text-body font-semibold text-signature hover:underline"
-              >
-                {t("common_retry")}
-              </button>
-            </div>
+            <LoadFailureState
+              onRetry={() => load()}
+              detail={storeOrdersLoadFailureDetail(errorKey, t)}
+              testId="store-orders-load-failure"
+            />
           )
         ) : null}
 

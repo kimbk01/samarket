@@ -114,8 +114,6 @@ export const homeHubMessages = {
     home_my_order_many: "주문 {count}건 진행 중",
     home_stores_empty: "이 주소로 배달되는 매장이 아직 없어요",
     home_loading: "불러오는 중…",
-    home_load_failed: "불러오지 못했어요",
-    home_retry: "다시 시도",
   },
   en: {
     home_menu_trade: B.MARKET,
@@ -225,7 +223,5 @@ export const homeHubMessages = {
     home_my_order_many: "{count} orders in progress",
     home_stores_empty: "No stores deliver to this address yet",
     home_loading: "Loading…",
-    home_load_failed: "Couldn't load",
-    home_retry: "Retry",
   },
 } as const;

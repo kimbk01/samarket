@@ -158,7 +158,7 @@ export function AdPricingGuidePageClient() {
           <MyStateView
             kind="error"
             template="detail"
-            error={{ message: t("ad_guide_load_failed"), onRetry: () => void load() }}
+            error={{ message: t("ad_guide_load_failed"), onRetry: () => load() }}
           />
         ) : !guide ? (
           <MyStateView kind="loading" template="detail" />

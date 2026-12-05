@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { untilLaunchDestinationSettled } from "@/lib/startup/launch-push-destination-pending";
 import { buildMypageAddressesHref } from "@/lib/addresses/mypage-addresses-return-to";
 import { useRouter } from "next/navigation";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/home/home-stores-shelf-client";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
 import { HOME_SHELF_BRAND_MARK, HomeShelfHead } from "@/components/home-hub/HomeSectionHead";
-import { HomeLoadError } from "@/components/home-hub/HomeLoadError";
+import { useHomeReloadWaiters } from "@/components/home-hub/use-home-reload-waiters";
 import { homeStoreMenuImageSrc } from "@/lib/home/home-feed-image";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
@@ -62,6 +62,8 @@ export function HomeStoresSection({
   membershipChecking = false,
   rot,
   refreshSeq,
+  onFailureChange,
+  onGateChange,
 }: {
   config: HomeStoresConfig;
   /** 어드민 업종(순서·그림) — 비로그인·주소 없음·지역 밖 안내 옆 칸 (수정안 #8) */
@@ -71,6 +73,16 @@ export function HomeStoresSection({
   membershipChecking?: boolean;
   rot: HomeRotationCtl | null;
   refreshSeq: number;
+  /**
+   * 내용 없이 실패한 동안 다시 시도 함수, 아니면 null (설계 network-error-ui-ssot §7 18번).
+   * 실패한 칸은 제목째 접고(아무것도 그리지 않음), 홈 피드가 모든 칸 실패일 때만 실패 화면 1개를 그린다.
+   */
+  onFailureChange?: (retry: (() => Promise<void>) | null) => void;
+  /**
+   * 안내 카드(로그인·주소·배달 지역 밖)를 그리는 중인지 — 안내 카드는 데이터 칸이 아니므로 홈 「모든 칸 실패」 판정에서 뺀다
+   * (네트워크 오류 안내 재감사 결함 6).
+   */
+  onGateChange?: (gate: boolean) => void;
 }) {
   const { t, language } = useI18n();
   const router = useRouter();
@@ -78,12 +90,41 @@ export function HomeStoresSection({
   const [retryKey, setRetryKey] = useState(0);
   /** 회원 확인 중에 시작한 요청 — 회원 확정 뒤 같은 요청에 합류했는지 가린다(다시 1번만) */
   const earlyRef = useRef<HomeStoresShelfEarlyRef["current"]>(null);
-  /** 오류일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 resume-network-recovery-2026-12-03 §5-2 D3) */
-  useRetryOnReconnect("home-stores", state.kind === "error", () => {
-    // 다시 받는 동안은 오류가 아니다 — 등록이 풀려 겹친 신호가 또 부르지 않는다(재감사 F8)
+  const waiters = useHomeReloadWaiters();
+  /**
+   * 다시 시도 = 곧바로 대기 상태로 — 다시 받는 동안은 오류가 아니다. 등록이 풀려 겹친 신호가 또 부르지 않고(재감사 F8),
+   * 「다시 시도」 연타도 같은 요청을 여러 번 보내지 않는다(§7 19번). 끝나면(성공·실패) 풀리는 Promise (§7 20번).
+   */
+  const retryLoading = useCallback(() => {
     setState({ kind: "loading" });
     setRetryKey((n) => n + 1);
-  });
+    return waiters.wait();
+  }, [waiters]);
+  const failed = state.kind === "error";
+  /** 복귀 조정자는 기다리지 않는다(예전과 같음) — 다시 읽기가 오래 걸려도 조정자 줄을 막지 않는다 */
+  const retryOnReconnect = useCallback(() => {
+    void retryLoading();
+  }, [retryLoading]);
+  /** 오류일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 resume-network-recovery-2026-12-03 §5-2 D3) */
+  useRetryOnReconnect("home-stores", failed, retryOnReconnect);
+  const onFailureChangeRef = useRef(onFailureChange);
+  useEffect(() => {
+    onFailureChangeRef.current = onFailureChange;
+  }, [onFailureChange]);
+  useEffect(() => {
+    if (!failed) return;
+    onFailureChangeRef.current?.(retryLoading);
+    return () => onFailureChangeRef.current?.(null);
+  }, [failed, retryLoading]);
+  const isGate = state.kind === "gate";
+  const onGateChangeRef = useRef(onGateChange);
+  useEffect(() => {
+    onGateChangeRef.current = onGateChange;
+  }, [onGateChange]);
+  useEffect(() => {
+    onGateChangeRef.current?.(isGate);
+  }, [isGate]);
+  useEffect(() => () => onGateChangeRef.current?.(false), []);
   const mode = rot?.mode;
   const seq = rot?.seq;
   const cfgKey = JSON.stringify(config);
@@ -96,11 +137,18 @@ export function HomeStoresSection({
     if (phase === "guest") {
       setState({ kind: "gate", gate: "login_required" });
       revisitGate.reset();
+      waiters.settle();
       return;
     }
-    if (!rot) return;
+    if (!rot) {
+      waiters.settle();
+      return;
+    }
     const gateKey = `${mode}|${seq}|${cfgKey}|${language}|${retryKey}`;
-    if (revisitGate.isFresh(gateKey)) return;
+    if (revisitGate.isFresh(gateKey)) {
+      waiters.settle();
+      return;
+    }
     let alive = true;
     void (async () => {
       // 회원 확인 중: 로그인 토큰이 충분히 남았을 때만 미리 시작 — 아니면 뼈대로 회원 확정을 기다린다 (§5-3 막을 것 2)
@@ -120,9 +168,10 @@ export function HomeStoresSection({
       // 회원 확인 중 로그인 필요·오류 — 뼈대 유지, 회원 확정 뒤 이 효과가 1번 다시 부른다 (§5-3 막을 것 1)
       if (res.action === "wait_for_member") return;
       const outcome = res.outcome;
-      // 실패는 「매장 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8)
+      // 실패는 「매장 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8) ·
+      // 이미 받은 결과(매장·안내·없음)가 보이면 다시 받기(당겨서 새로고침 포함)가 실패해도 그대로 둔다 (§7 16번 · 안내는 하단 띠)
       if (outcome.kind === "error") {
-        setState({ kind: "error" });
+        setState((cur) => (cur.kind === "loading" || cur.kind === "error" ? { kind: "error" } : cur));
         return;
       }
       const gate = outcome.kind === "login_required" ? "login_required" : outcome.body.viewer_gate;
@@ -158,7 +207,10 @@ export function HomeStoresSection({
       rot.commit({ stores: shown.map((s) => s.store.id), menus: menuPick });
       setState(shown.length > 0 ? { kind: "ready", shown } : { kind: "empty" });
       revisitGate.markLoaded(gateKey);
-    })();
+    })().finally(() => {
+      // 끝난 실행만 다시 시도 Promise 를 푼다 — 끊긴 실행은 뒤 실행이 푼다
+      if (alive) waiters.settle();
+    });
     return () => {
       alive = false;
     };
@@ -238,14 +290,8 @@ export function HomeStoresSection({
       </section>
     );
   }
-  if (state.kind === "error") {
-    return (
-      <section className="home-shelf" data-home-stores data-home-stores-error>
-        {head}
-        <HomeLoadError onRetry={() => setRetryKey((n) => n + 1)} />
-      </section>
-    );
-  }
+  // 내용 없이 실패 = 칸째 접음(제목·실패 상자 없음) — 모든 칸 실패일 때 실패 화면 1개는 홈 피드가 그린다 (§7 18번)
+  if (state.kind === "error") return null;
   if (state.kind === "empty") {
     return (
       <section className="home-shelf" data-home-stores data-home-stores-empty>

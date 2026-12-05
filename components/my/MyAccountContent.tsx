@@ -262,7 +262,7 @@ export function MyAccountContent() {
       <MyStateView
         kind="error"
         template="hub"
-        error={{ message: t("mypage_home_load_failed"), onRetry: () => void load() }}
+        error={{ message: t("mypage_home_load_failed"), onRetry: () => load() }}
       />
     );
   }

@@ -663,7 +663,7 @@ export function CommunityDetail({
             onDeepLinkHandled={clearDeepLink}
             commentsLoading={commentsLoading}
             commentsLoadError={commentsLoadError}
-            onRetryComments={() => void retryComments()}
+            onRetryComments={retryComments}
             viewerUserId={me?.id ?? null}
             viewerIsAdmin={viewerIsAdmin}
             viewerIsPostAuthor={viewerIsPostAuthor}

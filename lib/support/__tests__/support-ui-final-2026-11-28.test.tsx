@@ -255,7 +255,7 @@ describe("U-5 사장님·회원 목록 한 구현 (동작)", () => {
     expect(q('[data-testid="my-state-error"]')).not.toBeNull();
     const before = fetchCalls.length;
     route = () => ({ ok: true, cases: [caseRow({ audience: "OWNER", owner_store_id: "s1" })], nextCursor: "n1" });
-    click(q('[data-testid="my-state-retry"]'));
+    click(q('[data-testid="my-state-error"] button'));
     await flush();
     const listCalls = fetchCalls.slice(before).filter((u) => u.startsWith("/api/support/cases?"));
     expect(listCalls.length).toBe(1);

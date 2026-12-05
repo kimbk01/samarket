@@ -216,7 +216,7 @@ function MemberCsNoteSection({
         <MyStateView kind="loading" template="list" rows={4} />
       ) : error ? (
         // 오류와 빈 목록 문구는 동시에 보이지 않게 · 내부 코드 비노출(B2)
-        <MyStateView kind="error" template="list" error={{ message: error, onRetry: () => void load() }} />
+        <MyStateView kind="error" template="list" error={{ message: error, onRetry: () => load() }} />
       ) : threads.length === 0 ? (
         <p className={CC_NOTE_CLASS}>
           {safeT("mypage_cs_notes_empty")}

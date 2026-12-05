@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import type { MessengerPrivacyListsStatus } from "@/lib/community-messenger/home/use-community-messenger-home-bootstrap";
 import {
   bumpMessengerRenderPerf,
@@ -122,8 +123,8 @@ type Props = {
   onOpenNewConversationStable?: () => void;
   pageError: string | null;
   loginRequiredText: string;
-  retryText: string;
-  onRetry: () => void;
+  /** 실패 화면 「다시 시도」 — Promise 를 돌려주면 끝날 때까지 스피너 */
+  onRetry: () => unknown;
   /** 인박스 진입 시점의 `?from=...` — 묶음 행이 서브 라우트로 진입할 때 보존. */
   entryOriginQuery?: string | null;
   /** 인박스 상단 거래·배달 묶음 행 — pillar 서브 라우트에서는 null */
@@ -157,7 +158,6 @@ function communityMessengerHomeListPanePropsEqual(prev: Props, next: Props): boo
   if (prev.chatKindFilter !== next.chatKindFilter) reasons.push("chatKindFilter");
   if (prev.pageError !== next.pageError) reasons.push("pageError");
   if (prev.loginRequiredText !== next.loginRequiredText) reasons.push("loginRequiredText");
-  if (prev.retryText !== next.retryText) reasons.push("retryText");
   if (prev.entryOriginQuery !== next.entryOriginQuery) reasons.push("entryOriginQuery");
   if (prev.pillarSummaries !== next.pillarSummaries) reasons.push("pillarSummaries");
   if (prev.chatListVisual !== next.chatListVisual) reasons.push("chatListVisual");
@@ -634,24 +634,8 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
       ) : null}
 
       {!props.loading && !listHold && !props.authRequired && !props.data ? (
-        <section
-          className="rounded-[var(--messenger-radius-md)] border border-[color:var(--messenger-divider)] bg-[color:var(--messenger-surface)] px-4 py-8 text-center shadow-[var(--messenger-shadow-soft)]"
-          style={{ color: "var(--messenger-text)" }}
-        >
-          <p className="sam-text-body-lg font-semibold">{t("cm_ui_failed_to_load_messenger")}</p>
-          <p className="mt-2 sam-text-body-secondary" style={{ color: "var(--messenger-text-secondary)" }}>
-            {props.pageError ?? props.retryText}
-          </p>
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              onClick={props.onRetry}
-              className="rounded-[var(--messenger-radius-md)] bg-[color:var(--messenger-primary)] px-4 py-3 sam-text-body font-semibold text-white active:opacity-90"
-            >
-              {t("cm_ui_reload")}
-            </button>
-          </div>
-        </section>
+        /** 대화 목록 없음 + 불러오기 실패 — 단일 실패 화면 (설계 network-error-ui-ssot-audit-2026-12-05 §5-4) */
+        <LoadFailureState onRetry={props.onRetry} testId="messenger-home-load-failure" />
       ) : null}
     </>
   );

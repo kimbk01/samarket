@@ -53,8 +53,9 @@ describe("community comment UX lock", () => {
     const section = read("components/community/post-detail/CommunityCommentSection.tsx");
     const hook = read("hooks/use-philife-post-comments.ts");
     expect(section).toContain('listState === "error"');
-    expect(section).toContain("community_comments_load_error");
-    expect(section).toContain("common_retry");
+    // 내용 없이 실패 = 표준 실패 화면(network-error-ui-ssot §7-23) — 자체 문구·버튼 상자 없음
+    expect(section).toContain("<LoadFailureState");
+    expect(section).not.toContain("community_comments_load_error");
     expect(section).toContain("community_comment_first");
     expect(hook).toContain("retryComments");
     expect(hook).toContain("setLoadError(true)");

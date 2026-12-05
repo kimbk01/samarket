@@ -31,6 +31,8 @@ import {
 import { postNotificationThreadRead } from "@/lib/notifications/client/notification-event-read-client";
 import { logClientPerf, perfNow } from "@/lib/performance/samarket-perf";
 import { TradeChatLoadingShell } from "@/components/chats/TradeChatLoadingShell";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { useNotificationSurfaceTradeChatRoom } from "@/lib/ui/use-notification-surface-explicit-chat-rooms";
 
 export function ChatRoomScreen({
@@ -173,9 +175,28 @@ export function ChatRoomScreen({
       bootstrapFullIdleIdRef.current = null;
     }
 
+    /**
+     * 같은 방이 이미 보이는데 다시 받기가 일시 실패(`load_failed`·`network`)하면 보이던 방·메시지를 지우지 않는다 —
+     * 연결 안내는 하단 상태 띠가 맡고, 실패 화면은 보여 줄 방이 없을 때만(설계 `network-error-ui-ssot-audit-2026-12-05` §7-21).
+     */
+    const keepShownRoomOnTransientFailure = (code: string, phase: "bootstrap" | "detail"): boolean => {
+      if (!sameRoomAlreadyShown) return false;
+      if (code === "not_found" || code === "auth") return false;
+      setLoading(false);
+      logClientPerf("chat-room-screen.reload", {
+        roomId,
+        result: "refetch_failed_kept_room",
+        failCode: code,
+        phase,
+        elapsedMs: Math.round(perfNow() - startedAt),
+      });
+      return true;
+    };
+
     const failBootstrap = (
       result: Extract<Awaited<ReturnType<typeof fetchChatRoomBootstrapApi>>, { ok: false }>
     ) => {
+      if (keepShownRoomOnTransientFailure(result.code, "bootstrap")) return;
       setBootstrapMessages(null);
       setTradeChatBootstrapReady(false);
       if (result.code === "not_found") {
@@ -303,12 +324,14 @@ export function ChatRoomScreen({
       bootstrapFullIdleIdRef.current = idleId;
       return;
     } catch {
-      setBootstrapMessages(null);
+      /** 보이던 방의 메시지는 남긴다(§7-21) — 아래 상세 받기가 성공하면 그때 바꾼다 */
+      if (!sameRoomAlreadyShown) setBootstrapMessages(null);
       /* bootstrap fallback below */
     }
     try {
       const result = await fetchChatRoomDetailApi(roomId);
       if (!result.ok) {
+        if (keepShownRoomOnTransientFailure(result.code, "detail")) return;
         setTradeChatBootstrapReady(false);
         if (result.code === "not_found") {
           setErr("not_found");
@@ -463,6 +486,11 @@ export function ChatRoomScreen({
     { enableVisibilityRefetch: false }
   );
 
+  /** 보여 줄 방 없이 실패한 화면만 — 연결이 돌아오거나 앱이 다시 보이면 제자리 다시 읽기(§7-21) */
+  const noRoomLoadFailure = !room && (err === "network" || err === "load_failed");
+  const retryNoRoomLoad = useCallback(() => reload(), [reload]);
+  useRetryOnReconnect("trade-chat-room", noRoomLoadFailure, retryNoRoomLoad);
+
   /** 거래 채팅 진입 마커 — early return 앞에 두어 hooks 순서 고정 */
   useEffect(() => {
     const viewerForChat = (resolvedUserId ?? getSyncViewerUserIdForClient()) ?? null;
@@ -596,12 +624,7 @@ export function ChatRoomScreen({
   if (err || !room) {
     return (
       <div className={`flex flex-col items-center justify-center px-4 text-center ${embeddedEmptyClass}`}>
-        <p className="text-sm text-red-600">
-          {err === "auth" ? t("common_access_denied") : t("common_chat_room_load_failed")}
-        </p>
-        <button type="button" onClick={() => void reload()} className="mt-3 font-medium text-signature underline">
-          {t("common_retry")}
-        </button>
+        <LoadFailureState onRetry={retryNoRoomLoad} testId="trade-chat-room-load-failure" />
         {onListNavigate ? (
           <button type="button" onClick={onListNavigate} className="mt-2 text-sm text-sam-muted underline">
             {t("common_to_list")}
