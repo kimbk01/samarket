@@ -21,6 +21,8 @@ export type StoreRow = {
   /** 매장 신청 폼에서 제출한 표시명(프로필 닉네임과 다를 수 있음) */
   applicant_nickname?: string | null;
   store_name: string;
+  /** `stores.store_kind` — 'sample' 이면 샘플 매장 (`isSampleStoreKind`) */
+  store_kind?: string | null;
   slug: string;
   business_type: string | null;
   store_category_id?: string | null;

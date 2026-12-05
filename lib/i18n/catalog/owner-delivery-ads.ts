@@ -49,7 +49,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_banner_dest_store_help: "고객이 배너를 누르면 내 매장 상세로 이동합니다.",
     owner_ads_banner_dest_menu_help: "고객이 배너를 누르면 매장 메뉴로 이동합니다.",
     owner_ads_banner_dest_promo_help: "고객이 배너를 누르면 매장 프로모션으로 이동합니다.",
-    owner_ads_customer_ad_tag: "광고",
     owner_ads_submit_no_charge_note:
       "광고 신청 시 Cash에서 결제됩니다. 잔액이 부족하면 신청할 수 없습니다.",
     owner_ads_delete_draft_confirm_body: "저장된 신청 내용이 삭제됩니다.",
@@ -534,7 +533,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_banner_dest_store_help: "Opens your store detail page.",
     owner_ads_banner_dest_menu_help: "Opens your store menu.",
     owner_ads_banner_dest_promo_help: "Opens your store promotions.",
-    owner_ads_customer_ad_tag: "Ad",
     owner_ads_submit_no_charge_note:
       "Cash is charged when you submit the application. You cannot submit with insufficient balance.",
     owner_ads_delete_draft_confirm_body: "Your saved draft application will be removed.",

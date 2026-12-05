@@ -101,8 +101,9 @@ vi.mock("@/lib/delivery/load-delivery-serviceability-runtime", async (orig) => {
     }),
   };
 });
+const bannerMock = vi.hoisted(() => ({ slide: null as Record<string, unknown> | null }));
 vi.mock("@/lib/stores/load-store-search-top-banners", () => ({
-  loadStoresSearchTopBannerSlide: async () => null,
+  loadStoresSearchTopBannerSlide: async () => bannerMock.slide,
 }));
 
 import { searchDeliveryDomain } from "@/lib/delivery/search/search-delivery";
@@ -123,5 +124,33 @@ describe("S-03 search sample badge field", () => {
     for (const s of r.stores) expect(s).not.toHaveProperty("store_kind");
     expect(r.menus.find((m) => m.id === "m-1")?.isSampleStore).toBe(true);
     expect(selects.stores?.every((c) => c.includes("store_kind"))).toBe(true);
+  });
+
+  it("디픽 감사 A4 — 검색 상단 배너 매장이 샘플이면 searchTopBanner.isSampleStore === true", async () => {
+    bannerMock.slide = {
+      campaignId: "c-1",
+      storeId: "sample-1",
+      imageUrl: "https://x/a.png",
+      href: "/stores/sample-1",
+      headline: null,
+      subcopy: null,
+      inventoryKey: "STORES_SEARCH_TOP",
+      aspectRatioWidth: 3,
+      aspectRatioHeight: 1,
+      exposureToken: "tok",
+      isSampleStore: false,
+    };
+    try {
+      const r = await searchDeliveryDomain({
+        q: "chicken",
+        origin: { userId: "u-1", source: "saved_address", lat: 14.55, lng: 121.03, canonicalLguId: null },
+        storeLimit: 10,
+        menuLimit: 10,
+      });
+      expect(r.ok).toBe(true);
+      expect(r.ok && r.searchTopBanner?.isSampleStore).toBe(true);
+    } finally {
+      bannerMock.slide = null;
+    }
   });
 });

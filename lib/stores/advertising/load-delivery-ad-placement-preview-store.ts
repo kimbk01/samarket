@@ -8,6 +8,7 @@ import { buildBrowseStoreCommerceSnapshot } from "@/lib/stores/browse-store-comm
 import { formatBrowseStoreRowLabels } from "@/lib/stores/browse-store-row-labels";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import { parseCommerceExtrasFromHoursJson } from "@/lib/stores/store-commerce-extras";
+import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
 
 export type DeliveryAdPlacementPreviewStoreTaxonomy = {
   primarySlug: string | null;
@@ -62,6 +63,7 @@ export async function loadDeliveryAdPlacementPreviewStore(
         "pickup_available",
         "is_visible",
         "approval_status",
+        "store_kind",
         "business_hours_json",
         "store_categories ( name, slug )",
         "store_topics ( name, slug )",
@@ -148,6 +150,8 @@ export async function loadDeliveryAdPlacementPreviewStore(
     profileImageUrl: raw.profile_image_url == null ? null : String(raw.profile_image_url),
     isFeatured: false,
     commerce,
+    /** 미리보기 「광고」/「샘플 광고」 표기 — 고객 화면과 같은 규칙 (디픽 감사 A3) */
+    isSampleStore: isSampleStoreKind(raw.store_kind),
   };
 
   if (!store.slug.trim() || !store.nameKo.trim()) {

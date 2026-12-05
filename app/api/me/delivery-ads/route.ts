@@ -13,6 +13,7 @@ import {
 import { listOwnerDeliveryAdOperationsUnreadByCampaignIds } from "@/lib/stores/advertising/delivery-ad-operations-unread";
 import { loadStoreBusinessCashBalance } from "@/lib/stores/advertising/canonical-business-cash-writer";
 import { AST_005_BUSINESS_CASH } from "@/lib/stores/advertising/canonical-business-cash-contract";
+import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,6 +107,8 @@ export async function GET() {
         profileImageUrl: s.profile_image_url ?? null,
         approvalStatus: s.approval_status,
         isVisible: s.is_visible === true,
+        /** 미리보기 「광고」/「샘플 광고」 표기용 — 원문 store_kind 는 싣지 않음 */
+        isSampleStore: isSampleStoreKind(s.store_kind),
         eligible: isStoreEligibleForOwnerAdApplication({
           approvalStatus: String(s.approval_status ?? ""),
           isVisible: s.is_visible === true,

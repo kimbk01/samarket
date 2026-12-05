@@ -44,12 +44,15 @@ import {
   useIosAppDigitalPurchaseBlocked,
 } from "@/lib/apple-iap/use-ios-digital-purchase-blocked";
 import { ownerAdDraftSaveErrorCode, ownerAdErrorKey } from "@/lib/stores/advertising/owner-ad-error-copy";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 
 type EligibleStore = {
   id: string;
   storeName: string;
   profileImageUrl: string | null;
   eligible: boolean;
+  /** `/api/me/delivery-ads` — 샘플 매장이면 미리보기 「샘플 광고」 */
+  isSampleStore?: boolean;
   categoryLabel: string | null;
   categorySlug?: string | null;
   topicLabel?: string | null;
@@ -766,7 +769,7 @@ export function OwnerStoreSponsoredCreateView() {
                   }
                   selected={placementChoice}
                   onSelect={onSelectPlacementChoice}
-                  adTagLabel={safeT("owner_ads_customer_ad_tag")}
+                  adTagLabel={t(deliveryAdTagLabelKey(selectedStore?.isSampleStore))}
                 />
               </OwnerStoreAdminDashSection>
 

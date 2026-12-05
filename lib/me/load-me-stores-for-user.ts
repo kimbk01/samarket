@@ -15,7 +15,7 @@ const ME_STORE_SELECT =
     "delivery_available, delivery_radius_km, pickup_available, reservation_available, visit_available, menu_sold_out_bottom",
     "admin_visibility_locked",
     "messenger_voice_messages_enabled, messenger_voice_calls_enabled, messenger_video_calls_enabled",
-    "approval_status, is_visible, rejected_reason, revision_note",
+    "approval_status, is_visible, rejected_reason, revision_note, store_kind",
     "created_at, updated_at, approved_at",
     // Production has no stores.applicant_nickname — nickname comes from profiles join below.
     "store_categories ( name, slug ), store_topics ( name, slug )",
