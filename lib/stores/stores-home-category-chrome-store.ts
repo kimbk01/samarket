@@ -27,20 +27,8 @@ export type StoresHomeCategoryChromeSnapshot = {
   primaryAriaLabel: string;
 };
 
-export type StoresHomeCategoryChromeHandlers = {
-  onSelectPrimary: (slug: string) => void;
-  onPrewarmPrimary: (slug: string) => void;
-  onPrewarmSub: (subSlug?: string | null) => void;
-};
-
 let snapshot: StoresHomeCategoryChromeSnapshot = { ...STORES_HOME_CATEGORY_CHROME_EMPTY_SNAPSHOT };
-let handlers: StoresHomeCategoryChromeHandlers = {
-  onSelectPrimary: () => {},
-  onPrewarmPrimary: () => {},
-  onPrewarmSub: () => {},
-};
 const listeners = new Set<() => void>();
-let primaryScrollEl: HTMLDivElement | null = null;
 
 function notify(): void {
   listeners.forEach((listener) => listener());
@@ -152,7 +140,6 @@ export function resetHomeCategorySession(): void {
     activeSlug: STORES_HOME_BASELINE_PRIMARY,
     subs: baselineSubs,
   });
-  resetStoresHomePrimaryScrollToStart();
 }
 
 export function reconcileHomeCategoryPrimaries(primaries: StoreTaxonomyCategory[]): void {
@@ -175,22 +162,10 @@ export function reconcileHomeCategoryPrimaries(primaries: StoreTaxonomyCategory[
   patchStoresHomeCategoryChrome({ activeSlug, pickedSlug, primaries, subs });
 }
 
-export function setStoresHomeCategoryChromeHandlers(next: StoresHomeCategoryChromeHandlers): void {
-  handlers = next;
-}
-
-export function getStoresHomeCategoryChromeHandlers(): StoresHomeCategoryChromeHandlers {
-  return handlers;
-}
-
-export function registerStoresHomePrimaryScrollEl(el: HTMLDivElement | null): void {
-  primaryScrollEl = el;
-}
-
-export function resetStoresHomePrimaryScrollToStart(): void {
-  primaryScrollEl?.scrollTo({ left: 0, behavior: "auto" });
-}
-
+/*
+ * 디픽 S13(2026-12-05): 핸들러(`set/getStoresHomeCategoryChromeHandlers`)·1차 칩 스크롤(`registerStoresHomePrimaryScrollEl`)은
+ * 읽던 sticky 업종 칩 부품 삭제로 읽는 곳 0 → 삭제.
+ */
 /** @internal vitest — taxonomy 포함 전체 초기화 */
 export function resetStoresHomeCategoryChromeForTests(): void {
   snapshot = { ...STORES_HOME_CATEGORY_CHROME_EMPTY_SNAPSHOT };

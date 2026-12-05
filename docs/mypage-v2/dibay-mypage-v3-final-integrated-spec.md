@@ -961,6 +961,8 @@ type MypageSummaryResponse = {
 | S46 | S47+S48+S49 | 내 광고 + 신청 2화면 | `/mypage/ads`, `/mypage/ads/apply`, `/mypage/ads/feed-request` |
 | S47 | S4A | 회원 혜택 | `/mypage/benefits` |
 
+> **주문 내역 정본 (2026-12-05 · 디픽 화면 구성 수정 C-4 · Owner 「진행」)** — 배달 주문 목록 정본 = S30 `/mypage/store-orders`(탭 `?tab=all|active|done|issue`), 상세 정본 = S31 `/mypage/store-orders/[orderId]`, 후기 = S33 `/mypage/store-orders/[orderId]/review`. 배달 UI-10 의 「정본 = `/orders?expand=`」는 대체된다. 옛 주소(`/orders`·`/orders/activity`(주문 탭)·`/orders?expand=`·`/orders/store/[id]`·`/orders/store/[id]/review`·`/my/store-orders/[id]`)는 서버 이동(redirect)으로만 남긴다. 주소 단일 정의: `lib/delivery/customer/buyer-store-order-routes.ts`. 쿠폰·상품권 함(`/orders/activity?tab=coupons|gifts`)은 주문 내역이 아니라 그대로.
+
 ### C.0.2 공통 UI·동작 계약 (v2.1 §5.2 공통 행 + v2 §6.1 T1/T2/T3)
 
 | 항목 | 확정 규칙 |
@@ -1268,7 +1270,7 @@ type MypageSummaryResponse = {
 - 전환·복원: 300ms. 키보드 위로 이동(`useFormKeyboardViewport`).
 - 모바일·태블릿: 사진 칸 80×80, 820px 최대 폭 40rem.
 - 성능·캐시: 진입 1요청.
-- 보존 조건: 같은 폼을 `/orders/store/[orderId]/review`(배달 도메인)·`BuyerStoreOrderReviewSlidePanel` 이 사용 — 공용 props 불변.
+- 보존 조건: 같은 폼을 `BuyerStoreOrderReviewSlidePanel` 이 사용 — 공용 props 불변. (`/orders/store/[orderId]/review` 는 2026-12-05 C-4 로 S33 주소로 이동만.)
 - 현재와의 차이: 미저장 확인 없음 · 오류 코드 노출은 현재 매핑으로 해결됨(키 변환 `:212-213`) · 감사의 "오류 코드 그대로 노출"은 S34 쪽(아래)으로 확인됨.
 - 완료 검증: 캡처 390/820 × {작성 전, 사진 3장, 제출 중, 오류, 미저장 확인 시트} · 단위: 제출 가드(연타 1회 호출) · 수동: **운영 계정 1건 실제 등록 성공(NOT_PROVEN 해소)** — 테스트 DB 사용 금지, Owner 지정 계정으로.
 - 영향 파일: `components/mypage/StoreOrderReviewForm.tsx`(공유), `app/(main)/mypage/store-orders/[orderId]/review/page.tsx`.

@@ -22,7 +22,6 @@ import {
 export function isDeliveryRecruitingBlockedPath(pathname: string): boolean {
   const p = pathname.replace(/\/+$/, "");
   if (p === "/stores/browse" || p.startsWith("/stores/browse/")) return true;
-  if (p === "/stores/search" || p.startsWith("/stores/search/")) return true;
   return isDeliveryOrderFlowPath(p);
 }
 

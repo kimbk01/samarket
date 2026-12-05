@@ -15,7 +15,8 @@ import { sortedNonemptyCommerceBuckets } from "@/lib/stores/store-commerce-cart-
 
 /**
  * `/stores/cart` — 통합 장바구니 진입.
- * 담긴 매장이 있으면 해당 매장 카트로 replace, 없으면 빈 장바구니(하단 5탭과 동일 레일).
+ * 담긴 매장이 있으면 해당 매장 카트로 replace, 없으면 빈 장바구니(앱 공통 하단 탭 그대로).
+ * 한 매장 장바구니 계약(`store-cart-conflict-meta` — 다른 매장 담기는 충돌 창)이라 「첫 매장」은 사실상 유일한 매장.
  */
 export function StoreGlobalCartEntry() {
   const { t } = useI18n();

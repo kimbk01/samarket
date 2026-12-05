@@ -6,14 +6,13 @@ import { parseCommerceHubState } from "@/lib/delivery/customer/commerce-hub-nav"
 import { APP_MAIN_TAB_SCROLL_BODY_CLASS } from "@/lib/ui/app-content-layout";
 import { isMypageSubpageHeaderPath } from "@/lib/mypage/mypage-subpage-header-defaults";
 import { MYPAGE_BODY_COLUMN_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
-import { STORES_HOME_CONTENT_COLUMN_CLASS } from "@/lib/stores/stores-home-ui";
 
 /**
  * 내정보 쿠폰·상품권 지갑(`/mypage/coupons`·`/mypage/gift-certificates`) — 내정보 본문 1열(16/20·640, v3 §2).
- * 배달 주문 허브(`/orders` 등) 는 앱 피드 열 그대로.
+ * 주문 탭(`orders`)은 그리지 않는다 — 주문 내역 정본은 `/mypage/store-orders`(디픽 S6 · 2026-12-05),
+ * 옛 `/orders`·`/orders/activity?tab=orders` 는 서버 redirect 로 그쪽에 간다.
  */
 const MYPAGE_COMMERCE_HUB_BODY_CLASS = `${MYPAGE_BODY_COLUMN_CLASS} flex min-h-0 flex-1 flex-col gap-1 pt-3 pb-4`;
-import { BuyerDeliveryOrdersBody } from "./BuyerDeliveryOrdersBody";
 import { CustomerCouponWalletBody } from "./CustomerCouponWalletBody";
 import { CustomerGiftWalletBody } from "./CustomerGiftWalletBody";
 
@@ -37,14 +36,6 @@ export function CustomerCommerceHubBody() {
       data-commerce-hub-tab={state.tab}
       data-commerce-hub-overview="0"
     >
-      {state.tab === "orders" ? (
-        /* S3-07 — 배달 주문 허브 본문 폭 = 배달 소비자 768px 열 */
-        <div className={`${STORES_HOME_CONTENT_COLUMN_CLASS} flex min-h-0 flex-1 flex-col`}>
-          <Suspense fallback={<HubPanelFallback />}>
-            <BuyerDeliveryOrdersBody />
-          </Suspense>
-        </div>
-      ) : null}
       {state.tab === "coupons" ? (
         <Suspense fallback={<HubPanelFallback />}>
           <CustomerCouponWalletBody couponTab={state.couponTab} refresh={refresh} />

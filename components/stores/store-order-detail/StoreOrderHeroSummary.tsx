@@ -25,6 +25,7 @@ import {
 } from "@/lib/stores/google-maps-store-links";
 import { STORE_DETAIL_HERO_ASPECT_RATIO } from "@/lib/dibay/store-detail-hero-layout";
 import { DELIVERY_TOUCH_HIT_EXPAND_CLASS } from "@/lib/stores/delivery-touch-target";
+import { storeDisplayStatusLabelKey, type StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 
 function InfoRow({
   label,
@@ -91,7 +92,7 @@ export function StoreOrderHeroSummary({
   commerceExtras,
   deliveryAvailable,
   pickupAvailable,
-  isOpenForOrder,
+  displayStatus,
   isSampleStore = false,
   commerce,
   fulfillmentMode,
@@ -127,7 +128,8 @@ export function StoreOrderHeroSummary({
   commerceExtras: CommerceExtrasFromHours;
   deliveryAvailable: boolean;
   pickupAvailable: boolean;
-  isOpenForOrder: boolean;
+  /** S23 — 목록과 같은 4가지 표시 상태 (`resolveStoreDisplayStatus`) */
+  displayStatus: StoreDisplayStatus;
   /** 묶음3-A S-03 — 샘플 매장 배지 (영업 표시는 영업시간 그대로) */
   isSampleStore?: boolean;
   commerce: {
@@ -449,7 +451,7 @@ export function StoreOrderHeroSummary({
           </div>
         ) : null}
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10.5px] font-semibold text-sam-meta">
-          {isOpenForOrder ? <span>{t("store_open_now")}</span> : <span>{t("store_preparing")}</span>}
+          <span data-store-detail-display-status={displayStatus}>{t(storeDisplayStatusLabelKey(displayStatus))}</span>
           {deliveryAvailable ? <span>{t("store_delivery_available")}</span> : null}
           {pickupAvailable ? <span>{t("store_pickup_available")}</span> : null}
           <span className="ml-auto rounded-full bg-sam-surface-muted px-2 py-0.5 text-[10px] font-bold text-sam-muted">

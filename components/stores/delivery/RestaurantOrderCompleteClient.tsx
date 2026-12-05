@@ -12,6 +12,7 @@ import { fetchMeStoreOrderDetailDeduped } from "@/lib/stores/store-delivery-api-
 import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-buyer-store-order-detail";
 import { STORES_HOME_CONTENT_COLUMN_CLASS } from "@/lib/stores/stores-home-ui";
 import { buyerOrderCompleteHeadline } from "@/lib/stores/store-order-process-model";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderReviewPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type RealOrderHead = {
   id: string;
@@ -127,7 +128,7 @@ export function RestaurantOrderCompleteClient({ storeSlug }: { storeSlug: string
             </dl>
             {showReviewCta ? (
               <Link
-                href={`/my/store-orders/${encodeURIComponent(o.id)}/review`}
+                href={buyerStoreOrderReviewPath(o.id)}
                 className="delivery-btn-primary mt-6"
               >
                 {t("tier1_review_write")}
@@ -138,7 +139,7 @@ export function RestaurantOrderCompleteClient({ storeSlug }: { storeSlug: string
                 {t("nav_chat_order_follow_notice")}
               </p>
             ) : null}
-            {/* UI-10: canonical 주문 상세 = `/orders?expand=` (구 `/my/store-orders/{id}` 302 경유 금지) */}
+            {/* 디픽 S6: 주문 상세 정본 = `/mypage/store-orders/{id}` (`buyerStoreOrderDetailPath`, UI-10 대체) */}
             {/* C-08 — primary 버튼은 1개: 리뷰 CTA 가 있으면 주문 상세는 보조 스타일 */}
             <Link
               href={buyerStoreOrderDetailPath(o.id)}
@@ -151,7 +152,7 @@ export function RestaurantOrderCompleteClient({ storeSlug }: { storeSlug: string
               {t("store_order_view_detail_btn")}
             </Link>
             <Link
-              href="/orders"
+              href={BUYER_STORE_ORDERS_LIST_PATH}
               className="delivery-ui mt-2 block w-full rounded-[var(--delivery-radius)] border border-[color:var(--delivery-primary)] bg-[color:var(--delivery-primary-soft)] py-3 text-center text-sm font-bold text-[color:var(--delivery-primary)]"
             >
               {t("store_delivery_float_order_history")}

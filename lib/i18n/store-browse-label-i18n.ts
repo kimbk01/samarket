@@ -46,6 +46,11 @@ function resolvePrimaryKey(slug: string): MessageKey | undefined {
   return STORE_PRIMARY_SLUG_KEYS[slug.trim().toLowerCase()];
 }
 
+/** 1차 업종 slug 의 카탈로그 키 (없으면 undefined) — 영어 이름이 없을 때 서버 메타 제목 대체용 (디픽 S18) */
+export function storePrimarySlugMessageKey(slug: string): MessageKey | undefined {
+  return resolvePrimaryKey(slug);
+}
+
 function resolveFoodSubKey(subSlug: string): MessageKey | undefined {
   return STORE_FOOD_SUB_SLUG_KEYS[subSlug.trim().toLowerCase()];
 }

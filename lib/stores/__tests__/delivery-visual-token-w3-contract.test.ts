@@ -56,13 +56,14 @@ describe("UI-04 · UI-09 · UI-10 주문 완료 화면", () => {
     expect(c).toContain('className="delivery-btn-primary mt-6"');
     expect(c).toMatch(/showReviewCta\s*\?\s*"delivery-ui mt-3[^"]*"\s*:\s*"delivery-btn-primary mt-6"/);
   });
-  it("주문 상세는 canonical /orders?expand= 로 바로, 주문 내역은 /orders", () => {
+  it("주문 상세·내역·후기 = 정본 /mypage/store-orders (디픽 S6 · UI-10 대체)", () => {
     expect(c).not.toContain("`/my/store-orders/${encodeURIComponent(o.id)}`");
     expect(c).not.toContain("`/my/store-orders/${encodeURIComponent(orderId)}`");
     expect(c).toContain("buyerStoreOrderDetailPath(o.id)");
     expect(c).toContain("buyerStoreOrderDetailPath(orderId)");
-    expect(c).toContain('href="/orders"');
-    expect(c).not.toContain('href="/mypage/store-orders"');
+    expect(c).toContain("href={BUYER_STORE_ORDERS_LIST_PATH}");
+    expect(c).toContain("href={buyerStoreOrderReviewPath(o.id)}");
+    expect(c).not.toContain('href="/orders"');
   });
   it("「매장 보기」 = 매장 홈, aria 키를 본문에 쓰지 않음, 주문 내역 라벨 키", () => {
     expect(c).not.toContain("/order/${encodeURIComponent(o.id)}");
@@ -116,5 +117,21 @@ describe("S3-09 브랜드 밖 파랑·청록·보라 제거", () => {
     ["components/stores/store-order-detail/store-order-brand.ts", /#6B3DF4|baeminPurple/i],
   ] as const)("%s", (rel, re) => {
     expect(code(rel)).not.toMatch(re);
+  });
+});
+
+describe("디픽 S14(2026-12-05) 메뉴판·헤더 검색창 — 같은 값 토큰·모서리 4px (구조 확인)", () => {
+  const board = code("components/stores/home/hub/DeliveryHomeMenuBoard.tsx");
+  const header = code("components/stores/home/hub/StoresHomeHeaderChrome.tsx");
+  it("브랜드 녹색·빨강은 토큰(--sam-primary · --sm-color-danger = #d45252 그대로), 12px 모서리 0", () => {
+    expect(board).not.toMatch(/#0B421A/i);
+    expect(board).not.toMatch(/#D45252/i);
+    expect(board).not.toContain("rounded-[12px]");
+    expect(board).toContain("rounded-ui-rect");
+    expect(header).not.toMatch(/#0B421A/i);
+    expect(src("app/design-tokens.css")).toMatch(/--sm-color-danger:\s*#d45252;/i);
+  });
+  it("아이콘 바탕 #00704A 는 유지 (시안 안 1)", () => {
+    expect(src("components/stores/home/DeliveryMenuGlyph.tsx")).toContain("#00704A");
   });
 });

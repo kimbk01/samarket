@@ -64,6 +64,38 @@ export function defaultDataSourceForSlot(
   return STORES_HOME_SLOT_DEFAULT_DATA_SOURCE[slot as HomePurposeOrRestSlot];
 }
 
+/**
+ * S1 (2026-12-05) — 선반 종류별 허용 원천. 제목이 뜻을 가진 선반은 자기 원천 하나만.
+ * 표에 없는 선반은 그 선반 슬롯의 기본 원천 하나. 앱·어드민 GET·어드민 저장이 모두 이 표를 쓴다.
+ */
+const STORES_HOME_SHELF_ALLOWED_DATA_SOURCES: Readonly<Record<string, readonly StoresHomeDataSourceId[]>> = {
+  order_now: ["order_now"],
+  popular_menu: ["popular_menu"],
+  new_store: ["new_store"],
+  editorial_promo: ["editorial_promo"],
+  delivery_fee_benefit: ["delivery_fee_benefit"],
+  high_rating: ["high_rating"],
+  recommended: ["recommended"],
+  rest_stores: ["rest_stores"],
+};
+
+export function allowedDataSourcesForShelf(
+  shelfId: string,
+  composerSlot: string | null = null
+): readonly StoresHomeDataSourceId[] {
+  return STORES_HOME_SHELF_ALLOWED_DATA_SOURCES[shelfId.trim()] ?? [defaultDataSourceForSlot(composerSlot)];
+}
+
+/** 저장 원천이 허용 표 밖이면 허용 첫 값으로 바꿔 쓴다 (S1). */
+export function lockDataSourceForShelf(
+  shelfId: string,
+  composerSlot: string | null,
+  source: StoresHomeDataSourceId
+): StoresHomeDataSourceId {
+  const allowed = allowedDataSourcesForShelf(shelfId, composerSlot);
+  return allowed.includes(source) ? source : allowed[0]!;
+}
+
 export function isFoodHomeDataSource(source: StoresHomeDataSourceId): boolean {
   return source !== "rest_stores";
 }

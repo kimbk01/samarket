@@ -17,6 +17,8 @@ import { fetchStoreDeliveryEtaDeduped } from "@/lib/stores/store-delivery-api-cl
 import { StoreHeader } from "@/components/stores/detail/StoreHeader";
 import { StoreNoticeBar } from "@/components/stores/detail/StoreNoticeBar";
 import type { StoreChromePortalTarget } from "@/lib/dibay/delivery-store-chrome-portal-contract";
+import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
+import { StoreDetailCouponRow } from "@/components/stores/store-detail/StoreDetailCouponRow";
 
 type CommerceSnap = {
   breakConfigured: boolean;
@@ -53,8 +55,9 @@ export function StoreDetailSummarySection({
   commerceExtras,
   deliveryAvailable,
   pickupAvailable,
-  isOpenForOrder,
+  displayStatus,
   isSampleStore = false,
+  couponsEnabled = false,
   commerce,
   fulfillmentMode,
   onFulfillmentChange,
@@ -88,9 +91,11 @@ export function StoreDetailSummarySection({
   commerceExtras: CommerceExtrasFromHours;
   deliveryAvailable: boolean;
   pickupAvailable: boolean;
-  isOpenForOrder: boolean;
+  displayStatus: StoreDisplayStatus;
   /** 묶음3-A S-03 */
   isSampleStore?: boolean;
+  /** S22 — 쿠폰 줄 조회 허용 (요약 로딩 끝 · 샘플 아님 · 판매 차단 아님) */
+  couponsEnabled?: boolean;
   commerce: CommerceSnap;
   fulfillmentMode: StorePublicFulfillmentMode;
   onFulfillmentChange: (mode: StorePublicFulfillmentMode) => void;
@@ -240,7 +245,7 @@ export function StoreDetailSummarySection({
             commerceExtras={commerceExtras}
             deliveryAvailable={deliveryAvailable}
             pickupAvailable={pickupAvailable}
-            isOpenForOrder={isOpenForOrder}
+            displayStatus={displayStatus}
             isSampleStore={isSampleStore}
             commerce={
               commerce
@@ -274,12 +279,13 @@ export function StoreDetailSummarySection({
               text={noticePreview}
               href={infoPath}
               storeName={store.store_name}
-              showCouponBadge={false}
             />
           ) : undefined
         }
         managedSlot={storeManagedNoticesSlot}
       />
+      {/* S22 — 받을 수 있는 쿠폰 줄 (1장 이상일 때만, 샘플·판매 차단 매장은 부르지 않음) */}
+      <StoreDetailCouponRow storeId={store.id} enabled={couponsEnabled} />
     </>
   );
 }

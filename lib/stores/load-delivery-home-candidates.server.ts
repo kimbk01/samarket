@@ -43,7 +43,7 @@ import { loadStoreCompletedOrderCount30dMapWithStatus } from "@/lib/stores/store
 import { sortStoreDiscoveryHomeFeedRows } from "@/lib/stores/store-discovery-browse-sort";
 import {
   resolveStoreDiscoveryEligibility,
-  resolveStoreDiscoveryHomeDisplayStatus,
+  resolveStoreDisplayStatus,
 } from "@/lib/stores/store-discovery-eligibility";
 
 type RelOne = { slug: string; name: string };
@@ -370,9 +370,9 @@ export function evaluateDeliveryHomeRowServiceability(input: {
   };
 }
 
-/** 홈 표시 상태 (영업 중·준비 중·닫힘) — 범위 밖 판정 결과를 받아 기존 함수 그대로 */
+/** 홈 표시 상태 4가지 (영업중·준비중·휴식중·영업종료) — 목록과 같은 함수 (S23) */
 export function resolveDeliveryHomeRowStatus(row: DeliveryHomeFeedRow, outOfRange: boolean) {
-  return resolveStoreDiscoveryHomeDisplayStatus({
+  return resolveStoreDisplayStatus({
     business_hours_json: row.business_hours_json,
     is_open: row.is_open,
     point_commerce_blocked: row.point_commerce_blocked,

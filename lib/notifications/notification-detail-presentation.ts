@@ -89,7 +89,7 @@ function listCtaFor(
     case "support":
       return { href: "/mypage/support-history", labelKey: "notif_detail_list_support" };
     case "delivery":
-      return { href: "/orders", labelKey: "notif_detail_list_orders" };
+      return { href: "/mypage/store-orders", labelKey: "notif_detail_list_orders" };
     case "trade":
       return { href: "/mypage/products", labelKey: "notif_detail_list_trade" };
     case "community":

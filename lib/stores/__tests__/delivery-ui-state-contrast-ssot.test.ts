@@ -79,9 +79,8 @@ describe("delivery UI state / contrast SSOT", () => {
     for (const [f, needle] of [
       ["components/delivery/navigation/StoresDeliveryLayoutShell.tsx", "OverlayScopeProvider attrs={isConsumerSurface ? CONSUMER_SCOPE : null}"],
       ["app/(main)/stores/owner/StoresOwnerLayoutClient.tsx", "OverlayScopeProvider attrs={OWNER_SCOPE}"],
-      ["components/mypage/MyStoreOrdersView.tsx", "OverlayScopeProvider attrs={isDeliveryHub ? ORDERS_HUB_SCOPE : ORDERS_MYPAGE_SCOPE}"],
+      ["components/mypage/MyStoreOrdersView.tsx", "OverlayScopeProvider attrs={ORDERS_MYPAGE_SCOPE}"],
       ["app/(main)/mypage/store-orders/[orderId]/page.tsx", "OverlayScopeProvider attrs={ORDER_DETAIL_SCOPE}"],
-      ["app/(main)/orders/store/[orderId]/review/page.tsx", "OverlayScopeProvider attrs={ORDERS_SCOPE}"],
       ["components/admin/shell/AdminPlatformShell.tsx", "OverlayScopeProvider attrs={isDeliveryWorkspace ? ADMIN_DELIVERY_SCOPE : null}"],
     ] as const) {
       expect(read(f), f).toContain(needle);
@@ -90,7 +89,6 @@ describe("delivery UI state / contrast SSOT", () => {
       "components/stores/detail/CategoryStickyTabs.tsx",
       "components/stores/store-order-detail/StoreOrderStickyHeader.tsx",
       "components/stores/commerce/StoreCommerceBottomActionShell.tsx",
-      "components/stores/home/hub/StoresHomeSearchModal.tsx",
       "components/business/owner/OwnerMobileOpsMenuDrawer.tsx",
       "components/admin/ui/AdminDetailDrawer.tsx",
     ]) {

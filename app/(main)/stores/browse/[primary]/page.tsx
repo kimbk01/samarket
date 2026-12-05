@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
-import { safeTranslate } from "@/lib/i18n/safe-translate";
 import { Suspense } from "react";
-import { peekStoreTaxonomyPublicServerCache } from "@/lib/stores/store-taxonomy-public-server-cache";
+import { buildStoresBrowsePrimaryMeta } from "@/lib/stores/browse-primary-meta";
 import { DeliveryBrowseRouteBridge } from "@/components/delivery/presentation/DeliveryBrowseRouteBridge";
 
 interface PageProps {
@@ -13,60 +11,21 @@ interface PageProps {
   searchParams: Promise<{ sub?: string }>;
 }
 
-type TaxonomyJson = {
-  ok?: boolean;
-  categories?: { id: string; name: string; slug: string }[];
-  topics?: { name: string; slug: string; store_category_id: string }[];
-  deliveryMenus?: { slug?: string; parentId?: string | null; nameKo?: string }[];
-};
-
+/** 제목·설명 계산은 `buildStoresBrowsePrimaryMeta` (디픽 S18 — 요청 언어) */
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { primary } = await params;
   const sp = await searchParams;
-  const sub = typeof sp.sub === "string" ? sp.sub.trim().toLowerCase() : "";
-  const p = typeof primary === "string" ? primary.trim().toLowerCase() : "";
   const h = await headers();
   const cookieStore = await cookies();
   const lang = resolveServerInitialLanguage({
     cookieValue: cookieStore.get(APP_LANGUAGE_COOKIE)?.value,
     acceptLanguage: h.get("accept-language"),
   });
-  const metaDefaultTitle = safeTranslate(lang, "store_browse_meta_default");
-  if (!p) return { title: metaDefaultTitle };
-
-  /**
-   * 이동 지연 제거 — 예전엔 여기서 `/api/stores/taxonomy` 를 HTTP 로 다시 불러 응답까지 화면 전체가 비었다
-   * (`stores/loading.tsx` = null · 녹화 2026-10-30 약 0.27초 흰 화면). 서버 메모리 캐시만 읽고 없으면 slug.
-   * 메뉴 1단(`food`·`pickup` …)이면 메뉴 이름.
-   */
-  let primaryName = p;
-  let subName: string | null = null;
-  const cached = peekStoreTaxonomyPublicServerCache<TaxonomyJson>();
-  if (cached?.ok) {
-    const root = (cached.deliveryMenus ?? []).find((m) => m.parentId == null && (m.slug ?? "").toLowerCase() === p);
-    if (root?.nameKo) primaryName = root.nameKo;
-    const cat = (cached.categories ?? []).find((c) => (c.slug ?? "").toLowerCase() === p);
-    if (cat?.name) primaryName = cat.name;
-    if (sub && cat?.id && Array.isArray(cached.topics)) {
-      const topic = cached.topics.find(
-        (t) => (t.slug ?? "").toLowerCase() === sub && String(t.store_category_id) === String(cat.id)
-      );
-      if (topic?.name) subName = topic.name;
-    }
-  }
-
-  const label = subName ? `${primaryName} · ${subName}` : primaryName;
-  const description = subName
-    ? safeTranslate(lang, "store_browse_meta_desc_sub", { vars: { sub: subName, primary: primaryName } })
-    : safeTranslate(lang, "store_browse_meta_desc_primary", { vars: { primary: primaryName } });
-
-  const path = `/stores/browse/${encodeURIComponent(p)}?sub=${encodeURIComponent(sub || "all")}`;
-
+  const meta = buildStoresBrowsePrimaryMeta({ primary, sub: typeof sp.sub === "string" ? sp.sub : null, lang });
   return {
-    title: safeTranslate(lang, "store_browse_meta_title_suffix", { vars: { label } }),
-    description: description.slice(0, 160),
-    /** 검색 대표 주소 = dibay.app (도메인 연결 1단계) — 요청 주소와 무관 */
-    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
+    title: meta.title,
+    ...(meta.description ? { description: meta.description } : {}),
+    ...(meta.canonical ? { alternates: { canonical: meta.canonical } } : {}),
   };
 }
 

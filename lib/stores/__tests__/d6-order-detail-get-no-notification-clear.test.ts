@@ -23,7 +23,6 @@ describe("D6 주문 상세 GET — 쓰기 0", () => {
 describe("D6 사용자가 실제로 본 화면만 명시적 읽음", () => {
   const cases: Array<[string, string]> = [
     ["주문 상세 페이지", "components/mypage/MyStoreOrderDetailView.tsx"],
-    ["펼침 패널", "components/mypage/MyStoreOrderExpandPanel.tsx"],
     ["매장 주문 상세", "components/stores/StoreCommerceOrderDetailClient.tsx"],
   ];
   for (const [label, file] of cases) {

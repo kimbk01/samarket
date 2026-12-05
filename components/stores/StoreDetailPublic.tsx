@@ -215,6 +215,8 @@ import {
   dibayDeliveryDetailPhase2Log,
   dibayDeliveryDetailPhase2SinceMountOrNav,
 } from "@/lib/dibay/delivery-detail-phase2-trace";
+import { resolveStoreDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
+import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 
 /** WP6 — 히어로 누름 → 전체 화면 사진 보기 (기존 공용 뷰어 재사용, 누를 때만 로드) */
 const DibayImageViewer = dynamic(
@@ -1546,6 +1548,17 @@ export function StoreDetailPublic({
   }, [store, openTick]);
 
   const isOpen = commerce?.isOpenForCommerce ?? true;
+  /** S23 — 화면 표시 상태 4가지(목록과 같은 함수). 주문 CTA 판정(isOpen·salesBlockedReason)은 그대로 */
+  const displayStatus = useMemo<StoreDisplayStatus>(() => {
+    if (!store) return "open";
+    return resolveStoreDisplayStatus({
+      business_hours_json: store.business_hours_json,
+      is_open: store.is_open ?? null,
+      sales_allowed: salesAllowed,
+      is_sample_store: isSampleStore,
+      delivery_available: store.delivery_available ?? null,
+    });
+  }, [store, salesAllowed, isSampleStore, openTick]);
   /** S-02·C-07 — 영업 표시는 영업시간 그대로, 주문 CTA 는 판매 승인(샘플 = 주문 불가) 반영 */
   const salesBlockedReason = resolveStoreSalesBlockedReason({ salesAllowed, isSampleStore });
 
@@ -2309,8 +2322,9 @@ export function StoreDetailPublic({
         commerceExtras={commerceExtras}
         deliveryAvailable={deliveryAvailable}
         pickupAvailable={pickupAvailable}
-        isOpenForOrder={isOpen}
+        displayStatus={displayStatus}
         isSampleStore={isSampleStore}
+        couponsEnabled={!summaryLoading && !isSampleStore && salesBlockedReason == null}
         commerce={
           commerce
             ? {

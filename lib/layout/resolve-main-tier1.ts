@@ -18,6 +18,7 @@ import {
   findMypageMobileItem,
   findMypageMobileSection,
 } from "@/lib/mypage/mypage-mobile-nav-registry";
+import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 function starts(p: string, prefix: string): boolean {
   return p === prefix || p.startsWith(`${prefix}/`);
@@ -345,7 +346,7 @@ function resolveMainTier1SubpageInner(
     const orderId = ordersHubStoreReviewMatch[1]!;
     return {
       ...DEFAULT,
-      backHref: `/orders?expand=${encodeURIComponent(orderId)}`,
+      backHref: buyerStoreOrderDetailPath(orderId),
       preferHistoryBack: true,
       ariaLabel: "tier1_back",
       titleText: "tier1_review_write",

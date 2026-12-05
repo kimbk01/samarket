@@ -1,4 +1,5 @@
 import type { BrowseStoreCommerceSnapshot } from "@/lib/stores/browse-store-commerce-snapshot";
+import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 
 /** GET /api/stores/home-feed — 매장 탭 피드 카드 */
 export type StoreHomeFeedItem = {
@@ -9,7 +10,8 @@ export type StoreHomeFeedItem = {
   primarySlug: string | null;
   primaryNameKo: string | null;
   regionLabel: string;
-  status: "open" | "preparing" | "closed";
+  /** S23 — 목록과 같은 4가지 (쉬는 시간 = resting) */
+  status: StoreDisplayStatus;
   rating: number;
   reviewCount: number;
   deliveryAvailable: boolean;

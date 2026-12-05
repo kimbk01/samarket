@@ -86,7 +86,7 @@ describe("주문 문제는 매장으로", () => {
   });
 
   it("주문 상세·주문 허브 펼침 둘 다 같은 계약 — ORDER 를 보내지 않는다", () => {
-    for (const f of ["components/mypage/MyStoreOrderDetailView.tsx", "components/mypage/MyStoreOrderExpandPanel.tsx"]) {
+    for (const f of ["components/mypage/MyStoreOrderDetailView.tsx"]) {
       const src = read(f);
       expect(src, f).toContain("category: SUPPORT_TICKET_STORE_ORDER_CATEGORY");
       expect(src, f).toContain("issueType: SUPPORT_TICKET_STORE_ORDER_ISSUE");

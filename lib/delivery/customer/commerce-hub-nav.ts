@@ -1,6 +1,8 @@
 /**
  * Customer Commerce Hub — URL SSOT, legacy query translation, return chain.
  */
+import { buyerStoreOrdersRedirectForLegacyQuery } from "@/lib/delivery/customer/buyer-store-order-routes";
+import { parseStoreOrdersHubFilter } from "@/lib/delivery/customer/store-orders-hub-filter";
 
 export const COMMERCE_HUB_TABS = ["orders", "coupons", "gifts"] as const;
 export type CommerceHubTab = (typeof COMMERCE_HUB_TABS)[number];
@@ -68,6 +70,13 @@ export function canonicalHubHref(
     refresh?: boolean;
   }
 ): string {
+  /** 디픽 S6(2026-12-05) — 주문 탭은 허브가 아니라 정본 `/mypage/store-orders`(목록·상세)로 바로 보낸다 */
+  if (tab === "orders") {
+    return buyerStoreOrdersRedirectForLegacyQuery({
+      expand: opts?.expand ?? null,
+      orderFilter: opts?.orderFilter?.trim() ? parseStoreOrdersHubFilter(opts.orderFilter) : null,
+    });
+  }
   const p = new URLSearchParams();
   p.set("tab", tab);
   if (tab === "gifts" && opts?.giftTab) p.set("giftTab", opts.giftTab);
@@ -77,7 +86,7 @@ export function canonicalHubHref(
   if (opts?.from?.trim()) p.set("from", opts.from.trim());
   if (opts?.refresh) p.set("refresh", "1");
   const qs = p.toString();
-  return qs ? `/orders/activity?${qs}` : "/orders/activity?tab=orders";
+  return `/orders/activity?${qs}`;
 }
 
 export function deliveryDiscoveryHref(): string {
@@ -179,7 +188,7 @@ export function parseCommerceHubState(sp: URLSearchParams | null | undefined): {
 export function isCustomerCommerceHubPath(pathname: string | null | undefined): boolean {
   const p = (pathname ?? "").split("?")[0]?.trim().replace(/\/+$/, "") || "/";
   if (p === "/orders/activity") return true;
-  if (p === "/orders") return true;
+  /** `/orders` 는 디픽 S6 부터 서버 redirect 만 (주문 내역 정본 `/mypage/store-orders`) */
   if (p === "/mypage/coupons") return true;
   if (p === "/mypage/gift-certificates") return true;
   return false;

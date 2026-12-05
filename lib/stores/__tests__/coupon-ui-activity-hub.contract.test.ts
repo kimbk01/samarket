@@ -19,7 +19,8 @@ describe("Coupon UI / Activity Hub presentation contracts", () => {
   });
 
   it("buyer header document entry goes to activity hub", () => {
-    expect(resolveDeliveryOrderHistoryHref(null)).toBe("/orders/activity");
+    // 디픽 S6(2026-12-05) — 주문 내역 정본 = /mypage/store-orders (쿠폰·상품권 함은 허브 그대로)
+    expect(resolveDeliveryOrderHistoryHref(null)).toBe("/mypage/store-orders");
     expect(canonicalHubHref("coupons", { from: "delivery-activity" })).toMatch(
       /tab=coupons/
     );

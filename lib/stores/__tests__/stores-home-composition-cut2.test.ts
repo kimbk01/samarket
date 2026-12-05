@@ -212,7 +212,7 @@ describe("CUT 2 HOME composition", () => {
     expect(composition.slot6RestStores.every((s) => !slot0.has(s.id))).toBe(true);
   });
 
-  it("T14 candidate 0 → no fake fill; enabled shelf keeps title (H-01, Owner 2026-10-29)", () => {
+  it("T14 candidate 0 → no fake fill; empty enabled shelf is hidden (S2 2026-12-05, replaces H-01)", () => {
     const composition = composeStoresHomeFeed([
       item({ id: "only", status: "open", deliveryAvailable: true, completedOrderCount30d: 0 }),
     ]);
@@ -225,8 +225,9 @@ describe("CUT 2 HOME composition", () => {
       composition,
       shelves
     );
-    expect(ordered.includes("slot2Food")).toBe(true);
-    expect(ordered.includes("slot3Food")).toBe(true);
+    expect(ordered.includes("slot2Food")).toBe(false);
+    expect(ordered.includes("slot3Food")).toBe(false);
+    expect(ordered.includes("slot0Food")).toBe(true);
 
     const disabled = resolveHomeShelfProductCatalog([{ shelfId: "popular_menu", enabled: false }]);
     const orderedDisabled = resolveOrderedVisibleHomeCompositionSlots(
@@ -235,6 +236,23 @@ describe("CUT 2 HOME composition", () => {
       disabled
     );
     expect(orderedDisabled.includes("slot2Food")).toBe(false);
+  });
+
+  it("T14b S2 max=0 shelf is hidden; rest_stores with stores stays visible", () => {
+    const composition = composeStoresHomeFeed([
+      item({ id: "open", status: "open", deliveryAvailable: true }),
+      item({ id: "closed-a", status: "closed", rating: 3, reviewCount: 0 }),
+    ]);
+    expect(composition.slot0Food.length).toBeGreaterThan(0);
+    const shelves = resolveHomeShelfProductCatalog([{ shelfId: "order_now", max: 0 }]);
+    const ordered = resolveOrderedVisibleHomeCompositionSlots(
+      resolveDefaultCompositionPolicy("home"),
+      composition,
+      shelves
+    );
+    expect(ordered.includes("slot0Food")).toBe(false);
+    expect(ordered.includes("slot6RestStores")).toBe(true);
+    expect(ordered[ordered.length - 1]).toBe("slot6RestStores");
   });
 
   it("T15–T16 paid-ad / coupon policy slots unchanged (disabled insertion rails)", () => {

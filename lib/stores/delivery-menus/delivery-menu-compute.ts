@@ -4,7 +4,9 @@
  */
 import {
   isDeliveryMenuLinkTarget,
+  isDeliveryMenuLinkTargetEmpty,
   type DeliveryMenuFeatureCard,
+  type DeliveryMenuLinkAvailability,
   type DeliveryMenuLinkTarget,
   type DeliveryMenuPublic,
   type DeliveryMenuShortcut,
@@ -25,8 +27,11 @@ export type DeliveryMenuDbRow = {
   link_target: string | null;
   pickup_only: boolean | null;
   badge_text: string | null;
+  /** S5 — 영어 (열 없을 때 대비 선택) */
+  badge_text_en?: string | null;
   show_feature: boolean | null;
   feature_title: string | null;
+  feature_title_en?: string | null;
   feature_image_url: string | null;
   feature_bg: string | null;
   feature_link_target: string | null;
@@ -40,6 +45,7 @@ export type DeliveryMenuShortcutRow = {
   store_id: string;
   sort_order: number | null;
   caption: string | null;
+  caption_en?: string | null;
 };
 export type DeliveryMenuDefaultRow = { category_id: string; topic_id: string | null; menu_id: string };
 
@@ -135,12 +141,15 @@ function sortByOrder(a: DeliveryMenuDbRow, b: DeliveryMenuDbRow): number {
 
 /**
  * 고객 메뉴 — 활성·기간 안. 숨긴 1단의 2단 제외. 매장 0곳 매장 목록 메뉴 제외(자동 숨김).
+ * S24 (2026-12-05): 연결 대상 데이터가 비면(판매 상품권 0·진행 이벤트 0) 연결 칸·대표 카드도 제외
+ * (`linkAvailability` 없음 = 지금처럼 보임). 어드민은 같은 판정으로 「앱에 안 나옴(데이터 없음)」 표시.
  * 보일 2단·대표 카드가 하나도 없는 1단 제외.
  */
 export function buildDeliveryMenusPublic(
   dataset: DeliveryMenuDataset,
   visibleStores: readonly DeliveryMenuVisibleStore[],
-  nowMs: number
+  nowMs: number,
+  linkAvailability?: DeliveryMenuLinkAvailability | null
 ): DeliveryMenuPublic[] {
   const storeById = new Map(visibleStores.map((s) => [String(s.id), s]));
   const { byMenu } = computeDeliveryMenuStoreIds(dataset, visibleStores);
@@ -157,6 +166,7 @@ export function buildDeliveryMenusPublic(
         ? ids.filter((id) => storeById.get(id)?.pickup_available !== false).length
         : ids.length;
       if (!linkTarget && storeCount === 0) continue;
+      if (linkTarget && isDeliveryMenuLinkTargetEmpty(linkTarget, linkAvailability)) continue;
       children.push({
         id: m.id,
         slug: m.slug,
@@ -171,18 +181,23 @@ export function buildDeliveryMenusPublic(
         linkTarget,
         pickupOnly: false,
         badgeText: null,
+        badgeTextEn: null,
         feature: null,
         storeCount: linkTarget ? 0 : storeCount,
         shortcuts: [],
       });
     }
+    const featureLink = linkTargetOrNull(root.feature_link_target);
     const feature: DeliveryMenuFeatureCard | null =
-      root.show_feature === true && (root.feature_title ?? "").trim()
+      root.show_feature === true &&
+      (root.feature_title ?? "").trim() &&
+      !(featureLink && isDeliveryMenuLinkTargetEmpty(featureLink, linkAvailability))
         ? {
             title: (root.feature_title ?? "").trim(),
+            titleEn: (root.feature_title_en ?? "").trim() || null,
             imageUrl: root.feature_image_url,
             bg: root.feature_bg,
-            linkTarget: linkTargetOrNull(root.feature_link_target),
+            linkTarget: featureLink,
           }
         : null;
     if (children.length === 0 && !feature) continue;
@@ -199,6 +214,7 @@ export function buildDeliveryMenusPublic(
         name: st.store_name,
         imageUrl: st.profile_image_url,
         caption: (sc.caption ?? "").trim() || null,
+        captionEn: (sc.caption_en ?? "").trim() || null,
       });
     }
     out.push({
@@ -215,6 +231,7 @@ export function buildDeliveryMenusPublic(
       linkTarget: null,
       pickupOnly,
       badgeText: (root.badge_text ?? "").trim() || null,
+      badgeTextEn: (root.badge_text_en ?? "").trim() || null,
       feature,
       storeCount: 0,
       shortcuts,

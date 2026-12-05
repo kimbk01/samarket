@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  resolveStoreDiscoveryBrowseDisplayStatus,
+  resolveStoreDisplayStatus,
   resolveStoreDiscoveryEligibility,
-  resolveStoreDiscoveryHomeDisplayStatus,
 } from "@/lib/stores/store-discovery-eligibility";
+import { resolveDeliveryHomeRowStatus } from "@/lib/stores/load-delivery-home-candidates.server";
 
 const openHours = {
   auto_business_hours: {
@@ -88,10 +88,27 @@ describe("resolveStoreDiscoveryEligibility", () => {
     expect(r.rank).toBe(5);
   });
 
-  it("preserves resting in browse display while home collapses to preparing/closed", () => {
-    const noonManila = new Date("2026-08-23T04:30:00.000Z");
-    const input = baseInput({ business_hours_json: breakHours, now: noonManila });
-    expect(resolveStoreDiscoveryBrowseDisplayStatus(input)).toBe("resting");
-    expect(resolveStoreDiscoveryHomeDisplayStatus(input)).toBe("preparing");
+  it("S23: 쉬는 시간 → 목록·홈 모두 resting (한 함수)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-23T04:30:00.000Z"));
+    try {
+      const input = baseInput({ business_hours_json: breakHours, now: new Date("2026-08-23T04:30:00.000Z") });
+      expect(resolveStoreDisplayStatus(input)).toBe("resting");
+      expect(
+        resolveDeliveryHomeRowStatus(
+          {
+            business_hours_json: breakHours,
+            is_open: input.is_open,
+            point_commerce_blocked: null,
+            sales_allowed: null,
+            is_sample_store: false,
+            delivery_available: true,
+          } as never,
+          false
+        )
+      ).toBe("resting");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

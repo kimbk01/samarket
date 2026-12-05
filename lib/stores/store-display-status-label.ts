@@ -10,3 +10,10 @@ export function storeDisplayStatusLabelKey(status: StoreDisplayStatus | string):
   if (status === "closed") return "store_closed_now";
   return "store_preparing";
 }
+
+/** 상태 알약 색 — 목록 카드(`StoreDeliveryRowCard`)와 같은 매핑 (S23 2026-12-05) */
+export function storeDisplayStatusToneClass(status: StoreDisplayStatus | string): string {
+  if (status === "open") return "bg-sam-success-soft text-sam-success";
+  if (status === "closed") return "bg-sam-surface-muted text-sam-muted";
+  return "bg-sam-warning-soft text-sam-warning";
+}

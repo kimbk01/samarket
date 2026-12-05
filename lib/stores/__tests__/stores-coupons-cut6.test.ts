@@ -191,8 +191,9 @@ describe("CUT 6 store coupons SSOT", () => {
       join(process.cwd(), "components/stores/store-detail/StoreDetailSummarySection.tsx"),
       "utf8"
     );
-    expect(detail).toMatch(/showCouponBadge=\{false\}/);
-    /** Detail UI badge off — entity remains store_coupon_campaigns via checkout path. */
+    // 디픽 S22(2026-12-05) — 공지 줄 배지 대신 「받을 수 있는 쿠폰」 줄(같은 store_coupon_campaigns · claimable API)
+    expect(detail).not.toMatch(/showCouponBadge/);
+    expect(detail).toMatch(/<StoreDetailCouponRow storeId=/);
   });
 
   it("T13 Checkout revalidates server-side", () => {

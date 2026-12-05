@@ -22,7 +22,7 @@ import {
 } from "@/lib/stores/store-discovery-candidate";
 import type { BrowseFilteredStoreRowsResult, StoreBrowseRow } from "@/lib/stores/stores-browse-build";
 import type { BrowseStoreListItem } from "@/lib/stores/browse-api-types";
-import { resolveStoreDiscoveryBrowseDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
+import { resolveStoreDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
 import {
   resolveListDistanceOutOfRange,
   shouldExcludeOutOfRangeFromNormalList,
@@ -42,7 +42,7 @@ function buildBrowseStatusMapFromShadow(
   for (const row of rows) {
     statusById.set(
       row.id,
-      resolveStoreDiscoveryBrowseDisplayStatus({
+      resolveStoreDisplayStatus({
         business_hours_json: row.business_hours_json,
         is_open: row.is_open,
         point_commerce_blocked: row.point_commerce_blocked,

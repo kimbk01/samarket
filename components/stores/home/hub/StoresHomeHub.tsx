@@ -448,7 +448,7 @@ export function StoresHomeHub({
     enableVisibilityRefetch: true,
   });
 
-  /** H-01 — 선반 설정을 받았으면 매장 0곳이어도 조합(켜진 선반 제목·빈 상태 표시). */
+  /** S2 (2026-12-05) — 선반 설정을 받았으면 조합한다. 빈 선반은 보이는 칸에서 빠지고(H-01 대체), 매장 0곳이면 빈 화면 안내. */
   const hasShelfProductMeta = Boolean(
     (meta?.compositionPolicy as { shelfProduct?: { shelves?: unknown[] } } | undefined)?.shelfProduct?.shelves
       ?.length
