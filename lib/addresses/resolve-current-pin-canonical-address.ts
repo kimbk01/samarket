@@ -18,7 +18,7 @@ import {
   PLACE_FIELDS_POI_FULL,
 } from "@/lib/map/places-new-api";
 import { haversineKm } from "@/lib/geo/haversine-km";
-import { parsePhFromGooglePlaceResult } from "@/lib/addresses/ph-google-place-address-components";
+import { parsePhFromGooglePlaceResult, phLocalityCandidatesFromComponents } from "@/lib/addresses/ph-google-place-address-components";
 import { stripCountryFromAddressDisplayLine } from "@/lib/addresses/user-address-format";
 import type { CanonicalAddressDraft } from "@/lib/addresses/canonical-address-draft";
 
@@ -341,6 +341,8 @@ function buildDraftFromGeocoderShell(
     formattedAddress: formattedStreetShell(components, fallback),
     identitySource: "address_only",
     samePlaceAsPreferred: false,
+    /** 핀 역지오코딩 앞 결과들의 level_2 — 서버가 모두 같은 1곳일 때만 바랑가이 확정 (0단계: 결과끼리 다름) */
+    ...phLocalityCandidatesFromComponents(results.slice(0, 3).map((r) => r.address_components ?? [])),
   };
 }
 

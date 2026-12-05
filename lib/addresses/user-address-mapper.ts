@@ -1,4 +1,4 @@
-import type { UserAddressDTO, UserAddressLabelType } from "@/lib/addresses/user-address-types";
+import type { UserAddressDTO, UserAddressLabelType, UserAddressPrecision } from "@/lib/addresses/user-address-types";
 
 type Row = Record<string, unknown>;
 
@@ -27,6 +27,10 @@ const LABELS: UserAddressLabelType[] = ["home", "office", "shop", "other"];
 function parseLabel(v: unknown): UserAddressLabelType {
   const s = String(v ?? "other").toLowerCase();
   return LABELS.includes(s as UserAddressLabelType) ? (s as UserAddressLabelType) : "other";
+}
+
+function parsePrecision(v: unknown): UserAddressPrecision | null {
+  return v === "area" || v === "street" || v === "premise" ? v : null;
 }
 
 export function rowToUserAddressDTO(row: Row): UserAddressDTO {
@@ -60,6 +64,10 @@ export function rowToUserAddressDTO(row: Row): UserAddressDTO {
     appRegionId: str(row.app_region_id),
     appCityId: str(row.app_city_id),
     canonicalLguId: str(row.canonical_lgu_id),
+    barangayCode: str(row.barangay_code),
+    submunicipalityCode: str(row.submunicipality_code),
+    postalCode: str(row.postal_code),
+    precision: parsePrecision(row.precision),
     useForLife: bool(row.use_for_life, true),
     useForTrade: bool(row.use_for_trade, true),
     useForDelivery: bool(row.use_for_delivery, true),
@@ -108,6 +116,10 @@ export function payloadToInsertRow(
     app_region_id: p.appRegionId ?? null,
     app_city_id: p.appCityId ?? null,
     // canonical_lgu_id is attached on the server write path (LGU dataset is server-only).
+    barangay_code: p.barangayCode ?? null,
+    submunicipality_code: p.submunicipalityCode ?? null,
+    postal_code: p.postalCode ?? null,
+    precision: p.precision ?? null,
     use_for_life: p.useForLife ?? true,
     use_for_trade: p.useForTrade ?? true,
     use_for_delivery: p.useForDelivery ?? true,
@@ -149,6 +161,10 @@ export function userAddressDtoToWritePayload(d: import("@/lib/addresses/user-add
     neighborhoodName: d.neighborhoodName,
     appRegionId: d.appRegionId,
     appCityId: d.appCityId,
+    barangayCode: d.barangayCode ?? null,
+    submunicipalityCode: d.submunicipalityCode ?? null,
+    postalCode: d.postalCode ?? null,
+    precision: d.precision ?? null,
     useForLife: d.useForLife,
     useForTrade: d.useForTrade,
     useForDelivery: d.useForDelivery,
@@ -194,6 +210,10 @@ export function payloadToUpdatePatch(
   if (p.neighborhoodName !== undefined) out.neighborhood_name = p.neighborhoodName;
   if (p.appRegionId !== undefined) out.app_region_id = p.appRegionId;
   if (p.appCityId !== undefined) out.app_city_id = p.appCityId;
+  if (p.barangayCode !== undefined) out.barangay_code = p.barangayCode;
+  if (p.submunicipalityCode !== undefined) out.submunicipality_code = p.submunicipalityCode;
+  if (p.postalCode !== undefined) out.postal_code = p.postalCode;
+  if (p.precision !== undefined) out.precision = p.precision;
   if (p.useForLife !== undefined) out.use_for_life = p.useForLife;
   if (p.useForTrade !== undefined) out.use_for_trade = p.useForTrade;
   if (p.useForDelivery !== undefined) out.use_for_delivery = p.useForDelivery;

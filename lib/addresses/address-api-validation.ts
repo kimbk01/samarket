@@ -82,6 +82,19 @@ export function parseUserAddressWritePayload(body: unknown, opts?: { partial?: b
   copy("neighborhoodName", "neighborhoodName", "neighborhood_name");
   copy("appRegionId", "appRegionId", "app_region_id");
   copy("appCityId", "appCityId", "app_city_id");
+  copy("barangayCode", "barangayCode", "barangay_code");
+  copy("submunicipalityCode", "submunicipalityCode", "submunicipality_code");
+  copy("postalCode", "postalCode", "postal_code");
+  /** 입력 전용 — 구글 level_2(바랑가이 후보)·level_1(Manila 구역 후보). 서버가 목록과 대조 (주소 단일 정의 1단계) */
+  const list = (field: "barangayCandidates" | "areaCandidates", ...keys: string[]) => {
+    const v = first(o, ...keys);
+    if (v === undefined) return;
+    out[field] = Array.isArray(v)
+      ? v.map((x) => optionalText(x)).filter((x): x is string => typeof x === "string").slice(0, 8)
+      : [];
+  };
+  list("barangayCandidates", "barangayCandidates", "barangay_candidates");
+  list("areaCandidates", "areaCandidates", "area_candidates");
 
   const latRaw = first(o, "latitude", "lat");
   if (latRaw !== undefined) out.latitude = parseFiniteLatitude(latRaw);

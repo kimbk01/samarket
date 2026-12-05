@@ -11,7 +11,12 @@ import type {
   UserAddressWritePayload,
 } from "@/lib/addresses/user-address-types";
 import { normalizeAddressNicknameKey } from "@/lib/addresses/address-nickname-key";
-import { decodeLocationOnlyAddressNicknameId } from "@/lib/addresses/location-only-address-nickname";
+import { randomUUID } from "node:crypto";
+import {
+  LOCATION_ONLY_PENDING_NICKNAME_PREFIX,
+  decodeLocationOnlyAddressNicknameId,
+  encodeLocationOnlyAddressNickname,
+} from "@/lib/addresses/location-only-address-nickname";
 import { validatePlacesAddressPayload } from "@/lib/addresses/address-api-validation";
 import {
   resolveUserAddressWritePayloadForShop,
@@ -29,9 +34,10 @@ import {
   withDerivedAddressLocation,
   type AddressLocationInput,
 } from "@/lib/addresses/address-location-ssot.server";
+import { normalizeAddressWrite } from "@/lib/addresses/normalize-address-write.server";
 
 const SEL =
-  "id,user_id,label_type,linked_store_id,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,place_id,formatted_address,road_address,detail_address,delivery_note,full_address,neighborhood_name,app_region_id,app_city_id,canonical_lgu_id,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,last_used_at,created_at,updated_at";
+  "id,user_id,label_type,linked_store_id,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,place_id,formatted_address,road_address,detail_address,delivery_note,full_address,neighborhood_name,app_region_id,app_city_id,canonical_lgu_id,barangay_code,submunicipality_code,postal_code,precision,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,last_used_at,created_at,updated_at";
 
 /**
  * MASTER LOCATION SSOT — 행이 대표(master)가 될 때마다(대표 지정·첫 주소·대표 승계) 호출.
@@ -469,8 +475,12 @@ export async function createUserAddress(
     const replay = await findUserAddressByClientRequestId(sb, userId, clientRequestId);
     if (replay) {
       // 앞선 요청이 INSERT 후 대표 지정 단계에서 실패했을 수 있다 — 이번 입력·대표 지정을 끝까지 반영
-      await updateUserAddress(sb, userId, replay.id, p);
-      await ensureSomeoneDefaultIfFirst(sb, userId, replay.id, p);
+      /** 위치 전용 임시 이름은 이 행 id 로 (첫 요청과 같은 값) */
+      const replayInput: UserAddressWritePayload = String(p.nickname ?? "").trim().startsWith(LOCATION_ONLY_PENDING_NICKNAME_PREFIX)
+        ? { ...p, nickname: encodeLocationOnlyAddressNickname(replay.id) }
+        : p;
+      await updateUserAddress(sb, userId, replay.id, replayInput);
+      await ensureSomeoneDefaultIfFirst(sb, userId, replay.id, replayInput);
       const { data: done } = await sb.from("user_addresses").select(SEL).eq("id", replay.id).single();
       return done ? rowToUserAddressDTO(done as Record<string, unknown>) : replay;
     }
@@ -480,16 +490,34 @@ export async function createUserAddress(
   if (invalid) {
     throw new Error(invalid);
   }
-  const displayNick = await assertAddressNicknameUnique(sb, userId, resolved.nickname ?? "");
-  const pWithNick: UserAddressWritePayload = { ...resolved, nickname: displayNick };
-  const row = payloadToInsertRow(userId, userAddressInsertPayloadWithoutDefaultFlags(pWithNick));
+  /**
+   * 새 행 id 를 서버가 먼저 정한다 — 위치 전용 이름(`__sam_tmp:` 임시)을 만들 때 바로 `__sam_loc:{id}` 로 바꿔
+   * 저장 뒤 이름 보정 두 번째 요청이 없게 (설계 §3-2 · O4). 예전 앱의 보정 PATCH 는 같은 값이라 그대로 통과.
+   */
+  const newId = randomUUID();
+  const rawNick = (resolved.nickname ?? "").trim();
+  const nickInput = rawNick.startsWith(LOCATION_ONLY_PENDING_NICKNAME_PREFIX)
+    ? encodeLocationOnlyAddressNickname(newId)
+    : rawNick;
+  const displayNick = await assertAddressNicknameUnique(sb, userId, nickInput, newId);
+  const pNick: UserAddressWritePayload = { ...resolved, nickname: displayNick };
   // 저장 SSOT — 위치값은 서버가 주소로 계산한다(화면이 보낸 지역 ID 는 계산 실패 때만)
-  const loc = deriveAddressLocation({ ...pWithNick, canonicalLguId: null } as AddressLocationInput);
+  const loc = deriveAddressLocation({ ...pNick, canonicalLguId: null } as AddressLocationInput);
   /** 주소 SSOT 2단계: 시/군 LGU 를 확정하지 못한 주소는 저장하지 않는다 — 모든 화면의 지역 기준이 이 값 하나 */
   if (!loc.canonicalLguId) throw new Error("address_city_unresolved");
+  /** 주소 단일 정의 1단계 — 나라·세부·바랑가이(목록 대조)·정밀도·우편번호는 서버 한 곳에서 */
+  const normalized = normalizeAddressWrite({
+    full: pNick,
+    incoming: pNick,
+    lguId: loc.canonicalLguId,
+    locationChanged: true,
+  });
+  const pWithNick: UserAddressWritePayload = { ...pNick, ...normalized };
+  const row = payloadToInsertRow(userId, userAddressInsertPayloadWithoutDefaultFlags(pWithNick));
   row.app_region_id = loc.appRegionId;
   row.app_city_id = loc.appCityId;
   row.canonical_lgu_id = loc.canonicalLguId;
+  row.id = newId;
   if (clientRequestId) row.client_request_id = clientRequestId;
   const { data, error } = await sb.from("user_addresses").insert(row).select(SEL).single();
   if (error) {
@@ -604,6 +632,26 @@ export async function updateUserAddress(
     if (loc.canonicalLguId || cityOrProvinceChanged) {
       patch.canonical_lgu_id = loc.canonicalLguId;
     }
+  }
+
+  {
+    /**
+     * 주소 단일 정의 1단계 — 위치가 실제로 바뀐 저장(좌표·장소 id 값이 다름)만 바랑가이·정밀도를 다시 정한다.
+     * 화면은 수정 때도 칸 전체를 보내므로 「칸이 왔다」가 아니라 「값이 바뀌었다」로 판단(호수만 바꾼 예전 주소의 바랑가이를 지우지 않게).
+     */
+    const nextFull = { ...base, ...merged } as UserAddressWritePayload;
+    const same = (a: number | null | undefined, b: number | null | undefined) =>
+      a == null || b == null ? (a ?? null) === (b ?? null) : Math.abs(Number(a) - Number(b)) < 1e-7;
+    /** 핀·나라가 바뀜 → 바랑가이 다시 대조. 장소만 바뀜(「이 건물이 아니에요」) → 정밀도만 다시, 바랑가이 유지 */
+    const pinMoved =
+      !same(nextFull.latitude, dto.latitude) ||
+      !same(nextFull.longitude, dto.longitude) ||
+      cleanAddressText(nextFull.countryCode) !== cleanAddressText(dto.countryCode);
+    const locationChanged = pinMoved || cleanAddressText(nextFull.placeId) !== cleanAddressText(dto.placeId);
+    const lguId =
+      "canonical_lgu_id" in patch ? ((patch.canonical_lgu_id as string | null) ?? null) : (dto.canonicalLguId ?? null);
+    const normalized = normalizeAddressWrite({ full: nextFull, incoming: merged, lguId, locationChanged, pinMoved });
+    Object.assign(patch, payloadToUpdatePatch(normalized));
   }
 
   if (Object.keys(patch).length > 0) {

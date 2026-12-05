@@ -3,7 +3,7 @@
  *
  * | Google `types` (우선순) | DB 컬럼 | 비고 |
  * |-------------------------|---------|------|
- * | `sublocality_level_1`, `sublocality`, `neighborhood` | `barangay` | 첫 매칭 long_name |
+ * | `sublocality_level_2` | `barangay` 후보 | 서버가 PSGC 목록과 대조해 1곳일 때만 확정 (level_1 = 구역 이름, 쓰지 않음) |
  * | `locality`, `administrative_area_level_2` (보조) | `city_municipality` | locality 우선 |
  * | `administrative_area_level_1` | `province` | NCR·Metro Manila 등 |
  * | `route` + `street_number` | `street_address` (한 줄) | 번지+도로 |
@@ -71,13 +71,12 @@ export function parsePhFromGooglePlaceResult(
   const province = aal2IsProvince && aal1 && PH_REGION_RE.test(aal1) ? aal2 : aal1;
   /** 시/군 = locality, 없으면 aal3(시/군). aal2(도)는 시/군으로 쓰지 않는다(도 이름이 시/군 칸에 들어가던 결함). */
   const cityMunicipality = pickLongName(ac, "locality") || pickLongName(ac, "administrative_area_level_3");
-  const barangay =
-    pickFirstOfTypes(ac, [
-      "sublocality_level_1",
-      "sublocality_level_2",
-      "sublocality",
-      "neighborhood",
-    ] as const) || null;
+  /**
+   * 바랑가이 = sublocality_level_2 만 (주소 단일 정의 0단계 실측 2026-12-06).
+   * 필리핀 구글 level_1 은 Ortigas Center·Diliman·Cubao·Clark Freeport·Talomo 같은 구역 이름이라 바랑가이로 쓰지 않는다
+   * (예전: level_1 을 먼저 집어 바랑가이 칸에 구역 이름이 저장됨 — 감사 P1). 확정은 서버가 PSGC 목록과 대조해서만.
+   */
+  const barangay = pickLongName(ac, "sublocality_level_2");
   const neighborhood = pickLongName(ac, "neighborhood");
 
   const streetNumber = pickLongName(ac, "street_number");
@@ -108,4 +107,24 @@ export function parsePhFromGooglePlaceResult(
     routeLine: routeLine?.trim() || null,
     buildingOrPlaceHeadline: buildingOrPlaceHeadline?.trim() || null,
   };
+}
+
+/**
+ * 바랑가이·Manila 구역 후보 — 서버(`normalizeAddressWrite`)가 PSGC 목록과 대조한다.
+ * 여러 결과(핀 역지오코딩 앞 결과들)를 넣으면 모든 level_2 를 모은다 — 서버는 가리키는 곳이 1곳일 때만 확정.
+ */
+export function phLocalityCandidatesFromComponents(
+  componentLists: ReadonlyArray<readonly google.maps.GeocoderAddressComponent[] | null | undefined>,
+): { barangayCandidates: string[]; areaCandidates: string[] } {
+  const brgy = new Set<string>();
+  const area = new Set<string>();
+  for (const list of componentLists) {
+    for (const c of list ?? []) {
+      const name = (c.long_name ?? "").replace(/\s+/g, " ").trim();
+      if (!name) continue;
+      if (c.types?.includes("sublocality_level_2")) brgy.add(name);
+      if (c.types?.includes("sublocality_level_1")) area.add(name);
+    }
+  }
+  return { barangayCandidates: [...brgy].slice(0, 8), areaCandidates: [...area].slice(0, 8) };
 }
