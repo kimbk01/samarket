@@ -90,7 +90,8 @@ describe("실패 화면 — 판정별 문구 하나 · 다시 시도 중 스피�
     expect(resolveLoadFailureCopy("device_offline").title).toBe("load_fail_offline_title");
     expect(resolveLoadFailureCopy("device_unstable").title).toBe("load_fail_unstable_title");
     expect(resolveLoadFailureCopy("dibay_unreachable").title).toBe("load_fail_dibay_title");
-    expect(resolveLoadFailureCopy("ok").title).toBe("load_fail_dibay_title"); // 판정 전 — 휴대폰 탓으로 단정하지 않음
+    expect(resolveLoadFailureCopy("ok").title).toBe("load_fail_generic_title"); // 서버가 응답했는데 실패 — 연결 문구 아님
+    expect(resolveLoadFailureCopy("device_offline", "forbidden").body).toBe("load_fail_forbidden_body");
   });
 
   it("다시 시도 → 끝날 때까지 스피너 · 두 번 눌러도 1번만", async () => {

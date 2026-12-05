@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
-import { NetworkNoticeIcon, type NetworkNoticeTone } from "@/components/net/network-status-icons";
+import { NetworkNoticeIcon, type LoadFailureIconTone } from "@/components/net/network-status-icons";
 import {
   getNetworkHealthServerState,
   getNetworkHealthState,
@@ -22,17 +22,29 @@ import type { MessageKey } from "@/lib/i18n/messages";
  * - 「다시 시도」 = 그 화면 첫 쪽만 제자리 다시 읽기(부르는 쪽 `onRetry`). 누르면 버튼 자리 스피너 · 끝날 때까지 다시 못 누름(D).
  * - 연결 복귀 자동 다시 읽기는 부르는 쪽 `useRetryOnReconnect` 가 한다(이 화면은 그리기만).
  */
-type FailureCopy = { title: MessageKey; body: MessageKey; tone: Exclude<NetworkNoticeTone, "restored"> };
+type FailureCopy = { title: MessageKey; body: MessageKey; tone: Exclude<LoadFailureIconTone, "restored"> };
 
-export function resolveLoadFailureCopy(health: NetworkHealthState): FailureCopy {
+/**
+ * 실패 종류 — 부르는 쪽이 아는 것만 넘긴다.
+ * - `auto`(기본): 연결 판정으로 문구를 고른다. 판정이 정상이면 서버가 응답했는데 실패한 것 → 「불러오지 못했어요」(연결 탓으로 단정하지 않음 · 감사 2차 3번).
+ * - `forbidden`: 권한 없음(403) — 다시 시도해도 같으므로 버튼 없이 문구만.
+ */
+export type LoadFailureReason = "auto" | "forbidden";
+
+export function resolveLoadFailureCopy(health: NetworkHealthState, reason: LoadFailureReason = "auto"): FailureCopy {
+  if (reason === "forbidden") {
+    return { title: "load_fail_generic_title", body: "load_fail_forbidden_body", tone: "generic" };
+  }
   if (health === "device_offline") {
     return { title: "load_fail_offline_title", body: "load_fail_offline_body", tone: "device_offline" };
   }
   if (health === "device_unstable") {
     return { title: "load_fail_unstable_title", body: "load_fail_later_body", tone: "device_unstable" };
   }
-  /** DIBAY 서버 쪽이거나 아직 판정 전 — 휴대폰 탓으로 단정하지 않는다 */
-  return { title: "load_fail_dibay_title", body: "load_fail_later_body", tone: "dibay_unreachable" };
+  if (health === "dibay_unreachable") {
+    return { title: "load_fail_dibay_title", body: "load_fail_later_body", tone: "dibay_unreachable" };
+  }
+  return { title: "load_fail_generic_title", body: "load_fail_later_body", tone: "generic" };
 }
 
 function useHealthWithBrowserOffline(): NetworkHealthState {
@@ -58,17 +70,19 @@ export function LoadFailureState({
   className = "",
   compact = false,
   testId,
+  reason = "auto",
 }: {
   /** 그 화면 첫 쪽 제자리 다시 읽기. Promise 를 돌려주면 끝날 때까지 스피너 */
-  onRetry: () => unknown;
+  onRetry?: () => unknown;
   className?: string;
   /** 홈 섹션처럼 좁은 칸 — 위아래 여백만 줄인다 */
   compact?: boolean;
   testId?: string;
+  reason?: LoadFailureReason;
 }) {
   const { t } = useI18n();
   const health = useHealthWithBrowserOffline();
-  const copy = resolveLoadFailureCopy(health);
+  const copy = resolveLoadFailureCopy(health, reason);
   const [retrying, setRetrying] = useState(false);
   const aliveRef = useRef(true);
   useEffect(() => {
@@ -83,7 +97,7 @@ export function LoadFailureState({
     setRetrying(true);
     let result: unknown;
     try {
-      result = onRetry();
+      result = onRetry?.();
     } catch {
       result = null;
     }
@@ -106,6 +120,7 @@ export function LoadFailureState({
       </span>
       <p className="text-[15px] font-bold text-sam-fg">{t(copy.title)}</p>
       <p className="mt-1 text-[13px] leading-5 text-sam-muted">{t(copy.body)}</p>
+      {reason === "forbidden" ? null : (
       <button
         type="button"
         onClick={handleRetry}
@@ -120,6 +135,7 @@ export function LoadFailureState({
           t("common_retry")
         )}
       </button>
+      )}
     </div>
   );
 }

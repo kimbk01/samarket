@@ -16,7 +16,19 @@ const SVG_PROPS = {
   "aria-hidden": true,
 };
 
-export function NetworkNoticeIcon({ tone, className }: { tone: NetworkNoticeTone; className?: string }) {
+/** 실패 화면 아이콘 — 연결 4종 + 서버가 응답했는데 실패(generic) */
+export type LoadFailureIconTone = NetworkNoticeTone | "generic";
+
+export function NetworkNoticeIcon({ tone, className }: { tone: LoadFailureIconTone; className?: string }) {
+  if (tone === "generic") {
+    return (
+      <svg {...SVG_PROPS} className={className}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v5.5" />
+        <circle cx="12" cy="16.5" r="1" fill="currentColor" />
+      </svg>
+    );
+  }
   if (tone === "device_offline") {
     return (
       <svg {...SVG_PROPS} className={className}>
