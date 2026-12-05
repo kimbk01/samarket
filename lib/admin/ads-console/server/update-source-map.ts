@@ -140,7 +140,7 @@ export function deliveryValuesOf(
   const formKind: AdsFormKind = sponsored ? "delivery_sponsored" : "delivery_banner";
   const v = initialAdsFormValues(formKind);
   const inv = (Array.isArray(item.inventoryKeys) ? item.inventoryKeys.map(s) : []).find((k) =>
-    ["STORES_HOME_HERO", "STORES_HOME_INLINE_1", "STORES_CATEGORY_TOP"].includes(k)
+    ["STORES_HOME_HERO", "STORES_HOME_INLINE_1", "STORES_CATEGORY_TOP", "STORES_SEARCH_TOP"].includes(k)
   ) as AdsFormSpotPreset["inventoryKey"] | undefined;
   v.name = s(item.title) || s(item.headline);
   v.headline = s(creative?.headline ?? item.headline);

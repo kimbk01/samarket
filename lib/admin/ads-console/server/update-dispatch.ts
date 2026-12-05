@@ -85,7 +85,7 @@ export async function dispatchAdsFormCreate(input: AdsFormCreateInput, writers: 
   // 기간 칸이 없는 종류(이벤트 배너 = 이벤트 기간을 따름)에 예약 저장 거절 — 예약 시각을 쓸 곳이 없다
   if (input.intent === "schedule" && !adsFormSupportsSchedule(input.formKind)) return fail("schedule_not_supported", 400);
   // 화면 안내와 같은 필수 칸 검사 (실제 규칙은 아래 기존 경로가 다시 검사)
-  const problems = adsFormProblems(input.formKind, input.values, input.intent, adsFormFieldsFor(input.formKind, input.preset));
+  const problems = adsFormProblems(input.formKind, input.values, input.intent, adsFormFieldsFor(input.formKind, input.preset), input.preset);
   if (problems.length) return fail("invalid_input", 400, problems);
   const w = writers[input.formKind]?.create;
   if (!w) return fail("kind_not_creatable", 400);
@@ -103,7 +103,7 @@ export async function dispatchAdsFormEdit(input: AdsFormEditInput, writers: AdsF
   const locked = changed.filter((f) => !editable.includes(f));
   if (locked.length) return fail("field_not_editable", 400);
   // 형 표시: filter 가 「end_required 없음」으로 좁히지 않게 (아래에서 다시 넣는다)
-  const problems: AdsFormProblem[] = adsFormProblems(src.formKind, input.values, "draft", changed).filter(
+  const problems: AdsFormProblem[] = adsFormProblems(src.formKind, input.values, "draft", changed, src.preset).filter(
     // 기간 비움 검사는 수정에서도 — 이미 노출 중인 광고의 종료를 지우지 못하게
     (p) => p !== "end_required"
   );

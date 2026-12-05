@@ -142,6 +142,10 @@ export async function adminCreateDeliveryAdFirstPartyBanner(
 
   const inv = validateAdminFirstPartyBannerInventory(input.inventoryKey);
   if (!inv.ok) return { ok: false, error: "invalid_inventory", detail: inv.error };
+  /** 디픽 감사 A5 — 검색 상단은 검색 결과에 그 매장이 있을 때만 노출되므로 매장 없는 등록은 저장 단계에서 막는다 */
+  if (inv.key === "STORES_SEARCH_TOP" && !input.destinationStoreId?.trim()) {
+    return { ok: false, error: "invalid_destination", detail: "search_top_store_required" };
+  }
 
   const schedule = validateOwnerBannerSchedule({
     startAtIso: input.startAt,

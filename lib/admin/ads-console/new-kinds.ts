@@ -56,11 +56,12 @@ export type AdsFormSpotPreset = {
   /** 피드 배너 위치 (COMMUNITY_HOME · COMMUNITY_TOPIC · TRADE_HOME · TRADE_CATEGORY) */
   feedPlacement?: "COMMUNITY_HOME" | "COMMUNITY_TOPIC" | "TRADE_HOME" | "TRADE_CATEGORY";
   /** DIPICK 자리 (`ADMIN_FIRST_PARTY_BANNER_INVENTORY_KEYS`) */
-  inventoryKey?: "STORES_HOME_HERO" | "STORES_HOME_INLINE_1" | "STORES_CATEGORY_TOP";
+  inventoryKey?: "STORES_HOME_HERO" | "STORES_HOME_INLINE_1" | "STORES_CATEGORY_TOP" | "STORES_SEARCH_TOP";
 };
 
 /**
- * 자리 키(C 자리 목록) → 폼. 여기 없는 자리(상위노출·매장 홍보·검색 상단 등 운영 등록이 없는 자리)는 등록 카드에서 흐리게 둔다.
+ * 자리 키(C 자리 목록) → 폼. 여기 없는 자리(상위노출·매장 홍보 등 운영 등록이 없는 자리)는 등록 카드에서 흐리게 둔다.
+ * 검색 상단 = 운영 광고만 · 매장 연결 필수 (디픽 감사 2026-12-05 A5).
  * 키는 대소문자·`-`/`_` 차이를 무시하고 비교한다.
  */
 const SPOT_PRESETS: Readonly<Record<string, AdsFormSpotPreset>> = {
@@ -71,6 +72,7 @@ const SPOT_PRESETS: Readonly<Record<string, AdsFormSpotPreset>> = {
   dipick_home_hero: { formKind: "delivery_banner", inventoryKey: "STORES_HOME_HERO" },
   dipick_home_middle: { formKind: "delivery_banner", inventoryKey: "STORES_HOME_INLINE_1" },
   dipick_category_top: { formKind: "delivery_banner", inventoryKey: "STORES_CATEGORY_TOP" },
+  dipick_search_top: { formKind: "delivery_banner", inventoryKey: "STORES_SEARCH_TOP" },
   app_popup: { formKind: "popup" },
   app_ptr: { formKind: "ptr" },
   app_intro: { formKind: "intro" },
@@ -88,6 +90,7 @@ const SPOT_ALIASES: Readonly<Record<string, string>> = {
   stores_home_hero: "dipick_home_hero",
   stores_home_inline_1: "dipick_home_middle",
   stores_category_top: "dipick_category_top",
+  stores_search_top: "dipick_search_top",
   feed_community: "community_feed_all",
   feed_trade: "trade_feed_home",
   delivery_banner: "dipick_home_hero",
@@ -364,9 +367,11 @@ export function emptyAdsFormValues(): AdsFormValues {
 }
 
 /** 폼 종류별 처음 값 — 연결 기본: 정보공유 = 앱 화면, DIPICK = 매장 목록, 인트로·홈 배너 = 연결 없음 */
-export function initialAdsFormValues(kind: AdsFormKind): AdsFormValues {
+export function initialAdsFormValues(kind: AdsFormKind, preset?: AdsFormSpotPreset | null): AdsFormValues {
   const v = emptyAdsFormValues();
-  if (kind === "delivery_banner") v.link = { type: "internal_page", value: "/stores" };
+  if (kind === "delivery_banner") {
+    v.link = isSearchTopPreset(preset) ? { type: "store", value: "" } : { type: "internal_page", value: "/stores" };
+  }
   if (kind === "intro" || kind === "home_banner") v.link = { type: "none", value: "" };
   // 광고 감사 2026-12-01: 새 당겨서 새로고침 = 허용 목록 + 빈 목록(PTR SSOT §2 · hard-lock §1·§2 「Owner 승인 없이 전체 금지」).
   // 「전체」는 관리자가 직접 고른다.
@@ -378,8 +383,14 @@ export function initialAdsFormValues(kind: AdsFormKind): AdsFormValues {
   return v;
 }
 
+/** 검색 상단 자리 — 검색 결과에 그 매장이 있을 때만 노출 → 연결 = 매장만 (디픽 감사 A5) */
+export function isSearchTopPreset(preset: AdsFormSpotPreset | null | undefined): boolean {
+  return preset?.inventoryKey === "STORES_SEARCH_TOP";
+}
+
 /** 자리별 연결 종류 (설계 6-5 「연결」) */
-export function adsFormLinkTypesFor(kind: AdsFormKind): AdsFormLinkType[] {
+export function adsFormLinkTypesFor(kind: AdsFormKind, preset?: AdsFormSpotPreset | null): AdsFormLinkType[] {
+  if (kind === "delivery_banner" && isSearchTopPreset(preset)) return ["store"];
   switch (kind) {
     case "feed_community":
     case "feed_member":
@@ -446,7 +457,9 @@ export type AdsFormProblem =
   | "event_required"
   | "surfaces_required"
   | "seconds_range"
-  | "color_invalid";
+  | "color_invalid"
+  /** 검색 상단 = 매장 연결 필수 (디픽 감사 A5) */
+  | "store_required";
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -459,15 +472,17 @@ export function adsFormProblems(
   kind: AdsFormKind,
   v: AdsFormValues,
   intent: AdsFormIntent,
-  fields: readonly AdsFormField[]
+  fields: readonly AdsFormField[],
+  preset?: AdsFormSpotPreset | null
 ): AdsFormProblem[] {
   const has = (f: AdsFormField) => fields.includes(f);
   const out: AdsFormProblem[] = [];
+  if (isSearchTopPreset(preset) && has("link") && !(v.link.type === "store" && v.link.storeId)) out.push("store_required");
   if (has("name") && !v.name.trim()) out.push("name_required");
   if (has("image") && !v.image.mainUrl) out.push("image_required");
   if (has("logo") && !v.logo.mainUrl) out.push("logo_required");
   if (has("link") && v.link.type !== "none" && !v.link.value.trim()) out.push("link_required");
-  if (has("link") && v.link.type === "none" && !adsFormLinkTypesFor(kind).includes("none")) out.push("link_required");
+  if (has("link") && v.link.type === "none" && !adsFormLinkTypesFor(kind, preset).includes("none")) out.push("link_required");
   // 결함(2026-12-01): 팝업 버튼 연결이 규칙에 안 맞으면 만들기가 캠페인 행만 만든 뒤 내용 저장에서 거절돼
   // 그림·기간 없는 초안이 남았다 → 만들기 전에 같은 규칙으로 먼저 검사한다
   if (has("link") && (kind === "popup" || kind === "ptr") && v.link.type !== "none" && v.link.value.trim()) {
