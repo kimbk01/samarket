@@ -59,7 +59,7 @@ function withFreshExposureTokens(slides: readonly BrowseTopBannerSlide[]): Brows
       storeId,
       surface: slide.inventoryKey,
       placementIndex: Number(slide.sortOrder) || 0,
-      ...deliveryBannerClickDestination(storeId),
+      ...deliveryBannerClickDestination(storeId, slide.ctaHref),
       preview: false,
     }).token;
     return { ...slide, exposureToken: token };

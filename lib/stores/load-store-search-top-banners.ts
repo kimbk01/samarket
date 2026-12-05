@@ -18,7 +18,11 @@ import {
   STORES_SEARCH_TOP_SLOT_POLICY,
 } from "@/lib/stores/advertising/banner-search-top-exposure";
 import { loadDeliveryAdFundingStatusByCampaignIds } from "@/lib/stores/advertising/load-delivery-ad-campaign-funding-status";
-import { isDeliveryBannerEventBlocked, loadUnpromotableBannerEventIds } from "@/lib/stores/advertising/delivery-banner-serving";
+import {
+  deliveryBannerClickDestination,
+  isDeliveryBannerEventBlocked,
+  loadUnpromotableBannerEventIds,
+} from "@/lib/stores/advertising/delivery-banner-serving";
 
 const BANNER_JUNCTION = "delivery_banner_campaign_inventories";
 const INVENTORY_TABLE = "delivery_ad_inventories";
@@ -180,8 +184,7 @@ export async function loadStoresSearchTopBannerSlide(
       productKind: "banner",
       storeId: picked.storeId,
       surface: "STORES_SEARCH_TOP",
-      destinationType: "store_detail",
-      destinationId: picked.storeId,
+      ...deliveryBannerClickDestination(picked.storeId, picked.ctaHref),
       creativeId: null,
       inventoryId: null,
       placementIndex: 0,

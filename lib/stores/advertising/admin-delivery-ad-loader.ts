@@ -259,7 +259,8 @@ export async function loadAdminDeliveryAdCampaignList(
 }
 
 /**
- * ADS-12 — 심사 단계 행의 펀딩 존재 (정식 Cash SECURED · 레거시 Store Cash SECURED) 키 `${kind}:${id}`.
+ * ADS-12 — 심사 단계 행의 펀딩 존재 (정식 Cash SECURED만) 키 `${kind}:${id}`.
+ * 디픽 감사 2026-12-05 A10: 고객 노출(`load-delivery-ad-campaign-funding-status.ts`)과 같은 정본 확보만 — 레거시 Stage 1 spend 는 판정에 쓰지 않는다.
  * 조회 실패 → null (분류 변경 없음).
  */
 async function loadAdminReviewFundedKeys(
@@ -273,24 +274,14 @@ async function loadAdminReviewFundedKeys(
   if (!review.length) return out;
   const ids = [...new Set(review.map((r) => String(r.raw.id)))];
   try {
-    const [canonical, legacy] = await Promise.all([
-      sb
-        .from("delivery_ad_canonical_bc_fundings")
-        .select("product_kind, application_id")
-        .eq("status", "SECURED")
-        .in("application_id", ids),
-      sb
-        .from("delivery_ad_store_cash_spends")
-        .select("product_kind, campaign_id")
-        .eq("status", "SECURED")
-        .in("campaign_id", ids),
-    ]);
-    if (canonical.error || legacy.error) return null;
+    const canonical = await sb
+      .from("delivery_ad_canonical_bc_fundings")
+      .select("product_kind, application_id")
+      .eq("status", "SECURED")
+      .in("application_id", ids);
+    if (canonical.error) return null;
     for (const f of (canonical.data ?? []) as Array<{ product_kind?: unknown; application_id?: unknown }>) {
       out.add(`${String(f.product_kind)}:${String(f.application_id)}`);
-    }
-    for (const f of (legacy.data ?? []) as Array<{ product_kind?: unknown; campaign_id?: unknown }>) {
-      out.add(`${String(f.product_kind)}:${String(f.campaign_id)}`);
     }
     return out;
   } catch {
