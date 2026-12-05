@@ -77,7 +77,10 @@ import {
   normalizeCommunityHashtagQuery,
   sanitizeCommunityKeywordQuery,
 } from "@/lib/community-feed/hashtag-discovery";
-import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
+import { extractImageUrlsFromInterleavedContent, summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
+import { richBlocksImageUrls } from "@/lib/community/imported-content-blocks";
+import { collectPostImageSizeKeys } from "@/lib/community/post-image-sizes";
+import { loadCommunityPostImageSizes } from "@/lib/community/post-image-sizes.server";
 import { communityGlobalSearchFeedPreview } from "@/lib/search/global/semantics/domain-fields";
 import {
   communityFeedTopBadges,
@@ -1159,7 +1162,13 @@ export async function getNeighborhoodPostDetail(
   const defaultSkin = normalizeCommunityFeedListSkin(undefined);
   const authorProfile = profileMap.get(uid);
   const hasHashtags = extractHashtagPreview(`${String(row.title ?? "")}\n${content}`, 1).length > 0;
-  const [viewer, viewerKeywordAlerts] = await Promise.all([
+  /** 사진 원래 크기 — 받기 전 자리를 원래 비율로 (본문 사진·첨부·가져온 글 블록 모두 · 공유 캐시) */
+  const imageSizeKeys = collectPostImageSizeKeys([
+    ...imgs,
+    ...extractImageUrlsFromInterleavedContent(content),
+    ...(postExtras.contentBlocks?.length ? richBlocksImageUrls(postExtras.contentBlocks) : []),
+  ]);
+  const [viewer, viewerKeywordAlerts, imageSizes] = await Promise.all([
     v && !options?.skipViewerState ? fetchCommunityPostViewerState(sb, v, postId, uid) : Promise.resolve(undefined),
     /** 내 키워드 알림(✓ 표시) — 태그가 있는 글만 · 상세 첫 조회에 같이 (§7 요청 예산) */
     v && !options?.skipViewerState && hasHashtags
@@ -1167,6 +1176,7 @@ export async function getNeighborhoodPostDetail(
           .then((rows) => rows.map((r) => r.keyword))
           .catch(() => [] as string[])
       : Promise.resolve(undefined),
+    imageSizeKeys.length ? loadCommunityPostImageSizes(sb, postId, imageSizeKeys) : Promise.resolve({}),
   ]);
   /** 탈퇴 회원 = 공개 신원에 아이디가 없고 이름이 탈퇴 표식 (탈퇴 처리 `admin-user-deletion.ts`) */
   const authorWithdrawn =
@@ -1246,6 +1256,7 @@ export async function getNeighborhoodPostDetail(
     /** 탈퇴 작성자는 관심이웃·차단 대상 아님 — ⋯ 의 관심이웃·안내 줄 없음 (§6 「탈퇴 작성자」) */
     member_peer_user_id: authorWithdrawn ? null : author.member_peer_user_id,
     save_count: Math.max(0, Number(row.save_count ?? 0)),
+    ...(Object.keys(imageSizes).length ? { image_sizes: imageSizes } : {}),
     topic_popular_posts: topicPopularPosts,
     ...(viewerKeywordAlerts ? { viewer_keyword_alerts: viewerKeywordAlerts } : {}),
     source_attribution: sourceAttribution

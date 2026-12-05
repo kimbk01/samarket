@@ -70,6 +70,8 @@ export type NeighborhoodFeedPostDTO = {
   } | null;
   /** Imported posts only: sanitized structured body for the detail page (null = render `content`). */
   content_blocks?: import("@/lib/community/imported-content-blocks").ImportedContentBlock[] | null;
+  /** 사진 원래 크기(저장 경로 → [가로, 세로]) — 상세가 받기 전 자리를 원래 비율로 (2026-12-05) */
+  image_sizes?: import("@/lib/community/post-image-sizes").PostImageSizes;
   /** 로그인 viewer 전용 — 목록·상세 동기화 */
   viewer?: import("@/lib/community/post-engagement/types").CommunityPostViewerState;
 };

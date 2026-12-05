@@ -10,6 +10,7 @@ import { richBlocksImageUrls } from "@/lib/community/imported-content-blocks";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import { CM_BODY_CLASS, CM_TITLE_CLASS } from "@/lib/community/community-ui-classes";
 import { PostImageGrid } from "@/components/community/post-detail/PostImageGrid";
+import { PostImageSizesProvider } from "@/components/community/post-detail/post-image-sizes-context";
 import { useDibayImageViewer } from "@/components/common/media/DibayImageViewer";
 import { communityViewerDisplayUrl } from "@/lib/community/post-image-display";
 import { PostTextWithVideos } from "@/components/community/post-detail/PostTextWithVideos";
@@ -57,6 +58,7 @@ export function CommunityPostDetailBody({ post, translation }: Props) {
   const { openAt, viewer } = useDibayImageViewer({ displayUrlFor: communityViewerDisplayUrl });
 
   return (
+    <PostImageSizesProvider sizes={post.image_sizes}>
     <div className="mt-4" data-user-content="">
       <h1 className={CM_TITLE_CLASS}>{displayTitle}</h1>
       {richBlocks ? (
@@ -80,5 +82,6 @@ export function CommunityPostDetailBody({ post, translation }: Props) {
       ) : null}
       {viewer}
     </div>
+    </PostImageSizesProvider>
   );
 }

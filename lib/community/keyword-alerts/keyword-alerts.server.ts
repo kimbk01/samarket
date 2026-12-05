@@ -5,6 +5,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { appendUserNotification } from "@/lib/notifications/append-user-notification";
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
@@ -117,5 +118,24 @@ export async function notifyCommunityKeywordAlertsForNewPost(
         }),
       },
     });
+  }
+}
+
+/**
+ * 새 글 게시 직후 호출 — 응답을 늦추지 않고 응답 뒤 키워드 알림을 보낸다(회원 글·관리자 글 공용).
+ * `after()` 는 요청 안에서만 쓸 수 있다 — 요청 밖(시험·스크립트)이면 바로 비동기로 돌린다(기존 `incoming-call-voip-dispatch` 와 같은 방식).
+ */
+export function scheduleCommunityKeywordAlertsForNewPost(
+  sb: SupabaseClient,
+  args: { postId: string; authorId: string; title: string; content: string }
+): void {
+  const run = () =>
+    notifyCommunityKeywordAlertsForNewPost(sb, args).catch((e) =>
+      console.error("[community keyword alerts]", e instanceof Error ? e.message : e)
+    );
+  try {
+    after(run);
+  } catch {
+    void run();
   }
 }

@@ -6,11 +6,11 @@ import { buildPostImageDetailFetchUrl, buildPostImageThumbnailFetchUrl } from "@
  * - 화면 요청 주소: DIBAY `post-images` 원본이면 업로드 때 만든 파생본(.detail 1280 · .feed 640 정사각),
  *   외부·GIF·파생본 경로를 만들 수 없는 주소는 원본 그대로.
  * - 파생본이 없는 예전 파일(운영 PNG 일부 등)은 `<img>` 오류 시 원본으로 1회 재시도한다 — 네트워크 확인 없이.
- * - 원본 비율 정보는 저장돼 있지 않다 → 로드 전에는 고정 자리(`POST_IMAGE_PLACEHOLDER_ASPECT`)만 잡고,
- *   로드 후 실제 비율로 그린다. 자리 비율을 원본 비율로 취급하지 않는다.
+ * - 원본 비율: 올릴 때 잰 크기(`community_post_image_sizes` · `lib/community/post-image-sizes.ts`)가 있으면 받기 전부터 그 비율.
+ *   크기를 모르는 사진(외부 주소 등)만 고정 자리(`POST_IMAGE_PLACEHOLDER_ASPECT`)로 잡고 받은 뒤 실제 비율로 그린다.
  */
 
-/** 로드 전 자리 비율(가로/세로) — 원본 비율이 아님 */
+/** 크기를 모르는 사진의 로드 전 자리 비율(가로/세로) — 원본 비율이 아님 */
 export const POST_IMAGE_PLACEHOLDER_ASPECT = "4 / 3";
 
 export type PostImageSurface = "detail" | "cell";

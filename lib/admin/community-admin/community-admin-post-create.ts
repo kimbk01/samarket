@@ -13,6 +13,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { scheduleCommunityKeywordAlertsForNewPost } from "@/lib/community/keyword-alerts/keyword-alerts.server";
 import { translate } from "@/lib/i18n/messages";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
@@ -200,5 +201,7 @@ export async function createCommunityAdminPost(
 
   /** 새 글 — 동네 피드 글 목록 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
   invalidateCommunityFeedPageSharedCache();
+  /** 키워드 알림 — 회원 글과 같은 대조·발송 (관리자 글·공지도 새 글이다 · info-share-read 2026-12-05) */
+  scheduleCommunityKeywordAlertsForNewPost(sb, { postId, authorId: input.actorId, title, content });
   return { status: 201, body: { ok: true, post, ...(pinResult ? { pin: pinResult } : {}), auditOk: audit.ok } };
 }
