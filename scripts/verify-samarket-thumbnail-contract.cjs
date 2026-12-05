@@ -51,7 +51,7 @@ const thumbnailFiles = [
   "components/stores/StoreCommerceOrderDetailClient.tsx",
   "components/stores/StoreMenuReviewFlowLink.tsx",
   "components/stores/StoreDetailStickyTopRow.tsx",
-  "components/delivery/search/DeliverySearchResults.tsx",
+  /** 디픽 재감사 2026-12-06 — DeliverySearchResults.tsx 는 타입만 남음(그리는 화면 0), 배너는 DeliverySearchTopBanner(썸네일 아님) */
   "components/product/ProductCard.tsx",
   "components/product/form/ProductImagePicker.tsx",
   "components/favorites/FavoriteProductCard.tsx",
