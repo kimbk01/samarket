@@ -557,3 +557,25 @@ Contract delta:
 - 불변: 쓰기 확인 P0-R3(Amendment 2026-10-30 (3) — 매 쓰기 DB) · Route Handler 인증 · 갱신자(proxy 만) · Session / Destination / Completion / Profile 의미.
 
 증거: `lib/auth/__tests__/supabase-jwks-shared-cache.test.ts`(공유 키 전달·실패 시 기존 옵션·틀린 값 미기억·실패 60초 기억·600초 넘은 옛 값 거절 · 실제 ES256 서명 토큰: 넘긴 키 검증 네트워크 0 · 모르는 kid 는 직접 받아 검증 · 위조 서명 거절 · 만료 거절 · 호출 5곳 계약) · `lib/legal/__tests__/required-consent-versions-shared-cache.test.ts`(공유 값으로 30초 뒤 DB 0 · 시행 시각 지남 → 새 판·태그 지움 · 30초 안 시행 시각에 서버 기억 끝 · 예전 함수·RPC 오류 미기억 · 공유 기억 실패 → 지금 경로 · 저장 라우트 2곳 = 쓰기 지점 전부·태그는 1.5초 뒤).
+
+---
+
+## Amendment 2026-12-05 (2) — proxy 로그인 공개 키를 빌드 때 묶음으로 (Reopen §4 trigger 4: 보안·운영 요구 — 바로 위 Amendment 의 공유 기억이 proxy 에서 동작하지 않음 · Owner 「1단계 진행」 2026-12-05)
+
+재감사: `docs/audit/supabase-request-surge-2026-12-04/request-surge-reaudit-2026-12-05.md` D2 (로컬 · 규정 2-1)
+
+First Break / 근거 (PROD edge_logs 12-05 01~19시 PHT · CODE):
+- `GET /auth/v1/.well-known/jwks.json` 1,046건 — 778건은 라이브러리 직접 받기(`x-client-info: supabase-ssr`, 싱가포르·서울·일본 주소 = proxy 지역), 268건은 공유 기억 받기(인도 = 함수 지역 bom1).
+- 원인: proxy 는 함수 지역이 아닌 사용자 가까운 지역에서 돌고 Next 공유 기억(`incrementalCache`)이 없어 `unstable_cache` 가 예외 → 바로 위 Amendment 의 실패 경로(키 없이 호출)로 새 proxy 서버마다 라이브러리가 받는다. 작업자(바로 위 Amendment 구현) 결함.
+
+Contract delta:
+- 운영 빌드(`next.config.js` 를 함수로 내보냄, `PHASE_PRODUCTION_BUILD` 때만)가 `scripts/build/supabase-jwks-build-pin.cjs` 로 공개 키를 1번 받아 `env.SUPABASE_JWKS_BUILD_PIN` 에 `{"pinnedAt":받은 시각,"keys":[비대칭 키]}` 로 넣는다(빌드 때 글자 그대로 바뀜). 받기 실패·5초 초과·빈 값 → "" (빌드는 멈추지 않음, 지금 경로).
+- proxy 에서만 도는 호출부 3곳(`enforce-api-member-mutation-policy` · `member-token-claims` · `resolve-proxy-auth-from-supabase`)이 `withProxySupabaseJwks` 를 쓴다: 묶음이 있고 받은 지 72시간 미만(5분 넘는 미래 시각 거절)이면 그 키, 아니면 `withSharedSupabaseJwks` 그대로.
+- 라우트 핸들러 2곳(`resolve-route-handler-user-id` · `server-guards`)은 바꾸지 않는다 — 공유 기억(600초 상한)만.
+- 키 교체: 토큰의 `kid` 가 묶음에 없으면 라이브러리가 직접 받아 확인(`GoTrueClient.fetchJwk`) — 새 키 토큰 실패 없음.
+- 폐기 키 잔류: proxy 에서만 최대 72시간(다음 배포까지). proxy 판정은 쿠키 갱신·쓰기 관문 앞 길 안내이고, 실제 데이터 읽기·쓰기는 라우트 핸들러가 새 키(600초 상한)로 다시 확인하며 쓰기 확인 P0-R3 는 매 쓰기 DB 를 본다 → proxy 만 통과해 데이터에 닿는 경로 없음.
+- 긴급(서명 키 유출로 키 폐기): Owner 승인 후 Vercel 에서 운영 배포 1회 다시 빌드(Redeploy) → 새 키로 다시 묶임. 개발 프로세스 2번 Redeploy 예외에 해당.
+- 불변: 서명 검증·만료 검사·HS 토큰 `getUser` 대체·`allowExpired` 규칙(Amendment 2026-11-08 (6)) · 토큰 클레임 판정(Amendment 2026-11-19 (2)) · 쓰기 확인 P0-R3(Amendment 2026-10-30 (3)) · Route Handler 인증 · 갱신자(proxy 만) · Session / Destination / Completion / Profile 의미.
+- 포함 안 함: 바로 위 Amendment 의 필수 약관 버전 공유 기억도 proxy 에서 같은 이유로 동작하지 않는다. proxy 서버 기억을 늘리면 다른 지역 proxy 를 약관 저장 때 지울 수 없어 반영이 30초에서 최대 600초로 늦어지므로 이번에 바꾸지 않는다(근본 수정은 토큰 훅이 동의 판정을 싣는 것 — 별도 설계·승인).
+
+증거: `lib/auth/__tests__/supabase-jwks-build-pin.test.ts`(묶음 해석: 72시간 경계·미래 시각·모양 틀림·대칭 키만 거절 · 묶음 있으면 네트워크 0·`allowExpired` 유지 · 없거나 오래되면 지금 경로 · 실제 ES256 서명: 묶음 키 통과 네트워크 0 · 새 kid 는 라이브러리가 받아 통과 · 위조·만료 거절 · 빌드 스크립트: 성공·HTTP 오류·예외·빈 키·대칭 키만·환경값 없음·5초 초과 → "") · `lib/auth/__tests__/supabase-jwks-shared-cache.test.ts`(호출부 계약: proxy 3곳 = 빌드 묶음, 라우트 2곳 = 공유 기억만, 인자 없는 `getClaims()` 0).

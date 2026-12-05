@@ -359,4 +359,19 @@ const nextConfig = {
   },
 };
 
-module.exports = withBundleAnalyzer(nextConfig);
+/**
+ * 운영 빌드 때만 Supabase 로그인 공개 키를 받아 proxy 번들에 넣는다 (Auth Amendment 2026-12-05 (2)).
+ * 실패해도 빌드는 계속된다("" → 런타임은 지금 경로). dev·시험에서는 받지 않는다.
+ */
+module.exports = async (phase) => {
+  const { PHASE_PRODUCTION_BUILD } = require("next/constants");
+  const { resolveSupabaseJwksBuildPin } = require("./scripts/build/supabase-jwks-build-pin.cjs");
+  const supabaseJwksBuildPin =
+    phase === PHASE_PRODUCTION_BUILD && !process.argv.includes("typegen")
+      ? await resolveSupabaseJwksBuildPin(process.env)
+      : "";
+  return withBundleAnalyzer({
+    ...nextConfig,
+    env: { ...nextConfig.env, SUPABASE_JWKS_BUILD_PIN: supabaseJwksBuildPin },
+  });
+};

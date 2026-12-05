@@ -122,6 +122,54 @@ export async function withSharedSupabaseJwks<T extends { allowExpired?: boolean 
   return { ...(base ?? ({} as T)), jwks: { keys } };
 }
 
+/**
+ * 빌드 때 넣은 공개 키 묶음 (Auth Amendment 2026-12-05 (2) · 재감사 2026-12-05 D2).
+ *
+ * 운영 근거(12-05 01~19시 edge_logs): JWKS 1,046번 중 778번이 라이브러리 직접 받기, 모두 proxy 지역(싱가포르·서울·일본 등)
+ * 주소. proxy 는 함수 지역(bom1)이 아닌 곳에서 돌아 Next 공유 기억이 없다(`unstable_cache` → incrementalCache 없음 예외).
+ *
+ * - `next.config.js` 가 운영 빌드 때 `scripts/build/supabase-jwks-build-pin.cjs` 로 받아 `process.env.SUPABASE_JWKS_BUILD_PIN`
+ *   에 넣는다(빌드 때 글자 그대로 바뀜 — 이 이름을 다른 식으로 읽지 말 것).
+ * - 받은 지 72시간이 넘었거나(배포가 없던 기간) 미래 시각·모양 틀림·빈 값이면 쓰지 않는다 → 지금 경로.
+ * - proxy 전용 호출부 3곳만 쓴다(`withProxySupabaseJwks`). 라우트 핸들러는 지금처럼 공유 기억(600초 상한)만 쓴다
+ *   → proxy 가 옛 키로 사용자를 알아봐도 실제 데이터는 라우트 핸들러가 새 키로 다시 확인한다.
+ */
+export const SUPABASE_JWKS_BUILD_PIN_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+const BUILD_PIN_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+
+export function parseSupabaseJwksBuildPin(raw: unknown, nowMs: number): SupabaseJwk[] | undefined {
+  if (typeof raw !== "string" || raw.trim() === "") return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== "object") return undefined;
+  const pinnedAt = (parsed as { pinnedAt?: unknown }).pinnedAt;
+  if (typeof pinnedAt !== "number" || !Number.isFinite(pinnedAt)) return undefined;
+  if (pinnedAt - nowMs > BUILD_PIN_FUTURE_TOLERANCE_MS) return undefined;
+  if (nowMs - pinnedAt >= SUPABASE_JWKS_BUILD_PIN_MAX_AGE_MS) return undefined;
+  return parseSupabaseJwks({ keys: (parsed as { keys?: unknown }).keys }) ?? undefined;
+}
+
+/** 빌드 묶음 — `process.env.SUPABASE_JWKS_BUILD_PIN` 은 빌드 때 글자 그대로 바뀐다 */
+export function readSupabaseJwksBuildPin(nowMs: number = Date.now()): SupabaseJwk[] | undefined {
+  return parseSupabaseJwksBuildPin(process.env.SUPABASE_JWKS_BUILD_PIN, nowMs);
+}
+
+/**
+ * proxy 전용 `getClaims` 두 번째 인자 — 빌드 묶음(72시간 안)이 있으면 그것을, 없으면 `withSharedSupabaseJwks` 와 같다.
+ * 토큰의 `kid` 가 묶음에 없으면(키 교체) 라이브러리가 지금처럼 직접 받는다.
+ */
+export async function withProxySupabaseJwks<T extends { allowExpired?: boolean }>(
+  base?: T
+): Promise<(T & { jwks?: { keys: SupabaseJwk[] } }) | T | undefined> {
+  const pinned = readSupabaseJwksBuildPin();
+  if (pinned) return { ...(base ?? ({} as T)), jwks: { keys: pinned } };
+  return withSharedSupabaseJwks(base);
+}
+
 /** 시험 전용 */
 export function resetSupabaseJwksSharedCacheForTests(): void {
   memory = null;

@@ -15,7 +15,7 @@ import {
   resolveMemberAccountLifecycle,
   type MemberAccountLifecycle,
 } from "@/lib/auth/member-account-state";
-import { withSharedSupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
+import { withProxySupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
 
 export const DIBAY_MEMBER_CLAIM_KEY = "dibay_m";
 
@@ -131,7 +131,7 @@ export async function readVerifiedDibayMemberClaim(input: VerifiedMemberClaimInp
         },
       },
     });
-    const { data, error } = await supabase.auth.getClaims(cookieToken.accessToken, await withSharedSupabaseJwks());
+    const { data, error } = await supabase.auth.getClaims(cookieToken.accessToken, await withProxySupabaseJwks());
     if (error || !data?.claims || typeof data.claims !== "object") return null;
     const claims = data.claims as Record<string, unknown>;
     if (String(claims.sub ?? "").trim() !== expected) return null;

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * - 공유 기억 성공 → getClaims 에 `jwks` 를 넘긴다 · 같은 서버에서는 300초 다시 읽지 않음
  * - 실패·빈 값·모양 틀림 → 기존 옵션 그대로(라이브러리 기본 동작) · 틀린 값은 기억하지 않음
  * - 라이브러리: 넘긴 키 묶음에 토큰의 kid 가 없으면 지금처럼 직접 받아 온다 (키 교체 안전) — 실제 서명 토큰으로 확인
- * - getClaims 를 부르는 서버 코드 5곳 모두 공유 키를 넘긴다
+ * - getClaims 를 부르는 서버 코드 5곳 모두 키를 넘긴다 (proxy 3곳은 빌드 묶음 우선 — supabase-jwks-build-pin.test.ts)
  */
 const h = vi.hoisted(() => ({ broken: false, store: new Map<string, unknown>() }));
 
@@ -165,19 +165,27 @@ describe("supabase jwks shared cache", () => {
 
 describe("getClaims 를 부르는 서버 코드 = 공유 키를 넘기는 코드 (소스 검사)", () => {
   const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-  const CALLERS = [
+  /** proxy 에서만 도는 3곳 — 빌드 묶음 우선(Auth Amendment 2026-12-05 (2)) */
+  const PROXY_CALLERS = [
     "lib/auth/enforce-api-member-mutation-policy.ts",
     "lib/auth/member-token-claims.ts",
     "lib/auth/resolve-proxy-auth-from-supabase.ts",
-    "lib/auth/resolve-route-handler-user-id.ts",
-    "lib/auth/server-guards.ts",
   ];
-  it("5곳 모두 withSharedSupabaseJwks 를 넘기고, 인자 없는 getClaims() 호출은 남지 않는다", () => {
-    for (const f of CALLERS) {
+  /** 라우트 핸들러(함수 지역) 2곳 — 공유 기억(600초 상한)만 */
+  const ROUTE_CALLERS = ["lib/auth/resolve-route-handler-user-id.ts", "lib/auth/server-guards.ts"];
+  it("5곳 모두 키를 넘기고, 인자 없는 getClaims() 호출은 남지 않는다 · proxy 3곳만 빌드 묶음", () => {
+    for (const f of PROXY_CALLERS) {
       const src = read(f);
-      expect(src, f).toContain("await withSharedSupabaseJwks(");
+      expect(src, f).toContain("await withProxySupabaseJwks(");
+      expect(src, f).not.toContain("withSharedSupabaseJwks(");
       expect(src, f).not.toMatch(/await\s+\w+\.auth\.getClaims\(\)/);
     }
-    expect(read("lib/auth/enforce-api-member-mutation-policy.ts")).toContain("withSharedSupabaseJwks({ allowExpired: true })");
+    for (const f of ROUTE_CALLERS) {
+      const src = read(f);
+      expect(src, f).toContain("await withSharedSupabaseJwks(");
+      expect(src, f).not.toContain("withProxySupabaseJwks");
+      expect(src, f).not.toMatch(/await\s+\w+\.auth\.getClaims\(\)/);
+    }
+    expect(read("lib/auth/enforce-api-member-mutation-policy.ts")).toContain("withProxySupabaseJwks({ allowExpired: true })");
   });
 });
