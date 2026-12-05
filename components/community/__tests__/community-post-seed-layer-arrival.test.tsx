@@ -86,7 +86,7 @@ describe("첫 화면 층 도착 뒤 걷는 때", () => {
     arrive();
     const marker = document.createElement("span");
     marker.setAttribute("data-community-post-detail-loading", "");
-    document.body.appendChild(marker);
+    host.appendChild(marker);
     await flushObservers();
     expect(getCommunityPostSeedLayerState()?.postId).toBe(POST_ID);
     marker.remove();
@@ -98,9 +98,22 @@ describe("첫 화면 층 도착 뒤 걷는 때", () => {
     arrive();
     const nf = document.createElement("div");
     nf.setAttribute("data-app-terminal-screen", "");
-    document.body.appendChild(nf);
+    host.appendChild(nf);
     await flushObservers();
     expect(getCommunityPostSeedLayerState()).toBeNull();
+  });
+
+  it("숨긴 허브 화면(display:none) 안의 오류 화면은 무시 — 층 유지 (D1 P3)", async () => {
+    arrive();
+    const hub = document.createElement("div");
+    hub.style.display = "none";
+    const nf = document.createElement("div");
+    nf.setAttribute("data-app-terminal-screen", "");
+    hub.appendChild(nf);
+    host.appendChild(hub);
+    await flushObservers();
+    expect(getCommunityPostSeedLayerState()?.postId).toBe(POST_ID);
+    hub.remove();
   });
 
   it("누른 화면에서 검색어가 바뀌면 걷는다 · 다른 주소로 가면 걷는다", async () => {

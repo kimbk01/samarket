@@ -293,13 +293,20 @@ describe("글 열기 · 읽기 첫 화면 (§6-2)", () => {
   });
 
   it("뼈대 알림 부품 코드가 아직 안 받아졌어도 서버가 그린 뼈대 표시로 「뼈대 있음」 판정 (재감사: 첫 사용 때 층이 먼저 걷힘)", () => {
-    expect(isCommunityPostDetailLoadingMounted()).toBe(false);
+    expect(isCommunityPostDetailLoadingMounted(document.body)).toBe(false);
     const marker = document.createElement("span");
     marker.setAttribute("data-community-post-detail-loading", "");
     document.body.appendChild(marker);
-    expect(isCommunityPostDetailLoadingMounted()).toBe(true);
+    expect(isCommunityPostDetailLoadingMounted(document.body)).toBe(true);
     marker.remove();
-    expect(isCommunityPostDetailLoadingMounted()).toBe(false);
+    expect(isCommunityPostDetailLoadingMounted(document.body)).toBe(false);
+    /** 하단 탭 허브 보관대가 숨긴 화면(Activity hidden = display:none) 안의 표시는 세지 않는다 (D1 P3) */
+    const hiddenHub = document.createElement("div");
+    hiddenHub.style.display = "none";
+    hiddenHub.appendChild(marker);
+    document.body.appendChild(hiddenHub);
+    expect(isCommunityPostDetailLoadingMounted(document.body)).toBe(false);
+    hiddenHub.remove();
     expect(read("app/(main)/philife/[postId]/loading.tsx")).toContain("data-community-post-detail-loading");
     const layer = read("components/community/CommunityPostEntrySeedLayer.tsx");
     expect(layer).toContain("new MutationObserver(check)");

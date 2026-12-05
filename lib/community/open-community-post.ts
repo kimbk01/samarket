@@ -185,9 +185,31 @@ export function noteCommunityPostDetailLoadingMounted(): () => void {
 /** 로딩 뼈대(`app/(main)/philife/[postId]/loading.tsx`)가 서버에서 함께 그리는 표시 */
 export const COMMUNITY_POST_DETAIL_LOADING_SELECTOR = "[data-community-post-detail-loading]";
 
-export function isCommunityPostDetailLoadingMounted(): boolean {
+/**
+ * `root` 안에 **보이는** `selector` 요소가 있는지. 하단 탭 허브 보관대(`HubRetentionStack`)는 숨긴 허브 화면을
+ * `Activity hidden`(`display:none`)으로 남겨 두므로, 숨겨진 조상이 있는 요소는 세지 않는다(문서 전체 조회 금지 계약 D1 P3).
+ */
+export function hasShownElementWithin(root: ParentNode | null | undefined, selector: string): boolean {
+  if (!root) return false;
+  for (const el of Array.from(root.querySelectorAll(selector))) {
+    let node: Element | null = el.parentElement;
+    let shown = true;
+    while (node && node !== root) {
+      if (node instanceof HTMLElement && node.style.display === "none") {
+        shown = false;
+        break;
+      }
+      node = node.parentElement;
+    }
+    if (shown) return true;
+  }
+  return false;
+}
+
+/** 로딩 뼈대가 떠 있는지 — 알림 부품 신호, 또는 `root`(앱 셸) 안 보이는 서버 표시 */
+export function isCommunityPostDetailLoadingMounted(root?: ParentNode | null): boolean {
   if (detailLoadingMounted > 0) return true;
-  return typeof document !== "undefined" && document.querySelector(COMMUNITY_POST_DETAIL_LOADING_SELECTOR) != null;
+  return hasShownElementWithin(root, COMMUNITY_POST_DETAIL_LOADING_SELECTOR);
 }
 
 /* ── 글 열기 ─────────────────────────────────────────────────────────────── */

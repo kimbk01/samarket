@@ -19,6 +19,7 @@ import {
 } from "@/lib/community/community-post-entry-nav";
 import {
   COMMUNITY_POST_SEED_LAYER_MAX_MS,
+  hasShownElementWithin,
   hideCommunityPostSeedLayer,
   isCommunityPostDetailLoadingMounted,
   type CommunityPostSeedLayerState,
@@ -32,9 +33,9 @@ const BONE = "rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse";
  */
 const PLACEHOLDER_TEXT_CLASS = "[&_*]:!text-transparent";
 
-/** 없는 글·오류 화면(`NotFoundClient`·`app/error.tsx`·`app/(main)/error.tsx`)이 붙었는지 */
-function isAppTerminalScreenShown(): boolean {
-  return typeof document !== "undefined" && document.querySelector("[data-app-terminal-screen]") != null;
+/** 없는 글·오류 화면(`NotFoundClient`·`app/error.tsx`·`app/(main)/error.tsx`)이 앱 셸 안에 보이게 붙었는지 */
+function isAppTerminalScreenShown(shellRoot: ParentNode | null | undefined): boolean {
+  return hasShownElementWithin(shellRoot, "[data-app-terminal-screen]");
 }
 
 function normalizePath(p: string | null | undefined): string {
@@ -170,13 +171,15 @@ export function CommunityPostEntrySeedLayerView({ state }: { state: CommunityPos
      * 뼈대가 없다고 걷어서, 그 틈 동안 빈 화면이 보였다(재감사 실측). 끝까지 아무것도 안 오면 10초 안전 장치.
      */
     const postId = state.postId;
+    /** 조회 범위 = 앱 셸(이 층의 부모) — 숨긴 허브 화면은 `hasShownElementWithin` 이 뺀다 */
+    const shellRoot = layerRef.current?.parentElement ?? null;
     let sawLoading = false;
     const check = () => {
-      if (isCommunityPostDetailLoadingMounted()) {
+      if (isCommunityPostDetailLoadingMounted(shellRoot)) {
         sawLoading = true;
         return;
       }
-      if (sawLoading || isAppTerminalScreenShown()) hideCommunityPostSeedLayer(postId);
+      if (sawLoading || isAppTerminalScreenShown(shellRoot)) hideCommunityPostSeedLayer(postId);
     };
     check();
     const mo = typeof MutationObserver === "function" ? new MutationObserver(check) : null;
