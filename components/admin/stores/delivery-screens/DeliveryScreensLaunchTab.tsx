@@ -31,7 +31,7 @@ import {
   DELIVERY_LAUNCH_IMAGE_SPECS,
   DELIVERY_LAUNCH_LOCALES,
   isDeliveryFreePromoActive,
-  deliveryLaunchCouponTexts,
+  deliveryLaunchCouponChipLabel,
   resolveDeliveryLaunchTexts,
   withDesignDefaultTexts,
   type DeliveryLaunchContent,
@@ -196,7 +196,7 @@ function PreviewHero({ state, locale }: { state: DeliveryLaunchPublicState; loca
       primaryAction={
         <span className={DELIVERY_RECRUITING_PRIMARY_CLASS}>
           <span>{texts.applyLabel}</span>
-          {state.freePromoActive ? <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(locale).chip} /> : null}
+          {state.freePromoActive ? <DeliveryRecruitingCouponChip label={deliveryLaunchCouponChipLabel("empty", locale)} /> : null}
         </span>
       }
     />

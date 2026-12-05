@@ -1198,6 +1198,8 @@ export const storeCommerceUiMessages = {
     delivery_recruiting_coupon_rate_label: "수수료",
     delivery_recruiting_coupon_give: "{em}을 드립니다",
     delivery_recruiting_coupon_give_em: "수수료 무료 쿠폰",
+    delivery_recruiting_coupon_chip_pending: "승인되면 무료",
+    delivery_recruiting_coupon_chip_approved: "무료 적용 중",
     delivery_recruiting_coupon_chip: "쿠폰 받기",
     store_err_delivery_recruiting: "배달 오픈을 준비하고 있어요. 지금은 주문할 수 없어요.",
     store_cart_delivery_address_revalidated:
@@ -2989,6 +2991,8 @@ export const storeCommerceUiMessages = {
     delivery_recruiting_coupon_rate_label: "Fee",
     delivery_recruiting_coupon_give: "and get a {em}",
     delivery_recruiting_coupon_give_em: "no-fee coupon",
+    delivery_recruiting_coupon_chip_pending: "Free once approved",
+    delivery_recruiting_coupon_chip_approved: "Free now",
     delivery_recruiting_coupon_chip: "Get coupon",
     store_err_delivery_recruiting: "Delivery is getting ready to open. Ordering isn't available yet.",
     store_cart_delivery_address_revalidated:
