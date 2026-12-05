@@ -515,7 +515,7 @@ export function AdminDeliveryMenusPage() {
               initial={[...data.shortcuts]
                 .filter((s) => s.root_menu_id === pick.rootId)
                 .sort((a, b) => a.sort_order - b.sort_order)
-                .map((s) => ({ store_id: s.store_id, caption: s.caption }))}
+                .map((s) => ({ store_id: s.store_id, caption: s.caption, caption_en: s.caption_en }))}
               stores={visibleStores}
               onSave={(list) => run(() => saveDeliveryMenuShortcuts(pick.rootId, list))}
             />
@@ -629,6 +629,7 @@ function RootEditor({
   const [nameKo, setNameKo] = useState(root.name_ko);
   const [nameEn, setNameEn] = useState(root.name_en ?? "");
   const [badge, setBadge] = useState(root.badge_text ?? "");
+  const [badgeEn, setBadgeEn] = useState(root.badge_text_en ?? "");
   const [moveTo, setMoveTo] = useState("");
   const idx = roots.findIndex((r) => r.id === root.id);
   const moveOptions = allMenus.filter((m) => m.parent_id != null && m.parent_id !== root.id && !m.link_target);
@@ -667,7 +668,9 @@ function RootEditor({
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_tab_badge")}</span>
         <input className={`${INPUT} max-w-[160px]`} value={badge} maxLength={16} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_e_g_deal")} onChange={(e) => setBadge(e.target.value)} />
-        <AdminActionButton size="sm" disabled={busy} onClick={() => onSave({ badge_text: badge || null })}>
+        {/* S5 — 영어 문구 (한국어를 넣으면 필수, 서버 400 english_text_required) */}
+        <input className={`${INPUT} max-w-[160px]`} value={badgeEn} maxLength={16} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")} onChange={(e) => setBadgeEn(e.target.value)} />
+        <AdminActionButton size="sm" disabled={busy} onClick={() => onSave({ badge_text: badge || null, badge_text_en: badgeEn || null })}>
           {adminCta("save", ko)}
         </AdminActionButton>
       </div>
@@ -709,6 +712,7 @@ function FeatureEditor({
   onDeleteImage: () => void;
 }) {
   const [title, setTitle] = useState(root.feature_title ?? "");
+  const [titleEn, setTitleEn] = useState(root.feature_title_en ?? "");
   const [bg, setBg] = useState(root.feature_bg ?? MIRROR_GOLD);
   const [link, setLink] = useState(root.feature_link_target ?? "");
   return (
@@ -722,6 +726,7 @@ function FeatureEditor({
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_text_3")}</span>
         <input className={`${INPUT} max-w-sm`} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+        <input className={`${INPUT} max-w-sm`} value={titleEn} maxLength={60} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")} onChange={(e) => setTitleEn(e.target.value)} />
       </div>
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_accent")}</span>
@@ -743,7 +748,9 @@ function FeatureEditor({
       <AdminActionButton
         variant="primary"
         disabled={busy}
-        onClick={() => onSave({ feature_title: title || null, feature_bg: bg || null, feature_link_target: link || null })}
+        onClick={() =>
+          onSave({ feature_title: title || null, feature_title_en: titleEn || null, feature_bg: bg || null, feature_link_target: link || null })
+        }
       >
         {adminCta("save", ko)}
       </AdminActionButton>
@@ -1078,9 +1085,9 @@ function ShortcutsEditor({
   ko: boolean;
   busy: boolean;
   rootName: string;
-  initial: { store_id: string; caption: string | null }[];
+  initial: { store_id: string; caption: string | null; caption_en: string | null }[];
   stores: DeliveryMenuAdminStore[];
-  onSave: (list: { store_id: string; caption: string | null }[]) => void;
+  onSave: (list: { store_id: string; caption: string | null; caption_en: string | null }[]) => void;
 }) {
   const [list, setList] = useState(initial);
   const byId = new Map(stores.map((s) => [s.id, s]));
@@ -1098,6 +1105,13 @@ function ShortcutsEditor({
               placeholder={translateBy(ko ? "ko" : "en", "admin_stores_caption")}
               onChange={(e) => setList((p) => p.map((x, j) => (j === i ? { ...x, caption: e.target.value || null } : x)))}
             />
+            <input
+              className={`${INPUT} max-w-[140px]`}
+              value={row.caption_en ?? ""}
+              maxLength={16}
+              placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")}
+              onChange={(e) => setList((p) => p.map((x, j) => (j === i ? { ...x, caption_en: e.target.value || null } : x)))}
+            />
             <AdminActionButton size="sm" variant="quiet" disabled={i === 0} onClick={() => setList((p) => moveInList(p.map((x) => ({ ...x, id: x.store_id })), row.store_id, -1) ?? p)}>
               ↑
             </AdminActionButton>
@@ -1110,9 +1124,9 @@ function ShortcutsEditor({
           </li>
         ))}
       </ul>
-      <StorePicker ko={ko} stores={stores} exclude={new Set(list.map((x) => x.store_id))} onPick={(id) => setList((p) => [...p, { store_id: id, caption: null }])} />
+      <StorePicker ko={ko} stores={stores} exclude={new Set(list.map((x) => x.store_id))} onPick={(id) => setList((p) => [...p, { store_id: id, caption: null, caption_en: null }])} />
       <p className={HINT}>{translateBy(ko ? "ko" : "en", "admin_stores_logo_is_automatic_empty_hides_row")}</p>
-      <AdminActionButton variant="primary" disabled={busy} onClick={() => onSave(list.map(({ store_id, caption }) => ({ store_id, caption })))}>
+      <AdminActionButton variant="primary" disabled={busy} onClick={() => onSave(list.map(({ store_id, caption, caption_en }) => ({ store_id, caption, caption_en })))}>
         {adminCta("save", ko)}
       </AdminActionButton>
     </div>

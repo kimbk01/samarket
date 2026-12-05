@@ -123,7 +123,7 @@ describe("메뉴 매장 계산 — 하나씩 지정 · 업종 무관 · 중복 �
     expect(pub.find((m) => m.slug === "gift-mall")?.linkTarget).toBe("gift_mall");
     expect(pub.find((m) => m.slug === "gift")?.feature).toMatchObject({ title: "마음을 상품권으로", linkTarget: "gift_mall" });
     expect(pub.find((m) => m.slug === "food")?.shortcuts).toEqual([
-      { storeId: "s-pizza", slug: "s-pizza", name: "매장 s-pizza", imageUrl: null, caption: "무료배달" },
+      { storeId: "s-pizza", slug: "s-pizza", name: "매장 s-pizza", imageUrl: null, caption: "무료배달", captionEn: null },
     ]);
   });
 
@@ -147,6 +147,23 @@ describe("메뉴 매장 계산 — 하나씩 지정 · 업종 무관 · 중복 �
     expect(pick).toMatchObject({ pickupOnly: true, storeIds: ["s-pizza"] });
     expect(resolveDeliveryMenuPageStores(dataset, stores, { rootSlug: "restaurant", menuSlug: null, nowMs: Date.now() })).toBeNull();
     expect(resolveDeliveryMenuPageStores(dataset, stores, { rootSlug: "food", menuSlug: "nope", nowMs: Date.now() })).toBeNull();
+  });
+});
+
+describe("S5 메뉴판 영어 문구 (2026-12-05)", () => {
+  it("feature_title_en·badge_text_en·caption_en → 공개 응답 titleEn·badgeTextEn·captionEn", () => {
+    const withEn = {
+      ...dataset,
+      menus: dataset.menus.map((m) =>
+        m.id === "r-gift" ? { ...m, feature_title_en: "Send a gift card", badge_text: "신규", badge_text_en: "New" } : m
+      ),
+      shortcuts: dataset.shortcuts.map((s) => ({ ...s, caption_en: "Free delivery" })),
+    };
+    const pub = buildDeliveryMenusPublic(withEn, stores, Date.now());
+    const gift = pub.find((m) => m.slug === "gift");
+    expect(gift?.feature).toMatchObject({ title: "마음을 상품권으로", titleEn: "Send a gift card" });
+    expect(gift?.badgeTextEn).toBe("New");
+    expect(pub.find((m) => m.slug === "food")?.shortcuts[0]?.captionEn).toBe("Free delivery");
   });
 });
 

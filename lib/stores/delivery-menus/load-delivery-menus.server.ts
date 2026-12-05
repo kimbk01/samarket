@@ -28,7 +28,7 @@ import {
 } from "@/lib/stores/delivery-menus/delivery-menu-types";
 
 const MENU_COLUMNS =
-  "id, parent_id, slug, name_ko, name_en, icon_url, sort_order, is_active, show_on_home, home_sort_order, show_in_page_tab, link_target, pickup_only, badge_text, show_feature, feature_title, feature_image_url, feature_bg, feature_link_target, start_at, end_at";
+  "id, parent_id, slug, name_ko, name_en, icon_url, sort_order, is_active, show_on_home, home_sort_order, show_in_page_tab, link_target, pickup_only, badge_text, badge_text_en, show_feature, feature_title, feature_title_en, feature_image_url, feature_bg, feature_link_target, start_at, end_at";
 
 const VISIBLE_STORE_COLUMNS =
   "id, slug, store_name, profile_image_url, store_category_id, store_topic_id, pickup_available";
@@ -42,7 +42,7 @@ export async function loadDeliveryMenuDataset(sb: SupabaseClient): Promise<Deliv
   const [menusRes, assignRes, shortcutRes, defaultRes] = await Promise.all([
     sb.from("delivery_menus").select(MENU_COLUMNS).order("sort_order", { ascending: true }),
     sb.from("delivery_menu_store_overrides").select("menu_id, store_id, sort_order").eq("mode", "include"),
-    sb.from("delivery_menu_shortcuts").select("root_menu_id, store_id, sort_order, caption"),
+    sb.from("delivery_menu_shortcuts").select("root_menu_id, store_id, sort_order, caption, caption_en"),
     sb.from("delivery_menu_defaults").select("category_id, topic_id, menu_id"),
   ]);
   const err = menusRes.error ?? assignRes.error ?? shortcutRes.error ?? defaultRes.error;
@@ -178,8 +178,10 @@ export async function loadDeliveryMenusAdmin(sb: SupabaseClient): Promise<Delive
       link_target: isDeliveryMenuLinkTarget(m.link_target) ? m.link_target : null,
       pickup_only: m.pickup_only === true,
       badge_text: m.badge_text,
+      badge_text_en: m.badge_text_en ?? null,
       show_feature: m.show_feature === true,
       feature_title: m.feature_title,
+      feature_title_en: m.feature_title_en ?? null,
       feature_image_url: m.feature_image_url,
       feature_bg: m.feature_bg,
       feature_link_target: isDeliveryMenuLinkTarget(m.feature_link_target) ? m.feature_link_target : null,
@@ -194,6 +196,7 @@ export async function loadDeliveryMenusAdmin(sb: SupabaseClient): Promise<Delive
       store_id: s.store_id,
       sort_order: s.sort_order ?? 0,
       caption: s.caption,
+      caption_en: s.caption_en ?? null,
     })),
     defaults: dataset.defaults.map((d) => ({
       category_id: d.category_id,

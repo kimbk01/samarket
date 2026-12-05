@@ -27,7 +27,10 @@ import {
   listDeliveryMenuHomeIcons,
   listDeliveryMenuRoots,
   resolveDeliveryMenuItemHref,
+  resolveDeliveryMenuBadgeText,
+  resolveDeliveryMenuFeatureTitle,
   resolveDeliveryMenuLabel,
+  resolveDeliveryMenuShortcutCaption,
 } from "@/lib/stores/delivery-menus/delivery-menu-overlay";
 import { deliveryMenuLinkHref, type DeliveryMenuPublic } from "@/lib/stores/delivery-menus/delivery-menu-types";
 import { scheduleStoresBrowseListPrewarm } from "@/lib/stores/stores-browse-prewarm-coordinator";
@@ -247,9 +250,9 @@ export function DeliveryHomeMenuBoard() {
                 }`}
                 onClick={() => selectRoot(r.slug)}
               >
-                {r.badgeText ?
+                {resolveDeliveryMenuBadgeText(r, language) ?
                   <span className="absolute -top-[11px] left-0 whitespace-nowrap text-[10px] font-bold leading-none text-[color:#D45252]">
-                    {r.badgeText}
+                    {resolveDeliveryMenuBadgeText(r, language)}
                   </span>
                 : null}
                 {resolveDeliveryMenuLabel(r, language)}
@@ -277,7 +280,7 @@ export function DeliveryHomeMenuBoard() {
                 </>
               : <DeliveryFeatureCardArt rootSlug={root.slug} accent={feature.bg} />}
               <span className="relative z-[1] line-clamp-3 whitespace-pre-line text-[13px] font-extrabold leading-[1.3] tracking-[-0.2px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.25)]">
-                {feature.title}
+                {resolveDeliveryMenuFeatureTitle(root, feature, language)}
               </span>
             </Link>
           : null}
@@ -349,9 +352,9 @@ export function DeliveryHomeMenuBoard() {
                     </span>}
                 </span>
                 <span className="w-full truncate text-center text-[11px] leading-tight text-[color:#362415]">{s.name}</span>
-                {s.caption ?
+                {resolveDeliveryMenuShortcutCaption(s, language) ?
                   <span className="-mt-[2px] w-full truncate text-center text-[10px] font-bold leading-tight text-[color:#D45252]">
-                    {s.caption}
+                    {resolveDeliveryMenuShortcutCaption(s, language)}
                   </span>
                 : null}
               </Link>

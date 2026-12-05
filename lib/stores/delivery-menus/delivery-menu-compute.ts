@@ -27,8 +27,11 @@ export type DeliveryMenuDbRow = {
   link_target: string | null;
   pickup_only: boolean | null;
   badge_text: string | null;
+  /** S5 — 영어 (열 없을 때 대비 선택) */
+  badge_text_en?: string | null;
   show_feature: boolean | null;
   feature_title: string | null;
+  feature_title_en?: string | null;
   feature_image_url: string | null;
   feature_bg: string | null;
   feature_link_target: string | null;
@@ -42,6 +45,7 @@ export type DeliveryMenuShortcutRow = {
   store_id: string;
   sort_order: number | null;
   caption: string | null;
+  caption_en?: string | null;
 };
 export type DeliveryMenuDefaultRow = { category_id: string; topic_id: string | null; menu_id: string };
 
@@ -177,6 +181,7 @@ export function buildDeliveryMenusPublic(
         linkTarget,
         pickupOnly: false,
         badgeText: null,
+        badgeTextEn: null,
         feature: null,
         storeCount: linkTarget ? 0 : storeCount,
         shortcuts: [],
@@ -189,6 +194,7 @@ export function buildDeliveryMenusPublic(
       !(featureLink && isDeliveryMenuLinkTargetEmpty(featureLink, linkAvailability))
         ? {
             title: (root.feature_title ?? "").trim(),
+            titleEn: (root.feature_title_en ?? "").trim() || null,
             imageUrl: root.feature_image_url,
             bg: root.feature_bg,
             linkTarget: featureLink,
@@ -208,6 +214,7 @@ export function buildDeliveryMenusPublic(
         name: st.store_name,
         imageUrl: st.profile_image_url,
         caption: (sc.caption ?? "").trim() || null,
+        captionEn: (sc.caption_en ?? "").trim() || null,
       });
     }
     out.push({
@@ -224,6 +231,7 @@ export function buildDeliveryMenusPublic(
       linkTarget: null,
       pickupOnly,
       badgeText: (root.badge_text ?? "").trim() || null,
+      badgeTextEn: (root.badge_text_en ?? "").trim() || null,
       feature,
       storeCount: 0,
       shortcuts,

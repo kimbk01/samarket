@@ -124,6 +124,8 @@ export const DELIVERY_MENU_LINK_TARGET_LABEL_KEYS: Record<DeliveryMenuLinkTarget
 
 export type DeliveryMenuFeatureCard = {
   title: string;
+  /** S5 — 영어 제목 (없으면 영어 화면은 1단 메뉴 영어 이름) */
+  titleEn: string | null;
   imageUrl: string | null;
   /** `#RRGGBB` — 없으면 DIBAY 금색 */
   bg: string | null;
@@ -136,6 +138,8 @@ export type DeliveryMenuShortcut = {
   name: string;
   imageUrl: string | null;
   caption: string | null;
+  /** S5 — 영어 (없으면 영어 화면은 숨김) */
+  captionEn: string | null;
 };
 
 /** GET /api/stores/taxonomy `deliveryMenus` 항목 — 활성·기간 안 · 보이는 메뉴만 */
@@ -160,6 +164,8 @@ export type DeliveryMenuPublic = {
   pickupOnly: boolean;
   /** 1단: 상단 탭 위 작은 빨간 글씨 */
   badgeText: string | null;
+  /** S5 — 영어 배지 (없으면 영어 화면은 숨김) */
+  badgeTextEn: string | null;
   /** 1단: 대표 카드 */
   feature: DeliveryMenuFeatureCard | null;
   /** 2단 매장 목록 메뉴: 고객에게 보이는 매장 수 (픽업 탭은 픽업 가능 매장만) */
@@ -184,8 +190,10 @@ export type DeliveryMenuAdminRow = {
   link_target: DeliveryMenuLinkTarget | null;
   pickup_only: boolean;
   badge_text: string | null;
+  badge_text_en: string | null;
   show_feature: boolean;
   feature_title: string | null;
+  feature_title_en: string | null;
   feature_image_url: string | null;
   feature_bg: string | null;
   feature_link_target: DeliveryMenuLinkTarget | null;
@@ -200,6 +208,7 @@ export type DeliveryMenuAdminShortcut = {
   store_id: string;
   sort_order: number;
   caption: string | null;
+  caption_en: string | null;
 };
 
 export type DeliveryMenuAdminDefault = {
