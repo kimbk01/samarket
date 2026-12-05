@@ -1,6 +1,7 @@
 /**
- * 공용 주문 카드 색 토큰 — 내정보 주문 내역(`/mypage/store-orders`)과 배달 허브 주문 탭(`/orders`)이
- * 같은 컴포넌트(`MyStoreOrdersView` · `MyStoreOrderExpandPanel`)를 쓴다.
+ * 주문 카드 색 토큰 — 내정보 주문 내역(`/mypage/store-orders`) `MyStoreOrdersView`.
+ * 배달 허브 주문 탭(`/orders` 카드 펼침)·`MyStoreOrderExpandPanel` 은 디픽 S6(2026-12-05)에서 삭제 —
+ * 아래 `delivery-hub` 값 묶음은 그리는 화면이 없다(시험 고정값이라 남김).
  *
  * - 내정보·임베드(기본): `sam-*` 토큰 (최종 설계 S30 매핑).
  * - 배달 허브(`data-store-orders-surface="delivery-hub"`): 기존 하드코딩 값과 **같은 값**(X19 · C5 —

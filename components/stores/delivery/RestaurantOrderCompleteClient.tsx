@@ -12,7 +12,7 @@ import { fetchMeStoreOrderDetailDeduped } from "@/lib/stores/store-delivery-api-
 import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-buyer-store-order-detail";
 import { STORES_HOME_CONTENT_COLUMN_CLASS } from "@/lib/stores/stores-home-ui";
 import { buyerOrderCompleteHeadline } from "@/lib/stores/store-order-process-model";
-import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderReviewPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type RealOrderHead = {
   id: string;
@@ -128,7 +128,7 @@ export function RestaurantOrderCompleteClient({ storeSlug }: { storeSlug: string
             </dl>
             {showReviewCta ? (
               <Link
-                href={`/my/store-orders/${encodeURIComponent(o.id)}/review`}
+                href={buyerStoreOrderReviewPath(o.id)}
                 className="delivery-btn-primary mt-6"
               >
                 {t("tier1_review_write")}

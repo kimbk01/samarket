@@ -32,27 +32,13 @@ const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 /** 주석 제외 */
 const code = (rel: string) => src(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-describe("FLW-01 · FLW-07 — 정식 패널 취소·취소 요청", () => {
-  const panel = code("components/mypage/MyStoreOrderExpandPanel.tsx");
+describe("FLW-01 · FLW-07 — 목록 취소는 확인 시트를 거친다 (펼침 패널은 디픽 S6 2026-12-05 삭제)", () => {
   const list = code("components/mypage/MyStoreOrdersView.tsx");
 
-  it("패널은 확인 없이 바로 취소 PATCH 하지 않고 목록의 확인 흐름(onRequestCancel)을 쓴다", () => {
-    expect(panel).not.toMatch(/patchMeStoreOrder\(orderId, \{ cancel: true \}\)/);
-    expect(panel).toMatch(/canBuyerCancel && onRequestCancel \?/);
-    expect(panel).toMatch(/onClick=\{onRequestCancel\}/);
-    // 목록: 카드 → 패널로 같은 확인 시트(requestCancelPending → MobileConfirmBottomSheet → runCancelPending) 연결
-    expect(list).toMatch(/onRequestCancel=\{onCancelPending \? \(\) => onCancelPending\(o\.id\) : undefined\}/);
+  it("목록 카드 취소 → requestCancelPending → MobileConfirmBottomSheet → runCancelPending", () => {
     expect(list).toMatch(/onCancelPending=\{requestCancelPending\}/);
     expect(list).toMatch(/runCancelPending[\s\S]*resolveStoreOrderMutationErrorKey\("cancel", j\?\.error\)/);
-  });
-
-  it("취소 요청 성공 시 내정보 상세와 같은 토스트(mypage_oa_cancel_request_sent)", () => {
-    expect(panel).toMatch(/onNotify\?\.\(t\("mypage_oa_cancel_request_sent"\), "success"\)/);
-    expect(list).toMatch(/onNotify=\{notify\}/);
-  });
-
-  it("패널 로드 실패 = 공용 오류 상태 + 재시도", () => {
-    expect(panel).toMatch(/<MyStateView\s+kind="error"[\s\S]*onRetry: \(\) => void load\(\{ force: true \}\)/);
+    expect(list).not.toContain("MyStoreOrderExpandPanel");
   });
 });
 
@@ -107,12 +93,9 @@ describe("FLW-05 — 주문 단위 고객센터 진입", () => {
     expect(code("lib/support/store-order-support-fab.ts")).not.toMatch(/"refund_rejected"/);
   });
 
-  it("정식 패널도 주문 단위(STORE_ORDER) 고객센터 컨텍스트를 게시한다 — 접수형 2단계: 신고 › 매장 신고(주문 분쟁)", () => {
-    const panel = code("components/mypage/MyStoreOrderExpandPanel.tsx");
-    expect(panel).toMatch(/<SupportContextProvider value=\{supportContext\}>/);
-    expect(panel).toMatch(/category: SUPPORT_TICKET_STORE_ORDER_CATEGORY/);
-    expect(panel).toMatch(/referenceType: "STORE_ORDER"/);
-    expect(SUPPORT_FAB_ENABLED_VIEW_FILES).toContain("components/mypage/MyStoreOrderExpandPanel.tsx");
+  it("주문 상세(정본 `/mypage/store-orders/{id}`)가 주문 단위 고객센터 화면 — 삭제된 펼침 패널은 등록하지 않는다", () => {
+    expect(SUPPORT_FAB_ENABLED_VIEW_FILES).toContain("components/mypage/MyStoreOrderDetailView.tsx");
+    expect(SUPPORT_FAB_ENABLED_VIEW_FILES as readonly string[]).not.toContain("components/mypage/MyStoreOrderExpandPanel.tsx");
   });
 });
 
@@ -246,7 +229,6 @@ describe("S3-07 — 배달 소비자 본문 폭 단일 상수 (2026-11-16 B2 —
     ["components/delivery/search/DeliverySearchPage.tsx", /max-w-lg/],
     ["components/stores/delivery/RestaurantOrderCompleteClient.tsx", /mx-auto max-w-md/],
     ["components/stores/StoreReviewsPageClient.tsx", /^$/],
-    ["components/orders/customer-commerce/CustomerCommerceHubBody.tsx", /^$/],
   ])("%s", (rel, legacy) => {
     const c = code(rel);
     expect(c).toMatch(/STORES_HOME_CONTENT_COLUMN_CLASS/);

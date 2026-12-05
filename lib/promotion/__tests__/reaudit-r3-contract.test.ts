@@ -86,8 +86,6 @@ describe("G-8 — 자체 시트·대화상자도 열려 있으면 팝업을 미�
       "components/chats/StoreOrderSellerOrderPanel.tsx",
       "components/chats/StoreOrderBuyerChatTop.tsx",
       "components/business/owner/OwnerStoreOrderChatSlidePanel.tsx",
-      "components/mypage/BuyerStoreOrderChatSlidePanel.tsx",
-      "components/mypage/BuyerStoreOrderReviewSlidePanel.tsx",
       "components/stores/store-detail/StoreReviewsSlidePanel.tsx",
       "components/stores/commission/StoreCommissionLedgerTable.tsx",
       "components/stores/browse/StoreListFilterChips.tsx",

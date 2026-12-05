@@ -12,8 +12,6 @@ import {
 import { openStoreCartPreview, useStoreCartPreviewUIStore } from "@/lib/stores/store-cart-preview-ui-store";
 import { openStoreProductSheet, useStoreProductSheetUIStore } from "@/lib/stores/store-product-sheet-ui-store";
 import { showStoreDetailToast, useStoreDetailToastUIStore } from "@/lib/stores/store-detail-toast-ui-store";
-import { BUYER_ORDER_SLIDE_OVERLAY_Z_CLASS } from "@/lib/stores/buyer-order-slide-panel-layout";
-import { OVERLAY_Z_CLASS } from "@/lib/ui/dibay-overlay-contract";
 import { CART_UI_TYPE } from "@/lib/stores/store-cart-ui";
 import { DELIVERY_TOUCH_HIT_EXPAND_CLASS } from "@/lib/stores/delivery-touch-target";
 import { storeCommerceUiMessages } from "@/lib/i18n/catalog/store-commerce-ui";
@@ -78,20 +76,7 @@ describe("S2-03 — 배달 전역 오버레이는 화면 이동 시 닫힌다", 
 });
 
 describe("S2-04 · S2-05 · S2-06 — 소비자 패널·내역서는 오버레이 back stack·하단 탭 위 레이어", () => {
-  it("구매자 슬라이드 패널 z = 오버레이 SSOT 시트 레이어(하단 탭 z-1200 위), 오너 z-80/81 미사용", () => {
-    expect(BUYER_ORDER_SLIDE_OVERLAY_Z_CLASS).toBe(OVERLAY_Z_CLASS.sheet);
-    const z = Number(/z-\[(\d+)\]/.exec(BUYER_ORDER_SLIDE_OVERLAY_Z_CLASS)?.[1]);
-    expect(z).toBeGreaterThan(1200);
-    for (const rel of [
-      "components/mypage/BuyerStoreOrderReviewSlidePanel.tsx",
-      "components/mypage/BuyerStoreOrderChatSlidePanel.tsx",
-    ]) {
-      const c = code(rel);
-      expect(c).not.toMatch(/OWNER_ORDER_CHAT_SLIDE_(BACKDROP|PANEL)_Z_CLASS/);
-      expect(c).toMatch(/fixed inset-0 \$\{BUYER_ORDER_SLIDE_OVERLAY_Z_CLASS\}/);
-      expect(c).toMatch(/useOverlayHardwareBack\(true, requestClose\)/);
-    }
-    // 오너 파일은 그대로
+  it("오너 주문 채팅 슬라이드 z 는 그대로 (구매자 슬라이드 패널은 디픽 S6 2026-12-05 삭제)", () => {
     expect(src("lib/store-order-chat/owner-order-chat-slide-layout.ts")).toMatch(
       /OWNER_ORDER_CHAT_SLIDE_PANEL_Z_CLASS = "z-\[81\]"/
     );

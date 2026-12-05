@@ -56,13 +56,14 @@ describe("UI-04 · UI-09 · UI-10 주문 완료 화면", () => {
     expect(c).toContain('className="delivery-btn-primary mt-6"');
     expect(c).toMatch(/showReviewCta\s*\?\s*"delivery-ui mt-3[^"]*"\s*:\s*"delivery-btn-primary mt-6"/);
   });
-  it("주문 상세는 canonical /orders?expand= 로 바로, 주문 내역은 /orders", () => {
+  it("주문 상세·내역·후기 = 정본 /mypage/store-orders (디픽 S6 · UI-10 대체)", () => {
     expect(c).not.toContain("`/my/store-orders/${encodeURIComponent(o.id)}`");
     expect(c).not.toContain("`/my/store-orders/${encodeURIComponent(orderId)}`");
     expect(c).toContain("buyerStoreOrderDetailPath(o.id)");
     expect(c).toContain("buyerStoreOrderDetailPath(orderId)");
-    expect(c).toContain('href="/orders"');
-    expect(c).not.toContain('href="/mypage/store-orders"');
+    expect(c).toContain("href={BUYER_STORE_ORDERS_LIST_PATH}");
+    expect(c).toContain("href={buyerStoreOrderReviewPath(o.id)}");
+    expect(c).not.toContain('href="/orders"');
   });
   it("「매장 보기」 = 매장 홈, aria 키를 본문에 쓰지 않음, 주문 내역 라벨 키", () => {
     expect(c).not.toContain("/order/${encodeURIComponent(o.id)}");

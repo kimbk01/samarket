@@ -29,9 +29,9 @@ describe("store order review layout contract", () => {
     expect(flags).toContain("isStoreOrderReviewPage");
     expect(flags).toContain("isMainColumnViewportLocked");
 
+    // 디픽 S6(2026-12-05) — 옛 `/orders/store/{id}/review` 는 정본 후기 주소로 서버 redirect
     const ordersReview = readRepo("app/(main)/orders/store/[orderId]/review/page.tsx");
-    expect(ordersReview).toContain("inlineChrome");
-    expect(ordersReview).toContain("MySubpageHeader");
+    expect(ordersReview).toContain("redirect(buyerStoreOrderReviewPath(id))");
 
     const mypageReview = readRepo("app/(main)/mypage/store-orders/[orderId]/review/page.tsx");
     expect(mypageReview).toContain("inlineChrome");
