@@ -8,6 +8,7 @@ import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { getUserAddressDesignationPlainText } from "@/components/addresses/UserAddressDesignationTitle";
 import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { AddressListRowBody } from "@/components/addresses/AddressListRowBody";
+import { isLocationOnlyAddressNickname } from "@/lib/addresses/location-only-address-nickname";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import {
   addressListRowSurfaceClass,
@@ -63,6 +64,12 @@ export function AddressRowCard(props: {
   const designationPlain = getUserAddressDesignationPlainText(row, {
     linkedSamarketStoreDisplayName: samarketStoreDisplayName || null,
   });
+
+  /** 메뉴 제목 — 이름을 정하지 않은 주소는 주소 제목 줄 (종류만 쓰면 어느 주소인지 모름) */
+  const sheetTitle =
+    row.labelType !== "shop" && isLocationOnlyAddressNickname(row.nickname)
+      ? (formatAddress(addressRecordFromUser(row), "title") ?? designationPlain)
+      : designationPlain;
 
   const ariaPrimary = onSetAsRepresentative
     ? row.isDefaultMaster
@@ -154,7 +161,7 @@ export function AddressRowCard(props: {
         <DibayActionSheet
           open
           onClose={() => setActionsOpen(false)}
-          title={designationPlain}
+          title={sheetTitle}
           cancelLabel={t("common_cancel")}
           items={actionItems}
         />
