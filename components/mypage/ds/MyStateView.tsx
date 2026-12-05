@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { SellerHubEmptyState } from "@/components/mypage/seller/SellerHubEmptyState";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 import { MYPAGE_COLUMN_MAX_WIDTH_CLASS, MYPAGE_GUTTER_X_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
 
 /**
@@ -32,6 +33,8 @@ export type MyStateError = {
   detail?: string | null;
   /** 제자리 다시 읽기 — Promise 를 돌려주면 끝날 때까지 버튼 자리 스피너 */
   onRetry: () => unknown;
+  /** 자동 다시 읽기 신호 — 화면이 이미 앱 복귀 때 스스로 다시 읽으면 `["reconnect"]` (`LoadFailureState` 참고) */
+  autoRetryTriggers?: readonly AppResumeTrigger[];
 };
 
 export type MyStateViewProps = {
@@ -243,5 +246,10 @@ export function MyStateView(props: MyStateViewProps) {
   }
 
   /** 오류 = 표준 실패 화면 하나(아이콘·제목·설명 1줄·「다시 시도」) — §7-23 */
-  return <LoadFailureState onRetry={props.error?.onRetry} detail={props.error?.detail} testId="my-state-error" />;
+  return <LoadFailureState
+      onRetry={props.error?.onRetry}
+      detail={props.error?.detail}
+      autoRetryTriggers={props.error?.autoRetryTriggers}
+      testId="my-state-error"
+    />;
 }

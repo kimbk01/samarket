@@ -14,7 +14,23 @@ export const CONNECTIVITY_RESTORED_EVENT = "dibay:connectivity-restored";
 
 export type ConnectivityRestoredDetail = { source: string };
 
+/**
+ * 연결 복귀 신호 순번 — 신호를 받을 작업이 잠깐 없던 화면이 다시 실패했을 때 놓친 신호를 알아보는 데만 쓴다.
+ * 시각(ms)이 아니라 순번 — 같은 1ms 안의 다시 읽기 시작·신호 앞뒤를 놓치지 않게.
+ */
+let connectivityRestoredSeq = 0;
+
+export function getConnectivityRestoredSeq(): number {
+  return connectivityRestoredSeq;
+}
+
+/** 시험 전용 — 앞 시험의 신호 순번이 다음 시험에 남지 않게 */
+export function __resetConnectivityRestoredForTest(): void {
+  connectivityRestoredSeq = 0;
+}
+
 export function dispatchConnectivityRestored(source: string): void {
+  connectivityRestoredSeq += 1;
   try {
     if (typeof window === "undefined" || typeof CustomEvent !== "function") return;
     window.dispatchEvent(new CustomEvent<ConnectivityRestoredDetail>(CONNECTIVITY_RESTORED_EVENT, { detail: { source } }));

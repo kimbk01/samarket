@@ -120,11 +120,20 @@ export function resolveMoimErrorPresentation(messageKey: MessageKey | undefined)
   return "message";
 }
 
-export function MoimErrorState({ messageKey, onRetry }: { messageKey?: MessageKey; onRetry?: () => unknown }) {
+export function MoimErrorState({
+  messageKey,
+  onRetry,
+  autoRetryOnReconnect = true,
+}: {
+  messageKey?: MessageKey;
+  onRetry?: () => unknown;
+  /** 목록 훅이 같은 다시 읽기를 이미 등록했으면 false (`use-moim-local-list`) */
+  autoRetryOnReconnect?: boolean;
+}) {
   const { t } = useI18n();
   const presentation = resolveMoimErrorPresentation(messageKey);
   if (presentation === "load_failure") {
-    return <LoadFailureState onRetry={onRetry} testId="moim-load-failure" />;
+    return <LoadFailureState onRetry={onRetry} testId="moim-load-failure" autoRetryOnReconnect={autoRetryOnReconnect} />;
   }
   if (presentation === "forbidden") {
     return <LoadFailureState reason="forbidden" testId="moim-load-failure" />;

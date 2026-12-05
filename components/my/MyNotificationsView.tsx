@@ -719,7 +719,7 @@ export function MyNotificationsView({
       <>
       {error ? (
         /** 로드 오류 = 표준 실패 화면 하나(목록과 동시에 그리지 않는다 — 목록이 있으면 오류로 바꾸지 않음 §7-21) */
-        <LoadFailureState onRetry={retryInboxLoad} testId="notifications-inbox-load-failure" />
+        <LoadFailureState onRetry={retryInboxLoad} testId="notifications-inbox-load-failure" autoRetryOnReconnect={false} />
       ) : grouped.length === 0 ? (
         variant === "notification_center" ? (
           categoryFilter === "all" ? (

@@ -132,10 +132,18 @@ export function HomeStoresSection({
 
   /** D1 §4 — 허브 화면 보관대에서 다시 보일 때 같은 조건·60초 안이면 다시 받지 않음(보이던 매장·메뉴 유지) */
   const revisitGate = useHubDataRevisitGate();
+  /**
+   * 지금 보이는 결과(안내 카드·매장·없음)를 받은 조건 — 회원 여부·구성·언어 (최종 감사 2026-12-06 결함 3).
+   * 다시 받기가 실패해도 같은 조건의 결과만 그대로 둔다(당겨서 새로고침·교체). 조건이 바뀐 뒤 실패면 예전 결과
+   * (비회원 「로그인 필요」 카드·다른 언어·다른 구성 매장)를 두지 않고 오류로 — 거래 칸 `loadedCfgRef`·글 칸 `loadedUrlRef` 와 같은 장치.
+   */
+  const loadedCondRef = useRef<string | null>(null);
 
   useEffect(() => {
+    const condKey = `${phase === "guest" ? "guest" : "member"}|${cfgKey}|${language}`;
     if (phase === "guest") {
       setState({ kind: "gate", gate: "login_required" });
+      loadedCondRef.current = condKey;
       revisitGate.reset();
       waiters.settle();
       return;
@@ -171,12 +179,15 @@ export function HomeStoresSection({
       // 실패는 「매장 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8) ·
       // 이미 받은 결과(매장·안내·없음)가 보이면 다시 받기(당겨서 새로고침 포함)가 실패해도 그대로 둔다 (§7 16번 · 안내는 하단 띠)
       if (outcome.kind === "error") {
-        setState((cur) => (cur.kind === "loading" || cur.kind === "error" ? { kind: "error" } : cur));
+        const sameCond = loadedCondRef.current === condKey;
+        if (!sameCond) loadedCondRef.current = null;
+        setState((cur) => (!sameCond || cur.kind === "loading" || cur.kind === "error" ? { kind: "error" } : cur));
         return;
       }
       const gate = outcome.kind === "login_required" ? "login_required" : outcome.body.viewer_gate;
       if (gate === "login_required" || gate === "address_required" || gate === "not_service_area") {
         setState({ kind: "gate", gate });
+        loadedCondRef.current = condKey;
         revisitGate.markLoaded(gateKey);
         return;
       }
@@ -186,6 +197,7 @@ export function HomeStoresSection({
       const take = Math.min(config.showCount, HOME_STORE_SHOW_MAX);
       if (ordered.length === 0) {
         setState({ kind: "empty" });
+        loadedCondRef.current = condKey;
         rot.commit({ stores: [] });
         revisitGate.markLoaded(gateKey);
         return;
@@ -206,6 +218,7 @@ export function HomeStoresSection({
       }
       rot.commit({ stores: shown.map((s) => s.store.id), menus: menuPick });
       setState(shown.length > 0 ? { kind: "ready", shown } : { kind: "empty" });
+      loadedCondRef.current = condKey;
       revisitGate.markLoaded(gateKey);
     })().finally(() => {
       // 끝난 실행만 다시 시도 Promise 를 푼다 — 끊긴 실행은 뒤 실행이 푼다

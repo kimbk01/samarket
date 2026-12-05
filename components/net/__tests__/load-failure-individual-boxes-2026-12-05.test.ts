@@ -27,7 +27,7 @@ const SURFACES: Array<{ file: string; oldCopy: string; retry: RegExp }> = [
   {
     file: "components/mypage/MyStoreOrderDetailView.tsx",
     oldCopy: "{state.failed ? t(\"mypage_order_detail_load_failed\")",
-    retry: /<LoadFailureState compact onRetry=\{\(\) => load\(\)\}/,
+    retry: /<LoadFailureState\s+compact\s+onRetry=\{\(\) => load\(\)\}\s+autoRetryTriggers=\{LOAD_FAILURE_RECONNECT_ONLY\}/,
   },
 ];
 
@@ -43,7 +43,7 @@ describe("개별 실패 상자 → LoadFailureState (§7-23)", () => {
 
   it("주문 목록(내정보 밖) 오류 상자 → LoadFailureState, 다시 읽기 Promise 를 돌려준다", () => {
     const src = read("components/mypage/MyStoreOrdersView.tsx");
-    expect(src).toMatch(/<LoadFailureState\s+onRetry=\{\(\) => load\(\)\}\s+detail=\{storeOrdersLoadFailureDetail\(errorKey, t\)\}\s+testId="store-orders-load-failure"/);
+    expect(src).toMatch(/<LoadFailureState\s+onRetry=\{\(\) => load\(\)\}\s+detail=\{storeOrdersLoadFailureDetail\(errorKey, t\)\}\s+autoRetryTriggers=\{LOAD_FAILURE_RECONNECT_ONLY\}\s+testId="store-orders-load-failure"/);
     expect(src).not.toContain("space-y-2 rounded-ui-rect border ${FB_DIVIDER} bg-[color:var(--sol-box-bg)] px-4 py-4");
   });
 

@@ -26,7 +26,7 @@ export function MoimLocalList({
   if (list.status === "loading" || list.status === "idle") {
     return category === undefined ? <MoimListSkeleton /> : <MoimLocalListPlaceholder category={category} />;
   }
-  if (list.status === "error") return <MoimErrorState onRetry={list.reload} />;
+  if (list.status === "error") return <MoimErrorState onRetry={list.reload} autoRetryOnReconnect={false} />;
   if (!list.hasAddress) {
     /** 대표 주소는 있으나 시/군을 정할 수 없음 → 「주소 확인하기」(다시 저장) · 대표 주소 없음 → 「주소 등록하기」. 저장 뒤 이 화면으로 돌아온다 */
     const unresolved = list.areaStatus === "city_unresolved";

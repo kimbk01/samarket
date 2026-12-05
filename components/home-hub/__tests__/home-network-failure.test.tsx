@@ -353,6 +353,43 @@ describe("18·19·20 — 매장 칸", () => {
   });
 });
 
+describe("최종 감사 2026-12-06 결함 3 — 조건이 바뀐 뒤 실패면 예전 결과를 두지 않는다", () => {
+  const store = {
+    id: "s1",
+    slug: "s1",
+    nameKo: "가게",
+    status: "open",
+    menus: [{ id: "m1", title: "메뉴", price: 100, discountPrice: null, imageUrl: null }],
+    adLabel: false,
+  };
+  it("비회원 「로그인 필요」 카드 → 로그인 → 회원 매장 받기 실패: 카드가 남지 않고 실패(칸 접힘·다시 시도 알림)", async () => {
+    const seen: Array<(() => Promise<void>) | null> = [];
+    const base = { config: { showCount: 3, menusPerStore: 3 } as never, storeCategories: [], onFailureChange: (r: (() => Promise<void>) | null) => seen.push(r) };
+    act(() => root.render(<HomeStoresSection {...base} isMember={false} rot={rotAt(0)} refreshSeq={0} />));
+    await flush();
+    expect(host.querySelector('[data-home-stores-gate="login_required"]')).not.toBeNull();
+    shelfLoad.mockResolvedValueOnce({ action: "apply", outcome: { kind: "error" } });
+    act(() => root.render(<HomeStoresSection {...base} isMember rot={rotAt(0)} refreshSeq={0} />));
+    await flush();
+    expect(shelfLoad).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("[data-home-stores-gate]")).toBeNull();
+    expect(host.innerHTML).toBe("");
+    expect(typeof seen.at(-1)).toBe("function");
+    expect(tasks).toHaveLength(1); // 연결 복귀 자동 다시 읽기 등록
+  });
+  it("구성이 바뀐 뒤 받기 실패: 예전 구성 매장이 남지 않는다 · 같은 구성 새로고침 실패는 그대로(위 시험)", async () => {
+    shelfLoad.mockResolvedValueOnce({ action: "apply", outcome: { kind: "ok", body: { viewer_gate: "ok", stores: [store] } } });
+    act(() => root.render(<HomeStoresSection config={{ showCount: 3, menusPerStore: 3 } as never} storeCategories={[]} isMember rot={rotAt(0)} refreshSeq={0} />));
+    await flush();
+    expect(host.querySelector('[data-home-store="s1"]')).not.toBeNull();
+    shelfLoad.mockResolvedValueOnce({ action: "apply", outcome: { kind: "error" } });
+    act(() => root.render(<HomeStoresSection config={{ showCount: 2, menusPerStore: 3 } as never} storeCategories={[]} isMember rot={rotAt(0)} refreshSeq={0} />));
+    await flush();
+    expect(shelfLoad).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-home-store="s1"]')).toBeNull();
+  });
+});
+
 describe("18 — 환율 실패 칸은 상태 띠가 문제를 보이는 동안 숨김", () => {
   // 날씨 요청은 이 시험 대상이 아니다 — 응답 500 으로 고정(날씨 칸은 실패하면 원래 숨는다)
   beforeEach(() => {

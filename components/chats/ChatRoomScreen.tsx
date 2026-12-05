@@ -624,7 +624,7 @@ export function ChatRoomScreen({
   if (err || !room) {
     return (
       <div className={`flex flex-col items-center justify-center px-4 text-center ${embeddedEmptyClass}`}>
-        <LoadFailureState onRetry={retryNoRoomLoad} testId="trade-chat-room-load-failure" />
+        <LoadFailureState onRetry={retryNoRoomLoad} testId="trade-chat-room-load-failure" autoRetryOnReconnect={false} />
         {onListNavigate ? (
           <button type="button" onClick={onListNavigate} className="mt-2 text-sm text-sam-muted underline">
             {t("common_to_list")}
