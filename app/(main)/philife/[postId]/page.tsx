@@ -58,15 +58,25 @@ async function PhilifeNeighborhoodPostPageBody({ paramsPromise }: { paramsPromis
    * Owner 결정 O-3: 광고 중이면 상세에도 「광고」 — 보는 사람과 상관없어 공유 캐시(설계 2026-12-01 §4 1단계), 실패면 직접.
    * 없는 글이면 광고 여부 결과는 버린다. 실패 처리는 예전과 같다(직렬 때처럼 오류는 그대로 올라감).
    */
-  const promotionLivePromise = (async () => {
-    const shared = await readCommunityPromotionLiveShared(seg);
-    if (shared != null) return shared;
-    const promoSb = tryCreateSupabaseServiceClient();
-    return promoSb ? isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg }) : false;
-  })();
-  const [{ post }, promotionLive] = await Promise.all([loadPhilifePostForRequest(seg), promotionLivePromise]);
+  const postPromise = loadPhilifePostForRequest(seg);
+  /**
+   * 공유 캐시에 있으면 DB 0번(글 조회와 동시). 캐시에 없으면 글이 있을 때만 DB 1번 — 없는 글(삭제·숨김)에 광고 조회를 보내지 않는다.
+   */
+  const postFound = postPromise.then(
+    (r) => r.post != null,
+    () => false
+  );
+  const [{ post }, sharedPromotion] = await Promise.all([
+    postPromise,
+    readCommunityPromotionLiveShared(seg, { onlyIf: postFound }),
+  ]);
   if (!post) {
     notFound();
+  }
+  let promotionLive = sharedPromotion;
+  if (promotionLive == null) {
+    const promoSb = tryCreateSupabaseServiceClient();
+    promotionLive = promoSb ? await isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg }) : false;
   }
 
   return (

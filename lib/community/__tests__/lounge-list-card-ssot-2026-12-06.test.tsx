@@ -3,6 +3,8 @@
  * 라운지 목록 카드 SSOT · 목록 → 읽기 진입 (설계 `docs/audit/lounge-list-card-meta-ssot-2026-12-05.md` §6-4 · Owner 「구현 진행」 2026-12-06).
  * 각 시험은 예전 코드에서 실패하던 모양을 그대로 재현한다(주석에 예전 결과).
  */
+import { consumeCommunityPostArrivalNoMotion, clearCommunityPostArrivalNoMotion } from "@/lib/community/community-post-arrival-motion";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ReactNode } from "react";
@@ -63,13 +65,15 @@ import {
   COMMUNITY_POST_SEED_TTL_MS,
   getCommunityPostSeedLayerState,
   isCommunityPostSeedArrival,
-  isCommunityPostSeedLayerShowingPath,
   markCommunityPostDetailPainted,
   noteCommunityPostDetailLoadingMounted,
   openCommunityPost,
   peekCommunityPostSeed,
   rememberCommunityPostSeed,
   resetCommunityPostSeedsForTest,
+  hideCommunityPostSeedLayer,
+  markCommunityPostSeedLayerViewReady,
+  isCommunityPostDetailLoadingMounted,
 } from "@/lib/community/open-community-post";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import {
@@ -84,8 +88,8 @@ import {
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
 const tKo = (k: string) => String(translate("ko", k as MessageKey) ?? k);
 
-const POST_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-const OTHER_POST_ID = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+const POST_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const OTHER_POST_ID = "bbbbbbbb-cccc-4ddd-9eee-ffffffffffff";
 const base = {
   id: POST_ID,
   title: "Looking for a reliable aircon cleaning service near Caloocan, any recommendations?",
@@ -119,6 +123,8 @@ function parse(html: string): Document {
 beforeEach(() => {
   push.mockClear();
   resetCommunityPostSeedsForTest();
+  markCommunityPostSeedLayerViewReady();
+  clearCommunityPostArrivalNoMotion();
   sessionStorage.clear();
   window.history.replaceState(null, "", "/philife");
 });
@@ -242,17 +248,67 @@ describe("글 열기 · 읽기 첫 화면 (§6-2)", () => {
     openCommunityPost({ href: html, router: { push }, seed: { title: "제목" }, event: { button: 0 } });
     expect(push).toHaveBeenCalledWith(html, { scroll: false });
     expect(getCommunityPostSeedLayerState()?.postId).toBe(POST_ID);
-    expect(isCommunityPostSeedLayerShowingPath(html)).toBe(true);
     expect(isCommunityPostSeedArrival(POST_ID)).toBe(true);
     /** 실제 화면이 그려지면 같은 프레임에 걷힌다 */
     markCommunityPostDetailPainted(POST_ID);
     expect(getCommunityPostSeedLayerState()).toBeNull();
   });
 
+  it("그림 부품을 받기 전에 누르면 층 없이 평소 이동 · 도착 움직임도 평소대로 (셸 시작 묶음 분리)", () => {
+    resetCommunityPostSeedsForTest();
+    const html = `/philife/${POST_ID}`;
+    openCommunityPost({ href: html, router: { push }, seed: { title: "t" } });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(getCommunityPostSeedLayerState()).toBeNull();
+    expect(consumeCommunityPostArrivalNoMotion(html)).toBe(false);
+    const host = read("components/community/CommunityPostEntrySeedLayerHost.tsx");
+    expect(host).toContain("markCommunityPostSeedLayerViewReady()");
+    /** 지연 부품(dynamic)으로 감싸지 않는다 — 받은 뒤 첫 그리기도 멈춤 없이 */
+    expect(host).not.toContain("next/dynamic");
+    expect(read("components/layout/ConditionalAppShell.tsx")).toContain(
+      'import("@/components/community/CommunityPostEntrySeedLayerHost")'
+    );
+  });
+
+  it("같은 글을 0.8초 안에 다시 누르면 무시 · 다른 글은 바로 그 글로 (예전: 0.8초 동안 모든 글 막힘)", () => {
+    openCommunityPost({ postId: POST_ID, router: { push }, seed: { title: "a" } });
+    openCommunityPost({ postId: POST_ID, router: { push }, seed: { title: "a" } });
+    expect(push).toHaveBeenCalledTimes(1);
+    openCommunityPost({ postId: OTHER_POST_ID, router: { push } });
+    expect(push).toHaveBeenCalledTimes(2);
+    /** 값 없는 다른 글로 가면 앞 글 첫 화면은 걷힌다 */
+    expect(getCommunityPostSeedLayerState()).toBeNull();
+  });
+
+  it("지금 보고 있는 그 글을 다시 열면 아무것도 안 함 (예전: 같은 주소로 서버 요청)", () => {
+    window.history.replaceState(null, "", `/philife/${POST_ID}`);
+    expect(openCommunityPost({ postId: POST_ID, router: { push } })).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("목록 값이 없으면 첫 화면을 켜지 않는다 (알림·공유 링크와 같은 뼈대)", () => {
     openCommunityPost({ postId: POST_ID, router: { push } });
     expect(push).toHaveBeenCalledTimes(1);
     expect(getCommunityPostSeedLayerState()).toBeNull();
+  });
+
+  it("뼈대 알림 부품 코드가 아직 안 받아졌어도 서버가 그린 뼈대 표시로 「뼈대 있음」 판정 (재감사: 첫 사용 때 층이 먼저 걷힘)", () => {
+    expect(isCommunityPostDetailLoadingMounted()).toBe(false);
+    const marker = document.createElement("span");
+    marker.setAttribute("data-community-post-detail-loading", "");
+    document.body.appendChild(marker);
+    expect(isCommunityPostDetailLoadingMounted()).toBe(true);
+    marker.remove();
+    expect(isCommunityPostDetailLoadingMounted()).toBe(false);
+    expect(read("app/(main)/philife/[postId]/loading.tsx")).toContain("data-community-post-detail-loading");
+    const layer = read("components/community/CommunityPostEntrySeedLayer.tsx");
+    expect(layer).toContain("new MutationObserver(check)");
+    /** 뼈대가 아직 안 붙은 틈에 다음 프레임 판정으로 걷지 않는다 */
+    expect(layer).not.toContain("requestAnimationFrame(() => {\n      if (!isCommunityPostDetailLoadingMounted())");
+    /** 없는 글·오류 화면은 화면 표시로 바로 알아본다 */
+    for (const f of ["components/app/NotFoundClient.tsx", "app/error.tsx", "app/(main)/error.tsx"]) {
+      expect(read(f), f).toContain('data-app-terminal-screen=""');
+    }
   });
 
   it("로딩 뼈대가 내려가면(없는 글·오류) 첫 화면이 걷힌다 · 내렸다 바로 다시 올리면(StrictMode) 유지", async () => {
@@ -276,26 +332,86 @@ describe("글 열기 · 읽기 첫 화면 (§6-2)", () => {
     host.remove();
   });
 
-  it("앱 안 열기·뒤로가기가 아닌 도착(알림·공유 링크)이면 그 글의 옛 기록을 지운다 (재감사 5번 · CASE D)", () => {
+  it("앱 안 열기·뒤로가기가 아닌 도착(알림·공유 링크)이면 그 글의 옛 기록을 지운다 — 시간이 아니라 주소로 판정 (CASE D)", () => {
     resetCommunityPostEntryArrivalForTest();
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-06T00:00:00Z"));
+    noteCommunityAppPathname("/philife");
     openCommunityPost({ postId: POST_ID, router: { push }, seed: { title: "x" } });
     expect(peekCommunityPostEntryOrigin(POST_ID)).not.toBeNull();
-    /** 방금 연 글의 도착 — 유지(여러 번 불러도 같음) */
+    /** 서버 응답이 30초 걸려도(느린 망) 앱 안 열기 도착은 유지 · 로딩 뼈대 단계에서 주소가 먼저 바뀌어도 유지 · 여러 번 불러도 같음 */
+    vi.advanceTimersByTime(30_000);
+    noteCommunityAppPathname(`/philife/${POST_ID}`);
     reconcileCommunityPostEntryOriginOnArrival(POST_ID);
     reconcileCommunityPostEntryOriginOnArrival(POST_ID);
     expect(peekCommunityPostEntryOrigin(POST_ID)).not.toBeNull();
-    /** 1분 뒤 알림으로 같은 글 도착 — 옛 기록 삭제 → ‹ = 라운지 */
-    vi.advanceTimersByTime(60_000);
+    /** ‹ 로 홈 → (몇 초 안이라도) 알림으로 같은 글 도착 — 옛 기록 삭제 → ‹ = 라운지 */
+    noteCommunityAppPathname("/home");
+    noteCommunityAppPathname(`/philife/${POST_ID}`);
     reconcileCommunityPostEntryOriginOnArrival(POST_ID);
     expect(peekCommunityPostEntryOrigin(POST_ID)).toBeNull();
-    /** 뒤로가기로 도착은 유지 */
+  });
+
+  it("뒤로/앞으로로 온 글은 그 글일 때만 유지 — 라운지로 뒤로 간 직후 알림으로 연 글은 삭제", () => {
+    resetCommunityPostEntryArrivalForTest();
+    noteCommunityAppPathname("/philife");
+    openCommunityPost({ postId: POST_ID, router: { push }, seed: { title: "x" } });
+    noteCommunityAppPathname(`/philife/${POST_ID}`);
+    window.history.replaceState(null, "", `/philife/${POST_ID}`);
+    /** A → B (앱 안 열기) */
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(1000);
     openCommunityPost({ postId: OTHER_POST_ID, router: { push }, seed: { title: "y" } });
-    vi.advanceTimersByTime(60_000);
+    noteCommunityAppPathname(`/philife/${OTHER_POST_ID}`);
+    /** B 에서 뒤로 → A (주소 = A) : A 기록 유지 */
+    window.history.replaceState(null, "", `/philife/${POST_ID}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
+    reconcileCommunityPostEntryOriginOnArrival(POST_ID);
+    expect(peekCommunityPostEntryOrigin(POST_ID)).not.toBeNull();
+    noteCommunityAppPathname(`/philife/${POST_ID}`);
+    /** A 에서 뒤로 → 라운지, 곧바로 알림으로 B 도착 : B 기록 삭제 */
+    window.history.replaceState(null, "", "/philife");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    noteCommunityAppPathname("/philife");
+    noteCommunityAppPathname(`/philife/${OTHER_POST_ID}`);
     reconcileCommunityPostEntryOriginOnArrival(OTHER_POST_ID);
-    expect(peekCommunityPostEntryOrigin(OTHER_POST_ID)).not.toBeNull();
+    expect(peekCommunityPostEntryOrigin(OTHER_POST_ID)).toBeNull();
+  });
+
+  it("글 A → 글 B → ‹(router.replace 로 A) 는 A 기록 유지 — 주소 알림이 먼저든 읽기 화면이 먼저든 (재감사)", () => {
+    for (const order of ["note-first", "detail-first"] as const) {
+      sessionStorage.clear();
+      resetCommunityPostEntryArrivalForTest();
+      resetCommunityPostSeedsForTest();
+      markCommunityPostSeedLayerViewReady();
+      window.history.replaceState(null, "", "/home");
+      noteCommunityAppPathname("/home");
+      openCommunityPost({ postId: POST_ID, router: { push }, seed: { title: "a" } });
+      window.history.replaceState(null, "", `/philife/${POST_ID}`);
+      noteCommunityAppPathname(`/philife/${POST_ID}`);
+      reconcileCommunityPostEntryOriginOnArrival(POST_ID);
+      resetCommunityPostSeedsForTest();
+      markCommunityPostSeedLayerViewReady();
+      openCommunityPost({ postId: OTHER_POST_ID, router: { push }, seed: { title: "b" } });
+      window.history.replaceState(null, "", `/philife/${OTHER_POST_ID}`);
+      noteCommunityAppPathname(`/philife/${OTHER_POST_ID}`);
+      reconcileCommunityPostEntryOriginOnArrival(OTHER_POST_ID);
+      /** B 의 ‹ = A (replace — popstate 없음) */
+      window.history.replaceState(null, "", `/philife/${POST_ID}`);
+      if (order === "note-first") {
+        noteCommunityAppPathname(`/philife/${POST_ID}`);
+        reconcileCommunityPostEntryOriginOnArrival(POST_ID);
+      } else {
+        reconcileCommunityPostEntryOriginOnArrival(POST_ID);
+        noteCommunityAppPathname(`/philife/${POST_ID}`);
+      }
+      expect(peekCommunityPostEntryOrigin(POST_ID)?.originHref, order).toBe("/home");
+    }
+  });
+
+  it("UUID 가 아닌 글 주소는 첫 화면 층 없이 이동만 (서버가 라운지로 되돌려도 층이 남지 않음)", () => {
+    expect(openCommunityPost({ href: "/philife/not-a-uuid", router: { push }, seed: { title: "x" } })).toBe(true);
+    expect(push).toHaveBeenCalledWith("/philife/not-a-uuid", { scroll: false });
+    expect(getCommunityPostSeedLayerState()).toBeNull();
   });
 
   it("글 → 수정·로그인 → 그 글 복귀(router.replace)는 기록 유지, 홈을 거쳐 오면 삭제 (재감사 2차)", () => {
@@ -361,17 +477,67 @@ describe("글 열기 · 읽기 첫 화면 (§6-2)", () => {
     }
   });
 
+  it("전체 화면 코드 훑기 — 글 링크(<Link href=글 주소>)마다 바로 그 링크에 openCommunityPost (같은 파일의 다른 링크가 빠져도 잡음)", () => {
+    const files = execFileSync("git", ["ls-files", "components", "app"], { encoding: "utf8" })
+      .split("\n")
+      .filter((f) => f.endsWith(".tsx") && !f.includes("/admin") && !f.includes("__tests__"));
+    /** 글쓰기 저장 뒤 자기 글로 바꿔치기(router.replace) — 기록 대상 아님(의도) */
+    const allowed = new Set(["components/philife/PhilifeNeighborhoodWriteForm.tsx", "app/(main)/philife/write/page.tsx"]);
+    const missing: string[] = [];
+    for (const f of files) {
+      if (allowed.has(f)) continue;
+      const src = read(f);
+      /** 링크 하나 = `<Link` 부터 그 링크의 `</Link>` 까지(누름 처리 `onClick` 은 그 안에 있다) */
+      const postHrefRe = /href=\{(?:`\/philife\/\$\{|philifeAppPaths\.post\(|`\/community\/\$\{)/;
+      for (const m of src.matchAll(/<Link\b/g)) {
+        const start = m.index ?? 0;
+        const end = src.indexOf("</Link>", start);
+        const one = src.slice(start, end < 0 ? start + 600 : end);
+        if (!postHrefRe.test(one.slice(0, 400))) continue;
+        if (!one.includes("openCommunityPost(")) missing.push(`${f}: ${one.slice(0, 80)}`);
+      }
+      if (/router\.(push|replace)\((`\/philife\/\$\{|philifeAppPaths\.post\()/.test(src)) missing.push(`${f}: router push/replace`);
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("내 글 주제 이름 = 화면 언어 (예전: topic_name 한국어만)", () => {
     const src = read("components/mypage/community/MypageCommunityPostsList.tsx");
     expect(src).toContain("resolveCommunityTopicUILabel(language, p.topic_name, p.topic_name_en, p.topic_slug)");
     expect(src).not.toContain("{p.topic_name ? <span>{p.topic_name}</span> : null}");
   });
 
-  it("셸에 첫 화면 층 1번 · 그 글로 도착하는 전환은 움직임 없음 (이중 움직임 막기, §6 15번)", () => {
+  it("셸에 첫 화면 층 1번 · 화면 전환 훅은 도착 움직임 생략 표시를 가벼운 모듈에서 꺼냄 (§6 15번)", () => {
     expect(read("components/layout/ConditionalAppShell.tsx").match(/<CommunityPostEntrySeedLayerLazy \/>/g)?.length).toBe(1);
-    expect(read("components/route-transition/useRouteTransitionDirection.ts")).toContain(
-      'isCommunityPostSeedLayerShowingPath(pathKey) ? "none" : nextKind'
-    );
+    const hook = read("components/route-transition/useRouteTransitionDirection.ts");
+    expect(hook).toContain("consumeCommunityPostArrivalNoMotion(pathKey)");
+    expect(hook).not.toContain("open-community-post");
+    /** 앱 시작 묶음에 들어가는 모듈 — 다른 모듈을 끌고 오지 않는다 */
+    expect(read("lib/community/community-post-arrival-motion.ts")).not.toMatch(/^import /m);
+  });
+
+  it("실제 화면이 화면 전환 훅보다 먼저 층을 걷어도 도착 움직임은 생략 (재감사: 자식 레이아웃 단계가 먼저 돎)", () => {
+    const html = `/philife/${POST_ID}`;
+    openCommunityPost({ href: html, router: { push }, seed: { title: "t" } });
+    markCommunityPostDetailPainted(POST_ID);
+    expect(getCommunityPostSeedLayerState()).toBeNull();
+    expect(consumeCommunityPostArrivalNoMotion(html)).toBe(true);
+    /** 한 번만 */
+    expect(consumeCommunityPostArrivalNoMotion(html)).toBe(false);
+  });
+
+  it("층이 실제 화면을 못 만나고 걷히면(뒤로가기·10초·다른 이동) 도착 움직임은 그대로", () => {
+    const html = `/philife/${POST_ID}`;
+    openCommunityPost({ href: html, router: { push }, seed: { title: "t" } });
+    hideCommunityPostSeedLayer(POST_ID);
+    expect(consumeCommunityPostArrivalNoMotion(html)).toBe(false);
+  });
+
+  it("누른 뒤 첫 주소 변경이 다른 곳이면 표시를 버린다 (나중에 그 글로 와도 움직임 정상)", () => {
+    const html = `/philife/${POST_ID}`;
+    openCommunityPost({ href: html, router: { push }, seed: { title: "t" } });
+    expect(consumeCommunityPostArrivalNoMotion("/home")).toBe(false);
+    expect(consumeCommunityPostArrivalNoMotion(html)).toBe(false);
   });
 });
 
@@ -389,6 +555,8 @@ describe("읽기 화면 요청 (§6-2 13·14번)", () => {
 
   it("글 조회와 광고 여부를 동시에 (예전: 글 뒤 직렬, N4)", () => {
     const page = read("app/(main)/philife/[postId]/page.tsx");
-    expect(page).toContain("await Promise.all([loadPhilifePostForRequest(seg), promotionLivePromise])");
+    /** 글 조회와 공유 캐시 읽기는 동시 · 없는 글이면 광고 DB 조회 없음(동작 시험은 promotion-live-shared-gate 시험) */
+    expect(page).toMatch(/await Promise\.all\(\[\s*postPromise,\s*readCommunityPromotionLiveShared\(seg, \{ onlyIf: postFound \}\),\s*\]\)/);
+    expect(page.indexOf("notFound();")).toBeLessThan(page.indexOf("isPromotionLiveForTarget(promoSb"));
   });
 });

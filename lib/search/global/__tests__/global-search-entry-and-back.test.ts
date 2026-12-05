@@ -101,7 +101,7 @@ describe("global search entry, adapters, back", () => {
     expect(isSafeCommunityReturnHref("/search?q=치킨")).toBe(true);
     expect(isSafeCommunityReturnHref("/admin")).toBe(false);
     const postId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-    writeCommunityPostEntryOrigin({ postId, originHref: "/search?q=치킨", scrollY: 80 });
+    writeCommunityPostEntryOrigin({ postId, originHref: "/search?q=치킨" });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/search?q=치킨");
     rememberTradeListReturnHref("/search?q=치킨");
     expect(peekTradeListReturnHref()).toBe("/search?q=치킨");

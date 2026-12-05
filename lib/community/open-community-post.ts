@@ -9,12 +9,17 @@
  * 누른 그 프레임에 목록 값으로 읽기 화면 윗부분을 그린다. 숫자·사진은 그리지 않는다(옛 값일 수 있고 사진 비율을 몰라 자리가 튐).
  */
 import { philifeAppPaths } from "@/lib/philife/paths";
+import { isUuidString } from "@/lib/shared/uuid-string";
 import { beginRouteEntryPerf } from "@/lib/runtime/samarket-runtime-debug";
 import {
   markCommunityPostOpenPending,
   parseCommunityPostIdFromHref,
   writeCommunityPostEntryOrigin,
 } from "@/lib/community/community-post-entry-nav";
+import {
+  armCommunityPostArrivalNoMotion,
+  clearCommunityPostArrivalNoMotion,
+} from "@/lib/community/community-post-arrival-motion";
 
 /** 목록이 이미 가진 값 — 줄형 목록은 가진 것만 넣는다 */
 export type CommunityPostEntrySeed = {
@@ -24,9 +29,14 @@ export type CommunityPostEntrySeed = {
   isAd?: boolean;
   authorName?: string;
   regionLabel?: string;
-  timeLabel?: string;
+  /** 공개 시각 ISO — 첫 화면이 읽기 화면과 같은 형식(`formatTimeAgo`)으로 그린다 */
+  clockIso?: string;
+  /** 없으면(undefined) 자리만, "" 이면 읽기 화면처럼 빈 제목 */
   title?: string;
-  summary?: string;
+  /**
+   * 본문 요약은 넣지 않는다 — 목록 요약은 제목과 겹친 앞부분을 뺀 미리보기라 실제 본문(원문·사진 먼저인 글·가져온 서식 글)과
+   * 글자·자리가 달라 교체 때 바뀌어 보인다(재감사). 본문 자리는 뼈대 두 줄.
+   */
 };
 
 export const COMMUNITY_POST_SEED_MAX = 20;
@@ -73,6 +83,7 @@ export function peekCommunityPostSeed(postId: string, now = Date.now()): Communi
 export function resetCommunityPostSeedsForTest(): void {
   seeds.clear();
   layerState = null;
+  seedLayerViewReady = false;
   openGuardHref = null;
   detailLoadingMounted = 0;
   if (openGuardTimer != null) clearTimeout(openGuardTimer);
@@ -92,6 +103,12 @@ export type CommunityPostSeedLayerState = {
 };
 
 let layerState: CommunityPostSeedLayerState | null = null;
+/** 그림 부품이 받아졌는지 — 받기 전에는 층을 켜지 않는다(켜 놓고 못 그리면 도착 움직임만 사라짐) */
+let seedLayerViewReady = false;
+
+export function markCommunityPostSeedLayerViewReady(): void {
+  seedLayerViewReady = true;
+}
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -111,17 +128,12 @@ export function getCommunityPostSeedLayerServerState(): CommunityPostSeedLayerSt
   return null;
 }
 
-/** 지금 첫 화면 층이 이 주소(글)를 보여 주는 중인지 — 화면 전환 움직임 판정용(이중 움직임 막기 · 설계 §6 15번) */
-export function isCommunityPostSeedLayerShowingPath(pathname: string | null | undefined): boolean {
-  if (!layerState) return false;
-  const id = parseCommunityPostIdFromHref(String(pathname ?? ""));
-  return id != null && id === layerState.postId;
-}
-
+/** 실제 화면을 못 만나고 걷음(뒤로가기·10초·다른 이동·없는 글) — 도착 움직임 생략 표시도 지운다 */
 export function hideCommunityPostSeedLayer(postId?: string): void {
   if (!layerState) return;
   if (postId && layerState.postId !== postId) return;
   layerState = null;
+  clearCommunityPostArrivalNoMotion();
   emit();
 }
 
@@ -131,8 +143,10 @@ export function hideCommunityPostSeedLayer(postId?: string): void {
  */
 export function markCommunityPostDetailPainted(postId: string): void {
   const id = String(postId ?? "").trim();
-  if (!id) return;
-  hideCommunityPostSeedLayer(id);
+  if (!id || !layerState || layerState.postId !== id) return;
+  /** 정상 도착 — 도착 움직임 생략 표시는 남긴다(화면 전환 훅이 같은 커밋에서 꺼내 씀 · `community-post-arrival-motion`) */
+  layerState = null;
+  emit();
 }
 
 /**
@@ -168,8 +182,12 @@ export function noteCommunityPostDetailLoadingMounted(): () => void {
   };
 }
 
+/** 로딩 뼈대(`app/(main)/philife/[postId]/loading.tsx`)가 서버에서 함께 그리는 표시 */
+export const COMMUNITY_POST_DETAIL_LOADING_SELECTOR = "[data-community-post-detail-loading]";
+
 export function isCommunityPostDetailLoadingMounted(): boolean {
-  return detailLoadingMounted > 0;
+  if (detailLoadingMounted > 0) return true;
+  return typeof document !== "undefined" && document.querySelector(COMMUNITY_POST_DETAIL_LOADING_SELECTOR) != null;
 }
 
 /* ── 글 열기 ─────────────────────────────────────────────────────────────── */
@@ -188,6 +206,17 @@ export type OpenCommunityPostClickEvent = {
   altKey?: boolean;
   preventDefault?: () => void;
 };
+
+function isSameAsCurrentLocation(href: string): boolean {
+  if (typeof window === "undefined" || !window.location) return false;
+  try {
+    const u = new URL(href, window.location.href);
+    const norm = (p: string) => p.replace(/\/+$/, "") || "/";
+    return norm(u.pathname) === norm(window.location.pathname) && u.search === window.location.search;
+  } catch {
+    return false;
+  }
+}
 
 function currentPathname(): string {
   if (typeof window === "undefined") return "";
@@ -217,25 +246,38 @@ export function openCommunityPost(input: {
     e.preventDefault?.();
   }
 
-  /** 두 번 누름 — 이미 이동 중이면 무시 */
-  if (openGuardHref) return true;
+  /** 두 번 누름 — 같은 글을 0.8초 안에 다시 누르면 무시(다른 글을 누르면 그 글로 — 사용자가 마음을 바꿈) */
+  if (openGuardHref === href) return true;
 
   const fromPath = currentPathname();
-  /** 지금 보고 있는 그 글을 다시 연 경우 — 기록·첫 화면 없이 이동만(같은 주소라 화면은 그대로) */
+  /**
+   * 지금 보고 있는 그 글을 다시 연 경우 — 같은 주소면 아무것도 하지 않는다(예전: 같은 주소로 이동 → 서버 요청 1번 낭비).
+   * 주소 뒷부분(댓글 위치 등)만 다르면 기록·첫 화면 없이 이동만.
+   */
   const samePost = parseCommunityPostIdFromHref(fromPath) === postId;
+  if (samePost && isSameAsCurrentLocation(href)) return true;
 
   if (!samePost) {
     writeCommunityPostEntryOrigin({ postId });
     markCommunityPostOpenPending(postId);
     if (input.seed) rememberCommunityPostSeed(postId, input.seed);
     const seed = peekCommunityPostSeed(postId);
-    if (seed) {
+    /**
+     * 첫 화면은 실제 글 주소(UUID)에만 — 서버가 UUID 가 아닌 주소를 라운지로 되돌리면(`redirect("/philife")`) 주소가
+     * 누른 화면 그대로라 층이 10초 남는다. 그런 주소는 층 없이 이동만.
+     */
+    if (seed && isUuidString(postId) && seedLayerViewReady) {
       layerState = { postId, href, fromPath, seed, shownAt: Date.now() };
+      armCommunityPostArrivalNoMotion(href);
       emit();
+    } else {
+      /** 앞서 누른 다른 글의 첫 화면이 떠 있으면 걷는다(그 글 자리를 이 글 이동 동안 보이지 않게) */
+      hideCommunityPostSeedLayer();
     }
   }
 
   openGuardHref = href;
+  if (openGuardTimer != null) clearTimeout(openGuardTimer);
   openGuardTimer = setTimeout(() => {
     openGuardHref = null;
     openGuardTimer = null;

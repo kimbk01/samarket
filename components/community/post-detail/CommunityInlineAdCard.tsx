@@ -93,7 +93,8 @@ export function CommunityInlineAdCard({ currentPostId = null }: { currentPostId?
               href,
               router,
               event: e,
-              seed: { title, summary, authorName: communityAuthorNameText(post.author_name, t), isAd: true },
+              /** 작성자는 원래 값만(비면 자리만) — 「익명」 대체 글자는 실제 읽기 화면 표기와 다를 수 있다 */
+              seed: { title, authorName: (post.author_name ?? "").trim() || undefined, isAd: true },
             });
           }}
         >

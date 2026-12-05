@@ -20,7 +20,7 @@ export default function AppError({ error, reset }: ErrorProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+    <div data-app-terminal-screen="" className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
       <p className="sam-text-body font-medium text-sam-fg">{t("app_error_title")}</p>
       <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("app_error_subtitle")}</p>
       <div className="mt-8 flex flex-col gap-3">

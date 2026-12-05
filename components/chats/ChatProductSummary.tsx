@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { isUuidString } from "@/lib/shared/uuid-string";
+import { philifeAppPaths } from "@/lib/philife/paths";
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
 import { isPostEligibleForPromotionBoost } from "@/lib/promotion/trade-promotion-overlay";
 import type { ChatProductSummary as ChatProductSummaryType } from "@/lib/types/chat";
@@ -48,6 +52,22 @@ const TradeAdQuickSheet = dynamic(
   { ssr: false }
 );
 
+/**
+ * 옛 라운지 글 주소(`/community/<id>`·`/community/post(s)/<id>` — 서버가 `/philife/<id>` 로 되돌림)를 지금 주소로 —
+ * 되돌림을 거치면 들어온 주소 기록이 지워져 ‹ 가 라운지로 갔다(재감사). 글 id(UUID)일 때만 바꾼다.
+ */
+function normalizeLegacyCommunityPostHref(href: string): string {
+  const m = /^\/community\/(?:posts?\/)?([^/?#]+)\/?$/.exec(href);
+  if (!m?.[1]) return href;
+  let id: string;
+  try {
+    id = decodeURIComponent(m[1]);
+  } catch {
+    return href;
+  }
+  return isUuidString(id) ? philifeAppPaths.post(id) : href;
+}
+
 export function ChatProductSummary({
   product,
   hideFavorite = false,
@@ -58,8 +78,13 @@ export function ChatProductSummary({
 }: ChatProductSummaryProps) {
   const { t } = useI18n();
   const currency = product.currency || getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency;
-  const detailHref = product.detailHref?.trim() || `/post/${product.id}`;
+  const detailHref = normalizeLegacyCommunityPostHref(product.detailHref?.trim() || `/post/${product.id}`);
   const isPhilifeCard = detailHref.startsWith("/philife/") || detailHref.startsWith("/community/");
+  const router = useRouter();
+  /** 라운지 글 카드 — 글 열기 단일 함수(‹ 가 이 채팅으로 · 라운지 목록 카드 SSOT §6 8번). 거래 글은 기존 링크 그대로 */
+  const onDetailClick = isPhilifeCard
+    ? (e: MouseEvent<HTMLAnchorElement>) => void openCommunityPost({ href: detailHref, router, event: e })
+    : undefined;
 
   const rel =
     product.updatedAt && !Number.isNaN(Date.parse(product.updatedAt))
@@ -193,6 +218,7 @@ export function ChatProductSummary({
         {/* 피드 PostCard 와 동일하게 썸네일은 고정 정사각 — self-stretch 금지(텍스트 열이 길어질 때 세로로 늘어나 모바일에서 과도한 높이). 좁은 화면에서는 88px 로 조금 더 작게. */}
         <Link
           href={detailHref}
+          onClick={onDetailClick}
           className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-ui-rect bg-sam-primary-soft transition active:opacity-90 sm:h-[100px] sm:w-[100px]"
           aria-label={t("chats_product_thumbnail_aria", {
             title: (product.title || t("nav_trade_product_fallback")).trim(),
@@ -226,6 +252,7 @@ export function ChatProductSummary({
             <>
               <Link
                 href={detailHref}
+          onClick={onDetailClick}
                 className="flex min-h-0 min-w-0 flex-1 flex-col text-left transition active:bg-sam-app/0"
                 aria-label={t("chats_product_detail_aria", {
                   title: (product.title || t("nav_trade_product_fallback")).trim(),
@@ -256,6 +283,7 @@ export function ChatProductSummary({
           ) : (
             <Link
               href={detailHref}
+          onClick={onDetailClick}
               className="block text-left transition active:bg-sam-app/0"
               aria-label={t("chats_product_detail_aria", { title: product.title || t("chats_compose_fallback_product") })}
             >

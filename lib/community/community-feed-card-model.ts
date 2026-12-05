@@ -34,7 +34,14 @@ export type FeedListCardViewModel = {
   title: string;
   summary: string;
   timeLabel: string;
+  /** 공개 시각(가져온 글 = 게시일) — 읽기 첫 화면이 읽기 화면과 같은 형식으로 쓴다 */
+  clockIso: string;
   authorName: string;
+  /** 원래 작성자 이름(다듬기 전) — 읽기 화면 작성자 줄과 같은 값만 첫 화면에 넘긴다. 탈퇴·빈 이름은 "" */
+  authorRaw: string;
+  /** 원래 제목(빈 제목은 "") — 읽기 화면은 원래 제목을 그린다 */
+  titleRaw: string;
+  /** 검색 낱말 조각이 아닌 글 앞부분 요약 — 첫 화면용 */
   /** 배지 줄 오른쪽 📍 — 스킨과 상관없이 한 자리 (§3 ①) */
   regionLabel: string;
   likeCount: number;
@@ -156,7 +163,16 @@ export function buildCommunityFeedCardViewModel(
     title,
     summary,
     timeLabel: opts.showTime ? communityFeedCardTimeLabel(post, language) : "",
+    clockIso:
+      communityPostPublicDisplayClock({
+        origin_kind: post.origin_kind,
+        display_date: post.display_date,
+        published_at: post.published_at,
+        created_at: post.created_at,
+      }) ?? "",
     authorName: authorName(post.author_name, t),
+    authorRaw: post.author_withdrawn ? "" : (post.author_name ?? "").trim(),
+    titleRaw: (post.title ?? "").trim(),
     regionLabel: communityRegionLabelText(post.location_label, t),
     likeCount: post.like_count,
     commentCount: post.comment_count,
@@ -186,6 +202,7 @@ export function isSameCommunityFeedCardPost(prev: NeighborhoodFeedPostDTO, next:
     prev.summary === next.summary &&
     prev.content === next.content &&
     prev.author_name === next.author_name &&
+    prev.author_withdrawn === next.author_withdrawn &&
     prev.category === next.category &&
     prev.category_label === next.category_label &&
     prev.category_name_en === next.category_name_en &&
@@ -203,16 +220,19 @@ export function isSameCommunityFeedCardPost(prev: NeighborhoodFeedPostDTO, next:
 
 /** 카드 값 → 읽기 첫 화면 값(숫자·사진 제외 — `openCommunityPost` 설명) */
 export function communityPostSeedFromCardViewModel(vm: FeedListCardViewModel): CommunityPostEntrySeed {
+  /**
+   * 읽기 화면 첫 그림과 같은 값만 — 작성자 = 원래 이름(같은 다듬기 함수를 첫 화면·읽기 화면이 함께 씀), 빈 이름·탈퇴는 자리만,
+   * 시간 = 같은 공개 시각을 읽기 화면 형식으로, 제목 = 원래 제목, 요약 = 검색 조각이 아닌 글 앞부분.
+   */
   return {
     topicLabel: vm.topicLabel,
     isQuestion: vm.isQuestion,
     topBadge: vm.topBadge,
     isAd: vm.isAd,
-    authorName: vm.authorName,
+    authorName: vm.authorRaw || undefined,
     regionLabel: vm.regionLabel,
-    timeLabel: vm.timeLabel,
-    title: vm.title,
-    summary: vm.summary,
+    clockIso: vm.clockIso || undefined,
+    title: vm.titleRaw,
   };
 }
 

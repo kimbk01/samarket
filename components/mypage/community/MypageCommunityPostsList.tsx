@@ -229,8 +229,8 @@ export function MypageCommunityPostsList({
                       seed: {
                         topicLabel: topicLabelOf(p),
                         isQuestion: p.is_question,
-                        title: p.title || t("mypage_r5_cposts_untitled"),
-                        summary: p.summary || undefined,
+                        /** 읽기 화면과 같은 값 — 제목이 없으면 빈 제목(「제목 없음」 대체 글자를 첫 화면에 그리지 않음) */
+                        title: p.title ?? "",
                       },
                     })
                   }

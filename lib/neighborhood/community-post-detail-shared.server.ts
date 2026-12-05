@@ -37,13 +37,23 @@ export async function readCommunityPostDetailRowShared(
 }
 
 /** 지금 광고 중인지 — 시간으로 끝나는 광고는 60초 자연 만료로 반영 */
-export async function readCommunityPromotionLiveShared(postId: string): Promise<boolean | undefined> {
+export async function readCommunityPromotionLiveShared(
+  postId: string,
+  opts?: {
+    /**
+     * 캐시에 없을 때만 기다리는 조건 — false 면 DB 를 부르지 않고 `undefined`(캐시에 남기지 않음).
+     * 상세 페이지가 글 조회와 동시에 부르되 없는 글에는 광고 조회를 보내지 않으려고 쓴다.
+     */
+    onlyIf?: Promise<boolean>;
+  }
+): Promise<boolean | undefined> {
   const id = postId.trim();
   if (!id || !tryCreateSupabaseServiceClient()) return undefined;
   const v = await readPostDetailShared(
     ["community-promotion-live:v1", id.toLowerCase()],
     [communityPostDetailCacheTag(id), COMMUNITY_POST_DETAIL_ALL_TAG, POST_DETAIL_PROMOTION_LIVE_TAG],
     async () => {
+      if (opts?.onlyIf && !(await opts.onlyIf)) throw new PostDetailSharedReadError("condition_false");
       const sb = tryCreateSupabaseServiceClient();
       if (!sb) throw new PostDetailSharedReadError("no_service_client");
       return queryPromotionLiveForTarget(sb, { targetType: "community_post", targetId: id });

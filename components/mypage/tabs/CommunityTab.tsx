@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { NeighborFollowScreen } from "@/components/mypage/community/NeighborFollowScreen";
 import { MyPageQuickActions } from "@/components/mypage/MyPageQuickActions";
@@ -109,6 +111,7 @@ export function CommunityTab({ section }: { section: string }) {
 
 function MyCommunityPostsPanel() {
   const { t, language } = useI18n();
+  const router = useRouter();
   const [items, setItems] = useState<CommunityPostPreview[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -157,6 +160,8 @@ function MyCommunityPostsPanel() {
               <Link
                 key={item.id}
                 href={`/philife/${encodeURIComponent(item.id)}`}
+                /** 글 열기 단일 함수 — ‹ 가 이 화면으로 (라운지 목록 카드 SSOT §6 8번) */
+                onClick={(e) => openCommunityPost({ postId: item.id, router, event: e, seed: { title: item.title ?? "" } })}
                 className="block px-4 py-3 hover:bg-sam-app"
               >
                 <p className="sam-text-body font-semibold text-sam-fg">{item.title}</p>
@@ -208,6 +213,11 @@ function MyCommunityActivityPanel({
   mode: "comments" | "favorites" | "liked" | "reports";
 }) {
   const { t, language } = useI18n();
+  /**
+   * 활동 목록은 첫 화면 값 없이 이동만 — 서버가 지운·숨긴 글 제목을 「삭제된 글」·빈 글자로 바꿔 보내므로
+   * 그 값을 읽기 첫 화면에 그리면 실제 화면과 다르다. 들어온 주소 기록(‹)은 같은 함수가 한다.
+   */
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [comments, setComments] = useState<CommunityCommentItem[]>([]);
@@ -329,7 +339,12 @@ function MyCommunityActivityPanel({
         error={error}
         emptyMessage={t("mypage_comp_community_comments_empty")}
         items={comments.map((item) => (
-          <Link key={item.id} href={`/philife/${encodeURIComponent(item.postId)}`} className="block px-4 py-3 hover:bg-sam-app">
+          <Link
+            key={item.id}
+            href={`/philife/${encodeURIComponent(item.postId)}`}
+            onClick={(e) => openCommunityPost({ postId: item.postId, router, event: e })}
+            className="block px-4 py-3 hover:bg-sam-app"
+          >
             <p className="sam-text-body font-medium text-sam-fg">{item.postTitle}</p>
             <p className="mt-1 line-clamp-2 sam-text-body-secondary text-sam-muted">{item.content}</p>
             <p className="mt-1 sam-text-helper text-sam-meta">
@@ -345,7 +360,11 @@ function MyCommunityActivityPanel({
         emptyMessage={t("mypage_comp_community_liked_empty")}
         items={likedPosts.map((item) => (
           <div key={item.id} className="flex items-center gap-2 px-4 py-3">
-            <Link href={`/philife/${encodeURIComponent(item.postId)}`} className="min-w-0 flex-1 hover:opacity-80">
+            <Link
+              href={`/philife/${encodeURIComponent(item.postId)}`}
+              onClick={(e) => openCommunityPost({ postId: item.postId, router, event: e })}
+              className="min-w-0 flex-1 hover:opacity-80"
+            >
               <p className="sam-text-body font-medium text-sam-fg">{item.title}</p>
               <p className="mt-1 sam-text-helper text-sam-meta">
                 {[communityRegionLabelText(item.regionLabel, t), formatAppDate(item.createdAt, language)].filter(Boolean).join(" · ")}
@@ -369,7 +388,11 @@ function MyCommunityActivityPanel({
         emptyMessage={t("mypage_comp_community_favorites_empty")}
         items={savedPosts.map((item) => (
           <div key={item.id} className="flex items-center gap-2 px-4 py-3">
-            <Link href={`/philife/${encodeURIComponent(item.postId)}`} className="min-w-0 flex-1 hover:opacity-80">
+            <Link
+              href={`/philife/${encodeURIComponent(item.postId)}`}
+              onClick={(e) => openCommunityPost({ postId: item.postId, router, event: e })}
+              className="min-w-0 flex-1 hover:opacity-80"
+            >
               <p className="sam-text-body font-medium text-sam-fg">{item.title}</p>
               <p className="mt-1 sam-text-helper text-sam-meta">
                 {[communityRegionLabelText(item.regionLabel, t), formatAppDate(item.createdAt, language)].filter(Boolean).join(" · ")}
@@ -412,7 +435,13 @@ function MyCommunityActivityPanel({
             </>
           );
           return href ? (
-            <Link key={item.id} href={href} className="block px-4 py-3 hover:bg-sam-app">
+            <Link
+              key={item.id}
+              href={href}
+              /** 신고 제목은 글 제목이 아니라 첫 화면 값 없이 이동만(기록·‹ 는 같은 규칙) */
+              onClick={(e) => openCommunityPost({ href, router, event: e })}
+              className="block px-4 py-3 hover:bg-sam-app"
+            >
               {body}
             </Link>
           ) : (

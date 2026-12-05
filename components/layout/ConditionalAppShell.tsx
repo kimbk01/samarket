@@ -129,7 +129,7 @@ const GlobalPopupHostLazy = dynamic(
 /** 라운지 글 읽기 첫 화면 층 — 누른 프레임에 목록 값으로 그림 (라운지 목록 카드 SSOT 설계 §6 9번). 셸에 1번만 */
 const CommunityPostEntrySeedLayerLazy = dynamic(
   () =>
-    import("@/components/community/CommunityPostEntrySeedLayer").then((m) => m.CommunityPostEntrySeedLayer),
+    import("@/components/community/CommunityPostEntrySeedLayerHost").then((m) => m.CommunityPostEntrySeedLayerHost),
   { ssr: false }
 );
 const CommunityMessengerRoomOpeningOverlayHostLazy = dynamic(

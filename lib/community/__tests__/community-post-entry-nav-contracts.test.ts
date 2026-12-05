@@ -108,7 +108,6 @@ describe("community post-entry navigation contracts", () => {
     writeCommunityPostEntryOrigin({
       postId,
       originHref: "/philife?category=question",
-      scrollY: 420,
     });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/philife?category=question");
     expect(resolveCommunityDetailBackHref({ postId: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee" })).toBe(
@@ -123,7 +122,6 @@ describe("community post-entry navigation contracts", () => {
     writeCommunityPostEntryOrigin({
       postId,
       originHref: "/philife?nav=all&sort=popular",
-      scrollY: 10,
     });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/philife?nav=all&sort=popular");
   });
@@ -131,8 +129,8 @@ describe("community post-entry navigation contracts", () => {
   it("post → post: each post keeps its own origin (‹ ‹ = previous post → first screen)", () => {
     const a = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     const b = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee";
-    writeCommunityPostEntryOrigin({ postId: a, originHref: "/home", scrollY: 0 });
-    writeCommunityPostEntryOrigin({ postId: b, originHref: `/philife/${a}`, scrollY: 0 });
+    writeCommunityPostEntryOrigin({ postId: a, originHref: "/home" });
+    writeCommunityPostEntryOrigin({ postId: b, originHref: `/philife/${a}` });
     expect(resolveCommunityDetailBackHref({ postId: b })).toBe(`/philife/${a}`);
     /** v1 은 칸 1개라 b 를 열면 a 의 기록이 지워져 a 의 ‹ 가 라운지로 갔다 (N10) */
     expect(resolveCommunityDetailBackHref({ postId: a })).toBe("/home");
@@ -144,7 +142,7 @@ describe("community post-entry navigation contracts", () => {
       `${String(i).padStart(8, "0")}-bbbb-cccc-dddd-eeeeeeeeeeee`
     );
     for (const id of ids) {
-      writeCommunityPostEntryOrigin({ postId: id, originHref: "/home", scrollY: 0 });
+      writeCommunityPostEntryOrigin({ postId: id, originHref: "/home" });
       vi.advanceTimersByTime(1);
     }
     expect(peekCommunityPostEntryOrigin(ids[0]!)).toBeNull();
