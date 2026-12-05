@@ -9,6 +9,8 @@ let updates: { patch: Row; filters: [string, unknown][] }[];
 let updateResult: Row | null;
 const appendEvent = vi.fn();
 const notifyAdmins = vi.fn();
+const recordAgreement = vi.fn();
+let partnerTermsPublished: boolean;
 
 function makeSb() {
   return {
@@ -56,14 +58,33 @@ vi.mock("@/lib/stores/store-application-admin-notify.server", () => ({
   notifyAdminsStoreApplicationSubmitted: (...a: unknown[]) => notifyAdmins(...a),
 }));
 
+vi.mock("@/lib/stores/partner/store-partner-agreement.server", () => ({
+  buildStorePartnerOfferForApplication: async () => ({
+    ok: true,
+    offer: {
+      terms: partnerTermsPublished ? { id: "doc-1", version: "1.0", locale: "ko", title: "T", body: "B" } : null,
+      freeUntil: "2027-02-28",
+      freePromoActive: true,
+      feePercentAfter: 7,
+      fixedFeePhpAfter: 0,
+      feeScope: "category",
+    },
+  }),
+  recordStorePartnerAgreement: async (...a: unknown[]) => {
+    recordAgreement(...a);
+    return { ok: true, row: { id: "ag-1" } };
+  },
+}));
+
 import { POST } from "@/app/api/me/stores/[storeId]/resubmit/route";
 
 const ctx = { params: Promise.resolve({ storeId: "store-1" }) };
-const req = () =>
+const req = (extra: Row = {}) =>
   new Request("http://localhost/api/me/stores/store-1/resubmit", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
+      ...extra,
       applicantNickname: "사장님",
       shopName: "Mandoo Cafe",
       categoryPrimarySlug: "cafe",
@@ -75,7 +96,18 @@ const req = () =>
 beforeEach(() => {
   updates = [];
   updateResult = { id: "store-1", store_name: "Mandoo Cafe", approval_status: "pending" };
-  storeRow = { id: "store-1", owner_user_id: "owner-1", approval_status: "revision_requested", phone: "09171234567" };
+  // 기본 = 업종 그대로 (cat-1 / top-1) — 서약 검사 없음
+  storeRow = {
+    id: "store-1",
+    owner_user_id: "owner-1",
+    approval_status: "revision_requested",
+    phone: "09171234567",
+    store_category_id: "cat-1",
+    store_topic_id: "top-1",
+    store_kind: "real",
+  };
+  partnerTermsPublished = true;
+  recordAgreement.mockReset();
   appendEvent.mockReset();
   notifyAdmins.mockReset();
 });
@@ -109,5 +141,45 @@ describe("보완 내용 제출", () => {
     const res = await POST(req(), ctx);
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe("status_changed");
+  });
+});
+
+describe("P3 보완 제출로 업종 변경 시 서약", () => {
+  const pledge = { partner_agreement: { documentId: "doc-1", version: "1.0", locale: "ko", agreeTerms: true, agreeFee: true } };
+
+  it("업종 바뀜 + 서약 없음 → 400 partner_agreement_required, UPDATE 0회", async () => {
+    storeRow = { ...storeRow!, store_topic_id: "top-old" };
+    const res = await POST(req(), ctx);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("partner_agreement_required");
+    expect(updates).toHaveLength(0);
+    expect(recordAgreement).not.toHaveBeenCalled();
+  });
+
+  it("업종 바뀜 + 서약 있음 → revision 기록 후 UPDATE", async () => {
+    storeRow = { ...storeRow!, store_topic_id: "top-old" };
+    const res = await POST(req(pledge), ctx);
+    expect(res.status).toBe(200);
+    expect(recordAgreement).toHaveBeenCalledTimes(1);
+    expect(recordAgreement.mock.calls[0]?.[1]).toMatchObject({
+      source: "revision",
+      storeCategoryId: "cat-1",
+      storeTopicId: "top-1",
+      freeUntil: "2027-02-28",
+    });
+    expect(updates).toHaveLength(1);
+  });
+
+  it("업종 그대로 → 서약 검사 없음", async () => {
+    const res = await POST(req(), ctx);
+    expect(res.status).toBe(200);
+    expect(recordAgreement).not.toHaveBeenCalled();
+  });
+
+  it("샘플 매장 → 업종이 바뀌어도 서약 검사 없음", async () => {
+    storeRow = { ...storeRow!, store_topic_id: "top-old", store_kind: "sample" };
+    const res = await POST(req(), ctx);
+    expect(res.status).toBe(200);
+    expect(recordAgreement).not.toHaveBeenCalled();
   });
 });
