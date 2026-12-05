@@ -2,6 +2,8 @@
 
 import { createPortal } from "react-dom";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { decideCommunityFeedFailure } from "@/lib/community/community-feed-failure-policy";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from "react";
 import { HUB_DATA_REVISIT_FRESH_MS, useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
@@ -419,6 +421,13 @@ export function CommunityFeed({
   const [err, setErr] = useState("");
   /** 첫 쪽(이어 받기 아님)이 네트워크 실패·시간 초과로 끝났다 — 연결 복귀 자동 다시 읽기 대상 */
   const [firstPageNetworkFailed, setFirstPageNetworkFailed] = useState(false);
+  /**
+   * 「내용 없음 + 불러오기 실패」 — 단일 실패 화면(`LoadFailureState`)을 그린다.
+   * 내용이 보이는 동안의 실패는 이 값을 켜지 않는다(내용 그대로 + 상태 띠 · 설계 network-error-ui-ssot-audit-2026-12-05 §5-1 A).
+   */
+  const [feedLoadFailed, setFeedLoadFailed] = useState(false);
+  /** 다음 쪽이 네트워크로 실패해 무한 스크롤을 멈춤 — 연결 복귀·앱 복귀 때 다시 켠다(멈춘 채 남지 않게) */
+  const [loadMoreNetworkFailed, setLoadMoreNetworkFailed] = useState(false);
   const [topAds, setTopAds] = useState<ActiveAdFeedItem[]>([]);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef(bootNextOffset);
@@ -687,6 +696,21 @@ export function CommunityFeed({
       const failHasMore = () => {
         if (!keepHasMoreOnFailure) setHasMore(false);
       };
+      /** 불러오기 실패 처리 단일 경로 — 규칙은 `decideCommunityFeedFailure` (설계 network-error-ui-ssot-audit-2026-12-05 §5-1) */
+      const failLoad = (network: boolean) => {
+        const d = decideCommunityFeedFailure({
+          append,
+          rowsVisible: postsRef.current.length > 0 && postsContentKeyRef.current === feedContentKey,
+          network,
+        });
+        if (d.retryFirstPageOnReconnect) setFirstPageNetworkFailed(true);
+        if (d.resumeLoadMoreOnReconnect) setLoadMoreNetworkFailed(true);
+        if (d.showFailureScreen) setFeedLoadFailed(true);
+        if (d.stopLoadMore) {
+          if (append) setHasMore(false);
+          else failHasMore();
+        }
+      };
       let initialLoadToken = 0;
       if (append) setLoadingMore(true);
       else {
@@ -792,9 +816,8 @@ export function CommunityFeed({
           }
         } catch {
           if (session !== feedSessionRef.current) return "cancelled";
-          setErr(t("community_feed_parse_failed"));
           /* fetch 실패 ≠ 빈 피드 — 세션 캐시·직전 목록 유지 */
-          failHasMore();
+          failLoad(false);
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";
@@ -811,6 +834,11 @@ export function CommunityFeed({
             setCategory("");
           }
           /** 코드 → 키만 — 모르는 코드·서버 문장은 일반 실패 문구 (재감사 2026-11-27) */
+          /** 알려진 안내 코드(잘못된 주제·서버 설정·이웃 로그인)만 안내 상자 — 그 밖(5xx 등)은 불러오기 실패 단일 경로 */
+          if (!code || !Object.prototype.hasOwnProperty.call(COMMUNITY_FEED_ERROR_KEYS, code)) {
+            failLoad(false);
+            return "error";
+          }
           const human = resolveApiErrorText({
             json: j,
             status: res.status,
@@ -922,18 +950,16 @@ export function CommunityFeed({
             });
           });
         }
+        setFeedLoadFailed(false);
         return "success";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           if (!timedOut || session !== feedSessionRef.current) return "cancelled";
-          setErr(t("community_feed_load_failed"));
-          if (!append) setFirstPageNetworkFailed(true);
+          failLoad(true);
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";
-        failHasMore();
-        setErr(t("community_feed_load_failed"));
-        if (!append) setFirstPageNetworkFailed(true);
+        failLoad(true);
         return "error";
       } finally {
         if (typeof timeoutId === "number") window.clearTimeout(timeoutId);
@@ -987,6 +1013,7 @@ export function CommunityFeed({
       setPosts([]);
       setHasMore(false);
       setLoading(false);
+      setFeedLoadFailed(false);
       setErr(
         safeT("philife_write_err_region_required")
       );
@@ -1049,6 +1076,8 @@ export function CommunityFeed({
       nextOffsetRef.current = resolvedNext;
       nextCursorTokenRef.current = s.nextCursorToken?.trim() || null;
       setErr("");
+      setFeedLoadFailed(false);
+      setLoadMoreNetworkFailed(false);
       if (merged.length) {
         writePhilifeFeedCache(
           feedSessionKey,
@@ -1110,6 +1139,8 @@ export function CommunityFeed({
           ? snapMeta.nextCursorToken.trim()
           : null;
       setErr("");
+      setFeedLoadFailed(false);
+      setLoadMoreNetworkFailed(false);
       setLoading(false);
     } else {
       if (!rowsBelongToQuery) {
@@ -1118,6 +1149,8 @@ export function CommunityFeed({
         setHasMore(false);
       }
       setErr("");
+      setFeedLoadFailed(false);
+      setLoadMoreNetworkFailed(false);
     }
     postsContentKeyRef.current = feedContentKey;
     setSettledFeedContentKey(feedContentKey);
@@ -1202,12 +1235,19 @@ export function CommunityFeed({
   /**
    * 첫 쪽이 **네트워크 실패**일 때만 — 연결이 돌아오거나 앱이 다시 보이면 첫 쪽만 다시 받는다. 설계 resume-network-recovery-2026-12-03 §5-2 D3.
    * 지역 필요·이웃 로그인·응답 오류·다음 쪽 실패는 대상 아님. 광고 풀·주제·광고 섞기는 하지 않는다(재감사 F3 — 당겨서 새로고침과 다름).
+   * 2026-12-05 (network-error-ui-ssot-audit §5-1): 글이 보이는 동안의 첫 쪽 다시 받기 실패도 대상(상자 없이 자동 1회) ·
+   * 실패 화면·안내 상자의 「다시 시도」도 이 함수(예전엔 당겨서 새로고침 — 저장본 삭제·광고 섞기까지, 결함 4).
    */
   const retryFirstPageAfterNetworkFailure = useCallback(() => {
     feedSessionRef.current += 1;
     return fetchPage(0, false, feedSessionRef.current, true, false);
   }, [fetchPage]);
   useRetryOnReconnect("community-feed", firstPageNetworkFailed, retryFirstPageAfterNetworkFailure);
+  const resumeLoadMoreAfterNetworkFailure = useCallback(() => {
+    setLoadMoreNetworkFailed(false);
+    setHasMore(true);
+  }, []);
+  useRetryOnReconnect("community-feed-more", loadMoreNetworkFailed, resumeLoadMoreAfterNetworkFailure);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {
@@ -2110,7 +2150,7 @@ export function CommunityFeed({
                   <button
                     type="button"
                     data-testid="community-feed-error-retry"
-                    onClick={() => void onPhilifePullRefresh()}
+                    onClick={() => void retryFirstPageAfterNetworkFailure()}
                     className="font-semibold text-sam-primary underline decoration-sam-primary/40 underline-offset-2"
                   >
                     {t("common_retry")}
@@ -2120,10 +2160,13 @@ export function CommunityFeed({
             </div>
           </div>
         ) : null}
-        {loading && postsForList.length === 0 && !err ? (
+        {feedLoadFailed && !err && postsForList.length === 0 && operatorTopPosts.length === 0 ? (
+          /** 내용 없음 + 불러오기 실패 — 단일 실패 화면 · 「다시 시도」 = 첫 쪽만 제자리 다시 읽기(결함 4) */
+          <LoadFailureState onRetry={retryFirstPageAfterNetworkFailure} testId="community-feed-load-failure" />
+        ) : loading && postsForList.length === 0 && !err ? (
           <CommunityFeedSkeleton rows={5} />
         ) : communityFeedShouldShowEmptyCta({
-            hasError: Boolean(err),
+            hasError: Boolean(err) || feedLoadFailed,
             loading,
             postCount: postsForList.length + operatorTopPosts.length,
           }) ? (

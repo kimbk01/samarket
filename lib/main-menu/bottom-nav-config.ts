@@ -274,9 +274,12 @@ export const BOTTOM_NAV_THEME = {
 /** FAB 섹터 — 하단 탭(z~1200) 위·모달(z110+) 아래 */
 export const MAIN_BOTTOM_NAV_FAB_SECTOR_Z_CLASS = "z-[1255]";
 
-/** FAB — 하단 탭(60px+safe) 바로 위 + 10px */
+/**
+ * FAB — 하단 탭(60px+safe) 바로 위 + 10px. 네트워크 상태 띠가 탭 위에 떠 있으면 그 높이만큼 더 올라간다
+ * (`--network-status-bar-h`, `components/net/NetworkStatusBar.tsx` · 설계 network-error-ui-ssot-audit-2026-12-05 §5-2).
+ */
 export const MAIN_BOTTOM_NAV_FAB_BOTTOM_CLASS =
-  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px)]";
+  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px+var(--network-status-bar-h,0px))]";
 
 /** 플로팅 + 버튼이 탭바 위에 오도록 여백 (BottomNav 높이와 맞출 것) */
 export const BOTTOM_NAV_FAB_LAYOUT = {
@@ -292,7 +295,7 @@ export const BOTTOM_NAV_FAB_LAYOUT = {
  * `WriteLauncher` 를 같은 위치에 맞출 때 사용.
  */
 export const HOME_TRADE_HUB_FLOAT_BOTTOM_CLASS =
-  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px)]";
+  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px+var(--network-status-bar-h,0px))]";
 
 /**
  * 거래 피드 토스트(가운데 정렬) — 하단 탭 + safe-bottom + 위로 돌출한 orbit 원 + 12px (UX-08, 2026-10-27).

@@ -1,22 +1,12 @@
 "use client";
 
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 
 /**
- * 홈 칸 불러오기 실패 — 「데이터 없음」과 구분해 보여 준다 (감사 E8 2026-11-09: 실패를 「없음」으로 바꿔 보여 주지 않음).
+ * 홈 섹션 로드 실패 — 섹션마다 같은 단일 실패 화면(좁은 칸 여백)
+ * (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §5-4 · 예전 회색 한 줄 + 테두리 버튼 대체).
+ * 연결 복귀 자동 다시 읽기는 섹션 쪽 `useRetryOnReconnect` 가 그대로 한다.
  */
-export function HomeLoadError({ onRetry }: { onRetry: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center justify-between gap-3 px-[18px]" role="status" data-home-load-error>
-      <span className="text-[13.5px] text-[#767676]">{t("home_load_failed")}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="shrink-0 rounded-full border border-[#d6ddd8] px-3 py-1 text-[13px] font-semibold text-[#141a16] active:bg-black/[0.06]"
-      >
-        {t("home_retry")}
-      </button>
-    </div>
-  );
+export function HomeLoadError({ onRetry }: { onRetry: () => unknown }) {
+  return <LoadFailureState onRetry={onRetry} compact testId="home-load-failure" />;
 }

@@ -23,8 +23,10 @@ export type EntryEventKind = (typeof ENTRY_EVENT_KINDS)[number];
  * update_skip = 복귀 때 새 배포가 있는데(또는 확인 실패) 새로고침하지 않음 — 이유는 `skipReason`
  *   (설계 `app-entry-reaudit-2026-12-04` 10-4 6번 · 재감사 E6: 실제 복귀 2건에서 새로고침이 없었는데 이유 기록이 없었다).
  *   DB 저장 없음(실패 이벤트가 아님) — Vercel 로그 줄만.
+ * net_notice = 네트워크 안내 띠 상태가 바뀜 — 상태는 `netState`, 원인은 `netCause`
+ *   (설계 `network-error-ui-ssot-audit-2026-12-05` §2 결함 10 — 띠가 언제 왜 떴는지 운영 기록이 없었다). DB 저장 없음 — Vercel 로그 줄만.
  */
-export const ENTRY_EVENT_TYPES = ["released", "failure", "no_release", "resume", "update_reload", "update_skip"] as const;
+export const ENTRY_EVENT_TYPES = ["released", "failure", "no_release", "resume", "update_reload", "update_skip", "net_notice"] as const;
 export type EntryEventType = (typeof ENTRY_EVENT_TYPES)[number];
 
 export const ENTRY_PLATFORMS = ["android", "ios", "web"] as const;
@@ -118,6 +120,13 @@ export const ENTRY_UPDATE_SKIP_REASONS = [
 ] as const;
 export type EntryUpdateSkipReason = (typeof ENTRY_UPDATE_SKIP_REASONS)[number];
 
+/** 안내 띠 상태 (`net_notice` 에서만) — `lib/net/network-health.client.ts` `NetworkHealthState` 와 같은 값 */
+export const ENTRY_NET_STATES = ["ok", "device_offline", "device_unstable", "dibay_unreachable"] as const;
+export type EntryNetState = (typeof ENTRY_NET_STATES)[number];
+/** 안내 띠 상태 변경 원인 (`net_notice` 에서만) — `NetworkHealthCause` 와 같은 값 */
+export const ENTRY_NET_CAUSES = ["stall", "network", "device", "recheck", "online", "request"] as const;
+export type EntryNetCause = (typeof ENTRY_NET_CAUSES)[number];
+
 export const ENTRY_RECOVERY = ["none", "after_reload"] as const;
 export type EntryRecovery = (typeof ENTRY_RECOVERY)[number];
 
@@ -172,6 +181,9 @@ export type EntryTelemetryEvent = {
   stall: EntryStallDetail | null;
   /** `update_skip` 에서만 — 그 밖에는 null */
   skipReason: EntryUpdateSkipReason | null;
+  /** `net_notice` 에서만 — 그 밖에는 null */
+  netState: EntryNetState | null;
+  netCause: EntryNetCause | null;
 };
 
 export const ENTRY_NAV_KINDS = ["rail", "bottom"] as const;
@@ -291,5 +303,7 @@ export function sanitizeEntryTelemetryEvent(raw: unknown): EntryTelemetryEvent |
     usableWidth: asCount(r.usableWidth, 20_000),
     stall: asStall(r.stall, failure),
     skipReason: ev === "update_skip" ? asEnum(r.skipReason, ENTRY_UPDATE_SKIP_REASONS) : null,
+    netState: ev === "net_notice" ? asEnum(r.netState, ENTRY_NET_STATES) : null,
+    netCause: ev === "net_notice" ? asEnum(r.netCause, ENTRY_NET_CAUSES) : null,
   };
 }

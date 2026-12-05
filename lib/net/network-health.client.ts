@@ -31,6 +31,13 @@
  *   (재감사 N2 — 확인 지연 동안 차례를 다 써 띠가 남던 문제).
  *   (상한 있는 재시도 1·2·4초 = 거래 위치 하드락 `TRADE_MARKETPLACE_HYDRATE_RETRY_DELAYS_MS` 와 같은 승인 방식)
  * - 문제 상태 → 정상으로 바뀌면 연결 복귀 신호(`health_ok`), 정상 상태에서 `online` 확인 성공이면 `online_verified`.
+ *
+ * 오판·고착 보완 (2026-12-05 · 설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §2 결함 8·9·10 · Owner 「승인, 구현 진행」):
+ * - 결함 8: 연결 확인 요청 도중 문서가 숨겨졌으면(잠금·앱 전환) 그 판정을 버린다 — 깨어난 뒤 숨은 시간을 「8초 넘음」으로
+ *   세어 정상 네트워크에서 「불안정」 띠가 남던 경로(단위 시험 재현 · 운영 iPhone 숨김 453초 기록과 같은 조건).
+ * - 결함 9: 띠가 떠 있는 동안 화면이 보이면 같은 DIBAY 확인 요청을 8초 간격 최대 3번 보낸다(보이는 구간·문제 사건마다).
+ *   예전에는 화면에 머물면 다른 요청이 우연히 성공하거나 앱을 숨겼다 열 때까지 띠·실패 화면이 남았다. 평상시(정상) 0건.
+ * - 결함 10: 상태가 왜 바뀌었는지(`getNetworkHealthCause`)를 남겨 안내 띠가 진입 기록 1줄로 보낸다(Vercel 로그만).
  */
 import { NAVIGATION_STALL_DEADLINE_MS, isCallPathForNavigationStall } from "@/lib/net/navigation-stall-policy";
 import { classifyRequestFailure } from "@/lib/net/classify-request-failure";
@@ -59,6 +66,15 @@ export const NATIVE_NETWORK_AVAILABLE_EVENT = "dibay:native-network-available";
 type FetchLike = typeof fetch;
 
 let state: NetworkHealthState = "ok";
+/**
+ * 마지막 상태 변경의 원인 — 진입 기록용(주소·개인정보 없음).
+ * stall = DIBAY 요청 8초 멈춤 · network = DIBAY 요청 응답 없이 실패 · device = 기기 신호(`offline`·네이티브 인터넷 없음) ·
+ * recheck = 띠가 떠 있을 때 다시 판정 성공 · online = 기기 `online` 뒤 확인 성공 · request = DIBAY 요청 8초 안 성공
+ */
+export type NetworkHealthCause = "stall" | "network" | "device" | "recheck" | "online" | "request";
+let lastCause: NetworkHealthCause | null = null;
+/** 판정을 부른 원인 — `evaluateAfterDibayTrouble` 이 상태를 바꿀 때 쓴다 */
+let pendingTroubleCause: NetworkHealthCause = "network";
 const listeners = new Set<() => void>();
 /** 확인 요청을 이미 보낸 사건 — DIBAY 요청이 성공하면 풀린다 */
 let probeSpent = false;
@@ -67,10 +83,11 @@ let recheckInFlight = false;
 /** 문서가 숨겨질 때마다 1 증가 — 요청 도중 숨김 여부 판정 */
 let hiddenSerial = 0;
 
-function setState(next: NetworkHealthState): void {
+function setState(next: NetworkHealthState, cause?: NetworkHealthCause): void {
   if (next === state) return;
   const prev = state;
   state = next;
+  if (cause) lastCause = cause;
   if (prev !== "ok" && next === "ok") dispatchConnectivityRestored("health_ok");
   for (const l of listeners) {
     try {
@@ -87,6 +104,11 @@ export function getNetworkHealthState(): NetworkHealthState {
 
 export function getNetworkHealthServerState(): NetworkHealthState {
   return "ok";
+}
+
+/** 마지막 상태 변경의 원인(진입 기록용). 아직 바뀐 적 없으면 null */
+export function getNetworkHealthCause(): NetworkHealthCause | null {
+  return lastCause;
 }
 
 export function subscribeNetworkHealth(listener: () => void): () => void {
@@ -164,14 +186,25 @@ export type NetworkHealthDeps = {
 
 /** 확인 요청 1건 → 판정. 시험에서 직접 부른다. */
 export async function evaluateAfterDibayTrouble(deps: NetworkHealthDeps): Promise<void> {
+  const cause = pendingTroubleCause;
   if (deviceReportsOffline()) {
-    setState("device_offline");
+    setState("device_offline", "device");
     return;
   }
   if (probeSpent || probeInFlight) return;
   probeInFlight = true;
   probeSpent = true;
   const started = deps.now();
+  const serialAtStart = deps.hiddenSerial?.() ?? 0;
+  /** 결함 8 — 확인 요청 도중 숨김이 있었으면 그 판정은 버린다(다음 사건에서 다시 확인할 수 있게 사건도 푼다) */
+  const spannedHidden = () => (deps.hiddenSerial?.() ?? 0) !== serialAtStart || deps.isHidden?.() === true;
+  const settle = (next: NetworkHealthState) => {
+    if (spannedHidden()) {
+      probeSpent = false;
+      return;
+    }
+    setState(next, next === "device_offline" && deviceReportsOffline() ? "device" : cause);
+  };
   try {
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), deps.stallMs) : null;
@@ -186,20 +219,20 @@ export async function evaluateAfterDibayTrouble(deps: NetworkHealthDeps): Promis
     } finally {
       if (timer) clearTimeout(timer);
     }
-    setState(deps.now() - started >= deps.stallMs ? "device_unstable" : "dibay_unreachable");
+    settle(deps.now() - started >= deps.stallMs ? "device_unstable" : "dibay_unreachable");
   } catch (e) {
-    if (deviceReportsOffline()) setState("device_offline");
-    else if (classifyRequestFailure(e) === "aborted") setState("device_unstable");
-    else setState("device_offline");
+    if (deviceReportsOffline()) settle("device_offline");
+    else if (classifyRequestFailure(e) === "aborted") settle("device_unstable");
+    else settle("device_offline");
   } finally {
     probeInFlight = false;
   }
 }
 
 /** DIBAY 요청이 8초 안에 성공 → 정상 복귀 */
-export function noteDibayRequestHealthy(): void {
+export function noteDibayRequestHealthy(cause: NetworkHealthCause = "request"): void {
   probeSpent = false;
-  setState("ok");
+  setState("ok", cause);
 }
 
 function supabaseOrigin(): string | null {
@@ -260,7 +293,10 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
       const spannedHidden = () => (deps.hiddenSerial?.() ?? 0) !== serialAtStart || deps.isHidden?.() === true;
       let settled = false;
       const stallTimer = setTimeout(() => {
-        if (!settled && !spannedHidden()) void evaluateAfterDibayTrouble(deps);
+        if (!settled && !spannedHidden()) {
+          pendingTroubleCause = "stall";
+          void evaluateAfterDibayTrouble(deps);
+        }
       }, deps.stallMs);
       result.then(
         (res) => {
@@ -274,7 +310,10 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
           clearTimeout(stallTimer);
           if (spannedHidden()) return;
           const kind = classifyRequestFailure(err, init?.signal);
-          if (kind === "network" || kind === "timeout") void evaluateAfterDibayTrouble(deps);
+          if (kind === "network" || kind === "timeout") {
+            pendingTroubleCause = "network";
+            void evaluateAfterDibayTrouble(deps);
+          }
         }
       );
     } catch {
@@ -314,7 +353,7 @@ export async function recheckWhileTroubled(deps: RecheckDeps, opts: { afterOnlin
     if (res.ok && deps.now() - started < deps.stallMs) {
       ok = true;
       const wasOk = state === "ok";
-      noteDibayRequestHealthy(); // 문제 → 정상이면 여기서 health_ok
+      noteDibayRequestHealthy(opts.afterOnline ? "online" : "recheck"); // 문제 → 정상이면 여기서 health_ok
       if (wasOk && opts.afterOnline) dispatchConnectivityRestored("online_verified");
     }
   } catch {
@@ -353,6 +392,33 @@ export async function verifyAfterOnline(
   }
 }
 
+/** 결함 9 — 띠가 떠 있는 동안 화면이 보이면 다시 판정하는 간격·횟수(8초 = 기존 멈춤 상한 · 3번 = `online` 뒤 확인과 같은 상한) */
+export const NETWORK_HEALTH_TROUBLED_RECHECK_INTERVAL_MS = NAVIGATION_STALL_DEADLINE_MS;
+export const NETWORK_HEALTH_TROUBLED_RECHECK_MAX = 3;
+/** 건너뛴 차례 포함 최대 차례(8초 × 4 = 32초 ≈ `online` 뒤 확인 기다림 상한 30초) */
+export const NETWORK_HEALTH_TROUBLED_RECHECK_MAX_TURNS = 4;
+
+let troubledRecheckRun = 0;
+
+/**
+ * 띠가 문제 상태인 동안 화면이 보이면 8초 간격으로 다시 판정(최대 3번 · 성공·정상·숨김이면 멈춤).
+ * 새 문제 사건·다시 보임마다 새로 시작하고 이전 순서는 버린다. 시험에서 직접 부른다.
+ */
+export async function recheckWhileTroubledVisible(
+  deps: RecheckDeps & Pick<NetworkHealthDeps, "isHidden">,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+): Promise<void> {
+  const run = ++troubledRecheckRun;
+  /** 기기 끊김 중 건너뛴 차례도 세는 전체 상한 — 끊김이 이어져도 타이머가 끝없이 돌지 않게(`verifyAfterOnline` 의 기다림 상한과 같은 뜻) */
+  for (let sent = 0, turns = 0; sent < NETWORK_HEALTH_TROUBLED_RECHECK_MAX && turns < NETWORK_HEALTH_TROUBLED_RECHECK_MAX_TURNS; turns += 1) {
+    await wait(NETWORK_HEALTH_TROUBLED_RECHECK_INTERVAL_MS);
+    if (run !== troubledRecheckRun || state === "ok" || deps.isHidden?.() === true) return;
+    if (deviceReportsOffline() || recheckInFlight) continue;
+    sent += 1;
+    if (await recheckWhileTroubled(deps)) return;
+  }
+}
+
 export function installNetworkHealthObserver(): void {
   try {
     if (typeof window === "undefined" || typeof window.fetch !== "function") return;
@@ -376,8 +442,8 @@ export function installNetworkHealthObserver(): void {
       isObserved: isObservedDibayRequest,
       env: () => ({ pageOrigin: window.location.origin, supabaseOrigin: sbOrigin }),
     });
-    if (deviceReportsOffline()) setState("device_offline");
-    window.addEventListener("offline", () => setState("device_offline"));
+    if (deviceReportsOffline()) setState("device_offline", "device");
+    window.addEventListener("offline", () => setState("device_offline", "device"));
     window.addEventListener("online", () => {
       // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
       probeSpent = false;
@@ -389,11 +455,19 @@ export function installNetworkHealthObserver(): void {
     });
     const onHide = () => {
       hiddenSerial += 1;
+      troubledRecheckRun += 1; // 숨김 → 다시 판정 순서 중단
     };
     window.addEventListener("pagehide", onHide);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") onHide();
-      else void recheckWhileTroubled(deps);
+      else {
+        void recheckWhileTroubled(deps);
+        if (state !== "ok") void recheckWhileTroubledVisible(deps);
+      }
+    });
+    // 문제 상태로 바뀌면(보이는 동안) 다시 판정 순서 시작 — 결함 9
+    subscribeNetworkHealth(() => {
+      if (state !== "ok" && document.visibilityState === "visible") void recheckWhileTroubledVisible(deps);
     });
   } catch {
     /* 설치 실패 → 기존 fetch 그대로 */
@@ -426,5 +500,8 @@ export function __resetNetworkHealthForTest(): void {
   recheckInFlight = false;
   hiddenSerial = 0;
   onlineVerifyRun = 0;
+  troubledRecheckRun = 0;
+  lastCause = null;
+  pendingTroubleCause = "network";
   listeners.clear();
 }

@@ -1,20 +1,12 @@
 "use client";
 
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 
-/** 거래 목록 로드 실패 — 빈 목록과 구분 (홈·카테고리 공용) */
-export function TradeListErrorState({ onRetry }: { onRetry: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      <p className="text-[14px] text-sam-muted">{t("trade_060")}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-2 text-[14px] font-medium text-signature"
-      >
-        {t("common_retry")}
-      </button>
-    </div>
-  );
+/**
+ * 거래 목록 로드 실패 — 빈 목록과 구분 (홈·카테고리 공용).
+ * 2026-12-05: 단일 실패 화면 `LoadFailureState` 로 통일 (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §5-4).
+ * 보이던 목록이 있으면 이 화면을 쓰지 않는다 — `HomeProductList` `failListKeepingVisible`(내용 그대로 + 상태 띠).
+ */
+export function TradeListErrorState({ onRetry }: { onRetry: () => unknown }) {
+  return <LoadFailureState onRetry={onRetry} testId="trade-list-load-failure" />;
 }

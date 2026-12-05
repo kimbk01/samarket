@@ -25,6 +25,8 @@ import {
   type EntryStallResult,
   type EntryStallWaitedOn,
   type EntryUpdateSkipReason,
+  type EntryNetCause,
+  type EntryNetState,
   type EntryTelemetryEvent,
 } from "@/lib/telemetry/entry-telemetry-contract";
 
@@ -240,6 +242,8 @@ function buildEvent(
     recovery?: { prev: EntryFailureClass | null } | null;
     stall?: EntryStallDetail | null;
     skipReason?: EntryUpdateSkipReason | null;
+    netState?: EntryNetState | null;
+    netCause?: EntryNetCause | null;
   }
 ): EntryTelemetryEvent {
   state.seq += 1;
@@ -267,6 +271,8 @@ function buildEvent(
     ...readShellFields(),
     stall: extra.stall ?? null,
     skipReason: extra.skipReason ?? null,
+    netState: extra.netState ?? null,
+    netCause: extra.netCause ?? null,
   };
 }
 
@@ -465,6 +471,29 @@ export function noteEntryUpdateSkip(reason: EntryUpdateSkipReason, hiddenMs: num
   }
 }
 
+/** 문서당 `net_notice` 상한 — 진입 기록은 문서당 6건이라 띠 기록이 실패 기록 자리를 다 쓰지 않게 2건까지 */
+export const ENTRY_NET_NOTICE_MAX_PER_RUN = 2;
+let netNoticeSent = 0;
+
+/**
+ * 안내 띠 상태 변경 — 상태·원인 (설계 network-error-ui-ssot-audit-2026-12-05 결함 10). 문서가 남으므로 유휴 때 보낸다.
+ * 문서당 2건(같은 상태 연속은 부르는 쪽이 거름). 주소·개인정보 없음.
+ */
+export function noteEntryNetworkNotice(netState: EntryNetState, netCause: EntryNetCause | null): void {
+  try {
+    if (netNoticeSent >= ENTRY_NET_NOTICE_MAX_PER_RUN) return;
+    netNoticeSent += 1;
+    sendIdle(state.lastHiddenMs != null ? "resume" : "cold", "net_notice", {
+      netState,
+      netCause,
+      hiddenMs: state.lastHiddenMs,
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export function resetEntryTelemetryForTests(): void {
+  netNoticeSent = 0;
   state = freshState();
 }
