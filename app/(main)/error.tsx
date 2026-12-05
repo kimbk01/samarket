@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { onSegmentErrorShown, retrySegmentError } from "@/lib/next/segment-error-recovery.client";
+import { CommunityPostUnavailableHeaderOnPostPath } from "@/components/community/post-detail/CommunityPostDetailHeader";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -21,6 +22,7 @@ export default function AppError({ error, reset }: ErrorProps) {
 
   return (
     <div data-app-terminal-screen="" className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+      <CommunityPostUnavailableHeaderOnPostPath />
       <p className="sam-text-body font-medium text-sam-fg">{t("app_error_title")}</p>
       <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("app_error_subtitle")}</p>
       <div className="mt-8 flex flex-col gap-3">
