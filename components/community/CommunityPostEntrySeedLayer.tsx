@@ -198,8 +198,18 @@ export function CommunityPostEntrySeedLayerView({ state }: { state: CommunityPos
   }, [search, openedSearch, pathname, state.fromPath, state.postId]);
 
   useEffect(() => {
+    /**
+     * 안전 장치 10초 — 이동 자체가 끝나지 않을 때(주소가 안 바뀜·아무 화면도 안 옴)만 걷는다.
+     * 대상 글 주소에 도착해 로딩 뼈대가 떠 있으면 걷지 않는다: 뼈대가 내려가는 순간(실제 화면·없는 글·오류)을 위 감시가
+     * 확실히 잡으므로, 여기서 걷으면 느린 서버(10초 넘음)에서 층 → 뼈대 → 실제 화면으로 두 번 바뀌어 보였다(재감사 실측).
+     */
     const timer = window.setTimeout(
-      () => hideCommunityPostSeedLayer(state.postId),
+      () => {
+        const shellRoot = layerRef.current?.parentElement ?? null;
+        const atTarget = parseCommunityPostIdFromHref(normalizePath(window.location.pathname)) === state.postId;
+        if (atTarget && isCommunityPostDetailLoadingMounted(shellRoot)) return;
+        hideCommunityPostSeedLayer(state.postId);
+      },
       Math.max(0, state.shownAt + COMMUNITY_POST_SEED_LAYER_MAX_MS - Date.now())
     );
     const onPop = () => hideCommunityPostSeedLayer(state.postId);

@@ -137,3 +137,57 @@ describe("첫 화면 층 모양 = 실제 읽기 화면", () => {
     expect(read("lib/community/open-community-post.ts")).not.toMatch(/^\s+summary\?: string;$/m);
   });
 });
+
+/** 층 타이머가 가짜 시계로 잡히도록 시계를 바꾼 뒤 다시 연다 */
+function reopenWithFakeTimers() {
+  vi.useFakeTimers();
+  act(() => root.unmount());
+  root = createRoot(host);
+  resetCommunityPostSeedsForTest();
+  markCommunityPostSeedLayerViewReady();
+  window.history.replaceState(null, "", "/philife");
+  nav.pathname = "/philife";
+  openCommunityPost({ href: HREF, router: { push: vi.fn() }, seed: { title: "제목", authorName: "작성자" } });
+  renderLayer();
+}
+
+describe("안전 장치 10초", () => {
+  it("글 주소에 도착해 뼈대가 떠 있으면 10초가 지나도 유지 · 뼈대가 내려가면 그때 걷음 (예전: 느린 서버에서 층 → 뼈대 → 실제 화면)", async () => {
+    reopenWithFakeTimers();
+    try {
+      window.history.replaceState(null, "", HREF);
+      arrive();
+      const marker = document.createElement("span");
+      marker.setAttribute("data-community-post-detail-loading", "");
+      host.appendChild(marker);
+      await act(async () => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(getCommunityPostSeedLayerState()?.postId).toBe(POST_ID);
+      marker.remove();
+      await act(async () => {
+        await Promise.resolve();
+        vi.advanceTimersByTime(10);
+      });
+      expect(getCommunityPostSeedLayerState()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("이동이 끝나지 않으면(주소 그대로) 10초에 걷음", async () => {
+    reopenWithFakeTimers();
+    try {
+      await act(async () => {
+        vi.advanceTimersByTime(9_000);
+      });
+      expect(getCommunityPostSeedLayerState()?.postId).toBe(POST_ID);
+      await act(async () => {
+        vi.advanceTimersByTime(1_500);
+      });
+      expect(getCommunityPostSeedLayerState()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
