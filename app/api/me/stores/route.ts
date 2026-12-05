@@ -142,6 +142,7 @@ export async function POST(req: NextRequest) {
   }
   let partnerFreeUntil: string | null = null;
   let partnerFeePercentAfter: number | null = null;
+  let partnerFixedFeePhpAfter: number | null = null;
   if (partnerCheck.required) {
     const launch = await loadDeliveryLaunchSettingsCached();
     partnerFreeUntil = activeFreeUntilOrNull(launch.freeUntil);
@@ -153,6 +154,7 @@ export async function POST(req: NextRequest) {
       return internalErrorResponse("save_failed", "[/api/me/stores POST] partner fee rate", "fee_rate_read_failed", 500);
     }
     partnerFeePercentAfter = fee.feePercent;
+    partnerFixedFeePhpAfter = fee.fixedFeePhp;
   }
 
   // 매장 전화 — 매장 전용 인증 기록으로만 (마지막에 사용 처리: 앞 단계 실패로 인증이 소모되지 않게)
@@ -237,6 +239,7 @@ export async function POST(req: NextRequest) {
       storeCategoryId: fields.store_category_id,
       storeTopicId: fields.store_topic_id,
       feePercentAfter: partnerFeePercentAfter,
+      fixedFeePhpAfter: partnerFixedFeePhpAfter,
       source: "application",
     });
     if (!recorded.ok) {

@@ -4,7 +4,7 @@
  * 3-C S-13: 샘플 매장 판매 승인 시 DB 트리거 예외(`sample_store_cannot_sell`)는 409 + 사유.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadFeeReliefLaunchPromise } from "@/lib/stores/fee-relief/fee-relief.server";
+import { loadFeeReliefLaunchPromise, revertStoreLaunchFreeRelief } from "@/lib/stores/fee-relief/fee-relief.server";
 import { formatReliefEndInclusive, manilaEndDayToExclusiveIso } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { NextResponse } from "next/server";
 import { checkStoreDeliveryMenuBeforeExpose } from "@/lib/stores/delivery-menus/store-delivery-menu-guard.server";
@@ -306,6 +306,8 @@ export async function executeAdminStorePatchAction(input: {
       const gate = await runApproveStorePartnerGate(sb, {
         storeId: id,
         storeKind: await loadStoreKindForPartnerGate(sb, id),
+        storeCategoryId: (store as { store_category_id?: string | null }).store_category_id ?? null,
+        storeTopicId: (store as { store_topic_id?: string | null }).store_topic_id ?? null,
         actorId,
       });
       if (!gate.ok) {
@@ -331,12 +333,17 @@ export async function executeAdminStorePatchAction(input: {
       delete patch.admin_visibility_locked_by;
       ({ data: updatedRows, error: upErr } = await runTransitionUpdate(patch));
     }
-    if (upErr) {
-      console.error("[admin/stores PATCH store]", upErr);
-      return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
-    }
-    if (!updatedRows || updatedRows.length === 0) {
-      return NextResponse.json({ ok: false, error: "status_changed" }, { status: 409 });
+    if (upErr || !updatedRows || updatedRows.length === 0) {
+      if (upErr) console.error("[admin/stores PATCH store]", upErr);
+      // P16 보상 취소 (2026-12-05): 게이트가 만든/바꾼 매장 전용 무료 규칙을 되돌린다 — 승인 실패 응답은 그대로
+      const partnerGateRollback = partnerGate?.launch_free_policy?.ok
+        ? await revertStoreLaunchFreeRelief(sb as SupabaseClient, { gateResult: partnerGate.launch_free_policy, actorId })
+        : null;
+      const rollbackMeta = partnerGateRollback ? { partner_gate_rollback: partnerGateRollback } : {};
+      if (upErr) {
+        return NextResponse.json({ ok: false, error: "update_failed", ...rollbackMeta }, { status: 500 });
+      }
+      return NextResponse.json({ ok: false, error: "status_changed", ...rollbackMeta }, { status: 409 });
     }
     const ownerUserId = String((store as { owner_user_id?: unknown }).owner_user_id ?? "").trim();
     if (ownerUserId) {

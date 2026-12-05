@@ -16,6 +16,15 @@ import {
 import { appendStoreApplicationEvent } from "@/lib/stores/store-application-events.server";
 import { notifyAdminsStoreApplicationSubmitted } from "@/lib/stores/store-application-admin-notify.server";
 import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import {
+  checkStorePartnerAgreementInput,
+  parseStorePartnerAgreementInput,
+} from "@/lib/stores/partner/store-partner-agreement-contract";
+import {
+  buildStorePartnerOfferForApplication,
+  recordStorePartnerAgreement,
+} from "@/lib/stores/partner/store-partner-agreement.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +34,7 @@ export const dynamic = "force-dynamic";
  * 신청 항목 저장 + `revision_requested → pending` 을 한 번의 조건부 UPDATE 로 처리한다.
  * 보완 중에는 매장 이름·업종도 고칠 수 있다. 전화번호를 바꾸면 매장 전화 인증 기록 id 필요.
  * (프로필 일반 저장은 더 이상 자동 재제출하지 않는다.)
+ * 실매장이 업종을 바꾸면 입점·수수료 서약을 다시 받는다 (P3, 2026-12-05) — 기록(source revision) 후 상태 UPDATE.
  */
 export async function POST(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
   const userId = await getRouteUserId();
@@ -44,7 +54,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
 
   const { data: store, error: readErr } = await sb
     .from("stores")
-    .select("id, owner_user_id, approval_status, phone, slug")
+    .select("id, owner_user_id, approval_status, phone, slug, store_category_id, store_topic_id, store_kind")
     .eq("id", sid)
     .maybeSingle();
   if (readErr) return NextResponse.json({ ok: false, error: "store_read_failed" }, { status: 500 });
@@ -58,6 +68,40 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
   const parsed = await parseStoreApplicationInput(sb, body, { excludeStoreId: sid });
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: parsed.status });
   const f = parsed.fields;
+
+  // P3 — 업종이 바뀐 실매장은 신청서와 같은 조건(`/api/stores/partner-terms` 와 같은 함수)으로 서약을 다시 받는다.
+  const storeKind = String((store as { store_kind?: unknown }).store_kind ?? "").trim() || "real";
+  const taxonomyChanged =
+    (f.store_category_id ?? null) !== ((store as { store_category_id?: string | null }).store_category_id ?? null) ||
+    (f.store_topic_id ?? null) !== ((store as { store_topic_id?: string | null }).store_topic_id ?? null);
+  if (taxonomyChanged && storeKind === "real") {
+    const partnerInput = parseStorePartnerAgreementInput((body as { partner_agreement?: unknown }).partner_agreement);
+    const offer = await buildStorePartnerOfferForApplication(sb, {
+      locale: partnerInput?.locale ?? "ko",
+      categoryId: f.store_category_id,
+      topicId: f.store_topic_id,
+    });
+    if (!offer.ok) return internalErrorResponse("save_failed", "[resubmit] partner offer", offer.error, 500);
+    const check = checkStorePartnerAgreementInput(offer.offer.terms, partnerInput);
+    if (!check.ok) return NextResponse.json({ ok: false, error: check.error }, { status: 400 });
+    if (check.required) {
+      // 동의표는 추가만 — UPDATE 가 실패해 남는 행은 「지금 업종과 같은 서명」 게이트에서 무해하다
+      const recorded = await recordStorePartnerAgreement(sb, {
+        storeId: sid,
+        ownerUserId: userId,
+        terms: check.terms,
+        freeUntil: offer.offer.freeUntil,
+        storeCategoryId: f.store_category_id,
+        storeTopicId: f.store_topic_id,
+        feePercentAfter: offer.offer.feePercentAfter,
+        fixedFeePhpAfter: offer.offer.fixedFeePhpAfter,
+        source: "revision",
+      });
+      if (!recorded.ok && recorded.error !== "duplicate") {
+        return internalErrorResponse("save_failed", "[resubmit] partner agreement", recorded.error, 500);
+      }
+    }
+  }
 
   const patch: Record<string, unknown> = {
     applicant_nickname: f.applicant_nickname,

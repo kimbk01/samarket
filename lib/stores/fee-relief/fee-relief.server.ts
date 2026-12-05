@@ -22,7 +22,9 @@ import {
   type FeeReliefUpdateAction,
   feeReliefDraftToRpc,
   manilaEndDayToExclusiveIso,
+  formatReliefEndInclusive,
 } from "@/lib/stores/fee-relief/fee-relief-contract";
+import { activeFreeUntilOrNull } from "@/lib/stores/partner/store-partner-agreement-contract";
 import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type FeeReliefResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -261,6 +263,9 @@ export async function ensureStoreLaunchFreeRelief(
   return { ok: true, result: "created", raw: { relief_id: rule?.id ?? null, ends_at: target } };
 }
 
+/** 무료 덮개 — source promise = 오픈 기념 약속 규칙(전체 매장), store = 그 매장 전용 무료 규칙 (P1·P12) */
+export type LaunchFreeCoverage = { id: string; endsAt: string; source: "promise" | "store" };
+
 /**
  * 오픈 기념 무료가 지금 매장들을 어디까지 덮는지 (관리자 입점 계약 목록·상세의 「현재 무료」 칸).
  * 매장 전용 무료 규칙(`launch_free_store:<id>`)이 있으면 그 끝, 없으면 오픈 기념 약속 규칙의 끝(승인된 매장만).
@@ -270,9 +275,17 @@ export async function loadLaunchFreeReliefCoverage(
   sb: SupabaseClient,
   stores: ReadonlyArray<{ id: string; approved: boolean }>,
   now: Date = new Date()
-): Promise<{ ok: true; byStore: Map<string, { id: string; endsAt: string }> } | { ok: false; error: string }> {
-  const byStore = new Map<string, { id: string; endsAt: string }>();
-  if (stores.length === 0) return { ok: true, byStore };
+): Promise<
+  | {
+      ok: true;
+      byStore: Map<string, LaunchFreeCoverage>;
+      /** 오픈 기념 약속 규칙 읽기 실패 코드 (성공·건너뜀이면 null) — 목록 화면은 무시, 재동의 조건은 fail-closed (P1) */
+      promiseError: string | null;
+    }
+  | { ok: false; error: string }
+> {
+  const byStore = new Map<string, LaunchFreeCoverage>();
+  if (stores.length === 0) return { ok: true, byStore, promiseError: null };
   // 매장 전용 무료 규칙은 진행 중인 것만 (보통 몇 개) — 매장 id 목록을 주소에 싣지 않고 접두어로 한 번에 읽어 고른다
   // (목록 최대 500곳이면 `.in(reason, …)` 주소가 30KB 가까이 된다 — 마무리 감사)
   const wanted = new Set(stores.map((s) => s.id));
@@ -290,7 +303,9 @@ export async function loadLaunchFreeReliefCoverage(
     const sid = String(r.reason).slice(STORE_LAUNCH_FREE_REASON_PREFIX.length);
     if (!wanted.has(sid)) continue;
     const prev = byStore.get(sid);
-    if (!prev || Date.parse(r.ends_at) > Date.parse(prev.endsAt)) byStore.set(sid, { id: String(r.id), endsAt: String(r.ends_at) });
+    if (!prev || Date.parse(r.ends_at) > Date.parse(prev.endsAt)) {
+      byStore.set(sid, { id: String(r.id), endsAt: String(r.ends_at), source: "store" });
+    }
   }
   const promise = await loadFeeReliefLaunchPromise(sb);
   if (promise.ok && promise.value) {
@@ -298,9 +313,87 @@ export async function loadLaunchFreeReliefCoverage(
       if (!s.approved) continue;
       const prev = byStore.get(s.id);
       if (!prev || Date.parse(promise.value.endsAt) > Date.parse(prev.endsAt)) {
-        byStore.set(s.id, { id: promise.value.id, endsAt: promise.value.endsAt });
+        byStore.set(s.id, { id: promise.value.id, endsAt: promise.value.endsAt, source: "promise" });
       }
     }
   }
-  return { ok: true, byStore };
+  return { ok: true, byStore, promiseError: promise.ok ? null : promise.error };
+}
+
+/**
+ * 사장님 재동의 화면의 무료 종료일 — 신청서와 같은 출처 (P1, 2026-12-05).
+ * 후보 = [어드민 수정값, 처음 서명값, 오픈 기념 무료 덮개 끝(승인 기준 — 약관 제4조 1) 「승인 시점부터」)] 중 가장 늦은 날짜,
+ * 진행 중일 때만 값. 감면 기능 미적용 DB(migration_missing)면 예전 값(수정값 ?? 서명값). 그 밖의 읽기 실패 = ok:false.
+ */
+export async function resolveStoreOfferFreeUntil(
+  sb: SupabaseClient,
+  input: { storeId: string; overrideFreeUntil: string | null; signedFreeUntil: string | null; now?: Date }
+): Promise<{ ok: true; freeUntil: string | null } | { ok: false }> {
+  const now = input.now ?? new Date();
+  const cov = await loadLaunchFreeReliefCoverage(sb, [{ id: input.storeId, approved: true }], now);
+  const covError = !cov.ok ? cov.error : cov.promiseError;
+  if (covError === "migration_missing") {
+    return { ok: true, freeUntil: activeFreeUntilOrNull(input.overrideFreeUntil ?? input.signedFreeUntil ?? null, now) };
+  }
+  if (!cov.ok || covError) return { ok: false };
+  const hit = cov.byStore.get(input.storeId);
+  const coverageDay = hit ? formatReliefEndInclusive(hit.endsAt).slice(0, 10) : null;
+  const candidates = [input.overrideFreeUntil, input.signedFreeUntil, coverageDay]
+    .map((d) => activeFreeUntilOrNull(d ?? null, now))
+    .filter((d): d is string => d != null)
+    .sort();
+  return { ok: true, freeUntil: candidates.at(-1) ?? null };
+}
+
+/**
+ * 승인 게이트가 만든/바꾼 매장 전용 무료 규칙을 되돌린다 — 승인 상태 UPDATE 가 실패했을 때만 (P16 보상 취소).
+ * created → 시작 전이면 cancel, 아니면 stop · updated(before_ends_at) → change_end 로 이전 끝(이미 지났으면 stop)
+ * · 약속이 덮어 만든 것 없음(skipped·covered_by_promise_store_rule_stopped) → 아무것도 안 함. 실패는 로그 + 결과 반환.
+ */
+export async function revertStoreLaunchFreeRelief(
+  sb: SupabaseClient,
+  input: {
+    gateResult: { ok: true; result: "created" | "updated" | "skipped"; raw: Record<string, unknown> } | { ok: false; error: string } | null;
+    actorId: string;
+    now?: Date;
+  }
+): Promise<{ reverted: boolean; action: FeeReliefUpdateAction | null; error: string | null }> {
+  const g = input.gateResult;
+  if (!g || !g.ok || g.result === "skipped") return { reverted: false, action: null, error: null };
+  const reliefId = typeof g.raw.relief_id === "string" ? g.raw.relief_id : "";
+  if (!reliefId || g.raw.reason === "covered_by_promise_store_rule_stopped") return { reverted: false, action: null, error: null };
+  const nowMs = (input.now ?? new Date()).getTime();
+  const row = await getFeeReliefRuleRow(sb, reliefId);
+  if (!row.ok) {
+    console.error("[fee-relief.server] approve rollback read failed", row.error);
+    return { reverted: false, action: null, error: row.error };
+  }
+  const rule = row.value;
+  let action: FeeReliefUpdateAction;
+  let newEndsAt: string | null = null;
+  if (g.result === "created") {
+    action = Date.parse(rule.startsAt) > nowMs ? "cancel" : "stop";
+  } else {
+    const before = typeof g.raw.before_ends_at === "string" ? g.raw.before_ends_at : "";
+    if (!before) return { reverted: false, action: null, error: null };
+    if (Date.parse(before) > nowMs) {
+      action = "change_end";
+      newEndsAt = before;
+    } else {
+      action = Date.parse(rule.startsAt) > nowMs ? "cancel" : "stop";
+    }
+  }
+  const up = await updateFeeReliefRule(sb, {
+    id: rule.id,
+    revision: rule.revision,
+    action,
+    newEndsAt,
+    reason: "approve rollback: status_changed",
+    actorId: input.actorId,
+  });
+  if (!up.ok) {
+    console.error("[fee-relief.server] approve rollback failed", up.error);
+    return { reverted: false, action, error: up.error };
+  }
+  return { reverted: true, action, error: null };
 }

@@ -18,7 +18,8 @@ export const STORE_PARTNER_TERMS_KIND = "store_partner_terms" as const;
 /** 오픈 기념 무료 매장 정책 표시 (store_fee_policies.memo) — SQL 함수와 같은 값 */
 export const STORE_LAUNCH_FREE_POLICY_MEMO = "launch_free" as const;
 
-export const STORE_PARTNER_AGREEMENT_SOURCES = ["application", "reconsent"] as const;
+/** application = 입점 신청 · reconsent = 입점 계약 화면 재동의 · revision = 보완 제출 때 업종 변경 서약 (P3, 2026-12-05) */
+export const STORE_PARTNER_AGREEMENT_SOURCES = ["application", "reconsent", "revision"] as const;
 export type StorePartnerAgreementSource = (typeof STORE_PARTNER_AGREEMENT_SOURCES)[number];
 
 /** 서버 오류 코드 (화면 문구는 클라이언트 카탈로그) */
@@ -32,6 +33,8 @@ export const LAUNCH_FREE_UNTIL_BEFORE_PROMISE_ERROR = "launch_free_until_before_
 /** 매장 무료 종료일을 그 매장이 입점 서약에서 받은 무료 기간보다 이르게 바꾸려 함 (감면 규칙 서명 보호 · DB `before_signed_promise`) */
 export const LAUNCH_FREE_UNTIL_BEFORE_SIGNED_ERROR = "launch_free_until_before_signed" as const;
 export const PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR = "partner_agreement_not_real_store" as const;
+/** 지금 매장 업종과 같은 업종으로 서명한 동의가 없다 — 승인 게이트 (P3, 2026-12-05) */
+export const PARTNER_AGREEMENT_TAXONOMY_MISMATCH_ERROR = "partner_agreement_taxonomy_mismatch" as const;
 
 export type StorePartnerFeeScope = "store" | "topic" | "category" | "default";
 
@@ -52,6 +55,8 @@ export type StorePartnerTermsOffer = {
   freePromoActive: boolean;
   /** 무료 기간 후 요율(%) — null = 적용 정책 없음 */
   feePercentAfter: number | null;
+  /** 무료 기간 후 주문당 고정 수수료(PHP, SQL `fixed_fee`) — 표시·기록만 (P9). null = 정보 없음 */
+  fixedFeePhpAfter: number | null;
   feeScope: StorePartnerFeeScope | null;
 };
 
@@ -76,12 +81,14 @@ export type StorePartnerAgreementRow = {
   storeCategoryId: string | null;
   storeTopicId: string | null;
   feePercentAfter: number | null;
+  /** 서명 당시 주문당 고정 수수료(PHP) — 표시·기록만 (P9) */
+  fixedFeePhpAfter: number | null;
   source: StorePartnerAgreementSource;
   agreedAt: string;
 };
 
 export const STORE_PARTNER_AGREEMENT_SELECT =
-  "id, store_id, owner_user_id, legal_document_id, document_version, body_sha256, locale, free_until, store_category_id, store_topic_id, fee_percent_after, source, agreed_at";
+  "id, store_id, owner_user_id, legal_document_id, document_version, body_sha256, locale, free_until, store_category_id, store_topic_id, fee_percent_after, fixed_fee_php_after, source, agreed_at";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -91,6 +98,11 @@ function finiteOrNull(v: unknown): number | null {
   if (v == null || v === "") return null;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+function nonNegativeOrNull(v: unknown): number | null {
+  const n = finiteOrNull(v);
+  return n != null && n >= 0 ? n : null;
 }
 
 export function normalizePartnerLocale(v: unknown): "ko" | "en" {
@@ -199,17 +211,56 @@ export function normalizeStorePartnerAgreementRow(row: Record<string, unknown>):
     storeCategoryId: str(row.store_category_id) || null,
     storeTopicId: str(row.store_topic_id) || null,
     feePercentAfter: finiteOrNull(row.fee_percent_after),
-    source: row.source === "reconsent" ? "reconsent" : "application",
+    fixedFeePhpAfter: nonNegativeOrNull(row.fixed_fee_php_after),
+    source: row.source === "reconsent" ? "reconsent" : row.source === "revision" ? "revision" : "application",
     agreedAt: str(row.agreed_at),
   };
 }
 
-/** SQL `store_partner_fee_percent_for_taxonomy` 결과 jsonb → 요율·범위 */
-export function parsePartnerFeeResult(raw: unknown): { feePercent: number | null; scope: StorePartnerFeeScope | null } {
-  if (!raw || typeof raw !== "object") return { feePercent: null, scope: null };
+/** SQL `store_partner_fee_percent_for_taxonomy` 결과 jsonb → 요율·고정 수수료(PHP)·범위 — 값 그대로(계산 없음) */
+export function parsePartnerFeeResult(raw: unknown): {
+  feePercent: number | null;
+  fixedFeePhp: number | null;
+  scope: StorePartnerFeeScope | null;
+} {
+  if (!raw || typeof raw !== "object") return { feePercent: null, fixedFeePhp: null, scope: null };
   const o = raw as Record<string, unknown>;
   const scope = o.scope === "store" || o.scope === "topic" || o.scope === "category" || o.scope === "default" ? o.scope : null;
-  return { feePercent: finiteOrNull(o.fee_percent), scope };
+  return { feePercent: finiteOrNull(o.fee_percent), fixedFeePhp: nonNegativeOrNull(o.fixed_fee), scope };
+}
+
+/** 동의 기록의 업종이 지금 매장 업종과 같은지 (null 끼리 같음) — P3 */
+export function agreementMatchesTaxonomy(
+  row: Pick<StorePartnerAgreementRow, "storeCategoryId" | "storeTopicId">,
+  categoryId: string | null | undefined,
+  topicId: string | null | undefined
+): boolean {
+  return (row.storeCategoryId ?? null) === (str(categoryId) || null) && (row.storeTopicId ?? null) === (str(topicId) || null);
+}
+
+/** 사장님 입점 계약 동의가 필요한 이유 — null = 필요 없음 (P2·P3) */
+export type PartnerConsentNeed = "first" | "new_version" | "taxonomy_changed";
+
+/**
+ * 실매장(store_kind='real')만 대상. 게시본 없음 → null. 동의 0건 → first. 현재 버전 동의 없음 → new_version.
+ * 현재 버전 동의는 있으나 지금 업종과 같은 서명이 없음 → taxonomy_changed.
+ */
+export function resolvePartnerConsentNeed(input: {
+  storeKind: string | null | undefined;
+  agreements: readonly Pick<StorePartnerAgreementRow, "documentVersion" | "storeCategoryId" | "storeTopicId">[];
+  currentVersion: string | null | undefined;
+  storeCategoryId: string | null | undefined;
+  storeTopicId: string | null | undefined;
+}): PartnerConsentNeed | null {
+  const kind = str(input.storeKind) || "real";
+  if (kind !== "real") return null;
+  const v = str(input.currentVersion);
+  if (!v) return null;
+  if (input.agreements.length === 0) return "first";
+  const current = input.agreements.filter((a) => a.documentVersion === v);
+  if (current.length === 0) return "new_version";
+  if (!current.some((a) => agreementMatchesTaxonomy(a, input.storeCategoryId, input.storeTopicId))) return "taxonomy_changed";
+  return null;
 }
 
 /** 화면 표시용 요율 문자열 (예: 7 → "7", 7.5 → "7.5") */

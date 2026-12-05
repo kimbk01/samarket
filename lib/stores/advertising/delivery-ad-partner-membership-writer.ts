@@ -49,6 +49,36 @@ export type PartnerMembershipWriterError =
 export const OWNER_APPLY_PARTNER_MEMBERSHIP_RPC = "owner_apply_partner_membership" as const;
 export const ADMIN_PARTNER_MEMBERSHIP_DECIDE_RPC = "admin_partner_membership_decide" as const;
 export const PARTNER_MEMBERSHIP_EXPIRE_DUE_RPC = "delivery_ad_partner_membership_expire_due" as const;
+/** P5 (2026-12-05) — 사장님 가입 대기 취소 + Cash 전액 환불 (SQL B · 반려와 같은 멱등 키) */
+export const OWNER_WITHDRAW_PARTNER_MEMBERSHIP_RPC = "owner_withdraw_partner_membership" as const;
+
+/** P7 — 가입 신청 버튼을 숨기는 이유 (매장 상태 → DB 함수 판정 순서) */
+export type PartnerApplyBlockedReason =
+  | "store_not_approved"
+  | "store_suspended"
+  | "config_disabled"
+  | "not_accepting"
+  | "fee_not_configured"
+  | "already_open";
+
+/**
+ * 가입 신청 가능 여부의 이유 — POST 와 같은 순서: 매장 승인(`ownerStoreOperationalWriteBlock`) →
+ * `owner_apply_partner_membership` 판정(config_disabled → not_accepting → fee_not_configured → already_open).
+ */
+export function resolvePartnerApplyBlockedReason(input: {
+  approvalStatus: string | null | undefined;
+  config: { enabled: boolean; acceptingNewMembers: boolean; monthlyFeeMinor: number | null } | null;
+  open: boolean;
+}): PartnerApplyBlockedReason | null {
+  const st = String(input.approvalStatus ?? "").trim();
+  if (st === "suspended") return "store_suspended";
+  if (st !== "approved") return "store_not_approved";
+  if (!input.config || !input.config.enabled) return "config_disabled";
+  if (!input.config.acceptingNewMembers) return "not_accepting";
+  if (input.config.monthlyFeeMinor == null || input.config.monthlyFeeMinor <= 0) return "fee_not_configured";
+  if (input.open) return "already_open";
+  return null;
+}
 
 const PARTNER_WRITER_ERRORS: ReadonlySet<string> = new Set<PartnerMembershipWriterError>([
   "not_found",
@@ -330,6 +360,34 @@ export async function ownerRequestPartnerMembershipCancel(
   return { ok: true, membership };
 }
 
+/** P5 — 가입 대기(PENDING_REVIEW) 신청 취소. 결과 = ENDED + period_start 없음, 이용료 Cash 환불 (DB 함수 한 트랜잭션) */
+export async function ownerWithdrawPartnerMembership(
+  sb: SupabaseClient,
+  input: { storeId: string; membershipId: string; actorUserId: string }
+): Promise<
+  | { ok: true; membership: DeliveryAdPartnerMembershipRow; refunded: boolean; amountMinor: number }
+  | { ok: false; error: PartnerMembershipWriterError; detail?: string }
+> {
+  const { data, error } = await sb.rpc(OWNER_WITHDRAW_PARTNER_MEMBERSHIP_RPC, {
+    p_store_id: input.storeId,
+    p_owner_user_id: input.actorUserId,
+    p_membership_id: input.membershipId,
+  });
+  if (error) {
+    return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
+  }
+  const payload = rpcPayload(data);
+  if (payload?.ok !== true) return { ok: false, error: mapRpcError(payload) };
+  const membership = mapDeliveryAdPartnerMembershipRow((payload.membership ?? {}) as Record<string, unknown>);
+  if (!membership) return { ok: false, error: "db_error" };
+  return {
+    ok: true,
+    membership,
+    refunded: payload.refund === true,
+    amountMinor: Math.trunc(Number(payload.amount_minor) || 0),
+  };
+}
+
 async function callAdminPartnerDecide(
   sb: SupabaseClient,
   input: {
@@ -504,11 +562,14 @@ export async function adminEndPartnerMembership(
       updated_at: now,
     })
     .eq("id", row.id)
+    // P17 (2026-12-05) — 읽은 상태일 때만 종료. 그 사이 cron 만료·사장님 해지가 끼면 덮어쓰지 않는다.
+    .eq("status", row.status)
     .select("*")
     .maybeSingle();
-  if (error || !data) {
+  if (error) {
     return { ok: false, error: "db_error", detail: dbErrorCode("save_failed", "[delivery-ad-partner-membership-writer]", error) };
   }
+  if (!data) return { ok: false, error: "illegal_transition" };
   const membership = mapDeliveryAdPartnerMembershipRow(data as Record<string, unknown>);
   if (!membership) return { ok: false, error: "db_error" };
 

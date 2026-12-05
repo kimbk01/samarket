@@ -36,7 +36,29 @@ const ERROR_KEY: Record<string, MessageKey> = {
   INSUFFICIENT_STORE_CASH: "owner_ads_funding_insufficient",
   /** 광고 제재 (2026-12-01): 매장·사장님이 광고 제한 중 — `lib/ads/sanctions/purchase-gate.ts` */
   ad_restricted: "ads_sanction_err_restricted",
+  /** Partner 멤버십 (P7 · 2026-12-05) — 예전엔 전부 「처리에 실패」 */
+  store_not_approved: "owner_ads_error_store_not_approved",
+  store_suspended: "owner_ads_error_store_suspended",
+  not_accepting: "owner_ads_error_not_accepting",
+  config_disabled: "owner_ads_error_unavailable",
+  fee_not_configured: "owner_ads_error_unavailable",
+  already_open: "owner_ads_error_already_open",
 };
+
+/**
+ * Partner 화면만 — 「상태가 바뀌어 새로 불러왔어요」. 화면이 실제로 다시 불러오는 곳에서만 쓴다
+ * (광고 상세 등 다른 화면의 `not_found` 는 새로 불러오지 않으므로 공통 표에 넣지 않는다).
+ */
+const PARTNER_ERROR_KEY: Record<string, MessageKey> = {
+  illegal_transition: "owner_ads_error_state_changed",
+  not_found: "owner_ads_error_state_changed",
+};
+
+export function ownerPartnerErrorKey(code: string | null | undefined): MessageKey | null {
+  const c = String(code ?? "").trim();
+  if (!c) return null;
+  return PARTNER_ERROR_KEY[c] ?? ownerAdErrorKey(c);
+}
 
 /** R-67: 신청서 저장(결제 전) 경로의 오류 코드 — 확인 실패는 결제 문장이 없는 `sale_check_failed` 로 */
 export function ownerAdDraftSaveErrorCode(code: string | null | undefined): string {
