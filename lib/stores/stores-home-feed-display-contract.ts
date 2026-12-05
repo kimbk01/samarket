@@ -58,7 +58,7 @@ export function resolveStoresHomeBelowFoldFeedBlocks(
   return candidates.filter((b) => b.stores.length > 0 && !excluded.has(b.key));
 }
 
-/** below-fold `StoresHomeFeedList` emptyFallback — primary row 가 매장을 이미 표시하면 금지 */
+/** 옛 below-fold 빈 화면 판정 — primary row 가 매장을 이미 표시하면 금지. 그리던 `StoresHomeFeedList`·`StoresHomeHubBelowFold` 는 디픽 S13(2026-12-05) 삭제, 지금은 시험만 부른다 */
 export function shouldStoresHomeBelowFoldShowEmptyFallback(opts: {
   totalStoreCount: number;
   primaryRowStoreCount: number;

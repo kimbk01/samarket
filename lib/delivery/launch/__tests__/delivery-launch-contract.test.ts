@@ -91,7 +91,8 @@ describe("배달 오픈 관리 — v3.2 배너·FAB·확인용 계정", () => {
 
 describe("배달 오픈 관리 — 매장 모집 중 고객 경로", () => {
   it("업종·검색·장바구니·결제·주문은 배달 첫 화면으로, 매장 상세·사장님·상품권몰은 그대로", () => {
-    for (const p of ["/stores/browse/food", "/stores/search", "/stores/cart", "/stores/abc/cart", "/stores/abc/checkout", "/stores/abc/order/1"]) {
+    // `/stores/search` 는 서버 redirect 로 `/search` 에 간다(디픽 S13) — 이 판정 대상 아님
+    for (const p of ["/stores/browse/food", "/stores/cart", "/stores/abc/cart", "/stores/abc/checkout", "/stores/abc/order/1"]) {
       expect(isDeliveryRecruitingBlockedPath(p)).toBe(true);
     }
     for (const p of ["/stores", "/stores/abc", "/stores/abc/info", "/stores/owner/apply", "/stores/owner/products", "/stores/gift-mall"]) {

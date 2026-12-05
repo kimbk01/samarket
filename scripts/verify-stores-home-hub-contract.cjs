@@ -100,7 +100,6 @@ assertNotIncludes(
 
 
 
-const searchModal = read("components/stores/home/hub/StoresHomeSearchModal.tsx");
 
 const philifeInbox = read("components/philife/PhilifeHeaderNotificationInbox.tsx");
 
@@ -116,15 +115,6 @@ assertIncludes(
 
 );
 
-assertIncludes(
-
-  searchModal,
-
-  "TIER1_HEADER_OVERLAY_BACKDROP_CLASS",
-
-  "stores search popup must use unified tier1 overlay backdrop"
-
-);
 
 assertIncludes(
 
@@ -136,15 +126,6 @@ assertIncludes(
 
 );
 
-assertNotIncludes(
-
-  searchModal,
-
-  "stores-home-search-popup__backdrop",
-
-  "stores search must not use legacy per-feature backdrop class"
-
-);
 
 
 
@@ -164,7 +145,6 @@ assertNotIncludes(
 
 const quickCategories = read("components/stores/home/hub/StoresHomeQuickCategories.tsx");
 
-const categorySticky = read("components/stores/home/hub/StoresHomeCategoryStickyBelow.tsx");
 
 const hub = read("components/stores/home/hub/StoresHomeHub.tsx");
 
@@ -218,55 +198,10 @@ assertNotIncludes(
 
 );
 
-assertNotIncludes(
 
-  categorySticky,
 
-  "StoresHomeSubCategoryReveal",
 
-  "sticky below must not render 2nd category reveal"
 
-);
-
-assertIncludes(
-
-  categorySticky,
-
-  "StoresHomePrimaryCategoriesSkeleton",
-
-  "home category sticky must show layout skeleton before taxonomy ready"
-
-);
-
-assertIncludes(
-
-  categorySticky,
-
-  "StoresHomePrimaryCategoryPanel",
-
-  "primary category panel must live in header stack"
-
-);
-
-assertIncludes(
-
-  read("components/stores/home/hub/StoresHomeCategoryHeaderStack.tsx"),
-
-  "StoresHomePrimaryCategoryPanel",
-
-  "header stack must mount primary category before sub category"
-
-);
-
-assertIncludes(
-
-  categorySticky,
-
-  "STORES_HOME_PRIMARY_CATEGORY_SECTION_SCROLL_BODY",
-
-  "primary category must use header row wrapper"
-
-);
 
 assertIncludes(
 
@@ -428,15 +363,6 @@ assertIncludes(
 
 );
 
-assertNotIncludes(
-
-  categorySticky,
-
-  "HorizontalDragScroll",
-
-  "primary category must not use drag scroll that captures pointer after tab select"
-
-);
 
 assertNotIncludes(
 
@@ -448,25 +374,7 @@ assertNotIncludes(
 
 );
 
-assertNotIncludes(
 
-  read("components/stores/home/hub/StoresHomeCategoryStickyBelow.tsx"),
-
-  "StoresHomePrimaryCategoryHeaderSticky",
-
-  "home must not use scroll-hide primary header stickyBelow"
-
-);
-
-assertNotIncludes(
-
-  read("components/stores/home/hub/StoresHomeCategoryStickyBelow.tsx"),
-
-  "subCategoryInView",
-
-  "header primary must stay visible regardless of scroll"
-
-);
 
 assertIncludes(
   read("lib/stores/stores-home-category-chrome-store.ts"),
@@ -480,11 +388,6 @@ assertIncludes(
   "selectHomePrimary must patch subs atomically with activeSlug"
 );
 
-assertIncludes(
-  read("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx"),
-  "onBrowseSubTaxonomyCommit",
-  "HOME 2차 must begin browse sub pending like browse chips"
-);
 
 assertIncludes(
   read("lib/stores/stores-browse-snapshot.ts"),
@@ -502,15 +405,6 @@ assertIncludes(
 
 );
 
-assertIncludes(
-
-  read("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx"),
-
-  "deriveHomeSecondaryReveal",
-
-  "sub category panel must gate on canonical secondary reveal"
-
-);
 
 assertNotIncludes(
 
@@ -522,7 +416,6 @@ assertNotIncludes(
 
 );
 
-const categoryHeaderStack = read("components/stores/home/hub/StoresHomeCategoryHeaderStack.tsx");
 
 /** v6 (2026-10-30 Owner 승인) — 홈 헤더엔 주소·검색창만, 상단 탭·아이콘 판은 본문(`DeliveryHomeMenuBoard`)과 함께 스크롤 */
 assertNotIncludes(
@@ -555,47 +448,10 @@ assertNotIncludes(
 
 );
 
-assertIncludes(
 
-  categoryHeaderStack,
 
-  "StoresHomeSubCategoryPanel",
 
-  "header stack must mount 2nd category panel"
 
-);
-
-assertIncludes(
-
-  categoryHeaderStack,
-
-  "StoresHomePrimaryCategoryPanel",
-
-  "header stack must mount 1st category panel before 2nd"
-
-);
-
-const categoryBridgeBody = categoryHeaderStack.slice(categoryHeaderStack.indexOf("return ("));
-
-assertIncludes(
-
-  categoryBridgeBody,
-
-  "<StoresHomePrimaryCategoryPanel />",
-
-  "category header stack must mount 1st category first"
-
-);
-
-assertIncludes(
-
-  categoryBridgeBody,
-
-  "<StoresHomeSubCategoryPanel />",
-
-  "category header stack must mount 2nd category after 1st"
-
-);
 
 assertNotIncludes(
 
@@ -627,15 +483,6 @@ assertIncludes(
 
 );
 
-assertIncludes(
-
-  read("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx"),
-
-  "stores-home-sub-slide-in",
-
-  "sub category panel must slide in on primary change"
-
-);
 
 assertIncludes(
 
@@ -647,15 +494,6 @@ assertIncludes(
 
 );
 
-assertIncludes(
-
-  read("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx"),
-
-  "STORES_HOME_SUB_CATEGORY_RAIL",
-
-  "sub category panel must use horizontal swipe rail constant"
-
-);
 
 assertNotIncludes(
 
@@ -815,11 +653,6 @@ assertIncludes(
   "hub must mount interactive category state bridge"
 );
 
-assertNotIncludes(
-  categoryHeaderStack,
-  "getElementById",
-  "category header stack must not remove SSR seed DOM (no SSR seed)"
-);
 
 assertNotIncludes(
   hub,
@@ -1002,17 +835,6 @@ assertNotIncludes(
   "primary row block slice must not include deferred viewport"
 );
 
-const belowFold = read("components/stores/home/hub/StoresHomeHubBelowFold.tsx");
-assertIncludes(
-  belowFold,
-  "STORES_HOME_BELOW_FOLD_FEED_EXCLUDE_KEYS",
-  "below-fold must use shared exclude keys constant"
-);
-assertIncludes(
-  belowFold,
-  "primaryRowStoreCount",
-  "below-fold feed list must pass primary row count for emptyFallback guard"
-);
 
 const loadPolicy = read("lib/stores/stores-home-feed-load-policy.ts");
 assertIncludes(
@@ -1040,17 +862,7 @@ assertIncludes(
 
 const foodCard = read("components/stores/home/hub/StoresHomeFoodCard.tsx");
 
-assertNotIncludes(
-  read("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx"),
-  "STORES_HOME_RESTAURANT_SUB_ICONS",
-  "sub category panel must not use legacy food fallback PNGs"
-);
 
-assertNotIncludes(
-  read("components/stores/home/hub/StoresHomeCategoryStickyBelow.tsx"),
-  "STORES_HOME_PRIMARY_CATEGORY_ICONS",
-  "primary category panel must not use legacy category fallback PNGs"
-);
 assertIncludes(
   foodCard,
   "entry.imageUrl",
@@ -1075,11 +887,6 @@ assertIncludes(
   "delivery focus inputs must use CSS 16px contract (Tailwind text-[16px] may purge)"
 );
 
-assertIncludes(
-  read("components/stores/home/hub/StoresHomeSearchModal.tsx"),
-  "data-delivery-fs-16",
-  "stores search input must opt into 16px delivery font contract"
-);
 
 assertIncludes(
   read("lib/stores/stores-home-ui.ts"),
@@ -1599,26 +1406,6 @@ assertNotIncludes(
   hub,
   "splitStoresHomeFeed",
   "hub must not split feed locally"
-);
-assertNotIncludes(
-  belowFold,
-  "splitStoresHomeFeed",
-  "below-fold must not split feed"
-);
-assertNotIncludes(
-  belowFold,
-  "StoresHomeStoreDiscoveryRail",
-  "below-fold must not mount vertical discovery rail"
-);
-assertIncludes(
-  belowFold,
-  "StoresHomeFoodDiscoveryRail",
-  "below-fold must use food discovery rail"
-);
-assertIncludes(
-  belowFold,
-  "composition.slot2Food",
-  "below-fold must consume composer slot2"
 );
 if (!fs.existsSync(path.join(root, "lib/stores/stores-home-composer.ts"))) {
   fail("CUT3 composer module must exist");

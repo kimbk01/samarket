@@ -89,7 +89,6 @@ describe("delivery UI state / contrast SSOT", () => {
       "components/stores/detail/CategoryStickyTabs.tsx",
       "components/stores/store-order-detail/StoreOrderStickyHeader.tsx",
       "components/stores/commerce/StoreCommerceBottomActionShell.tsx",
-      "components/stores/home/hub/StoresHomeSearchModal.tsx",
       "components/business/owner/OwnerMobileOpsMenuDrawer.tsx",
       "components/admin/ui/AdminDetailDrawer.tsx",
     ]) {

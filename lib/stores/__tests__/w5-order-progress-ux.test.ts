@@ -226,7 +226,6 @@ describe("S3-07 — 배달 소비자 본문 폭 단일 상수 (2026-11-16 B2 —
     expect(STORES_HOME_BANNER_MAX_CLASS).toContain("max-w-[768px]");
   });
   it.each([
-    ["components/delivery/search/DeliverySearchPage.tsx", /max-w-lg/],
     ["components/stores/delivery/RestaurantOrderCompleteClient.tsx", /mx-auto max-w-md/],
     ["components/stores/StoreReviewsPageClient.tsx", /^$/],
   ])("%s", (rel, legacy) => {

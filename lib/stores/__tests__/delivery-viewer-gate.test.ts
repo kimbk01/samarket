@@ -102,18 +102,15 @@ describe("배선 — 홈·업종·검색·화면이 같은 판정을 쓴다", ()
     expect(lib).not.toContain("getUserAddressDefaults");
     expect(lib).not.toContain("defaults.master");
   });
-  it("고객 화면: 홈·업종·검색·검색 모달이 같은 패널, 레이아웃이 비로그인 게이트", () => {
+  it("고객 화면: 홈·업종이 같은 패널, 레이아웃이 비로그인 게이트 (옛 배달 검색 화면·모달은 디픽 S13 삭제)", () => {
     for (const p of [
       "components/stores/home/hub/StoresHomeHub.tsx",
       "components/stores/browse/StoresBrowsePrimaryView.tsx",
-      "components/delivery/search/DeliverySearchPage.tsx",
     ]) {
       const src = read(p);
       expect(src, p).toContain("DeliveryViewerGatePanel");
       expect(src, p).toContain("readDeliveryViewerGate");
     }
-    expect(read("components/stores/home/hub/StoresHomeSearchModal.tsx")).toContain("DeliveryViewerGatePanel");
-    expect(read("hooks/use-delivery-store-search.ts")).toContain("readDeliveryViewerGate");
     const shell = read("components/delivery/navigation/StoresDeliveryLayoutShell.tsx");
     expect(shell.indexOf("<DeliveryViewerGuestGate>")).toBeLessThan(shell.indexOf("<DeliveryPresentationShell>"));
   });

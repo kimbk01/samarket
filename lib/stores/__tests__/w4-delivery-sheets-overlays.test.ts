@@ -127,12 +127,6 @@ describe("S2-13 · UI-15 — 장바구니 줄 삭제는 확인 후", () => {
     expect(code("components/stores/cart/StoreCartLineDeleteConfirmDialog.tsx")).toMatch(/confirmTone="destructive"/);
   });
 
-  it("최근 검색어 삭제·전체 삭제는 되돌리기를 제공한다", () => {
-    const c = code("components/delivery/search/RecentSearchChips.tsx");
-    expect(c).toMatch(/armUndo\(prev, "one"\)/);
-    expect(c).toMatch(/armUndo\(prev, "all"\)/);
-    expect(c).toMatch(/onClick=\{restore\}/);
-  });
 });
 
 describe("S2-16 — 같은 토스트 문구 재요청 시 자동 숨김 타이머 재시작", () => {

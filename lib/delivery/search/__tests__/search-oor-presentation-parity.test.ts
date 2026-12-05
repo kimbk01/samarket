@@ -44,20 +44,6 @@ describe("CUT11 home search result OOR parity", () => {
     expect(src).not.toMatch(/haversine/i);
   });
 
-  it("home search modal hook refreshes on addresses-updated", () => {
-    const src = readFileSync(join(root, "hooks/use-delivery-store-search.ts"), "utf8");
-    expect(src).toMatch(/SAMARKET_ADDRESSES_UPDATED_EVENT/);
-    expect(src).toMatch(/runSearch\(debouncedQ\)/);
-  });
-
-  it("full search page also refreshes on addresses-updated (CUT11 parity)", () => {
-    const src = readFileSync(
-      join(root, "components/delivery/search/DeliverySearchPage.tsx"),
-      "utf8"
-    );
-    expect(src).toMatch(/SAMARKET_ADDRESSES_UPDATED_EVENT/);
-  });
-
   it("search-delivery excludes member OOR stores from normal results", () => {
     const src = readFileSync(join(root, "lib/delivery/search/search-delivery.ts"), "utf8");
     expect(src).toMatch(/shouldExcludeOutOfRangeFromNormalList/);
