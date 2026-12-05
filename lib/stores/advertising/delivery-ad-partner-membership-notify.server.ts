@@ -20,8 +20,20 @@ export type PartnerMembershipNoticeAction =
 
 /** DB 만료 함수가 남기는 감사 사유 (`delivery_ad_partner_membership_expire_due_internal`) */
 export const PARTNER_PERIOD_EXPIRED_AUDIT_REASON = "system_partner_period_expired" as const;
-/** 만료 알림은 최근 이 시간 안의 감사 행만 본다 (알림 키가 멤버십 단위라 다시 읽어도 1건) */
-export const PARTNER_EXPIRED_NOTICE_LOOKBACK_MS = 48 * 60 * 60 * 1000;
+/**
+ * 만료 알림은 최근 30분 안의 감사 행만 본다 — cron 5분 간격 + 몇 번 실패해도 잡히는 겹침 여유.
+ * (48시간 창은 만료 1건마다 5분마다 매장·언어·알림 조회가 이틀 동안 반복돼 요청 예산에 맞지 않았다.)
+ */
+export const PARTNER_EXPIRED_NOTICE_LOOKBACK_MS = 30 * 60 * 1000;
+
+/** `safeNotifyOwnerStoreDecision` 과 같은 중복 방지 키 (`admin_store_decision:<storeId>:<action>:<membershipId>`) */
+export function partnerMembershipNoticeDedupeKey(
+  storeId: string,
+  action: PartnerMembershipNoticeAction,
+  membershipId: string
+): string {
+  return `admin_store_decision:${storeId}:${action}:${membershipId}`;
+}
 
 const partnerLink = (storeId: string) =>
   `${DELIVERY_AD_OWNER_ROUTES.partner}?storeId=${encodeURIComponent(storeId)}`;
@@ -93,11 +105,29 @@ export async function notifyExpiredPartnerMemberships(
     .in("id", ids);
   if (mErr) return { ok: false, error: "membership_read_failed" };
 
+  const targets = ((rows ?? []) as Array<{ id?: unknown; store_id?: unknown }>)
+    .map((r) => ({ membershipId: String(r.id ?? "").trim(), storeId: String(r.store_id ?? "").trim() }))
+    .filter((r) => r.membershipId && r.storeId)
+    .map((r) => ({ ...r, key: partnerMembershipNoticeDedupeKey(r.storeId, "partner_membership_expire", r.membershipId) }));
+  if (targets.length === 0) return { ok: true, notified: 0 };
+
+  // 이미 알린 멤버십은 매장·언어 조회 전에 건너뛴다 — 알림은 감사 행 뒤에 생기므로 같은 창(created_at) 안에서 찾는다.
+  const { data: sent, error: sErr } = await sb
+    .from("notification_events")
+    .select("dedupe_key")
+    .in(
+      "dedupe_key",
+      targets.map((t) => t.key)
+    )
+    .gte("created_at", input.sinceIso);
+  if (sErr) return { ok: false, error: "notice_read_failed" };
+  const sentKeys = new Set(
+    ((sent ?? []) as Array<{ dedupe_key?: unknown }>).map((r) => String(r.dedupe_key ?? ""))
+  );
+
   let notified = 0;
-  for (const r of (rows ?? []) as Array<{ id?: unknown; store_id?: unknown }>) {
-    const membershipId = String(r.id ?? "").trim();
-    const storeId = String(r.store_id ?? "").trim();
-    if (!membershipId || !storeId) continue;
+  for (const { membershipId, storeId, key } of targets) {
+    if (sentKeys.has(key)) continue;
     const ok = await notifyPartnerMembershipDecision(sb, {
       action: "partner_membership_expire",
       membershipId,

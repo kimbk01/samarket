@@ -14,6 +14,8 @@ let readStatus: string;
 let dbStatus: string;
 let decideResult: Row;
 let auditRows: Row[];
+/** 이미 저장된 알림 (notification_events) */
+let sentEvents: Row[];
 let membershipsById: Record<string, Row>;
 const tableReads: string[] = [];
 const notifications: Row[] = [];
@@ -80,7 +82,15 @@ function makeSb() {
         return { data: membershipRow(id, readStatus), error: null };
       };
       b.then = (resolve: (v: unknown) => void) => {
-        if (table === "delivery_ad_commercial_override_audit") return resolve({ data: auditRows, error: null });
+        const since = get("gte:created_at") as string | undefined;
+        const inWindow = (r: Row) => !since || String(r.created_at ?? "") >= since;
+        if (table === "delivery_ad_commercial_override_audit") {
+          return resolve({ data: auditRows.filter(inWindow), error: null });
+        }
+        if (table === "notification_events") {
+          const keys = (get("dedupe_key") as string[] | undefined) ?? [];
+          return resolve({ data: sentEvents.filter((r) => keys.includes(String(r.dedupe_key)) && inWindow(r)), error: null });
+        }
         if (table === "stores") {
           const ids = (get("id") as string[] | undefined) ?? [];
           return resolve({
@@ -122,7 +132,10 @@ vi.mock("@/lib/notifications/notification-user-language", () => ({
 }));
 
 import { POST } from "@/app/api/admin/delivery-ads/partner/memberships/route";
-import { notifyExpiredPartnerMemberships } from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
+import {
+  notifyExpiredPartnerMemberships,
+  PARTNER_EXPIRED_NOTICE_LOOKBACK_MS,
+} from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
 import { NextRequest } from "next/server";
 
 const postReq = (body: Row) =>
@@ -137,6 +150,7 @@ beforeEach(() => {
   dbStatus = "ACTIVE";
   decideResult = { ok: true, membership: membershipRow("m1", "ACTIVE") };
   auditRows = [];
+  sentEvents = [];
   membershipsById = {};
   tableReads.length = 0;
   notifications.length = 0;
@@ -216,9 +230,13 @@ describe("P4 — Partner 결정 알림 (입점 결정과 같은 경로)", () => 
   });
 
   it("만료 감사 행 → 멤버십마다 알림 1건 (같은 멤버십 중복 행은 1건)", async () => {
-    auditRows = [{ entity_id: "m1" }, { entity_id: "m1" }, { entity_id: "m2" }];
+    auditRows = [
+      { entity_id: "m1", created_at: "2026-12-05T10:05:00Z" },
+      { entity_id: "m1", created_at: "2026-12-05T10:06:00Z" },
+      { entity_id: "m2", created_at: "2026-12-05T10:07:00Z" },
+    ];
     membershipsById = { m1: membershipRow("m1", "ENDED", "s1"), m2: membershipRow("m2", "ENDED", "s2") };
-    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-03T00:00:00Z" });
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
     expect(out).toEqual({ ok: true, notified: 2 });
     expect(notifications.map((n) => n.dedupe_key).sort()).toEqual([
       "admin_store_decision:s1:partner_membership_expire:m1",
@@ -229,7 +247,7 @@ describe("P4 — Partner 결정 알림 (입점 결정과 같은 경로)", () => 
 
   it("만료 감사 행 0건 → 조회 1회로 끝 (매장·멤버십 조회 없음)", async () => {
     auditRows = [];
-    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-03T00:00:00Z" });
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
     expect(out).toEqual({ ok: true, notified: 0 });
     expect(tableReads).toEqual(["delivery_ad_commercial_override_audit"]);
     expect(notifications).toHaveLength(0);
@@ -241,5 +259,48 @@ describe("P4 — Partner 결정 알림 (입점 결정과 같은 경로)", () => 
       "utf8"
     );
     expect(cron).toContain("notifyExpiredPartnerMemberships(sb");
+  });
+});
+
+describe("P4 보완 — 만료 알림 요청 예산 (30분 창 · 이미 알린 멤버십 건너뜀)", () => {
+  it("조회 창은 30분", () => {
+    expect(PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toBe(30 * 60 * 1000);
+  });
+
+  it("창 밖 감사 행은 무시 — 매장·멤버십 조회·알림 0", async () => {
+    auditRows = [{ entity_id: "m1", created_at: "2026-12-05T09:00:00Z" }];
+    membershipsById = { m1: membershipRow("m1", "ENDED", "s1") };
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 0 });
+    expect(tableReads).toEqual(["delivery_ad_commercial_override_audit"]);
+    expect(notifications).toHaveLength(0);
+  });
+
+  it("이미 알린 멤버십은 매장·언어 조회 없이 건너뛴다", async () => {
+    auditRows = [
+      { entity_id: "m1", created_at: "2026-12-05T10:05:00Z" },
+      { entity_id: "m2", created_at: "2026-12-05T10:06:00Z" },
+    ];
+    membershipsById = { m1: membershipRow("m1", "ENDED", "s1"), m2: membershipRow("m2", "ENDED", "s2") };
+    sentEvents = [
+      { dedupe_key: "admin_store_decision:s1:partner_membership_expire:m1", created_at: "2026-12-05T10:10:00Z" },
+    ];
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 1 });
+    expect(notifications.map((n) => n.dedupe_key)).toEqual(["admin_store_decision:s2:partner_membership_expire:m2"]);
+    // 매장 조회는 아직 안 알린 m2 의 1회뿐
+    expect(tableReads.filter((t) => t === "stores")).toHaveLength(1);
+  });
+
+  it("전부 이미 알렸으면 매장 조회 0 · 알림 0", async () => {
+    auditRows = [{ entity_id: "m1", created_at: "2026-12-05T10:05:00Z" }];
+    membershipsById = { m1: membershipRow("m1", "ENDED", "s1") };
+    sentEvents = [
+      { dedupe_key: "admin_store_decision:s1:partner_membership_expire:m1", created_at: "2026-12-05T10:10:00Z" },
+    ];
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 0 });
+    expect(tableReads.filter((t) => t === "stores")).toHaveLength(0);
+    expect(notifications).toHaveLength(0);
   });
 });
