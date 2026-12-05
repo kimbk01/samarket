@@ -8,9 +8,11 @@ import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { OwnerRoutes } from "@/lib/business/owner-routes";
 import { pickHomeText } from "@/lib/home/home-layout-contract";
 import type { HomeHeroCardResponse } from "@/lib/home/home-hero-card";
+import { TRADE_CHAT_MESSENGER_LIST_HREF } from "@/lib/chats/surfaces/trade-chat-surface";
 import type { HomeV2Look } from "@/lib/home/home-v2-hero-contract";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
-import { buildCrewRepView, CREW_REP_MAX } from "@/lib/trust/crew-rep";
+import { CREW_REP_MAX } from "@/lib/trust/crew-rep";
+import { buildMemberTrustSurface } from "@/lib/trust/member-trust-surface";
 import { HomeV2Icon } from "@/components/home-hub/v2/home-v2-icons";
 import { HomeV2SellImage } from "@/components/home-hub/v2/HomeV2Hero";
 import type { Profile } from "@/lib/types/profile";
@@ -20,8 +22,17 @@ const SELL_HREF = "/write";
 const POINTS_HREF = "/mypage/points";
 const TRUST_HREF = "/mypage/trust";
 const MYPAGE_HREF = "/mypage";
-const CHATS_HREF = "/community-messenger?section=chats";
-const MY_PRODUCTS_HREF = "/mypage/products";
+/** 2행 목적지 — 숫자를 센 화면과 같은 화면 (설계 home-v2-redo §3-3) */
+const FRIENDS_HREF = "/community-messenger?section=friends";
+/** 판매중 탭으로 연다 (`parseMyProductListingFilterKey` — 판매중·예약중 = active, 숫자 `salesActiveCount` 와 같은 축) */
+const MY_PRODUCTS_HREF = "/mypage/products?filter=active";
+/**
+ * 구매 = 거래 채팅 목록(`/mypage/purchases` 는 CUT E 로 이 주소로 넘어감).
+ * 그 화면에는 「구매 거래중」만 고르는 탭·주소 인자가 없다 — 숫자(구매내역 거래중 판정)와 목록이 1:1 은 아니다(보고된 설계 충돌).
+ */
+const PURCHASES_HREF = TRADE_CHAT_MESSENGER_LIST_HREF;
+/** 진행중 탭으로 연다 (`MemberOrderTab` "active" = `storeOrdersActiveCount` 와 같은 탭) */
+const STORE_ORDERS_HREF = "/mypage/store-orders?tab=active";
 
 /** 승인 전 매장 상태 문구 — 매장 관리와 같은 키(`store_approval_status_*`). 모르는 값은 「검토중」 */
 const APPROVAL_LABEL: Record<string, MessageKey> = {
@@ -31,6 +42,20 @@ const APPROVAL_LABEL: Record<string, MessageKey> = {
   rejected: "store_approval_status_rejected",
   suspended: "store_approval_status_suspended",
 };
+
+/** 요청 실패·시간 초과 — 모든 칸 「—」 (회색 칸이 남지 않게 · 설계 「계산 실패 = —」) */
+const HERO_CARD_FAILED: HomeHeroCardResponse = {
+  ok: true,
+  points: null,
+  trust: null,
+  salesActive: null,
+  purchasesTrading: null,
+  ordersActive: null,
+  friendRequests: null,
+  store: "unavailable",
+};
+/** 브라우저 쪽 마감 — 서버는 칸마다 1.5초, 여유를 두고 끊는다 */
+const HERO_CARD_CLIENT_TIMEOUT_MS = 8000;
 
 /** 같은 문서 안 홈 다시 열기 — 지난 값으로 먼저 그린다(대기 칸 깜빡임 방지) */
 let lastCard: { userId: string; data: HomeHeroCardResponse } | null = null;
@@ -46,17 +71,27 @@ function useHeroCard(userId: string | null, refreshSeq: number): HomeHeroCardRes
     const key = `${userId}:${refreshSeq}`;
     if (gate.isFresh(key)) return;
     let alive = true;
-    void fetch("/api/home/hero-card", { credentials: "include", cache: "no-store" })
+    const ac = new AbortController();
+    const timer = window.setTimeout(() => ac.abort(), HERO_CARD_CLIENT_TIMEOUT_MS);
+    void fetch("/api/home/hero-card", { credentials: "include", cache: "no-store", signal: ac.signal })
       .then(async (r) => (r.ok ? ((await r.json()) as HomeHeroCardResponse) : null))
       .catch(() => null)
       .then((j) => {
-        if (!alive || !j) return;
+        window.clearTimeout(timer);
+        if (!alive) return;
+        if (!j?.ok) {
+          // 실패는 기억하지 않는다 — 다음 열기·당겨서 새로고침 때 다시 받음
+          setData((prev) => prev ?? HERO_CARD_FAILED);
+          return;
+        }
         lastCard = { userId, data: j };
         gate.markLoaded(key);
         setData(j);
       });
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      ac.abort();
     };
   }, [userId, refreshSeq, gate]);
   return data;
@@ -66,19 +101,28 @@ function Num({ value }: { value: number | null | undefined }) {
   const { t } = useI18n();
   if (value === undefined) return <span className="hv2-skel" aria-hidden />;
   if (value === null) return <>{t("home_v2_value_unknown")}</>;
-  return <>{value.toLocaleString()}</>;
+  return <>{value > 999 ? "999+" : value.toLocaleString()}</>;
+}
+
+/** 2행 칸 숫자 — 0 보다 크면 빨강(지금 볼 것) */
+function TodoNum({ value, alert = false }: { value: number | null | undefined; alert?: boolean }) {
+  return (
+    <b className={alert && typeof value === "number" && value > 0 ? "r" : ""}>
+      <Num value={value} />
+    </b>
+  );
 }
 
 /**
- * 홈 v2 흰 카드 — 매장 있는 회원 · 매장 없는 회원 · 비회원 (시안 v12 · 설계 §2-3).
- * 회원 값 = `GET /api/home/hero-card` 1번, 안 읽은 대화 = 하단 telRING 탭과 같은 값(부모가 넘김).
+ * 홈 v2 흰 카드 — 매장 있는 회원 · 매장 없는 회원 · 비회원 (시안 v14 · 설계 home-v2-redo §3-3).
+ * 1행 포인트 · CREW REP / 2행 3칸: 통화(승인 전: 친구 요청) · 마켓 판매|구매 · 배달 진행 중 주문.
+ * 회원 값 = `GET /api/home/hero-card` 1번(숫자마다 목적지 화면과 같은 서버 함수).
  */
 export function HomeV2Card({
   look,
   language,
   memberProfile,
   pending,
-  unreadChats,
   refreshSeq,
 }: {
   look: HomeV2Look;
@@ -86,7 +130,6 @@ export function HomeV2Card({
   memberProfile: Profile | null;
   /** 회원 확인 중(로그인 쿠키 있음) — 회원 모양 자리만 */
   pending: boolean;
-  unreadChats: number;
   refreshSeq: number;
 }) {
   const { t } = useI18n();
@@ -148,8 +191,8 @@ export function HomeV2Card({
 
   const name = memberProfile ? memberProfile.nickname || memberProfile.display_name || "" : "";
   const store = card ? card.store : undefined;
-  const rep = card?.crewRep;
-  const repView = rep != null ? buildCrewRepView(rep) : null;
+  /** CREW REP = 내정보와 같은 계산(`buildMemberTrustSurface`) */
+  const repView = card?.trust ? buildMemberTrustSurface(card.trust).view : null;
 
   return (
     <div className="hv2-me" data-home-v2-card={store && store !== "unavailable" ? "owner" : "member"}>
@@ -206,16 +249,30 @@ export function HomeV2Card({
             </div>
           </button>
         </div>
-        <div className="hv2-todo" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
-          <button type="button" onClick={() => router.push(CHATS_HREF)}>
-            <b className={unreadChats > 0 ? "r" : ""}>{unreadChats > 99 ? "99+" : unreadChats}</b>
-            <small>{t("home_v2_unread_chats")}</small>
+        <div className="hv2-todo" data-home-v2-todo>
+          {/* 통화 칸 — 「부재중」은 통화 변경 규정(영향 문서·Owner 승인·단독 PR) 뒤. 그 전엔 telRING 받은 친구 요청 */}
+          <button type="button" onClick={() => router.push(FRIENDS_HREF)} data-home-v2-todo-call>
+            <em className="sv">{t("home_v2_todo_call")}</em>
+            <TodoNum value={card ? card.friendRequests : undefined} alert />
+            <small>{t("home_v2_todo_friend_requests")}</small>
           </button>
-          <button type="button" onClick={() => router.push(MY_PRODUCTS_HREF)}>
-            <b>
-              <Num value={card ? card.itemLikes : undefined} />
-            </b>
-            <small>{t("home_v2_item_likes")}</small>
+          <div className="hv2-todo-cell" data-home-v2-todo-market>
+            <em className="sv">{t("home_v2_todo_market")}</em>
+            <span className="pr">
+              <button type="button" onClick={() => router.push(MY_PRODUCTS_HREF)} data-home-v2-todo-selling>
+                <TodoNum value={card ? card.salesActive : undefined} />
+                <small>{t("home_v2_todo_selling")}</small>
+              </button>
+              <button type="button" onClick={() => router.push(PURCHASES_HREF)} data-home-v2-todo-buying>
+                <TodoNum value={card ? card.purchasesTrading : undefined} />
+                <small>{t("home_v2_todo_buying")}</small>
+              </button>
+            </span>
+          </div>
+          <button type="button" onClick={() => router.push(STORE_ORDERS_HREF)} data-home-v2-todo-orders>
+            <em className="sv">{t("home_v2_todo_delivery")}</em>
+            <TodoNum value={card ? card.ordersActive : undefined} />
+            <small>{t("home_v2_todo_active_orders")}</small>
           </button>
         </div>
       </div>

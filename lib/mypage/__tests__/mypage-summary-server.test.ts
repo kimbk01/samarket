@@ -189,3 +189,26 @@ describe("GET /api/me/mypage-summary route", () => {
     expect(allFail.status).toBe(500);
   });
 });
+
+describe("mypage-summary.server — fields 고르기 (홈 v2 회원 카드)", () => {
+  it("고른 필드만 계산하고 나머지는 조회 없이 hidden", async () => {
+    const deps = okDeps();
+    const fields = await loadMypageSummaryFieldsServer(sb, "u1", {
+      deps,
+      fields: ["pointsBalance", "trust", "salesActiveCount", "storeOrdersActiveCount"],
+    });
+    expect(fields.pointsBalance).toEqual({ status: "ok", value: -120 });
+    expect(fields.trust).toEqual({ status: "ok", value: { trust_score: 72, manner_score: 40 } });
+    expect(fields.storeOrdersActiveCount).toEqual({ status: "ok", value: 3 });
+    expect(fields.salesActiveCount.status).toBe("ok");
+    expect(fields.favoritesCount).toEqual({ status: "hidden" });
+    expect(fields.couponsAvailableCount).toEqual({ status: "hidden" });
+    expect(fields.banners).toEqual({ status: "hidden" });
+    expect(fields.banner).toEqual({ status: "hidden" });
+    expect(deps.loadFavoritePosts).not.toHaveBeenCalled();
+    expect(deps.listPriceOffers).not.toHaveBeenCalled();
+    expect(deps.loadCouponCards).not.toHaveBeenCalled();
+    expect(deps.loadGiftSummary).not.toHaveBeenCalled();
+    expect(deps.loadBanners).not.toHaveBeenCalled();
+  });
+});

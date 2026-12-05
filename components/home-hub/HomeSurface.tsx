@@ -12,8 +12,8 @@ import { loadYoutubeNewsPublicCached } from "@/lib/news/youtube-news.server";
  */
 export async function HomeSurface() {
   const [{ config, source, revision }, catalog] = await Promise.all([loadHomeLayoutServerCached(), loadHomeCatalogServerCached()]);
-  /** 홈 v2 「오늘 영상 뉴스」 — 서버 캐시(하루 1번 만료)만 읽는다. v1 이면 읽지 않는다 */
-  const news = config.design === "v2" ? (await loadYoutubeNewsPublicCached()).items : [];
+  /** 홈 v2 「오늘 영상 뉴스」 — 서버 캐시(하루 1번 만료)만 읽는다. v1 이면 읽지 않는다 (v2_admin 은 관리자 판정이 기기에서라 읽어 둔다) */
+  const news = config.design !== "v1" ? (await loadYoutubeNewsPublicCached()).items : [];
   /** 홈 v2 꾸미기 기간 판정 = 서버 시각 (설계 §2-1 — 기기 시계를 믿지 않는다) */
   const serverNow = new Date().getTime();
   return (

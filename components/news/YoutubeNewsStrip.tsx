@@ -27,6 +27,9 @@ function loadOnce(lang: "ko" | "en"): Promise<YoutubeNewsPublicPayload | null> {
   return p;
 }
 
+/** 라운지 「뉴스」 영상 = 6개 — 옆으로 넘기지 않고 2칸×3줄 / 3칸×2줄 (설계 home-v2-redo §3-6, 홈 v2 영상과 같은 규칙) */
+export const YOUTUBE_NEWS_STRIP_COUNT = 6;
+
 export function YoutubeNewsStrip({ topicSlug }: { topicSlug: string }) {
   const { t, language } = useI18n();
   const lang = language === "ko" ? "ko" : "en";
@@ -59,7 +62,7 @@ export function YoutubeNewsStrip({ topicSlug }: { topicSlug: string }) {
         </b>
         <small>{updated ? t("news_youtube_updated_at", { time: updated }) : t("news_youtube_tap_to_play")}</small>
       </div>
-      <YoutubeNewsCards items={data.items} />
+      <YoutubeNewsCards items={data.items.slice(0, YOUTUBE_NEWS_STRIP_COUNT)} />
     </section>
   );
 }

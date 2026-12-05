@@ -59,6 +59,20 @@ export type MypageSummaryDeps = {
   loadBanners: (sb: Sb) => Promise<MyPageBannerRow[]>;
 };
 
+/** 계산하는 필드 이름 (`adsActiveCount`·`banner` 는 다른 값에서 나온다) */
+export type MypageSummaryComputedField =
+  | "salesActiveCount"
+  | "favoritesCount"
+  | "offersReceivedPending"
+  | "communityPostsCount"
+  | "neighborFollowCount"
+  | "storeOrdersActiveCount"
+  | "pointsBalance"
+  | "couponsAvailableCount"
+  | "giftCertificatesOwned"
+  | "trust"
+  | "banners";
+
 class FieldUnavailableError extends Error {}
 
 function unavailable(reason: string): never {
@@ -148,11 +162,22 @@ async function settleField<T>(
 export async function loadMypageSummaryFieldsServer(
   sb: Sb,
   userId: string,
-  opts: { deps?: Partial<MypageSummaryDeps>; timeoutMs?: number } = {},
+  opts: {
+    deps?: Partial<MypageSummaryDeps>;
+    timeoutMs?: number;
+    /**
+     * 일부 필드만 계산 (홈 v2 회원 카드 — 설계 home-v2-redo §3-3). 빼면 전부.
+     * 고르지 않은 필드는 조회 없이 `hidden`.
+     */
+    fields?: readonly MypageSummaryComputedField[];
+  } = {},
 ): Promise<MypageSummaryFields> {
   const deps: MypageSummaryDeps = { ...DEFAULT_MYPAGE_SUMMARY_DEPS, ...opts.deps };
   const timeoutMs = opts.timeoutMs ?? MYPAGE_SUMMARY_FIELD_TIMEOUT_MS;
   const uid = userId.trim();
+  const want = opts.fields ? new Set<MypageSummaryComputedField>(opts.fields) : null;
+  const settle = <T,>(name: MypageSummaryComputedField, compute: () => Promise<T>): Promise<MypageSummaryField<T>> =>
+    want && !want.has(name) ? Promise.resolve({ status: "hidden" }) : settleField(compute, timeoutMs);
 
   const [
     salesActiveCount,
@@ -168,62 +193,62 @@ export async function loadMypageSummaryFieldsServer(
     banners,
   ] = await Promise.all([
     // 판매중 탭 = `/mypage/products` `MyProductsView` 와 같은 필터
-    settleField(async () => {
+    settle("salesActiveCount", async () => {
       const res = await deps.loadMyPosts(sb, uid);
       if (!res.ok) unavailable(res.error);
       return filterMyProductsByListingAxis(res.posts as unknown as Product[], "active").length;
-    }, timeoutMs),
+    }),
     // 찜 = `FavoriteProductsView` 상품 목록(전체) 길이
-    settleField(async () => {
+    settle("favoritesCount", async () => {
       const res = await deps.loadFavoritePosts(sb, uid);
       if (!res.ok) unavailable(res.error);
       return res.items.length;
-    }, timeoutMs),
+    }),
     // 가격 제안 받은 대기 = `/api/offers/received` 목록의 pending
-    settleField(async () => {
+    settle("offersReceivedPending", async () => {
       const res = await deps.listPriceOffers(sb, { userId: uid, role: "seller" });
       if (!res.ok) unavailable("offers_unavailable");
       return res.value.filter((o) => o.status === "pending").length;
-    }, timeoutMs),
+    }),
     // 내가 쓴 글 = `/mypage/community-posts` 와 같은 함수(게시중)
-    settleField(async () => {
+    settle("communityPostsCount", async () => {
       const res = await deps.listCommunityPosts(uid);
       if (!res.ok) unavailable(res.error);
       return res.posts.length;
-    }, timeoutMs),
+    }),
     // 관심이웃 = 관심이웃 화면 사람 목록과 같은 함수 (관심이웃 설계 B)
-    settleField(async () => {
+    settle("neighborFollowCount", async () => {
       /** 목록과 같은 정의 — 관계 1회 + 숨김 판정 프로필 1회(Owner 결정 2: 로그인 막힌 회원 숨김). 예전: 관계·프로필·차단 최대 3조회 */
       const n = await deps.countNeighborFollows(sb, uid);
       if (n === null) unavailable("neighbor_count_failed");
       return n as number;
-    }, timeoutMs),
+    }),
     // 주문 진행중 = `/api/me/store-orders` 탭 개수
-    settleField(async () => {
+    settle("storeOrdersActiveCount", async () => {
       const res = await deps.loadStoreOrderTabCounts(sb, uid);
       if (!res.ok) unavailable(res.error);
       return res.counts.active;
-    }, timeoutMs),
+    }),
     // 포인트 잔액 = `/api/me/points` balance 와 같은 저장값 (이력·누적 합계는 읽지 않음 · P-4)
-    settleField(async () => {
+    settle("pointsBalance", async () => {
       const res = await deps.loadPointBalance(sb, uid);
       if (!res.ok) unavailable(res.error);
       return res.balance;
-    }, timeoutMs),
+    }),
     // 쿠폰 보유 = 쿠폰 화면 보유 탭(`customerWalletPresentationTab === "held"`)
-    settleField(async () => {
+    settle("couponsAvailableCount", async () => {
       const res = await deps.loadCouponCards(sb, { buyerUserId: uid, tab: "all" });
       if (!res.ok) unavailable(res.error);
       return res.cards.filter((c) => customerWalletPresentationTab(c.bucket) === "held").length;
-    }, timeoutMs),
+    }),
     // 상품권 보유 = 상품권 화면 보유 탭과 같은 상태 집합
-    settleField(async () => {
+    settle("giftCertificatesOwned", async () => {
       const res = await deps.loadGiftSummary(sb, uid);
       if (!res.ok) unavailable(res.error);
       return res.summary.owned;
-    }, timeoutMs),
-    settleField(() => deps.loadTrust(sb, uid), timeoutMs),
-    settleField(() => deps.loadBanners(sb), timeoutMs),
+    }),
+    settle("trust", () => deps.loadTrust(sb, uid)),
+    settle("banners", () => deps.loadBanners(sb)),
   ]);
 
   return {

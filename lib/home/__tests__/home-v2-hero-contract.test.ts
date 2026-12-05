@@ -3,6 +3,12 @@ import { DEFAULT_HOME_LAYOUT, normalizeHomeLayout, validateHomeLayoutPayload } f
 import {
   cloneHomeV2Hero,
   defaultHomeV2Hero,
+  HOME_V2_BG_COLORS,
+  HOME_V2_BG_MOTIONS,
+  HOME_V2_HEADER_AUTO,
+  homeDesignShowsV2,
+  homeV2HeaderColor,
+  homeV2HeaderInk,
   isoToPhtInput,
   phtInputToIso,
   normalizeHomeV2Hero,
@@ -19,13 +25,33 @@ describe("홈 디자인 v1/v2", () => {
     expect(normalizeHomeLayout({}).design).toBe("v1");
     expect(normalizeHomeLayout({ schemaVersion: 2, design: "v9" }).design).toBe("v1");
     expect(normalizeHomeLayout({ schemaVersion: 2, design: "v2" }).design).toBe("v2");
+    expect(normalizeHomeLayout({ schemaVersion: 2, design: "v2_admin" }).design).toBe("v2_admin");
+  });
+  it("v2_admin 은 관리자에게만 v2, v2 는 모두, v1 은 아무에게도", () => {
+    expect(homeDesignShowsV2("v2_admin", true)).toBe(true);
+    expect(homeDesignShowsV2("v2_admin", false)).toBe(false);
+    expect(homeDesignShowsV2("v2", false)).toBe(true);
+    expect(homeDesignShowsV2("v1", true)).toBe(false);
   });
   it("v2 값이 없거나 깨져도 기본 꾸미기로 채운다", () => {
     expect(normalizeHomeV2Hero(null)).toEqual(defaultHomeV2Hero());
-    const n = normalizeHomeV2Hero({ activePreset: "xx", presets: { base: { backgroundMotion: "rain", iconMotion: "pulse" } } });
+    const n = normalizeHomeV2Hero({ activePreset: "xx", presets: { base: { backgroundMotion: "storm", iconMotion: "pulse", motionAmount: "huge", headerColor: "red" } } });
     expect(n.activePreset).toBe("base");
     expect(n.presets.base.backgroundMotion).toBe("icons");
     expect(n.presets.base.iconMotion).toBe("pulse");
+    expect(n.presets.base.motionAmount).toBe("mid");
+    expect(n.presets.base.headerColor).toBe("");
+  });
+  it("배경 13가지(색 12 + 사진) · 움직임 13가지 · 양 · 머리줄 색을 저장값 그대로 읽는다", () => {
+    expect(HOME_V2_BG_COLORS).toHaveLength(12);
+    expect(HOME_V2_BG_MOTIONS).toHaveLength(13);
+    const n = normalizeHomeV2Hero({
+      presets: { base: { background: { kind: "color", color: "night" }, backgroundMotion: "fireworks", motionAmount: "high", headerColor: "#ffffff" } },
+    });
+    expect(n.presets.base.background).toEqual({ kind: "color", color: "night" });
+    expect(n.presets.base.backgroundMotion).toBe("fireworks");
+    expect(n.presets.base.motionAmount).toBe("high");
+    expect(n.presets.base.headerColor).toBe("#FFFFFF");
   });
   it("사진 배경인데 주소가 없으면 색 배경으로 돌린다 · 올린 그림 팔기 탭도 같다", () => {
     const n = normalizeHomeV2Hero({ presets: { base: { background: { kind: "photo", url: "" }, sellTab: { image: "custom", imageUrl: "" } } } });
@@ -40,6 +66,27 @@ describe("홈 디자인 v1/v2", () => {
   });
 });
 
+describe("머리줄 색", () => {
+  it("비우면 배경 맨 위 색(자동), 고르면 그 색", () => {
+    const base = defaultHomeV2Hero().presets.base;
+    expect(homeV2HeaderColor(base)).toBe(HOME_V2_HEADER_AUTO.green);
+    expect(homeV2HeaderColor({ ...base, background: { kind: "color", color: "xmas" } })).toBe("#5E0A18");
+    expect(homeV2HeaderColor({ ...base, background: { kind: "color", color: "white" } })).toBe("#0B421A");
+    expect(homeV2HeaderColor({ ...base, background: { kind: "photo", url: "/images/a.jpg" } })).toBe("#1B1F24");
+    expect(homeV2HeaderColor({ ...base, headerColor: "#123456" })).toBe("#123456");
+  });
+  it("밝은 머리줄은 검정 글자, 어두우면 흰 글자", () => {
+    expect(homeV2HeaderInk("#FFFFFF")).toBe("dark");
+    expect(homeV2HeaderInk("#0B421A")).toBe("light");
+    expect(homeV2HeaderInk("oops")).toBe("light");
+    // 대비 경계(L≈0.179) — 벚꽃 #C05A7B 는 흰 글자 대비 약 4.2 < 4.5 → 검정, 자동 머리줄 색 중 벚꽃만 검정
+    expect(homeV2HeaderInk("#C05A7B")).toBe("dark");
+    for (const k of Object.keys(HOME_V2_HEADER_AUTO) as (keyof typeof HOME_V2_HEADER_AUTO)[]) {
+      if (k !== "blossom") expect(homeV2HeaderInk(HOME_V2_HEADER_AUTO[k])).toBe("light");
+    }
+  });
+});
+
 describe("저장 검사", () => {
   it("허용 밖 그림 주소·빈 사진·잘못된 기간은 오류 코드", () => {
     expect(validateHomeV2HeroPayload({ presets: { base: { personImageUrl: "https://evil.example/a.png" } } }, safe)).toBe("invalid_v2_image");
@@ -50,6 +97,8 @@ describe("저장 검사", () => {
     ).toBe("invalid_v2_schedule");
     expect(validateHomeV2HeroPayload({ presets: { base: { personImageUrl: "/images/home-v2/hero-default.webp" } } }, safe)).toBeNull();
     expect(validateHomeV2HeroPayload(undefined, safe)).toBeNull();
+    expect(validateHomeV2HeroPayload({ presets: { base: { headerColor: "blue" } } }, safe)).toBe("invalid_v2_header_color");
+    expect(validateHomeV2HeroPayload({ presets: { base: { headerColor: "#0B421A" } } }, safe)).toBeNull();
   });
   it("홈 구성 저장 검사가 v2 값도 본다", () => {
     const body = { ...normalizeHomeLayout({}), v2Hero: { presets: { base: { personImageUrl: "javascript:alert(1)" } } } };

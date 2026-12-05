@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { pickHomeText } from "@/lib/home/home-layout-contract";
 import { splitHomeV2Highlight, type HomeV2IconSlot, type HomeV2Look, type HomeV2PresetId } from "@/lib/home/home-v2-hero-contract";
 import { HomeV2Icon, type HomeV2IconName } from "@/components/home-hub/v2/home-v2-icons";
+import { HomeV2Fx } from "@/components/home-hub/v2/HomeV2Fx";
 import type { MessageKey } from "@/lib/i18n/message-key";
 
 export const HOME_V2_DEFAULT_PERSON = "/images/home-v2/hero-default.webp";
@@ -44,13 +44,13 @@ export function HomeV2Copy({ text }: { text: string }) {
 }
 
 /**
- * 홈 v2 히어로 — 배경·움직임·사람 그림·아이콘 5개·문구 (어드민 꾸미기 값 그대로).
- * 앱 홈과 어드민 미리보기가 같은 부품을 쓴다. 아이콘 누름·뱃지는 부모가 정한다(목적지·뱃지 고정 — 설계 §2-1).
+ * 홈 v2 히어로 — 배경·배경 움직임·사람 그림·아이콘 5개·문구 (어드민 꾸미기 값 그대로 · 시안 v14).
+ * 머리줄은 이 칸 밖(위)에 고정으로 있고, 히어로는 머리줄 바로 아래에서 시작한다(맨 위 72px 은 머리줄 색에서 배경으로 이어짐).
+ * 아이콘 누름·뱃지는 부모가 정한다(목적지·뱃지 고정 — 설계 §2-1).
  */
 export function HomeV2Hero({
   look,
   presetId,
-  header,
   canOpen,
   badges,
   onOpen,
@@ -58,7 +58,6 @@ export function HomeV2Hero({
 }: {
   look: HomeV2Look;
   presetId: HomeV2PresetId;
-  header: ReactNode;
   /** 비회원 = false — 아이콘을 누를 수 없고 뱃지도 없다 */
   canOpen: boolean;
   badges: Partial<Record<HomeV2IconSlot, number>>;
@@ -68,22 +67,19 @@ export function HomeV2Hero({
   const { t } = useI18n();
   const title = pickHomeText(look.title, language);
   const subtitle = pickHomeText(look.subtitle, language);
-  const bgPhoto = look.background.kind === "photo" ? look.background.url : null;
   return (
-    <div
-      className="hv2-hero"
-      data-home-v2-hero
-      data-preset={presetId}
-      style={bgPhoto ? { ["--hv2-hero-bg" as string]: `linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.45)), url("${bgPhoto}") center/cover` } : undefined}
-    >
+    <div className="hv2-hero" data-home-v2-hero data-preset={presetId}>
+      <HomeV2Fx motion={look.backgroundMotion} amount={look.motionAmount} />
       <div className="hv2-stage">
-        <div className="hv2-rain" aria-hidden>
-          {RAIN.map((r, i) => (
-            <i key={i} style={{ left: r.left, ["--d" as string]: r.d, ["--w" as string]: r.w }}>
-              <HomeV2Icon name={r.icon} mono />
-            </i>
-          ))}
-        </div>
+        {look.backgroundMotion === "icons" ? (
+          <div className="hv2-rain" aria-hidden>
+            {RAIN.map((r, i) => (
+              <i key={i} style={{ left: r.left, ["--d" as string]: r.d, ["--w" as string]: r.w }}>
+                <HomeV2Icon name={r.icon} mono />
+              </i>
+            ))}
+          </div>
+        ) : null}
         <div className="hv2-people hv2-pop">
           {/* eslint-disable-next-line @next/next/no-img-element -- 어드민이 올린 투명 그림 · 크기 고정 칸 */}
           <img src={look.personImageUrl || HOME_V2_DEFAULT_PERSON} alt="" width={560} height={430} decoding="async" fetchPriority="high" />
@@ -122,7 +118,6 @@ export function HomeV2Hero({
           );
         })}
       </div>
-      {header}
       <div className="hv2-copy">
         <b>
           <HomeV2Copy text={title} />
