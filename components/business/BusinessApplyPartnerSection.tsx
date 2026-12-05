@@ -26,7 +26,7 @@ type Load =
 
 /**
  * 입점 신청서 「입점·수수료 서약 (필수)」 — 업종 칸 아래 (설계 v2 §4-5).
- * 업종을 바꾸면 요율을 다시 조회한다. 게시된 약관이 없으면 「약관 준비 중」 안내만 (서약 없이 신청 가능).
+ * 업종을 바꾸면 요율을 다시 조회한다. 게시된 약관이 없으면 칸 전체를 숨긴다 (서약 없이 신청 가능 · 1차 감사 A-5).
  */
 export function BusinessApplyPartnerSection({
   categoryPrimarySlug,
@@ -82,6 +82,7 @@ export function BusinessApplyPartnerSection({
             freeUntil: json.freeUntil ?? null,
             freePromoActive: json.freePromoActive === true,
             feePercentAfter: typeof json.feePercentAfter === "number" ? json.feePercentAfter : null,
+            fixedFeePhpAfter: typeof json.fixedFeePhpAfter === "number" ? json.fixedFeePhpAfter : null,
             feeScope: json.feeScope ?? null,
           },
         });
@@ -150,10 +151,6 @@ export function BusinessApplyPartnerSection({
             {t("partner_retry_btn")}
           </button>
         </div>
-      ) : !load.offer.terms ? (
-        <p className="sam-text-body text-sam-muted" data-store-partner-terms-preparing="1">
-          {t("partner_apply_terms_preparing")}
-        </p>
       ) : (
         <StorePartnerPledgeFields
           offer={load.offer}
