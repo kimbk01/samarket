@@ -12,12 +12,11 @@ import {
 import {
   calculateDeliveryAdExtensionQuote,
   DELIVERY_AD_EXTENSION_POLICY_TABLE,
-  DELIVERY_AD_PARTNER_DISCOUNT_ELIGIBLE_STATUSES,
-  DELIVERY_AD_PARTNER_MEMBERSHIP_TABLE,
   type DeliveryAdExtensionKind,
   type DeliveryAdExtensionPolicyRow,
 } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import type { AdminDeliveryAdProduct } from "@/lib/stores/advertising/admin-delivery-ad-contract";
+import { loadActivePartnerMembershipForStore } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
 import { dbErrorCode } from "@/lib/security/internal-error-code";
 
 export type AdminDeliveryAdExtendKind = Extract<
@@ -62,24 +61,11 @@ function mapPolicy(raw: Record<string, unknown> | null): DeliveryAdExtensionPoli
   };
 }
 
-async function partnerDiscountPercent(
-  sb: SupabaseClient,
-  storeId: string | null
-): Promise<number> {
+/** Partner 광고 할인 — 견적과 같은 단일 판정 (`loadActivePartnerMembershipForStore` · P6, 2026-12-05) */
+async function partnerDiscountPercentForStore(sb: SupabaseClient, storeId: string | null): Promise<number> {
   if (!storeId) return 0;
-  const { data } = await sb
-    .from(DELIVERY_AD_PARTNER_MEMBERSHIP_TABLE)
-    .select("advertising_discount_percent_snapshot, status")
-    .eq("store_id", storeId)
-    .in("status", [...DELIVERY_AD_PARTNER_DISCOUNT_ELIGIBLE_STATUSES])
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (!data) return 0;
-  return Number(
-    (data as { advertising_discount_percent_snapshot?: number })
-      .advertising_discount_percent_snapshot ?? 0
-  );
+  const p = await loadActivePartnerMembershipForStore(sb, storeId);
+  return p.active ? p.advertisingDiscountPercent : 0;
 }
 
 /**
@@ -169,7 +155,7 @@ export async function adminExtendDeliveryAdCampaign(
     (row as { store_id?: string | null }).store_id != null
       ? String((row as { store_id: string }).store_id)
       : null;
-  const discount = await partnerDiscountPercent(sb, storeId);
+  const discount = await partnerDiscountPercentForStore(sb, storeId);
   const quote = calculateDeliveryAdExtensionQuote({
     previousEndAtIso: previousEndAt,
     requestedDays: input.requestedDays,

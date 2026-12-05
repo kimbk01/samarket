@@ -14,6 +14,7 @@ import {
   DELIVERY_AD_PLACEMENT_COMMERCIAL_TABLE,
   calculateDeliveryAdCommercialQuote,
   mapDeliveryAdPackageRow,
+  partnerMembershipDiscountEligible,
   type DeliveryAdCampaignCommercialSnapshot,
   type DeliveryAdCommercialQuote,
   type DeliveryAdExtensionPolicyRow,
@@ -159,11 +160,19 @@ export async function loadActivePartnerMembershipForStore(
     .maybeSingle();
   if (error || !data) return empty;
   const status = String((data as { status?: string }).status ?? "");
-  if (status !== "ACTIVE" && status !== "CANCEL_PENDING") return empty;
-  const end = data.period_end ? Date.parse(String(data.period_end)) : NaN;
-  const start = data.period_start ? Date.parse(String(data.period_start)) : NaN;
-  if (!Number.isFinite(end) || end < nowMs) return empty;
-  if (Number.isFinite(start) && start > nowMs) return empty;
+  // 할인 자격 단일 판정 (P6) — 끝 = 지금이면 만료 (만료 cron·writer 와 같은 경계)
+  if (
+    !partnerMembershipDiscountEligible(
+      {
+        status,
+        periodStart: data.period_start ? String(data.period_start) : null,
+        periodEnd: data.period_end ? String(data.period_end) : null,
+      },
+      nowMs
+    )
+  ) {
+    return empty;
+  }
   const benefit =
     data.benefit_snapshot && typeof data.benefit_snapshot === "object"
       ? (data.benefit_snapshot as Record<string, unknown>)
