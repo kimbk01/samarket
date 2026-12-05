@@ -2,6 +2,7 @@
 /**
  * 라운지 글 주소의 기본 머리줄을 실제로 그려 본다 — 제목 글자는 화면 읽기 전용(`sr-only`)으로만 있어야 한다.
  * 실기 2026-12-06 Samsung: 기본 머리줄이 「‹ 정보 공유」 를 보이게 그렸다가, 글이 붙으면 실제 머리줄(제목 숨김)로 바뀌어 「‹」 만 남았다.
+ * 오른쪽 칸도 실제 글 머리줄과 같은 [공유] + 라운지 알림이어야 한다 — 예전에는 알림만 있어 글이 붙을 때 공유 아이콘이 새로 나타났다.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -19,7 +20,15 @@ vi.mock("@/components/i18n/AppLanguageProvider", () => ({
 vi.mock("@/hooks/use-is-messenger-split-viewport", () => ({ useIsMessengerSplitViewport: () => false }));
 vi.mock("@/components/my/MyHubHeaderActions", () => ({ MyHubHeaderActions: () => null }));
 vi.mock("@/components/layout/sector-header", () => ({
-  DetailHeader: ({ title }: { title: React.ReactNode }) => <div data-testid="title">{title}</div>,
+  DetailHeader: ({ title, rightSlot }: { title: React.ReactNode; rightSlot?: React.ReactNode }) => (
+    <>
+      <div data-testid="title">{title}</div>
+      <div data-testid="right">{rightSlot}</div>
+    </>
+  ),
+}));
+vi.mock("@/components/notifications/Tier1NotificationAnchor", () => ({
+  Tier1NotificationAnchor: ({ surface }: { surface: string }) => <span data-testid="bell" data-surface={surface} />,
 }));
 
 import { RegionBar } from "@/components/layout/RegionBar";
@@ -58,5 +67,26 @@ describe("라운지 글 기본 머리줄 — 제목은 화면 읽기 전용", ()
     const box = titleBox();
     expect(box.querySelector(".sr-only")).toBeNull();
     expect(box.textContent).toBe("tier1_trade");
+  });
+
+  it("/philife/:id 오른쪽 칸 = 누를 수 없는 공유 그림 + 라운지 알림 (실제 글 머리줄과 같은 순서·같은 틀)", () => {
+    nav.pathname = "/philife/9efdc0d9-1a7a-44d3-b78b-66025208d9f3";
+    act(() => root.render(<RegionBar />));
+    const right = host.querySelector('[data-testid="right"]') as HTMLElement;
+    const pending = right.querySelector("[data-dibay-header-share-pending]");
+    expect(pending).not.toBeNull();
+    expect(pending?.getAttribute("aria-hidden")).toBe("true");
+    expect(pending?.querySelector("svg")).not.toBeNull();
+    expect(right.querySelector("button")).toBeNull();
+    const bell = right.querySelector('[data-testid="bell"]');
+    expect(bell?.getAttribute("data-surface")).toBe("bottom_nav_community");
+    expect(pending!.compareDocumentPosition(bell!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("/community/posts/:id 도 같은 오른쪽 칸", () => {
+    nav.pathname = "/community/posts/9efdc0d9-1a7a-44d3-b78b-66025208d9f3";
+    act(() => root.render(<RegionBar />));
+    const right = host.querySelector('[data-testid="right"]') as HTMLElement;
+    expect(right.querySelector("[data-dibay-header-share-pending]")).not.toBeNull();
   });
 });

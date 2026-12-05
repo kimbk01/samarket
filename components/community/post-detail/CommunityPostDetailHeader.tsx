@@ -9,6 +9,7 @@ import {
   SAM_TIER1_HEADER_ICON_GLYPH_CLASS,
   samTier1HeaderIconCluster,
 } from "@/lib/ui/tier1-header-icon";
+import { Share2 } from "lucide-react";
 import { DibayHeaderShareButton } from "@/components/share/DibayHeaderShareButton";
 import { AppBackButton } from "@/components/navigation/AppBackButton";
 import { isCommunityHomeSurfacePath, isHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
@@ -49,26 +50,37 @@ type Props = {
   onShare?: () => void;
 };
 
-/** 상세 1단 우측 — [공유] + 피드 목록과 동일 `bottom_nav_community` 알림함 */
+/**
+ * 글 읽기 머리줄 오른쪽 — [공유] + 피드 목록과 같은 `bottom_nav_community` 알림함.
+ * 글 값이 오기 전(앱 셸 기본 머리줄 · `resolve-main-tier1` `trailingKind: "community-post"`)에도 같은 부품을 그린다 —
+ * 공유는 글 값(사진·요약)이 있어야 열 수 있어 그동안 같은 자리·같은 모양의 누를 수 없는 그림만 둔다.
+ * 예전에는 기본 머리줄이 알림만 그려 글이 붙는 순간 공유 아이콘이 새로 나타났다(실기 2026-12-06 Samsung).
+ */
+export function CommunityPostDetailHeaderTrailing({ onShare }: { onShare?: () => void }) {
+  return (
+    <div className={samTier1HeaderIconCluster}>
+      {onShare ? (
+        <DibayHeaderShareButton
+          onClick={onShare}
+          buttonClassName={SAM_TIER1_HEADER_ACTION_BTN_CLASS}
+          glyphClassName={SAM_TIER1_HEADER_ICON_GLYPH_CLASS}
+        />
+      ) : (
+        <span className={SAM_TIER1_HEADER_ACTION_BTN_CLASS} aria-hidden data-dibay-header-share-pending="">
+          <Share2 className={SAM_TIER1_HEADER_ICON_GLYPH_CLASS} strokeWidth={2} aria-hidden />
+        </span>
+      )}
+      <Tier1NotificationAnchor surface="bottom_nav_community" />
+    </div>
+  );
+}
+
+/** 상세 1단 — ‹(정확한 출처) · 제목은 화면 읽기만 · 오른쪽 `CommunityPostDetailHeaderTrailing` */
 export function CommunityPostDetailHeader({ titleText, backHref, hasEntryOriginForPost = false, onShare }: Props) {
   const { t } = useI18n();
   const setMainTier1Extras = useSetMainTier1ExtrasOptional();
 
-  const rightSlot = useMemo(
-    () => (
-      <div className={samTier1HeaderIconCluster}>
-        {onShare ? (
-          <DibayHeaderShareButton
-            onClick={onShare}
-            buttonClassName={SAM_TIER1_HEADER_ACTION_BTN_CLASS}
-            glyphClassName={SAM_TIER1_HEADER_ICON_GLYPH_CLASS}
-          />
-        ) : null}
-        <Tier1NotificationAnchor surface="bottom_nav_community" />
-      </div>
-    ),
-    [onShare]
-  );
+  const rightSlot = useMemo(() => <CommunityPostDetailHeaderTrailing onShare={onShare} />, [onShare]);
 
   /** FIXED 목적지(정확한 피드 출처) 유지 + settle 이동 (Q7: 상세→목록→상세 루프·목록 중복 없음) */
   const leftSlot = useMemo(

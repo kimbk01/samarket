@@ -20,6 +20,7 @@ import { isMessengerHomeSubScreenSearch } from "@/lib/community-messenger/messen
 import { resolveTier1BarLabel } from "@/lib/layout/resolve-tier1-bar-label";
 import { mainTier1ExtrasForPathname, useMainTier1ExtrasOptional } from "@/contexts/MainTier1ExtrasContext";
 import { MyHubHeaderActions } from "@/components/my/MyHubHeaderActions";
+import { CommunityPostDetailHeaderTrailing } from "@/components/community/post-detail/CommunityPostDetailHeader";
 import { DetailHeader } from "@/components/layout/sector-header";
 import { StoresBrowseHeaderChrome } from "@/components/stores/browse/StoresBrowseHeaderChrome";
 import { StoresHomeHeaderChrome } from "@/components/stores/home/hub/StoresHomeHeaderChrome";
@@ -160,7 +161,13 @@ export function RegionBar({
     );
 
   const trailing =
-    o?.rightSlot != null ? o.rightSlot : showHub ? <MyHubHeaderActions /> : null;
+    o?.rightSlot != null ? (
+      o.rightSlot
+    ) : base.trailingKind === "community-post" ? (
+      <CommunityPostDetailHeaderTrailing />
+    ) : showHub ? (
+      <MyHubHeaderActions />
+    ) : null;
 
   const barClass = isDeliveryConsumerPath(pathNoQuery)
     ? `delivery-ui ${DELIVERY_CONSUMER_HEADER_BAR_CLASS}`
