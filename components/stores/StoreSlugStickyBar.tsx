@@ -21,6 +21,7 @@ import {
   type StoreFulfillmentPrefChangedDetail,
 } from "@/lib/stores/store-fulfillment-pref";
 import { fetchStorePublicBySlugDeduped } from "@/lib/stores/store-delivery-api-client";
+import { readStorePublicSalesFlags } from "@/lib/stores/store-public-page-hydrate";
 import { resolveStoreBrowseListHrefFromStore } from "@/lib/stores/resolve-store-browse-list-href";
 import { useStoreFavoriteToggle } from "@/lib/stores/use-store-favorite-toggle";
 
@@ -55,6 +56,11 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
     favoriteSeed
   );
   const [recentOrderCount, setRecentOrderCount] = useState(0);
+  /** D4 — 판매 승인·샘플 (상세 요약과 같은 meta) */
+  const [salesFlags, setSalesFlags] = useState<{ salesAllowed: boolean | null; isSampleStore: boolean }>({
+    salesAllowed: null,
+    isSampleStore: false,
+  });
   const [openTick, setOpenTick] = useState(0);
   const [fulfillmentMode, setFulfillmentMode] = useState<"pickup" | "local_delivery">("pickup");
   const isSameStoreHead = (a: StoreHead | null, b: StoreHead | null): boolean => {
@@ -140,7 +146,13 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
         const j = json as {
           ok?: boolean;
           store?: StoreHead;
-          meta?: { viewer_favorited?: boolean; favorite_count?: unknown; recent_order_count?: unknown };
+          meta?: {
+            viewer_favorited?: boolean;
+            favorite_count?: unknown;
+            recent_order_count?: unknown;
+            canSell?: unknown;
+            isSampleStore?: unknown;
+          };
         };
         if (!j?.ok || !j.store) {
           if (!silent) {
@@ -149,6 +161,9 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
               prev.viewerFavorited === false && prev.favoriteCount === 0 ? prev : { viewerFavorited: false, favoriteCount: 0 }
             );
             setRecentOrderCount((prev) => (prev === 0 ? prev : 0));
+            setSalesFlags((prev) =>
+              prev.salesAllowed === null && !prev.isSampleStore ? prev : { salesAllowed: null, isSampleStore: false }
+            );
           }
         } else {
           const nextStore = j.store;
@@ -162,6 +177,12 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
               : { viewerFavorited: nextViewerFavorited, favoriteCount: nextFavoriteCount }
           );
           setRecentOrderCount((prev) => (prev === nextRecentOrderCount ? prev : nextRecentOrderCount));
+          const nextSales = readStorePublicSalesFlags(j.meta);
+          setSalesFlags((prev) =>
+            prev.salesAllowed === nextSales.salesAllowed && prev.isSampleStore === nextSales.isSampleStore
+              ? prev
+              : nextSales
+          );
         }
       } catch {
         if (!silent) setStore((prev) => (prev === null ? prev : null));
@@ -181,11 +202,13 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
   const locationSubtitle = store ? formatStoreLocationLine(store) : null;
 
   void openTick;
-  /** S23 — 상단 줄 상태 알약도 목록·상세와 같은 4가지 */
+  /** S23 — 상단 줄 상태 알약도 목록·상세와 같은 4가지 · D4 판매 중지·샘플도 상세 요약과 같은 입력 */
   const displayStatus: StoreDisplayStatus = store
     ? resolveStoreDisplayStatus({
         business_hours_json: store.business_hours_json,
         is_open: store.is_open ?? null,
+        sales_allowed: salesFlags.salesAllowed,
+        is_sample_store: salesFlags.isSampleStore,
         delivery_available: store.delivery_available ?? null,
       })
     : "open";

@@ -84,7 +84,7 @@ const DELIVERY_RUNTIME_CONSUMER: Record<DeliveryAdInventoryKey, string> = {
   STORES_HOME_INLINE_1: "homeBannerBeforeRest (HOME composition slot)",
   STORES_CATEGORY_TOP: "browse category top banner slot (when enabled)",
   STORES_CATEGORY_INLINE: "FUTURE — no physical launch slot",
-  STORES_SEARCH_TOP: "DeliverySearchResults ← loadStoresSearchTopBannerSlide",
+  STORES_SEARCH_TOP: "GlobalSearchView delivery section / DeliverySearchTopBanner ← loadStoresSearchTopBannerCandidates",
   STORE_DETAIL_RECOMMENDATION_BANNER: "CUT_J BLOCKED — no runtime consumer",
 };
 
@@ -109,7 +109,7 @@ const DELIVERY_DISPLAY: Record<
   STORES_CATEGORY_FEED: { ...catalogPair("admin_category_browse_store_ads"), route: "/stores browse" },
   STORES_CATEGORY_TOP: { ...catalogPair("admin_category_browse_top_banner"), route: "/stores browse top" },
   STORES_CATEGORY_INLINE: { ...catalogPair("admin_category_browse_inline_future"), route: "FUTURE" },
-  STORES_SEARCH_TOP: { ...catalogPair("admin_search_results_top_banner_2"), route: "/stores search" },
+  STORES_SEARCH_TOP: { ...catalogPair("admin_search_results_top_banner_2"), route: "/search?domain=delivery (delivery section)" },
   STORE_DETAIL_RECOMMENDATION_BANNER: { ...catalogPair("admin_store_detail_recommendation_blocked"), route: "STORE DETAIL — blocked" },
 };
 

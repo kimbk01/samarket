@@ -13,6 +13,7 @@ import {
 import { showStoreDetailToast } from "@/lib/stores/store-detail-toast-ui-store";
 import { cancelScheduledWhenBrowserIdle, scheduleWhenBrowserIdle } from "@/lib/ui/network-policy";
 import { formatMoneyPhp } from "@/lib/utils/format";
+import { useRegionViewerUserId } from "@/hooks/useRegionViewerUserId";
 
 function CouponGlyph() {
   return (
@@ -34,18 +35,22 @@ function CouponGlyph() {
  * - `enabled=false`(샘플·판매 차단·요약 로딩 중)이면 부르지 않는다 — 쿠폰을 받아도 주문할 수 없음.
  * - 첫 그림 뒤 유휴 시 1회 조회 (`/api/me/store-coupons/claimable`, 기기 메모리 60초).
  * - 비로그인 「받기」 → 서버 401 → 기존 로그인 창.
+ * - 기억은 사용자별(`useRegionViewerUserId`, 새 요청 없음) — 로그인하면 다시 조회 (D13).
+ * - 마지막 쿠폰을 받아도 열린 시트는 유지 — 닫은 뒤에 줄이 사라진다 (D14).
  */
 export function StoreDetailCouponRow({ storeId, enabled }: { storeId: string; enabled: boolean }) {
   const { t, safeT } = useI18n();
   const [cards, setCards] = useState<StoreDetailClaimableCouponCard[]>([]);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const viewerId = useRegionViewerUserId();
+  const userId = viewerId === "guest" ? "" : viewerId;
 
   useEffect(() => {
     if (!enabled || !storeId) return;
     let cancelled = false;
     const id = scheduleWhenBrowserIdle(() => {
-      void fetchStoreClaimableCoupons(storeId).then((r) => {
+      void fetchStoreClaimableCoupons(storeId, { userId }).then((r) => {
         if (!cancelled && r) setCards(r.cards);
       });
     });
@@ -53,13 +58,13 @@ export function StoreDetailCouponRow({ storeId, enabled }: { storeId: string; en
       cancelled = true;
       cancelScheduledWhenBrowserIdle(id);
     };
-  }, [enabled, storeId]);
+  }, [enabled, storeId, userId]);
 
   const onClaim = useCallback(
     async (card: StoreDetailClaimableCouponCard) => {
       if (busyId) return;
       setBusyId(card.campaignId);
-      const r = await claimStoreCoupon(card.campaignId, storeId);
+      const r = await claimStoreCoupon(card.campaignId, storeId, { userId });
       setBusyId(null);
       if (r.ok) {
         setCards((prev) => prev.map((c) => (c.campaignId === card.campaignId ? { ...c, detailState: "held" } : c)));
@@ -74,34 +79,36 @@ export function StoreDetailCouponRow({ storeId, enabled }: { storeId: string; en
       }
       showStoreDetailToast(storeId, t("store_detail_coupon_claim_failed"));
     },
-    [busyId, storeId, t]
+    [busyId, storeId, t, userId]
   );
 
   const claimable = countClaimableStoreCoupons(cards);
-  if (!enabled || claimable === 0) return null;
+  if (!enabled || (claimable === 0 && !open)) return null;
   const lead = cards.find((c) => c.detailState === "claim") ?? null;
   const leadBenefit = lead?.benefitLabel ? safeT("store_coupon_face_benefit", { vars: { amount: lead.benefitLabel } }) : "";
 
   return (
     <>
-      <div className="delivery-ui border-b border-[color:var(--delivery-border)] bg-white px-4 py-3" data-store-detail-coupon-row>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="flex min-h-[48px] w-full touch-manipulation items-center gap-2.5 rounded-ui-rect border border-[color:var(--delivery-border)] bg-white px-3 py-2.5 text-left active:bg-[color:var(--delivery-primary-soft)]"
-        >
-          <span className="shrink-0 text-[color:var(--delivery-primary)]">
-            <CouponGlyph />
-          </span>
-          <p className="min-w-0 flex-1 line-clamp-1 text-[14px] font-bold leading-snug text-sam-fg">
-            {t("store_detail_coupon_row_count", { count: claimable })}
-            {leadBenefit ? <span className="font-semibold text-sam-muted"> · {leadBenefit}</span> : null}
-          </p>
-          <span className="shrink-0 rounded-ui-rect bg-[color:var(--delivery-primary)] px-3 py-1.5 text-[13px] font-bold text-white">
-            {t("store_detail_coupon_row_claim")}
-          </span>
-        </button>
-      </div>
+      {claimable > 0 ? (
+        <div className="delivery-ui border-b border-[color:var(--delivery-border)] bg-white px-4 py-3" data-store-detail-coupon-row>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex min-h-[48px] w-full touch-manipulation items-center gap-2.5 rounded-ui-rect border border-[color:var(--delivery-border)] bg-white px-3 py-2.5 text-left active:bg-[color:var(--delivery-primary-soft)]"
+          >
+            <span className="shrink-0 text-[color:var(--delivery-primary)]">
+              <CouponGlyph />
+            </span>
+            <p className="min-w-0 flex-1 line-clamp-1 text-[14px] font-bold leading-snug text-sam-fg">
+              {t("store_detail_coupon_row_count", { count: claimable })}
+              {leadBenefit ? <span className="font-semibold text-sam-muted"> · {leadBenefit}</span> : null}
+            </p>
+            <span className="shrink-0 rounded-ui-rect bg-[color:var(--delivery-primary)] px-3 py-1.5 text-[13px] font-bold text-white">
+              {t("store_detail_coupon_row_claim")}
+            </span>
+          </button>
+        </div>
+      ) : null}
       <DibayBottomSheet open={open} onClose={() => setOpen(false)} title={t("store_detail_coupon_sheet_title")}>
         <ul className="flex flex-col gap-2 pb-2" data-store-detail-coupon-sheet>
           {cards

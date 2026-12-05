@@ -8,28 +8,43 @@ let storeKind: string;
 let agreements: Array<Record<string, unknown>>;
 let offerFreeUntil: string | null;
 const record = vi.fn();
+const buildOffer = vi.fn();
+const loadOverride = vi.fn();
+let fromCalls: { table: string; select: string }[];
 
 vi.mock("@/lib/auth/get-route-user-id", () => ({ getRouteUserId: async () => "owner-1" }));
 vi.mock("@/lib/auth/server-guards", () => ({ validateActiveSession: async () => ({ ok: true }) }));
 vi.mock("@/lib/stores/owner-product-gate", () => ({ getStoreIfOwner: async () => ({ ok: true }) }));
 vi.mock("@/lib/stores/try-supabase-stores", () => ({
   tryGetSupabaseForStores: () => ({
-    from: () => {
+    from: (table: string) => {
+      const entry = { table, select: "" };
+      fromCalls.push(entry);
       const b = {
-        select: () => b,
+        select: (cols: string) => {
+          entry.select = cols;
+          return b;
+        },
         eq: () => b,
-        maybeSingle: async () => ({ data: { store_category_id: "cat-1", store_topic_id: "top-1" }, error: null }),
+        maybeSingle: async () => ({
+          data: { store_category_id: "cat-1", store_topic_id: "top-1", ...(storeKind ? { store_kind: storeKind } : {}) },
+          error: null,
+        }),
       };
       return b;
     },
   }),
 }));
 vi.mock("@/lib/stores/partner/store-partner-agreement.server", () => ({
-  loadStoreKindForPartnerGate: async () => storeKind,
   listStorePartnerAgreements: async () => ({ ok: true, rows: agreements, tableMissing: false }),
-  loadStoreLaunchFreeOverride: async () => ({ ok: true, override: null }),
+  loadStoreLaunchFreeOverride: async (...a: unknown[]) => {
+    loadOverride(...a);
+    return { ok: true, override: null };
+  },
   loadLegalDocumentsByIds: async () => ({}),
-  buildStorePartnerOfferForStore: async () => ({
+  buildStorePartnerOfferForStore: async (...a: unknown[]) => {
+    buildOffer(...a);
+    return {
     ok: true,
     offer: {
       terms: { id: "doc-1", version: "1.0", locale: "ko", title: "T", body: "B" },
@@ -39,7 +54,8 @@ vi.mock("@/lib/stores/partner/store-partner-agreement.server", () => ({
       fixedFeePhpAfter: 0,
       feeScope: "category",
     },
-  }),
+    };
+  },
   recordStorePartnerAgreement: async (...a: unknown[]) => {
     record(...a);
     return { ok: true, row: { id: "ag-new" } };
@@ -72,6 +88,9 @@ beforeEach(() => {
   agreements = [];
   offerFreeUntil = "2027-02-28";
   record.mockReset();
+  buildOffer.mockReset();
+  loadOverride.mockReset();
+  fromCalls = [];
 });
 
 describe("P2 샘플·시험 매장", () => {
@@ -81,6 +100,36 @@ describe("P2 샘플·시험 매장", () => {
     expect(json.needsReconsent).toBe(false);
     expect(json.consentNeed).toBeNull();
     expect(json.partnerEligible).toBe(false);
+  });
+
+  it("D3 GET — 샘플 매장은 조건 계산(약관·무료일·요율)·어드민 무료 수정값 조회 0회, 동의 목록만 · 응답 모양 유지", async () => {
+    storeKind = "sample";
+    agreements = [ag()];
+    const json = (await (await GET(getReq(), ctx)).json()) as Record<string, unknown>;
+    expect(buildOffer).not.toHaveBeenCalled();
+    expect(loadOverride).not.toHaveBeenCalled();
+    expect(json.current).toBeNull();
+    expect(json.ok).toBe(true);
+    expect(Array.isArray(json.agreements)).toBe(true);
+    expect((json.agreements as unknown[]).length).toBe(1);
+    expect(json).toHaveProperty("documents");
+    expect(json).toHaveProperty("taxonomy");
+  });
+
+  it("D3 — 매장 종류는 업종과 같은 stores 1회 조회로 읽는다 (별도 store_kind 조회 없음)", async () => {
+    await GET(getReq(), ctx);
+    const storeReads = fromCalls.filter((c) => c.table === "stores");
+    expect(storeReads).toHaveLength(1);
+    expect(storeReads[0]!.select).toContain("store_kind");
+    expect(storeReads[0]!.select).toContain("store_category_id");
+  });
+
+  it("D3 — store_kind 빈 값이면 실매장으로 본다 (loadStoreKindForPartnerGate 와 같은 규칙)", async () => {
+    storeKind = "";
+    const json = (await (await GET(getReq(), ctx)).json()) as Record<string, unknown>;
+    expect(json.partnerEligible).toBe(true);
+    expect(json.consentNeed).toBe("first");
+    expect(buildOffer).toHaveBeenCalledTimes(1);
   });
 
   it("POST — 409 partner_agreement_not_real_store, 동의 기록 0회", async () => {

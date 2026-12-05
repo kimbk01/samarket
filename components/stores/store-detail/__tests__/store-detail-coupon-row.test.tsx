@@ -41,8 +41,17 @@ vi.mock("@/lib/auth/require-auth-action", () => ({
   promptLoginAfterUnauthorized: (a: string) => loginPrompts.push(a),
 }));
 
+let viewerId = "guest";
+vi.mock("@/hooks/useRegionViewerUserId", () => ({ useRegionViewerUserId: () => viewerId }));
+
 import { StoreDetailCouponRow } from "@/components/stores/store-detail/StoreDetailCouponRow";
-import { resetStoreClaimableCouponsMemoryForTest } from "@/lib/stores/store-detail-claimable-coupons-client";
+import {
+  fetchStoreClaimableCoupons,
+  resetStoreClaimableCouponsMemoryForTest,
+  storeClaimableCouponsMemorySizeForTest,
+  STORE_DETAIL_CLAIMABLE_COUPONS_MAX_ENTRIES,
+} from "@/lib/stores/store-detail-claimable-coupons-client";
+import { safeTranslate } from "@/lib/i18n/safe-translate";
 
 function card(campaignId: string, detailState: "claim" | "held" | "unusable", benefitLabel = "₱50") {
   return {
@@ -103,6 +112,7 @@ async function flush() {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   resetStoreClaimableCouponsMemoryForTest();
+  viewerId = "guest";
   toasts.length = 0;
   loginPrompts.length = 0;
   fetchMock = vi.fn();
@@ -164,5 +174,61 @@ describe("S22 StoreDetailCouponRow", () => {
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(host.innerHTML).toBe("");
+  });
+
+  it("D14 — 마지막 쿠폰을 받아도 열린 시트는 그대로, 닫으면 줄이 사라짐", async () => {
+    respond([card("c1", "claim")]);
+    act(() => root.render(<StoreDetailCouponRow storeId="st1" enabled />));
+    await flush();
+    act(() => (host.querySelector("[data-store-detail-coupon-row] button") as HTMLButtonElement).click());
+    act(() => (host.querySelector('[data-store-detail-coupon-claim="c1"]') as HTMLButtonElement).click());
+    await flush();
+    expect(host.querySelector("[data-sheet]")).not.toBeNull();
+    expect(host.querySelector('[data-store-detail-coupon-card="held"]')?.textContent).toContain("받음");
+    expect(host.querySelector("[data-store-detail-coupon-row]")).toBeNull();
+  });
+
+  it("D13 — 비로그인 기억은 로그인 사용자에게 재사용하지 않음 (로그인 직후 다시 조회)", async () => {
+    respond([card("c1", "claim")]);
+    act(() => root.render(<StoreDetailCouponRow storeId="st1" enabled />));
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    respond([card("c1", "held")]);
+    viewerId = "u-1";
+    act(() => root.render(<StoreDetailCouponRow storeId="st1" enabled />));
+    await flush();
+    const claimableCalls = fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/me/store-coupons/claimable"));
+    expect(claimableCalls).toHaveLength(2);
+    expect(host.querySelector("[data-store-detail-coupon-row]")).toBeNull();
+  });
+});
+
+describe("D13 기억 키·정리", () => {
+  function okFetch() {
+    return vi.fn(async () => new Response(JSON.stringify({ ok: true, authed: true, cards: [] }), { status: 200 }));
+  }
+
+  it("사용자마다 다른 기억 — 같은 사용자 60초 안은 재사용", async () => {
+    const f = okFetch();
+    await fetchStoreClaimableCoupons("st1", { userId: "", nowMs: 1_000, fetchImpl: f as unknown as typeof fetch });
+    await fetchStoreClaimableCoupons("st1", { userId: "u-1", nowMs: 2_000, fetchImpl: f as unknown as typeof fetch });
+    await fetchStoreClaimableCoupons("st1", { userId: "u-1", nowMs: 3_000, fetchImpl: f as unknown as typeof fetch });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("쓸 때 만료 항목 정리·최대 50개", async () => {
+    const f = okFetch();
+    for (let i = 0; i < 70; i++) {
+      await fetchStoreClaimableCoupons(`s${i}`, { userId: "u", nowMs: 1_000 + i, fetchImpl: f as unknown as typeof fetch });
+    }
+    expect(storeClaimableCouponsMemorySizeForTest()).toBe(STORE_DETAIL_CLAIMABLE_COUPONS_MAX_ENTRIES);
+    await fetchStoreClaimableCoupons("late", { userId: "u", nowMs: 200_000, fetchImpl: f as unknown as typeof fetch });
+    expect(storeClaimableCouponsMemorySizeForTest()).toBe(1);
+  });
+});
+
+describe("D15 영어 쿠폰 개수", () => {
+  it("1장도 자연스러운 영어", () => {
+    expect(safeTranslate("en", "store_detail_coupon_row_count" as never, { vars: { count: 1 } })).toBe("Coupons: 1");
   });
 });

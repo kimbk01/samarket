@@ -1,3 +1,4 @@
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { isMainBottomNavFabStoreAdminItem } from "@/lib/main-menu/main-bottom-nav-fab-store-admin";
 import type {
@@ -50,7 +51,7 @@ export function buildLocalizedDefaultDeliveryFabConfig(
       id: "fab_delivery_orders",
       visible: true,
       label: t("store_delivery_float_order_history"),
-      href: "/orders",
+      href: BUYER_STORE_ORDERS_LIST_PATH,
       icon: "orders",
     },
     {

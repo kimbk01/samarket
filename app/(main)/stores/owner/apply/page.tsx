@@ -188,7 +188,8 @@ function BusinessApplyRouteInner() {
           const j = (await res.json().catch(() => ({}))) as { ok?: boolean; store?: AppStoreRow };
           if (cancelled) return;
           if (j?.ok && j.store) {
-            setReviseInitial(toInitial(j.store));
+            // D9 — 매장 종류는 `/api/me/stores` 목록 값(store_kind) — 샘플 매장은 업종을 바꿔도 서약 칸 없음 (서버 resubmit 과 같은 판정)
+            setReviseInitial({ ...toInitial(j.store), storeKind: mine.store_kind ?? null });
             return;
           }
         }

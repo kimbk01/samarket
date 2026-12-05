@@ -19,6 +19,7 @@ import {
   findMypageMobileSection,
 } from "@/lib/mypage/mypage-mobile-nav-registry";
 import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 function starts(p: string, prefix: string): boolean {
   return p === prefix || p.startsWith(`${prefix}/`);
@@ -359,7 +360,7 @@ function resolveMainTier1SubpageInner(
   if (/^\/orders\/store\/[^/]+$/.test(p)) {
     return {
       ...DEFAULT,
-      backHref: "/orders",
+      backHref: BUYER_STORE_ORDERS_LIST_PATH,
       preferHistoryBack: true,
       ariaLabel: "tier1_back",
       titleText: "tier1_order_detail",
@@ -377,31 +378,6 @@ function resolveMainTier1SubpageInner(
       showHubQuickActions: false,
       hideBack: false,
       showBack: true,
-    };
-  }
-
-  if (p === "/orders") {
-    // CUT 3 — expand/detail on hub: show Back → /orders (never cart via blind history)
-    const expand = new URLSearchParams(search.replace(/^\?/, "")).get("expand")?.trim();
-    if (expand) {
-      return {
-        ...DEFAULT,
-        showBack: true,
-        hideBack: false,
-        backHref: "/orders",
-        preferHistoryBack: false,
-        ariaLabel: "tier1_back",
-        titleText: "commerce_hub_title",
-        showHubQuickActions: false,
-      };
-    }
-    return {
-      ...DEFAULT,
-      showBack: false,
-      hideBack: true,
-      backHref: "/orders/activity",
-      titleText: "commerce_hub_title",
-      showHubQuickActions: false,
     };
   }
 
@@ -835,7 +811,7 @@ function resolveMainTier1SubpageInner(
   }
 
   if (/^\/orders\/store\/[^/]+\/chat$/.test(p)) {
-    return { ...DEFAULT, backHref: "/orders", preferHistoryBack: true, titleText: "tier1_order_chat", showHubQuickActions: false };
+    return { ...DEFAULT, backHref: BUYER_STORE_ORDERS_LIST_PATH, preferHistoryBack: true, titleText: "tier1_order_chat", showHubQuickActions: false };
   }
 
   if (/^\/group-chat\/[^/]+$/.test(p)) {

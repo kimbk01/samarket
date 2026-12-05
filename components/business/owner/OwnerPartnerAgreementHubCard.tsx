@@ -6,7 +6,10 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { OwnerRoutes } from "@/lib/business/owner-routes";
 import { OwnerCta } from "@/lib/business/owner-cta-classes";
 import { fetchOwnerPartnerAgreement } from "@/lib/stores/partner/fetch-owner-partner-agreement";
-import type { PartnerConsentNeed } from "@/lib/stores/partner/store-partner-agreement-contract";
+import {
+  isPartnerRealStoreKind,
+  type PartnerConsentNeed,
+} from "@/lib/stores/partner/store-partner-agreement-contract";
 
 /** 동의 필요 이유별 카드 문구 키 (P2·P3, 2026-12-05) */
 export const OWNER_PARTNER_CONSENT_CARD_KEYS = {
@@ -18,15 +21,17 @@ export const OWNER_PARTNER_CONSENT_CARD_KEYS = {
 /**
  * 사장님 허브 — 실매장에 입점 계약 동의가 필요할 때만 카드 1개 (설계 v2 §4-5 · P2 이유별 문구).
  * 안내만 — 다른 기능은 막지 않는다. 조회 실패·동의 완료·샘플·시험 매장이면 아무것도 그리지 않는다.
+ * 샘플·시험 매장(`store_kind`, `/api/me/stores` 목록 값)은 입점 계약 API 를 부르지도 않는다 (D3).
  */
-export function OwnerPartnerAgreementHubCard({ storeId }: { storeId: string }) {
+export function OwnerPartnerAgreementHubCard({ storeId, storeKind }: { storeId: string; storeKind: string | null | undefined }) {
+  const eligible = isPartnerRealStoreKind(storeKind);
   const { t, language } = useI18n();
   const locale = language === "en" ? "en" : "ko";
   const [card, setCard] = useState<{ need: PartnerConsentNeed; version: string } | null>(null);
 
   useEffect(() => {
     const sid = storeId.trim();
-    if (!sid) return;
+    if (!sid || !eligible) return;
     let cancelled = false;
     void fetchOwnerPartnerAgreement(sid, locale).then((json) => {
       if (cancelled) return;
@@ -37,9 +42,9 @@ export function OwnerPartnerAgreementHubCard({ storeId }: { storeId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [storeId, locale]);
+  }, [storeId, locale, eligible]);
 
-  if (!card) return null;
+  if (!card || !eligible) return null;
   const keys = OWNER_PARTNER_CONSENT_CARD_KEYS[card.need];
   return (
     <div

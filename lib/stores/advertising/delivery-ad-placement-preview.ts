@@ -59,7 +59,7 @@ export const DELIVERY_AD_PLACEMENT_PREVIEW_CONTRACT = {
   },
   detailInventoryPreview: "NONE",
   searchDomPosition:
-    "DeliverySearchResults: after result-summary row · before organic store section (only when banner payload exists and organic stores.length > 0)",
+    "GlobalSearchView delivery section (/search): under the delivery store heading · above the first organic store (only when banner payload exists and organic stores.length > 0)",
   fakeStoreData: "FORBIDDEN",
   fakeCreative: "FORBIDDEN",
   navigationInPreview: "DISABLED",

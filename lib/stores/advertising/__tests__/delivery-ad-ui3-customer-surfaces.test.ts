@@ -51,13 +51,15 @@ describe("UI-3 customer ad surfaces", () => {
     expect(hero).toContain("store_insertion_sponsored");
   });
 
-  it("C4 — search results banner slot before store list", () => {
-    const search = read("components/delivery/search/DeliverySearchResults.tsx");
-    const bannerIdx = search.indexOf("DeliveryAdBanner");
-    const storesIdx = search.indexOf("ui_delivery_search_stores_heading");
+  it("C4 — search results banner slot before store list (통합 검색 배달 구역 · 디픽 재감사 2026-12-06 D1)", () => {
+    const search = read("components/search/global/GlobalSearchView.tsx");
+    const bannerIdx = search.indexOf("<DeliverySearchTopBanner");
+    const storesIdx = search.indexOf("deliveryStores.map(");
     expect(bannerIdx).toBeGreaterThan(-1);
     expect(storesIdx).toBeGreaterThan(bannerIdx);
-    expect(search).toContain('data-delivery-ad-inventory="STORES_SEARCH_TOP"');
+    const banner = read("components/delivery/search/DeliverySearchTopBanner.tsx");
+    expect(banner).toContain("DeliveryAdBanner");
+    expect(banner).toContain('data-delivery-ad-inventory="STORES_SEARCH_TOP"');
   });
 
   it("Customer ad tag uses design-board orange class", () => {

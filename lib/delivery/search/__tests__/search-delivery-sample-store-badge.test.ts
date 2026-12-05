@@ -103,7 +103,8 @@ vi.mock("@/lib/delivery/load-delivery-serviceability-runtime", async (orig) => {
 });
 const bannerMock = vi.hoisted(() => ({ slide: null as Record<string, unknown> | null }));
 vi.mock("@/lib/stores/load-store-search-top-banners", () => ({
-  loadStoresSearchTopBannerSlide: async () => bannerMock.slide,
+  loadStoresSearchTopBannerCandidates: async () => [],
+  pickStoresSearchTopBannerSlide: () => bannerMock.slide,
 }));
 
 import { searchDeliveryDomain } from "@/lib/delivery/search/search-delivery";
