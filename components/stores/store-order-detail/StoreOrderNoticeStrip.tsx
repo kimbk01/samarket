@@ -37,13 +37,10 @@ export function StoreOrderNoticeStrip({
   text,
   href,
   storeName,
-  showCouponBadge,
 }: {
   text: string;
   href: string;
   storeName?: string;
-  /** 실데이터 연동 전까지 false 유지(mock 금지) */
-  showCouponBadge?: boolean;
 }) {
   const { t } = useI18n();
   const trimmedStoreName = storeName?.trim() || t("store_fallback_name");
@@ -63,11 +60,6 @@ export function StoreOrderNoticeStrip({
         </span>
         <p className="min-w-0 flex-1 line-clamp-1 text-[14px] font-bold leading-snug text-neutral-900">{line}</p>
         <div className="flex shrink-0 items-center gap-1.5">
-          {showCouponBadge ? (
-            <span className="delivery-badge delivery-badge--primary">
-              {t("store_badge_coupon")}
-            </span>
-          ) : null}
           <NoticeChevron className="shrink-0 text-neutral-300" />
         </div>
       </Link>

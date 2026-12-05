@@ -109,6 +109,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * (마무리 감사). 평균은 두 화면 비율에 달려 4~5 — 최대 경로 5.0 유지, 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
    */
   "/api/me/stores/[storeId]/fee-relief": 5.0,
+  /**
+   * 2026-12-05 디픽 S22 매장 상세 「받을 수 있는 쿠폰」 줄 — 매장 상세 진입당 유휴 시 1회(기기 메모리 60초, 샘플·판매 차단 매장은 안 부름).
+   * 코드 계산 2~7: 로그인 0~1 + 활성 캠페인 1 + 회원 문맥 0~2 + 보유 쿠폰 0~1 + 캠페인 상세 0~1 + 매장 그림 1. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/me/store-coupons/claimable": 7.0,
   "/api/platform-promotion/reconcile-guest": 2.1,
   "/api/platform-popup/ptr-reveal": 2.1,
   /** 2026-11-26 광고 감사 E 신설 — 코드 계산 10(상위노출 가격 1 · 배너 가격 1 · 매장 광고 설정 5 · 홈 선반 1 · 업종 정책 1 · 업종 1 · R-18·R-23), 운영 측정 전. 열 때 1회(고정 카드·고객센터 「광고 금액 확인」) */

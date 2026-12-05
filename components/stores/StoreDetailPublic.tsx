@@ -2324,6 +2324,7 @@ export function StoreDetailPublic({
         pickupAvailable={pickupAvailable}
         displayStatus={displayStatus}
         isSampleStore={isSampleStore}
+        couponsEnabled={!summaryLoading && !isSampleStore && salesBlockedReason == null}
         commerce={
           commerce
             ? {
