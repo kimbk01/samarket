@@ -191,3 +191,38 @@ describe("안전 장치 10초", () => {
     }
   });
 });
+
+describe("홈에서 연 글 — 움직임은 바탕까지 함께 (실기 2026-12-06 Samsung: 바탕만 먼저 덮어 빈 화면 0.17초)", () => {
+  it("밀기 움직임은 회색 바탕(`sam-domain-shell`)에 걸리고, 안쪽 내용에는 따로 걸리지 않는다", () => {
+    act(() => root.unmount());
+    resetCommunityPostSeedsForTest();
+    markCommunityPostSeedLayerViewReady();
+    window.history.replaceState(null, "", "/home");
+    nav.pathname = "/home";
+    root = createRoot(host);
+    openCommunityPost({ href: HREF, router: { push: vi.fn() }, seed: { title: "제목", authorName: "작성자" } });
+    renderLayer();
+    const layer = host.querySelector("[data-community-post-seed-layer]") as HTMLElement;
+    const shell = layer.querySelector(".sam-domain-shell") as HTMLElement;
+    expect(layer.className).not.toMatch(/route-enter/);
+    expect(shell.className).toMatch(/main-shell-route-enter-/);
+    expect(shell.querySelectorAll("[class*='route-enter']").length).toBe(0);
+  });
+});
+
+describe("작성자 이름이 없는 첫 화면 (글 안 인기글 — 서버가 이름을 싣지 않음)", () => {
+  it("이름 줄에 다듬기로 지워지지 않는 자리 글자가 남는다 (공백은 지워져 줄 높이 0 → 제목 3.6px 위)", () => {
+    act(() => root.unmount());
+    resetCommunityPostSeedsForTest();
+    markCommunityPostSeedLayerViewReady();
+    root = createRoot(host);
+    openCommunityPost({ href: HREF, router: { push: vi.fn() }, seed: { title: "제목", regionLabel: "Caloocan City" } });
+    renderLayer();
+    const layer = host.querySelector("[data-community-post-seed-layer]") as HTMLElement;
+    const h1 = layer.querySelector("h1") as HTMLElement;
+    const authorBlock = h1.parentElement?.previousElementSibling as HTMLElement;
+    const nameLine = authorBlock.querySelector("p") as HTMLElement;
+    expect(nameLine.textContent?.length ?? 0).toBeGreaterThan(0);
+    expect(nameLine.textContent).toBe("​");
+  });
+});
