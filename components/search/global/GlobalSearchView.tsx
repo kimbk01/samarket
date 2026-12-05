@@ -64,6 +64,8 @@ import { getViewerUserId } from "@/lib/auth/viewer-user-id";
 import type { CommunityFeedPostDTO } from "@/lib/community-feed/types";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import type { DeliverySearchMenu, DeliverySearchStore } from "@/components/delivery/search/DeliverySearchResults";
+import { DeliverySearchTopBanner } from "@/components/delivery/search/DeliverySearchTopBanner";
+import type { SearchTopBannerSlide } from "@/lib/stores/load-store-search-top-banners";
 import { APP_MAIN_COLUMN_CLASS } from "@/lib/ui/app-content-layout";
 import { resolveBodyBottomNavClearanceClass } from "@/lib/layout/main-bottom-nav-hub-clearance";
 import { useBottomNavOccupiesClearance } from "@/lib/layout/bottom-nav-scroll-chrome-context";
@@ -243,6 +245,8 @@ export function GlobalSearchView() {
   /** 목록 계약 §4 — 검색어와 일치하는 거래 글이 없어 나머지를 보여 주는 중 */
   const [deliveryStores, setDeliveryStores] = useState<DeliverySearchStore[]>([]);
   const [deliveryMenus, setDeliveryMenus] = useState<DeliverySearchMenu[]>([]);
+  /** 디픽 재감사 2026-12-06 D1 — 검색 상단 광고 배너 (배달 구역 첫 매장 위) */
+  const [deliveryBanner, setDeliveryBanner] = useState<SearchTopBannerSlide | null>(null);
   const [chatHits, setChatHits] = useState<GlobalSearchChatHit[]>([]);
 
   const activeQuery = trimGlobalSearchQuery(keyword);
@@ -280,6 +284,7 @@ export function GlobalSearchView() {
         setTradePosts([]);
         setDeliveryStores([]);
         setDeliveryMenus([]);
+        setDeliveryBanner(null);
         setChatHits([]);
         return;
       }
@@ -341,10 +346,12 @@ export function GlobalSearchView() {
             setDeliveryStatus("error");
             setDeliveryStores([]);
             setDeliveryMenus([]);
+            setDeliveryBanner(null);
             return;
           }
           setDeliveryStores(res.stores);
           setDeliveryMenus(res.menus);
+          setDeliveryBanner(res.searchTopBanner);
           setDeliveryStatus("ok");
         })
         .catch((e) => {
@@ -353,6 +360,7 @@ export function GlobalSearchView() {
           setDeliveryStatus("error");
           setDeliveryStores([]);
           setDeliveryMenus([]);
+          setDeliveryBanner(null);
         });
 
       void searchChatForGlobal(q, signal, chatSearchT)
@@ -414,6 +422,7 @@ export function GlobalSearchView() {
       setTradePosts([]);
       setDeliveryStores([]);
       setDeliveryMenus([]);
+      setDeliveryBanner(null);
       setChatHits([]);
       return;
     }
@@ -557,6 +566,7 @@ export function GlobalSearchView() {
             }
             setDeliveryStores(res.stores);
             setDeliveryMenus(res.menus);
+            setDeliveryBanner(res.searchTopBanner);
             setDeliveryStatus("ok");
           })
           .catch(() => setDeliveryStatus("error"));
@@ -704,6 +714,7 @@ export function GlobalSearchView() {
               <h2 className="sam-text-body-secondary font-semibold text-sam-fg">
                 {t("global_search_section_delivery_store")}
               </h2>
+              <DeliverySearchTopBanner banner={deliveryBanner} storeCount={deliveryStores.length} />
               <ul className="space-y-2">
                 {deliveryStores.map((s) => {
                   const outOfRangeLabel = formatStoreCardOutOfRangeLabel({

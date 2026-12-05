@@ -16,7 +16,8 @@ import { resolveDeliveryViewerGate, type DeliveryViewerGate } from "@/lib/stores
 import { storeProductBuyerVisibilityBlocked } from "@/lib/stores/store-product-buyer-sellability";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  loadStoresSearchTopBannerSlide,
+  loadStoresSearchTopBannerCandidates,
+  pickStoresSearchTopBannerSlide,
   type SearchTopBannerSlide,
 } from "@/lib/stores/load-store-search-top-banners";
 import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
@@ -298,6 +299,11 @@ export async function searchDeliveryDomain(input: {
 
   const pat = `%${parsed.keyword}%`;
   const keyword = parsed.keyword;
+  /**
+   * 디픽 재감사 2026-12-06 D2 — 검색 상단 배너 후보 조회는 결과 매장과 무관하므로 매장·메뉴 검색과 병렬로 시작한다
+   * (예전: 결과 계산이 끝난 뒤 직렬). 진행 중 캠페인 0건이면 첫 조회 1회로 끝난다. 실패는 빈 후보(fail-closed).
+   */
+  const bannerCandidatesPromise = loadStoresSearchTopBannerCandidates(sb as SupabaseClient, { query: keyword });
   const storesQuery = sb
     .from("stores")
     .select(
@@ -603,9 +609,8 @@ export async function searchDeliveryDomain(input: {
 
   let searchTopBanner: SearchTopBannerSlide | null = null;
   try {
-    searchTopBanner = await loadStoresSearchTopBannerSlide(sb as SupabaseClient, {
+    searchTopBanner = pickStoresSearchTopBannerSlide(await bannerCandidatesPromise, {
       organicStoreIds: mergedStores.map((s) => s.id),
-      query: keyword,
     });
     if (searchTopBanner) {
       /** 디픽 감사 A4 — 광고 매장은 반드시 검색 결과 매장 중 하나(search_relevance) → 결과 행으로 샘플 판정 (추가 조회 0) */

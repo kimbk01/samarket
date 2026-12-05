@@ -155,9 +155,9 @@ describe("A3 신청 미리보기 「광고」 표기 = 고객 키", () => {
 
 describe("A4 검색 상단 배너 표기 (구조 확인)", () => {
   it("검색 결과 배너가 고정 「광고」 키를 쓰지 않음", () => {
-    const src = read("components/delivery/search/DeliverySearchResults.tsx");
+    const src = read("components/delivery/search/DeliverySearchTopBanner.tsx");
     expect(src).not.toContain('safeT("store_insertion_sponsored")');
-    expect(src).toContain("deliveryAdTagLabelKey(banner?.isSampleStore)");
+    expect(src).toContain("deliveryAdTagLabelKey(banner.isSampleStore)");
   });
 });
 

@@ -16,6 +16,7 @@ import { issueEligibleDeliveryAdExposure } from "@/lib/stores/advertising/delive
 import {
   selectSearchTopBannerCampaign,
   STORES_SEARCH_TOP_SLOT_POLICY,
+  type BannerSearchTopExposureCampaign,
 } from "@/lib/stores/advertising/banner-search-top-exposure";
 import { loadDeliveryAdFundingStatusByCampaignIds } from "@/lib/stores/advertising/load-delivery-ad-campaign-funding-status";
 import {
@@ -49,22 +50,25 @@ function isReview(v: unknown): v is DeliveryAdReviewStatus {
   return typeof v === "string" && v.length > 0;
 }
 
+export type SearchTopBannerCandidate = BannerSearchTopExposureCampaign & {
+  headline: string | null;
+  subcopy: string | null;
+  title: string | null;
+  subtitle: string | null;
+};
+
 /**
- * Resolve at most one SEARCH_TOP banner when organic store results exist.
- * Does not modify organic ranking / ids.
+ * 검색 상단 배너 후보 (DB 조회 단계) — 검색 결과 매장 id 와 무관하므로 매장·메뉴 검색과 **병렬로** 시작한다
+ * (디픽 재감사 2026-12-06 D2). 진행 중 캠페인 0건이면 첫 조회 1회에서 끝난다(빈 배열).
+ * 실패는 빈 배열(fail-closed — 검색 결과는 그대로).
  */
-export async function loadStoresSearchTopBannerSlide(
+export async function loadStoresSearchTopBannerCandidates(
   sb: SupabaseClient,
-  input: {
-    organicStoreIds: readonly string[];
-    query: string;
-    nowMs?: number;
-  }
-): Promise<SearchTopBannerSlide | null> {
+  input: { query: string; nowMs?: number }
+): Promise<SearchTopBannerCandidate[]> {
   try {
-    if (!STORES_SEARCH_TOP_SLOT_POLICY.requireNonEmptyQuery) return null;
-    if (!String(input.query ?? "").trim()) return null;
-    if (!input.organicStoreIds.length) return null;
+    if (!STORES_SEARCH_TOP_SLOT_POLICY.requireNonEmptyQuery) return [];
+    if (!String(input.query ?? "").trim()) return [];
 
     const nowMs = input.nowMs ?? Date.now();
     const { data: rows, error } = await sb
@@ -76,7 +80,7 @@ export async function loadStoresSearchTopBannerSlide(
       .eq("lifecycle_status", "ACTIVE")
       .eq("review_status", "APPROVED");
 
-    if (error || !rows?.length) return null;
+    if (error || !rows?.length) return [];
 
     const campaignIds = rows.map((r) => String((r as { id: string }).id));
     const fundingMap = await loadDeliveryAdFundingStatusByCampaignIds(sb, {
@@ -140,7 +144,7 @@ export async function loadStoresSearchTopBannerSlide(
       )
     );
 
-    const candidates = sorted.map((raw) => {
+    const candidates: SearchTopBannerCandidate[] = sorted.map((raw) => {
       const r = raw as Record<string, unknown>;
       const id = String(r.id);
       const creative = r.creative_id ? creativeById.get(String(r.creative_id)) : null;
@@ -174,7 +178,25 @@ export async function loadStoresSearchTopBannerSlide(
     const servable = blockedEventIds.size
       ? candidates.filter((c) => !isDeliveryBannerEventBlocked(c.ctaHref, blockedEventIds))
       : candidates;
-    const picked = selectSearchTopBannerCampaign(servable, input.organicStoreIds, nowMs);
+    return servable;
+  } catch (e) {
+    console.error("[loadStoresSearchTopBannerCandidates]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/**
+ * 후보 중 검색 결과 매장에 속한 1개를 고르고 노출 토큰을 발급한다 (DB 조회 없음).
+ * 검색 결과 매장이 없으면 null.
+ */
+export function pickStoresSearchTopBannerSlide(
+  candidates: readonly SearchTopBannerCandidate[],
+  input: { organicStoreIds: readonly string[]; nowMs?: number }
+): SearchTopBannerSlide | null {
+  try {
+    if (!input.organicStoreIds.length || !candidates.length) return null;
+    const nowMs = input.nowMs ?? Date.now();
+    const picked = selectSearchTopBannerCampaign(candidates, input.organicStoreIds, nowMs);
     if (!picked || !picked.storeId || !picked.creativeAssetPath) return null;
 
     const inv = inventoryViewFromKey("STORES_SEARCH_TOP");
@@ -206,7 +228,24 @@ export async function loadStoresSearchTopBannerSlide(
       isSampleStore: false,
     };
   } catch (e) {
-    console.error("[loadStoresSearchTopBannerSlide]", e instanceof Error ? e.message : e);
+    console.error("[pickStoresSearchTopBannerSlide]", e instanceof Error ? e.message : e);
     return null;
   }
+}
+
+/**
+ * Resolve at most one SEARCH_TOP banner when organic store results exist.
+ * Does not modify organic ranking / ids. (후보 조회 + 고르기 — 결과 매장이 없으면 DB 조회 0)
+ */
+export async function loadStoresSearchTopBannerSlide(
+  sb: SupabaseClient,
+  input: {
+    organicStoreIds: readonly string[];
+    query: string;
+    nowMs?: number;
+  }
+): Promise<SearchTopBannerSlide | null> {
+  if (!input.organicStoreIds.length) return null;
+  const candidates = await loadStoresSearchTopBannerCandidates(sb, input);
+  return pickStoresSearchTopBannerSlide(candidates, input);
 }
