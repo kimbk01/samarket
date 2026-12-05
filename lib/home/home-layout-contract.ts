@@ -117,7 +117,8 @@ export const HOME_MENU_CATALOG: Readonly<Record<HomeMenuKey, HomeMenuDef>> = {
     key: "orders",
     labelKey: "home_menu_orders",
     descKey: "home_menu_desc_orders",
-    href: "/orders",
+    /** 디픽 S6 — 주문 내역 정본 (저장된 레이아웃 값이 `/orders` 여도 서버 redirect 로 도착) */
+    href: "/mypage/store-orders",
     guestAuthAction: "order_history",
   },
   points: { key: "points", labelKey: "home_menu_points", descKey: "home_menu_desc_points", href: "/mypage/points", guestAuthAction: "points_open" },

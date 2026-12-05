@@ -179,7 +179,7 @@ export function parseCommerceHubState(sp: URLSearchParams | null | undefined): {
 export function isCustomerCommerceHubPath(pathname: string | null | undefined): boolean {
   const p = (pathname ?? "").split("?")[0]?.trim().replace(/\/+$/, "") || "/";
   if (p === "/orders/activity") return true;
-  if (p === "/orders") return true;
+  /** `/orders` 는 디픽 S6 부터 서버 redirect 만 (주문 내역 정본 `/mypage/store-orders`) */
   if (p === "/mypage/coupons") return true;
   if (p === "/mypage/gift-certificates") return true;
   return false;

@@ -15,7 +15,7 @@ import {
 import { buildProfileEditHref } from "@/lib/profile/profile-completion-modal-client";
 import type { ProfileRequirementField } from "@/lib/profile/profile-requirements";
 import { requireProfileFieldsForAction } from "@/lib/profile/require-profile-completion.server";
-import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-buyer-store-order-detail";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 /** 주문 허브 매장 주문 채팅 — RSC 선로딩으로 첫 GET 제거 */
 export default function OrdersStoreOrderChatPage({
@@ -42,7 +42,7 @@ async function OrdersStoreOrderChatPageBody({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-sam-app px-4 text-sm text-sam-muted">
         <p>{translate(lang, "store_order_id_required")}</p>
-        <Link href="/orders" className="mt-2 font-medium text-signature underline">
+        <Link href={BUYER_STORE_ORDERS_LIST_PATH} className="mt-2 font-medium text-signature underline">
           {translate(lang, "store_orders_list_link")}
         </Link>
       </div>
@@ -85,12 +85,12 @@ async function OrdersStoreOrderChatPageBody({
           {translate(lang, "store_order_chat_open_failed_error", { error: result.error })}
         </p>
         <Link
-          href={`/orders?expand=${encodeURIComponent(orderId)}`}
+          href={buyerStoreOrderDetailPath(orderId)}
           className="text-sm font-medium text-signature underline"
         >
           {translate(lang, "store_order_detail_title")}
         </Link>
-        <Link href="/orders" className="text-sm text-sam-muted underline">
+        <Link href={BUYER_STORE_ORDERS_LIST_PATH} className="text-sm text-sam-muted underline">
           {translate(lang, "store_orders_list_link")}
         </Link>
       </div>
@@ -114,7 +114,7 @@ async function OrdersStoreOrderChatPageBody({
   });
   roomUrl.searchParams.set("cm_ctx", cmCtx);
   const cmReturn =
-    sanitizeMessengerRoomReturnHref(buyerStoreOrderDetailPath(orderId)) ?? "/orders";
+    sanitizeMessengerRoomReturnHref(buyerStoreOrderDetailPath(orderId)) ?? BUYER_STORE_ORDERS_LIST_PATH;
   roomUrl.searchParams.set(MESSENGER_ROOM_RETURN_QUERY_KEY, cmReturn);
   redirect(`${roomUrl.pathname}${roomUrl.search}`);
 }

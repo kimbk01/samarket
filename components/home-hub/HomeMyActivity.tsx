@@ -9,6 +9,7 @@ import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-b
 import { homeOrderReadyMinutes, type HomeMyActivityResponse } from "@/lib/home/home-my-activity";
 import type { HomeMyActivityKind } from "@/lib/home/home-first-fold-memory";
 import { HomeMyActivityPending } from "@/components/home-hub/HomeFirstFoldParts";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type Row = { key: HomeMyActivityKind; label: string; sub: string | null; href: string };
 
@@ -78,7 +79,7 @@ export function HomeMyActivity({
         href: buyerStoreOrderDetailPath(order.id),
       });
     } else {
-      rows.push({ key: "order", label: t("home_my_order_many", { count: order.count }), sub: null, href: "/orders" });
+      rows.push({ key: "order", label: t("home_my_order_many", { count: order.count }), sub: null, href: BUYER_STORE_ORDERS_LIST_PATH });
     }
   }
 

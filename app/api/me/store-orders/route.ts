@@ -87,6 +87,7 @@ import { invalidateStorePublicMenusAfterOrderStockChange } from "@/lib/stores/in
 import { reconcileDeliveryAdAttributionForOrder } from "@/lib/stores/advertising/delivery-ad-event-writer";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { enforceStoreOrderCreateQuota } from "@/lib/security/rate-limit-presets";
+import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,7 +117,7 @@ function buyerStoreOrderChatEnsureHref(orderId: string): string {
 }
 
 function buyerStoreOrderDetailHref(orderId: string): string {
-  return `/orders?expand=${encodeURIComponent(orderId.trim())}`;
+  return buyerStoreOrderDetailPath(orderId);
 }
 
 function fallbackStoreOrderChatAck(orderId: string): StoreOrderChatAck {

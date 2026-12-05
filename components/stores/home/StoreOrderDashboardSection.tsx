@@ -9,6 +9,7 @@ import {
   ordersHubHref,
 } from "@/lib/delivery/customer/store-orders-hub-filter";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 const FILTER_CHIP_KEYS: { key: StoreOrdersHubFilter; labelKey: MessageKey }[] = [
   /** 묶음 이름 = 4단계 정본 (사장님 주문 탭과 같은 말) */
@@ -71,14 +72,14 @@ export function StoreOrderDashboardSection({
           <button
             type="button"
             onClick={() => {
-              void requireAuthAction("delivery_order", async () => {}, { next: "/orders" });
+              void requireAuthAction("delivery_order", async () => {}, { next: BUYER_STORE_ORDERS_LIST_PATH });
             }}
             className="flex w-[120px] shrink-0 flex-col justify-center rounded-ui-rect bg-sam-ink px-3 py-3 text-center sam-text-helper font-bold text-white"
           >
             {t("store_order_dash_login")}
           </button>
           <Link
-            href="/orders"
+            href={BUYER_STORE_ORDERS_LIST_PATH}
             className="flex w-[120px] shrink-0 flex-col justify-center rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-3 text-center sam-text-helper font-semibold text-sam-fg"
           >
             {t("store_order_dash_hub")}
@@ -101,7 +102,7 @@ export function StoreOrderDashboardSection({
                 {b.unreadChats > 99 ? "99+" : b.unreadChats}
               </span>
             : null}
-            <Link href="/orders" className="sam-text-helper font-semibold text-signature">
+            <Link href={BUYER_STORE_ORDERS_LIST_PATH} className="sam-text-helper font-semibold text-signature">
               {t("store_order_dash_all_count", { count: b.totalOrders })}
             </Link>
           </div>
@@ -112,7 +113,7 @@ export function StoreOrderDashboardSection({
               {b.unreadChats > 99 ? "99+" : b.unreadChats}
             </span>
           : null}
-          <Link href="/orders" className="sam-text-helper font-semibold text-signature">
+          <Link href={BUYER_STORE_ORDERS_LIST_PATH} className="sam-text-helper font-semibold text-signature">
             {t("store_order_dash_all_count", { count: b.totalOrders })}
           </Link>
         </div>
@@ -139,7 +140,7 @@ export function StoreOrderDashboardSection({
         </Link>
         {recentOrder ?
           <Link
-            href={`/orders?expand=${encodeURIComponent(recentOrder.id)}`}
+            href={buyerStoreOrderDetailPath(recentOrder.id)}
             className="flex w-[148px] shrink-0 flex-col rounded-ui-rect border border-dashed border-signature/30 bg-signature/[0.04] p-3"
           >
             <span className="sam-text-xxs font-medium text-sam-muted">{t("store_recent")}</span>

@@ -210,6 +210,7 @@ import { formatStoreOrderDeliveryAddressMultiline } from "@/lib/addresses/store-
 import { fetchApprovedStoresByIdMap } from "@/lib/addresses/fetch-approved-stores-map";
 import { useRequireAuthAction } from "@/hooks/use-require-auth-action";
 import { useRegionViewerUserId } from "@/hooks/useRegionViewerUserId";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type Fulfillment = "pickup" | "local_delivery" | "shipping";
 
@@ -442,7 +443,7 @@ export function StoreCommerceCartPageClient({ storeSlug }: { storeSlug: string }
 
   useEffect(() => {
     scheduleStoreCartIdleTask(() => {
-      void router.prefetch("/orders");
+      void router.prefetch(BUYER_STORE_ORDERS_LIST_PATH);
       void router.prefetch("/my/store-orders");
     });
   }, [router]);
