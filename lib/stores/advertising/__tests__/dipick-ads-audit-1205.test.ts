@@ -259,6 +259,14 @@ describe("A10 Cash 확보 판정 = 정본만", () => {
     ]);
     expect(out.banner[0]?.listBucket).toBe("review_unfunded");
   });
+  it("마이그레이션: 함수 본문에 레거시 spend 없음 · SECURITY DEFINER·search_path 유지 (구조 확인)", () => {
+    const sql = read("supabase/migrations/20271206120000_delivery_ad_funding_gate_canonical_only.sql");
+    const body = sql.slice(sql.indexOf("CREATE OR REPLACE"));
+    expect(body).not.toContain("delivery_ad_store_cash_spends");
+    expect(body).toContain("SECURITY DEFINER");
+    expect(body).toContain("SET search_path TO 'public'");
+    expect(body).toContain("delivery_ad_canonical_bc_fundings");
+  });
 });
 
 describe("A12 죽은 시트·명세 API·설정 (구조 확인)", () => {
@@ -267,6 +275,11 @@ describe("A12 죽은 시트·명세 API·설정 (구조 확인)", () => {
     expect(existsSync(join(process.cwd(), "components/business/owner/ads/OwnerDeliveryAdCashChargeSheet.tsx"))).toBe(false);
     expect(existsSync(join(process.cwd(), "app/api/owner/ads/statements/route.ts"))).toBe(false);
     expect(existsSync(join(process.cwd(), "lib/ads/advertising-statement.ts"))).toBe(false);
+  });
+  it("마이그레이션: 비활성 표시만, DROP 없음", () => {
+    const sql = read("supabase/migrations/20271206120100_delivery_ads_dead_settings_deprecate.sql");
+    expect(sql).toContain("UPDATE public.store_ad_placements SET is_active = false");
+    expect(sql).not.toMatch(/\bDROP\b/i);
   });
 });
 
