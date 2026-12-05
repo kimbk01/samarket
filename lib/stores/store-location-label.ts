@@ -1,13 +1,13 @@
-import {
-  addressDisplayPartsFromStoreRow,
-  formatAddressDeliveryArea,
-  formatAddressPublicArea,
-  formatBarangayLabel,
-} from "@/lib/addresses/address-display-levels";
+import { addressDisplayPartsFromStoreRow } from "@/lib/addresses/address-display-levels";
+import { addressCityName, addressRecordFromStore, formatAddress, type AddressRecord } from "@/lib/addresses/address-format";
 
 type StoreLocationParts = {
   /** 주소 SSOT 3단계 칸 — 있으면 기준 */
   barangay?: string | null;
+  /** 주소 단일 정의 2단계 — PSGC 바랑가이 코드(있을 때만 바랑가이를 그림) */
+  barangay_code?: string | null;
+  country_code?: string | null;
+  building_name?: string | null;
   canonical_lgu_id?: string | null;
   district?: string | null;
   city?: string | null;
@@ -19,255 +19,47 @@ type StoreLocationParts = {
 };
 
 /**
- * 매장 정보 화면 「지역」「동네」 두 칸 — 주소 표시 SSOT(`address-display-levels`).
- * regionLabel = 시/군(①), neighborhoodLabel = 바랑가이. 매장 지역 칸 두 형식(오너 폼·Google)을 같은 결과로 해석.
+ * 매장 행 → 주소 record (주소 단일 정의 2단계 · 설계 §2 「매장도 같은 칸」).
+ * `addressRecordFromStore` 그대로 쓰되, 시 코드(`canonical_lgu_id`)가 없는 예전 매장 행만
+ * 지역 칸 두 형식(오너 폼 region=시·city=동네 / Google region=도·city=시)에서 **시(코드 또는 이름)만** 보충한다.
+ * 바랑가이는 코드가 없으므로 그리지 않는다(지역 단계 = 시만).
  */
-export function resolveStoreRegionCityLabels(parts: StoreLocationParts): {
-  regionLabel: string | null;
-  neighborhoodLabel: string | null;
-} {
-  const p = addressDisplayPartsFromStoreRow(parts);
-  return {
-    regionLabel: formatAddressPublicArea(p),
-    neighborhoodLabel: formatBarangayLabel(p?.barangay) || null,
-  };
+export function storeAddressRecord(parts: StoreLocationParts | null | undefined): AddressRecord | null {
+  if (!parts) return null;
+  const record = addressRecordFromStore(parts);
+  if (!record || record.cityLguId) return record;
+  const legacy = addressDisplayPartsFromStoreRow(parts);
+  if (!legacy) return record;
+  /** 예전 해석의 시 id 는 PSGC(숫자)·`KR:` 일 때만 코드로 — 앱 동네 목록 slug(「quezon-city」)는 시 이름 글자로만 */
+  const legacyLgu = (legacy.cityLguId ?? "").trim();
+  const lguIsCode = /^\d{9,10}$/.test(legacyLgu) || legacyLgu.startsWith("KR:");
+  const cityLguId = lguIsCode ? legacyLgu : null;
+  const cityText = legacy.cityText ?? record.cityText ?? null;
+  /** 예전 형식(region=시) 행은 도로 문장 안에 시 조각이 남아 있다 — 시를 따로 붙이므로 도로에서 뺀다(재감사 2026-12-06 낮음 2) */
+  const cityName = addressCityName({ cityLguId, cityText }) ?? "";
+  const norm = (x: string) => x.toLowerCase().replace(/^city of\s+/, "").replace(/\s+city$/, "").replace(/[^a-z0-9ñ]+/g, "");
+  const street = (record.street ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => x && !(cityName && norm(x) === norm(cityName)) && !(cityText && norm(x) === norm(cityText)))
+    .join(", ");
+  return { ...record, cityLguId, cityText, street: street || null };
 }
 
 /**
- * 매장 **배달 지역** 한 줄(②) — 「Diliman, Quezon City」. 매장 카드·상단 바·SEO 공통.
- * 이전: 앱 동네 목록 쌍일 때만 「Quezon City · Diliman」, Google 형식 매장은 null(운영 다수 매장 지역 빈칸).
+ * 사장님 매장 주소 입력칸 초기값 — 주소 칸 정의(§2) 그대로: 도로 = record.street, 세부 = record.unit.
+ * (표시 문장이 아니라 입력칸 값이라 문장 함수를 거치지 않는다 — 시·바랑가이는 위치 선택 칸이 따로 가진다)
  */
-export function formatStoreLocationLine(parts: StoreLocationParts): string | null {
-  return formatAddressDeliveryArea(addressDisplayPartsFromStoreRow(parts));
-}
-
-function cleanAddressText(v: unknown): string {
-  return typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
-}
-
-/** 비교용 정규화 — 표기는 건드리지 않고, 중복 판별에만 사용한다. */
-function normAddrDedupKey(s: string): string {
-  return cleanAddressText(s)
-    .toLowerCase()
-    .replace(/[.,，·]/g, " ")
-    .replace(/\bstr\.?\b/g, " street ")
-    .replace(/\bst\.?\b/g, " street ")
-    .replace(/\bstreet\b/g, " street ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isStreetLike(s: string): boolean {
-  const t = cleanAddressText(s);
-  if (!t) return false;
-  return (
-    /\b(st\.?|street|ave\.?|avenue|rd\.?|road|blvd|drive|dr\.?|lane|ln\.?)\b/i.test(t) ||
-    /^\d+\s+\S+/.test(t)
-  );
-}
-
-function isShortDetailLike(s: string, locationKeys: Set<string>): boolean {
-  const t = cleanAddressText(s);
-  const k = normAddrDedupKey(t);
-  if (!t || !k || locationKeys.has(k)) return false;
-  if (isStreetLike(t) || /[,，]/.test(t)) return false;
-  if (/^\d{1,6}[a-zA-Z]?$/.test(t)) return true;
-  return t.length <= 18 && /^[a-zA-Z0-9가-힣\s#./-]+$/.test(t);
-}
-
-function splitAddressFragments(raw: string | null | undefined): string[] {
-  const t = typeof raw === "string" ? raw.trim() : "";
-  if (!t) return [];
-  const rows = t
-    .replace(/\r\n?/g, "\n")
-    .split(/[\n|;／]+/)
-    .map((x) => cleanAddressText(x))
-    .filter(Boolean);
-
-  const out: string[] = [];
-  for (const row of rows) {
-    const commaParts = row
-      .split(/[,，]+/)
-      .map((x) => cleanAddressText(x))
-      .filter(Boolean);
-    const last = commaParts[commaParts.length - 1] ?? "";
-    if (commaParts.length >= 3 || (commaParts.length >= 2 && /^\d{1,6}[a-zA-Z]?$/.test(last))) {
-      out.push(...commaParts);
-      continue;
-    }
-    out.push(row);
-  }
-
-  return out.flatMap((x) =>
-    x
-      .split(/\s+(?=\d+\s+\S+\s+(?:st\.?|street|ave\.?|avenue|rd\.?|road)\b)/i)
-      .map((p) => cleanAddressText(p))
-      .filter(Boolean)
-  );
-}
-
-function removeDetailToken(segment: string, detail: string): string {
-  const s = cleanAddressText(segment);
-  const d = cleanAddressText(detail);
-  if (!s || !d) return s;
-  if (normAddrDedupKey(s) === normAddrDedupKey(d)) return "";
-  const escaped = d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return cleanAddressText(s.replace(new RegExp(String.raw`(^|[\s,，])${escaped}(?=$|[\s,，])`, "gi"), " "));
-}
-
-function keyContains(a: string, b: string): boolean {
-  const ka = normAddrDedupKey(a);
-  const kb = normAddrDedupKey(b);
-  return !!ka && !!kb && (ka === kb || ka.includes(kb) || kb.includes(ka));
-}
-
-function displayAddressScore(s: string): number {
-  let score = cleanAddressText(s).length;
-  if (/\bstreet\b/i.test(s)) score += 20;
-  if (/\bst\.?\b/i.test(s)) score -= 5;
-  return score;
+export function storeAddressEditFields(parts: StoreLocationParts | null | undefined): { street: string; detail: string } {
+  const record = addressRecordFromStore(parts);
+  return { street: record?.street ?? "", detail: record?.unit ?? "" };
 }
 
 /**
- * 주소 조각에서 동일·포함 관계인 조각은 한 번만 남긴다.
- * 예: `718 Paterno St` + `718 Paterno Street` 는 긴 표기만 유지.
+ * 매장 픽업·주문 영수증 주소 줄 — 전체 단계 3줄(① 제목 ② 나머지 주소 ③ 세부), 빈 줄 제외.
+ * 주문 응답의 `store_pickup_address_lines`(문자열 배열) 계약을 그대로 유지한다.
  */
-export function dedupeAddressSegmentList(segments: string[]): string[] {
-  const out: string[] = [];
-  for (const raw of segments) {
-    const seg = cleanAddressText(raw);
-    if (!seg) continue;
-    const existingIdx = out.findIndex((x) => keyContains(x, seg));
-    if (existingIdx < 0) {
-      out.push(seg);
-      continue;
-    }
-    if (displayAddressScore(seg) > displayAddressScore(out[existingIdx]!)) {
-      out[existingIdx] = seg;
-    }
-  }
-  return out;
-}
-
-function locationKeySet(parts: {
-  region?: string | null;
-  city?: string | null;
-  district?: string | null;
-}): Set<string> {
-  return new Set(
-    [parts.region, parts.city, parts.district]
-      .flatMap((x) => splitAddressFragments(x))
-      .map((x) => normAddrDedupKey(x))
-      .filter(Boolean)
-  );
-}
-
-export type StoreAddressDisplayParts = {
-  /** 유닛·층·호 (앞, 굵게) */
-  detail: string;
-  /** 구글 가로·건물·번지 */
-  streetBody: string;
-  /** 카탈로그 지역 · 동네 */
-  locationLine: string | null;
-};
-
-function buildStoreAddressDisplay(parts: {
-  region?: string | null;
-  city?: string | null;
-  district?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-}): { detail: string; body: string; full: string } {
-  const locKeys = locationKeySet(parts);
-  const line1 = splitAddressFragments(parts.address_line1);
-  const line2 = splitAddressFragments(parts.address_line2);
-  const district = splitAddressFragments(parts.district);
-  const all = [...line1, ...line2, ...district];
-
-  const detail =
-    [...line2].reverse().find((x) => isShortDetailLike(x, locKeys)) ??
-    (line2.length === 1 && isShortDetailLike(line2[0]!, locKeys) ? line2[0]! : "");
-
-  const bodyCandidates = all
-    .map((x) => (detail ? removeDetailToken(x, detail) : cleanAddressText(x)))
-    .filter((x) => x && (!detail || normAddrDedupKey(x) !== normAddrDedupKey(detail)))
-    .filter((x) => !isShortDetailLike(x, locKeys) || isStreetLike(x));
-  const body = dedupeAddressSegmentList(bodyCandidates).join(" ").replace(/\s+/g, " ").trim();
-  const full = [detail, body].filter(Boolean).join(", ");
-  return { detail, body, full };
-}
-
-/**
- * 필리핀 표시 주소 — 모든 저장 필드를 다시 분해해 `상세, 가로/동네` 한 줄로 만든다.
- * `address_line2` 가 전체 주소를 품은 오저장도 이 경로에서 새로 조립한다.
- */
-export function formatPhDetailThenStreetFromParts(parts: {
-  district?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-}): string {
-  return buildStoreAddressDisplay(parts).full;
-}
-
-/** 복사용·픽업 상세 — `formatPhDetailThenStreetFromParts` 별칭 */
-export function formatStoreDetailAddressLine(parts: {
-  district?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-}): string {
-  return formatPhDetailThenStreetFromParts(parts);
-}
-
-/** 매장 정보 화면의 가로 주소 한 줄. */
-export function formatStoreAddressStreetDisplay(parts: {
-  district?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-}): string {
-  return buildStoreAddressDisplay(parts).body;
-}
-
-export function formatStoreAddressDetailOnly(address_line2?: string | null): string {
-  const fragments = splitAddressFragments(address_line2);
-  return [...fragments].reverse().find((x) => isShortDetailLike(x, new Set())) ?? "";
-}
-
-/** DB `address_line2` — 동·호·랜드마크 등 신청·주소록과 동일한 세부 표시 */
-export function formatStoreAddressDetailForDisplay(address_line2?: string | null): string {
-  const raw = typeof address_line2 === "string" ? address_line2.trim() : "";
-  if (!raw) return "";
-  const short = formatStoreAddressDetailOnly(address_line2);
-  const full = raw
-    .replace(/\r\n?/g, ", ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (full && short && full.length > short.length && full.toLowerCase().includes(short.toLowerCase())) {
-    return full;
-  }
-  return short || full;
-}
-
-/** 필리핀 표시 — 주소록·매장 신청과 동일: `세부, 가로` (지역·동네는 `locationLine` 분리). */
-export function resolveStoreAddressDisplayParts(parts: StoreLocationParts): StoreAddressDisplayParts {
-  return {
-    detail: formatStoreAddressDetailForDisplay(parts.address_line2),
-    streetBody: formatStoreAddressStreetDisplay(parts),
-    locationLine: formatStoreLocationLine(parts),
-  };
-}
-
-/** 픽업·매장 안내용(③) — 「세부, 도로, 바랑가이, 시/군」 한 줄. 같은 조각은 한 번만. */
-export function formatStorePickupAddressLines(parts: StoreLocationParts): string[] {
-  const detailBody = buildStoreAddressDisplay(parts).full;
-  const p = addressDisplayPartsFromStoreRow(parts);
-  const area = formatAddressDeliveryArea(p);
-  const segs = dedupeAddressSegmentList(
-    [detailBody, area]
-      .filter(Boolean)
-      .flatMap((x) => String(x).split(/[,，]/))
-      .map((x) => x.trim())
-      .filter(Boolean),
-  );
-  const line = segs.join(", ");
-  return line ? [line] : [];
+export function storeFullAddressLines(parts: StoreLocationParts | null | undefined): string[] {
+  const f = formatAddress(storeAddressRecord(parts), "full");
+  return [f.title, f.address, f.detail].filter((x): x is string => Boolean(x));
 }

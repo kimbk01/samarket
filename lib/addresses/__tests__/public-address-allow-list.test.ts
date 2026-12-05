@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPublicAllowListAddressLine } from "@/lib/addresses/public-address-allow-list";
-import {
-  buildExplorationRegionSubtitleLine,
-  buildTradePublicLine,
-  formatPublicAddress,
-} from "@/lib/addresses/user-address-format";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
 function addr(partial: Partial<UserAddressDTO> & { id: string }): UserAddressDTO {
@@ -66,11 +62,9 @@ describe("public address allow-list", () => {
 
   it("community and trade formatters are city-only (no unit leak)", () => {
     const row = addr({ id: "m1", unitFloorRoom: "8th Floor", detailAddress: "House No. 15 interior" });
-    const community = buildExplorationRegionSubtitleLine(row) ?? "";
-    const trade = buildTradePublicLine(row);
-    expect(community).toBe("Manila");
+    const community = formatAddress(addressRecordFromUser(row), "public") ?? "";
+    const trade = buildPublicAllowListAddressLine(row) ?? "";
     expect(trade).toBe("Manila");
-    expect(formatPublicAddress(row)).toBe("Manila");
     expect(community).not.toMatch(/Unit|Room|Floor|House No\.|8th Floor|Malate|Robinsons/i);
     expect(trade).not.toMatch(/Unit|Room|Floor|House No\.|8th Floor|Malate|Robinsons/i);
   });

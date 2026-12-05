@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rowToUserAddressDTO } from "@/lib/addresses/user-address-mapper";
 import { withDerivedAddressLocation } from "@/lib/addresses/address-location-ssot.server";
-import { formatPublicAddress } from "@/lib/addresses/user-address-format";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 
 const MASTER_LOCATION_SEL =
   "id,user_id,label_type,nickname,province,city_municipality,barangay,district,street_address,building_name,landmark,full_address,formatted_address,road_address,neighborhood_name,app_region_id,app_city_id,canonical_lgu_id,is_default_master,is_active";
@@ -41,7 +41,7 @@ export async function loadMasterPublicCityLabelsWithPresence(
     if (!uid) continue;
     present.add(uid);
     const dto = withDerivedAddressLocation(rowToUserAddressDTO(row));
-    out.set(uid, formatPublicAddress(dto)?.trim() || null);
+    out.set(uid, formatAddress(addressRecordFromUser(dto), "public"));
   }
   return { labels: out, present };
 }

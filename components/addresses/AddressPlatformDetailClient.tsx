@@ -10,10 +10,8 @@ import { generateAddressClientRequestId } from "@/lib/addresses/address-client-r
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { CanonicalAddressDraft } from "@/lib/addresses/canonical-address-draft";
-import {
-  displayInputFromDraft,
-  resolveCanonicalDisplayLines,
-} from "@/lib/addresses/canonical-address-display";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { addressRecordFromDraft } from "@/lib/addresses/address-record-from-draft";
 import { mapUserAddressToAppLocation } from "@/lib/addresses/map-user-address-to-app-location";
 import { translateUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
 import {
@@ -239,12 +237,18 @@ export function AddressPlatformDetailClient(props: {
     setDraftRestored(false);
   }, [draftAddressId, draftUserId, initial, masterInit.on, mode]);
 
+  /**
+   * 요약 카드 = 제목 + 주소 (주소 단일 정의 2단계 §5·§6 ③). 세부·찾아오는 길·요청은 아래 입력칸에만.
+   * 바랑가이는 화면이 확정한 코드가 있을 때만(이름은 목록 공식 이름).
+   */
   const lines = useMemo(() => {
-    if (!draft) return { title: "", addressLine: "", detailLine: null };
-    return resolveCanonicalDisplayLines(
-      displayInputFromDraft(draft, { detail, landmark, deliveryNote }),
+    if (!draft) return { title: null, address: null, detail: null };
+    const record = addressRecordFromDraft(draft, { barangayCode: barangay.code });
+    return formatAddress(
+      record && barangay.code ? { ...record, barangay: barangay.name ?? record.barangay } : record,
+      "full",
     );
-  }, [draft, detail, landmark, deliveryNote]);
+  }, [draft, barangay.code, barangay.name]);
 
   const baseDirty = useMemo(
     () =>
@@ -529,8 +533,8 @@ export function AddressPlatformDetailClient(props: {
       </svg>
       <span className="min-w-0 flex-1">
         {lines.title ? <span className="block sam-text-body font-bold leading-snug text-sam-fg">{lines.title}</span> : null}
-        {lines.addressLine ? (
-          <span className="mt-0.5 block sam-text-body-secondary leading-snug text-sam-muted">{lines.addressLine}</span>
+        {lines.address ? (
+          <span className="mt-0.5 block sam-text-body-secondary leading-snug text-sam-muted">{lines.address}</span>
         ) : null}
         {/* 「이 건물이 아니에요」 — 건물 이름·장소 id 만 지우고 위치는 그대로 (설계 §6 ③ · P8) */}
         {(draft.placeName ?? "").trim() && !isShop ? (

@@ -10,7 +10,7 @@ import {
   memberDisplayLabelFromRow,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
-import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 function excerptFromPostBody(raw: string, max = 180): string {
@@ -71,7 +71,7 @@ export async function fetchActiveCommunityPaidExposureFeedPosts(
   const { data: posts, error: postErr } = await sb
     .from("community_posts")
     .select(
-      "id, title, summary, content, region_label, category, topic_slug, user_id, is_hidden, status"
+      "id, title, summary, content, region_label, region_lgu_id, category, topic_slug, user_id, is_hidden, status"
     )
     .in("id", candidatePostIds);
 
@@ -145,7 +145,8 @@ export async function fetchActiveCommunityPaidExposureFeedPosts(
       postTitle: title,
       postSummary,
       postImages: imageByPostId.get(pid) ?? [],
-      locationLabel: formatCommunityPublicRegionLabel({
+      locationLabel: communityPostPublicRegionLabel({
+        regionLguId: communityPostRegionLguIdOf(post),
         regionLabel: String(post.region_label ?? "").trim(),
       }),
       boardKey: "plife",

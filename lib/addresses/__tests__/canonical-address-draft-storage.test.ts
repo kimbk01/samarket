@@ -6,10 +6,8 @@ import {
   shouldRedirectCreateDetailToSearch,
   writeAddressPlatformV2Draft,
 } from "@/lib/addresses/canonical-address-draft-storage";
-import {
-  displayInputFromDraft,
-  resolveCanonicalDisplayLines,
-} from "@/lib/addresses/canonical-address-display";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { addressRecordFromDraft } from "@/lib/addresses/address-record-from-draft";
 
 const mallDraft: CanonicalAddressDraft = {
   latitude: 14.5352,
@@ -114,17 +112,16 @@ describe("Stage D Search → Detail handoff", () => {
     writeAddressPlatformV2Draft({ draft: mallDraft, source: "search" });
     readAddressPlatformV2Draft();
     const draft = readAddressPlatformV2Draft()?.draft;
-    const lines = resolveCanonicalDisplayLines(displayInputFromDraft(draft!));
+    const lines = formatAddress(addressRecordFromDraft(draft!), "full");
     expect(lines.title).toBe("SM Mall of Asia");
-    expect(lines.addressLine).toContain("Seaside Boulevard");
+    expect(lines.address).toContain("Seaside Boulevard");
   });
 
   it("residential draft still displays street title after remount read", () => {
     writeAddressPlatformV2Draft({ draft: houseDraft, source: "search" });
     readAddressPlatformV2Draft();
     const draft = readAddressPlatformV2Draft()?.draft;
-    const lines = resolveCanonicalDisplayLines(displayInputFromDraft(draft!));
+    const lines = formatAddress(addressRecordFromDraft(draft!), "full");
     expect(lines.title).toBe("123 Sampaguita Street");
-    expect(lines.addressLine).toContain("San Antonio");
   });
 });

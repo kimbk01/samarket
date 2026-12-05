@@ -12,7 +12,7 @@ import { getAppSettings } from "@/lib/app-settings";
 import { TRADE_FEED_LIST_WRAP_CLASS } from "@/lib/philife/philife-flat-ui-classes";
 import { PostCard } from "@/components/post/PostCard";
 import { buildPostListPreviewModel } from "@/lib/posts/post-list-preview-model";
-import { resolveTradeCardCityAreaLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
 import { tradeShowcaseItemToPost } from "@/lib/trade/showcase/trade-showcase-post";
 import {
@@ -94,7 +94,7 @@ export function TradeShowcaseSheet({ item, onClose }: { item: TradeShowcaseItem 
       })
     : null;
   const locationLine = post
-    ? resolveTradeCardCityAreaLine({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city })
+    ? formatTradePostPublicCity({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city })
     : null;
   return (
     <DibayBottomSheet open={item != null} onClose={onClose} title={item?.title ?? ""}>

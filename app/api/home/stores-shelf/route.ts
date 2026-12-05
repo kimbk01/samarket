@@ -7,7 +7,8 @@ import { resolveStoreListDeliveryOrigin } from "@/lib/stores/store-list-delivery
 import { resolveDeliveryViewerGate } from "@/lib/stores/delivery-viewer-gate";
 import { loadDeliveryServiceabilityRuntimeContext } from "@/lib/delivery/load-delivery-serviceability-runtime";
 import { syncStorePublicReadCachesWithSharedGeneration } from "@/lib/stores/store-public-shared-cache-generation";
-import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import {
   embedDeliveryHomeCategory,
   evaluateDeliveryHomeRowServiceability,
@@ -140,7 +141,7 @@ export async function GET(req: Request) {
         nameKo: r.store_name,
         primarySlug: cat?.slug ?? null,
         primaryNameKo: cat?.name ?? null,
-        regionLabel: formatStoreLocationLine(r) ?? translate(uiLang, "store_location_unregistered"),
+        regionLabel: formatAddress(storeAddressRecord(r), "area") ?? translate(uiLang, "store_location_unregistered"),
         status: resolveDeliveryHomeRowStatus(r, svc.outOfRange),
         deliveryAvailable: !!r.delivery_available,
         distanceOutOfRange: svc.outOfRange,

@@ -9,7 +9,7 @@ import type {
 } from "@/components/chats/StoreOrderBuyerChatTop";
 import type { OwnerDeliveryOrderRef } from "@/components/business/owner/OwnerStoreOrderDeliveryActions";
 import { fetchMeStoreOrderDetailDeduped, isDeliveryPrivateScopeChangedResponse } from "@/lib/stores/store-delivery-api-client";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeFullAddressLines } from "@/lib/stores/store-location-label";
 import { translate } from "@/lib/i18n/messages";
 import { getRuntimeAppLanguage } from "@/lib/i18n/runtime-app-language";
 import {
@@ -35,7 +35,7 @@ function mapBuyerOrder(raw: Record<string, unknown>, storeName: string): StoreOr
   const ft = String(raw.fulfillment_type ?? "").trim();
   const storePickup =
     ft === "pickup" && raw.store
-      ? formatStorePickupAddressLines(raw.store as Record<string, unknown>)
+      ? storeFullAddressLines(raw.store as Parameters<typeof storeFullAddressLines>[0])
       : undefined;
   return {
     order_no: String(raw.order_no ?? ""),
@@ -48,6 +48,13 @@ function mapBuyerOrder(raw: Record<string, unknown>, storeName: string): StoreOr
       typeof raw.delivery_address_summary === "string" ? raw.delivery_address_summary : null,
     delivery_address_detail:
       typeof raw.delivery_address_detail === "string" ? raw.delivery_address_detail : null,
+    delivery_street: typeof raw.delivery_street === "string" ? raw.delivery_street : null,
+    delivery_place_name: typeof raw.delivery_place_name === "string" ? raw.delivery_place_name : null,
+    delivery_barangay: typeof raw.delivery_barangay === "string" ? raw.delivery_barangay : null,
+    delivery_barangay_code: typeof raw.delivery_barangay_code === "string" ? raw.delivery_barangay_code : null,
+    delivery_city_name: typeof raw.delivery_city_name === "string" ? raw.delivery_city_name : null,
+    delivery_lgu_id: typeof raw.delivery_lgu_id === "string" ? raw.delivery_lgu_id : null,
+    delivery_detail_address: typeof raw.delivery_detail_address === "string" ? raw.delivery_detail_address : null,
     buyer_phone: typeof raw.buyer_phone === "string" ? raw.buyer_phone : null,
     buyer_note: typeof raw.buyer_note === "string" ? raw.buyer_note : null,
     payment_amount: Number(raw.payment_amount ?? raw.total_amount ?? 0) || 0,

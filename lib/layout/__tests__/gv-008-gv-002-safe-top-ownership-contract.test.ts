@@ -44,35 +44,3 @@ describe("GV-008 /philife/my local AppTopHeader safe-top ownership", () => {
     expect(shell).toContain("sector-header-shell--embedded");
   });
 });
-
-describe("GV-002 /address/select Type B local header ownership", () => {
-  it("does not mount Tier1 chrome under main regionBarInLayout", () => {
-    const path = "/address/select";
-    const f = resolveConditionalAppShellFlags(path, true);
-    const mainScroll = resolvesMainScrollInMainColumn({
-      isChatRoomDetail: f.isChatRoomDetail,
-      isStoreOwnerAdminRoute: f.isStoreOwnerAdminRoute,
-      isMainColumnViewportLocked: f.isMainColumnViewportLocked,
-    });
-    const hub = resolvesMainHubScrollColumn({
-      regionBarInLayout: true,
-      mainScrollInMainColumn: mainScroll,
-      isChatRoomDetail: f.isChatRoomDetail,
-    });
-    expect(f.isChatRoomDetail).toBe(true);
-    expect(hub).toBe(false);
-    expect(f.showRegionBar).toBe(false);
-  });
-
-  it("AddressSelectClient uses inlineChrome Type B contract (self-render safe-top)", () => {
-    const client = read("components/map/AddressSelectClient.tsx");
-    const openTags = client.match(/<MySubpageHeader\b/g) ?? [];
-    expect(openTags.length).toBe(2);
-    expect((client.match(/\binlineChrome\b/g) ?? []).length).toBeGreaterThanOrEqual(2);
-    expect((client.match(/registerMainTier1=\{false\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
-
-    const my = read("components/my/MySubpageHeader.tsx");
-    expect(my).toContain("DELIVERY_LOCKED_SUBPAGE_HEADER_CLASS");
-    expect(my).toMatch(/if \(inlineChrome \|\| !tier1Provider\)/);
-  });
-});

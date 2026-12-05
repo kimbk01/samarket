@@ -42,7 +42,6 @@ describe("profile-setup-flow", () => {
     expect(isProfileSetupGateExcludedPath("/mypage/section/account/profile/edit")).toBe(true);
     expect(isProfileSetupGateExcludedPath("/mypage/addresses")).toBe(true);
     expect(isProfileSetupGateExcludedPath("/mypage/addresses/edit")).toBe(true);
-    expect(isProfileSetupGateExcludedPath("/address/select")).toBe(true);
     expect(isProfileSetupGateExcludedPath("/onboarding/address")).toBe(true);
     expect(isProfileSetupGateExcludedPath("/philife")).toBe(false);
   });

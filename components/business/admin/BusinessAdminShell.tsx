@@ -25,10 +25,8 @@ import {
   parseStoreRowsFromMeStoresJson,
 } from "@/lib/me/fetch-me-stores-deduped";
 import type { StoreRow } from "@/lib/stores/db-store-mapper";
-import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
-import { readCachedMeAddressList } from "@/lib/addresses/address-list-client-cache";
-import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
-import { formatUserAddressListPlainLine } from "@/lib/addresses/format-user-address-list-line";
+import { formatAddress } from "@/lib/addresses/address-format";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
 import {
   readOwnerActiveStoreIdFromSession,
   resolveOwnerActiveStoreRow,
@@ -153,7 +151,6 @@ export function BusinessAdminShell({
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [storePreviewSlug, setStorePreviewSlug] = useState<string | null>(null);
-  const [linkedStoreAddressRow, setLinkedStoreAddressRow] = useState<UserAddressDTO | null>(null);
   /** 운영 사이드 내비 스크롤 — 열 때 내부 목록은 항상 맨 위 */
   const sidebarNavScrollRef = useRef<HTMLDivElement | null>(null);
   const [orderAlertsBadge, setOrderAlertsBadge] = useState(0);
@@ -363,30 +360,6 @@ export function BusinessAdminShell({
     });
     if (href) router.replace(href, { scroll: false });
   }, [storeIdParam, selectedRow?.id, pathname, router]);
-
-  const selectedStoreId = selectedRow?.id?.trim() ?? "";
-
-  useEffect(() => {
-    const sid = selectedStoreId.trim();
-    if (!sid) {
-      setLinkedStoreAddressRow(null);
-      return;
-    }
-    /** 네트워크 호출 금지 — 운영 셸에서 목록 API는 체감 지연을 키움. 세션 캐시·주소 업데이트 이벤트만 사용 */
-    function syncLinkedRowFromSessionCache(): void {
-      const cached = readCachedMeAddressList();
-      const row =
-        cached?.find(
-          (address) =>
-            address.labelType === "shop" && (address.linkedStoreId?.trim() ?? "") === sid,
-        ) ?? null;
-      setLinkedStoreAddressRow(row);
-    }
-    syncLinkedRowFromSessionCache();
-    const onAddressesUpdated = () => syncLinkedRowFromSessionCache();
-    window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
-    return () => window.removeEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
-  }, [selectedStoreId]);
 
   const orderCountsStoreId =
     selectedRow &&
@@ -773,7 +746,7 @@ export function BusinessAdminShell({
     </>
   );
 
-  const sidebarAddressLabel = formatOwnerSidebarAddress(selectedRow, linkedStoreAddressRow);
+  const sidebarAddressLabel = formatOwnerSidebarAddress(selectedRow);
   /** IA-12 헤더 상태 칩 — OPS-04 실효 영업 상태(토글 원값 아님). */
   const sidebarCommerce = resolveOwnerStoreCommerceStateLabel(selectedRow);
 
@@ -992,54 +965,10 @@ export function BusinessAdminShell({
   );
 }
 
-function cleanStoreAddressPart(v: string | null | undefined): string {
-  const s = String(v ?? "").replace(/\s+/g, " ").trim();
-  if (!s || s === "null" || s === "undefined") return "";
-  return s;
-}
-
-function storeAddressPartKey(v: string): string {
-  return v
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "");
-}
-
-function appendUniqueAddressPart(parts: string[], value: string | null | undefined) {
-  const next = cleanStoreAddressPart(value);
-  if (!next) return;
-  const nextKey = storeAddressPartKey(next);
-  if (!nextKey) return;
-
-  const includedByExisting = parts.some((part) => {
-    const key = storeAddressPartKey(part);
-    return key && key.includes(nextKey);
-  });
-  if (includedByExisting) return;
-
-  for (let i = parts.length - 1; i >= 0; i -= 1) {
-    const key = storeAddressPartKey(parts[i] ?? "");
-    if (key && nextKey.includes(key)) parts.splice(i, 1);
-  }
-  parts.push(next);
-}
-
-function formatOwnerSidebarFullAddress(row: StoreRow): string {
-  const parts: string[] = [];
-  appendUniqueAddressPart(parts, row.detail_address);
-  appendUniqueAddressPart(parts, row.address_line2);
-  appendUniqueAddressPart(parts, row.formatted_address);
-  appendUniqueAddressPart(parts, row.address_line1);
-  appendUniqueAddressPart(parts, row.district);
-  appendUniqueAddressPart(parts, row.city);
-  appendUniqueAddressPart(parts, row.region);
-  return parts.join(", ");
-}
-
-function formatOwnerSidebarAddressBookRow(row: UserAddressDTO): string {
-  return formatUserAddressListPlainLine(row);
-}
-
-function formatOwnerSidebarAddress(store: StoreRow, linkedAddress: UserAddressDTO | null): string {
-  const fromAddressBook = linkedAddress ? formatOwnerSidebarAddressBookRow(linkedAddress).trim() : "";
-  return fromAddressBook || formatOwnerSidebarFullAddress(store);
+/**
+ * 사장님 사이드바 매장 주소 — 주소 단일 정의 2단계 (설계 §8 사장님 · D10).
+ * 회원 주소록의 매장 줄이 아니라 **매장 행**을 기준으로, 2줄 머리 칸에 맞게 한 줄 단계로 그린다.
+ */
+function formatOwnerSidebarAddress(store: StoreRow): string {
+  return formatAddress(storeAddressRecord(store), "oneLine") ?? "";
 }

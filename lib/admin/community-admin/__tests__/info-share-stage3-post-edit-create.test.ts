@@ -69,8 +69,11 @@ vi.mock("@/lib/admin-community/member-identity", () => ({
 }));
 vi.mock("@/lib/neighborhood/lgu-location.server", () => ({
   parseLguLocationKey: (key: string) => key.match(/^lgu:(\d{10}):?$/)?.[1] ?? null,
-  lguPublicName: (id: string) => (id === "0722170000" ? "Cebu City" : null),
   ensureLguLocationId: async (_sb: unknown, id: string) => `loc-${id}`,
+}));
+/** 공개 단계 시 이름 — 주소 단일 정의 2단계 (글 시 코드 → formatAddress public) */
+vi.mock("@/lib/community/community-post-public-region", () => ({
+  communityPublicCityFromLguId: (id: string | null | undefined) => (id === "0722170000" ? "Cebu City" : null),
 }));
 
 import { PATCH as postPatch } from "@/app/api/admin/community/engine/posts/[postId]/route";
@@ -189,7 +192,12 @@ describe("게시글 상세 PATCH — 사진·동네·질문 표시·서식 (C2·
     const res = await patchPost({ expectedUpdatedAt: LOADED, locationLguId: "0722170000", reason: "동네 정정" });
     expect(res.status).toBe(200);
     const upd = fake.calls.find((c) => c.table === "community_posts" && c.op === "update")!;
-    expect(upd.values).toMatchObject({ location_id: "loc-0722170000", region_label: "Cebu City", last_edited_role: "admin" });
+    expect(upd.values).toMatchObject({
+      location_id: "loc-0722170000",
+      region_label: "Cebu City",
+      region_lgu_id: "0722170000",
+      last_edited_role: "admin",
+    });
   });
 
   it("없는 동네 400 location_invalid", async () => {
@@ -353,6 +361,7 @@ describe("관리자 글 쓰기 POST /engine/posts/create (C1)", () => {
       notice_ends_at: "2026-12-10T00:00:00.000Z",
       location_id: "loc-0722170000",
       region_label: "Cebu City",
+      region_lgu_id: "0722170000",
       images: [IMG("a"), IMG("b")],
     });
     const imgRows = fake.calls.find((c) => c.table === "community_post_images" && c.op === "insert")!;

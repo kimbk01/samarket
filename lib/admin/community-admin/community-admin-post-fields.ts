@@ -7,14 +7,15 @@
  *   주소 검사 `isDibayPostImageUrl` 은 경로(`/storage/v1/object/public/post-images/`)만 보므로, 관리자 경로는 호스트도
  *   DIBAY Supabase(`NEXT_PUBLIC_SUPABASE_URL`)와 같은지 본다(`isAdminAllowedPostImageUrl` · 3단계 재감사 7).
  *   본문 `![](url)`·서식 블록에서 들어온 사진도 같은 검사(`validateAdminMergedImages`).
- * - 동네: 회원 글쓰기와 같은 시/군 LGU(`lgu:<PSGC>:`) 하나 — `ensureLguLocationId` + `lguPublicName` 으로 location_id·region_label.
+ * - 동네: 회원 글쓰기와 같은 시/군 LGU(`lgu:<PSGC>:`) 하나 — `ensureLguLocationId` + 공개 단계 이름(`formatAddress` public)으로 location_id·region_label·region_lgu_id.
  * - 질문 표시: 주제의 `community_topics.allow_question` 이 켜진 경우에만.
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDibayPostImageUrl } from "@/lib/community/imported-content-blocks";
 import { COMMUNITY_MEMBER_POST_MAX_IMAGES } from "@/lib/philife/post-body-images";
-import { ensureLguLocationId, lguPublicName, parseLguLocationKey } from "@/lib/neighborhood/lgu-location.server";
+import { ensureLguLocationId, parseLguLocationKey } from "@/lib/neighborhood/lgu-location.server";
+import { communityPublicCityFromLguId } from "@/lib/community/community-post-public-region";
 
 export type AdminPostImagesParse =
   | { ok: true; images: string[] }
@@ -75,17 +76,17 @@ export function normalizeAdminLguId(raw: unknown): string | null {
 }
 
 export type AdminPostLocation =
-  | { ok: true; locationId: string; regionLabel: string }
+  | { ok: true; locationId: string; regionLabel: string; regionLguId: string }
   | { ok: false; error: "location_invalid" | "location_persist_failed" };
 
 /** 회원 글쓰기와 같은 동네 저장값 — 시/군 LGU 의 `locations` 행 id + 공개 시/군 이름 */
 export async function resolveAdminPostLocation(sb: SupabaseClient, raw: unknown): Promise<AdminPostLocation> {
   const lguId = normalizeAdminLguId(raw);
-  const name = lguId ? lguPublicName(lguId) : null;
+  const name = communityPublicCityFromLguId(lguId);
   if (!lguId || !name) return { ok: false, error: "location_invalid" };
   const locationId = await ensureLguLocationId(sb, lguId);
   if (!locationId) return { ok: false, error: "location_persist_failed" };
-  return { ok: true, locationId, regionLabel: name };
+  return { ok: true, locationId, regionLabel: name, regionLguId: lguId };
 }
 
 /** 주제의 질문 허용 여부 (`community_topics.allow_question`) — 행이 없으면 false */

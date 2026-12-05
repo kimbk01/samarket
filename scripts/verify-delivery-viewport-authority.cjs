@@ -126,7 +126,6 @@ assertIncludes(mypageReview, "inlineChrome", "mypage store-order review must use
 const scanRoots = [
   "components/stores",
   "components/addresses",
-  "components/map/AddressSelectClient.tsx",
   "lib/ui/address-flow-viber.ts",
   "lib/stores/store-detail-ui.ts",
   "lib/layout/delivery-locked-subpage-chrome.ts",

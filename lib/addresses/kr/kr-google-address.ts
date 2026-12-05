@@ -64,7 +64,8 @@ export function parseKrGoogleAddress(components: Comp[], formatted: string | nul
   let dong: string | null = null;
   for (const t of ["sublocality_level_2", "sublocality_level_3", "sublocality_level_1", "neighborhood"]) {
     const v = pick(components, t);
-    if (v && v !== sigunguName && /(동|읍|면|가|리)$/.test(v) && !/(구|시|군)$/.test(v)) {
+    /** 동네 칸 = 동 지역 「…동/…가」, 읍·면 지역 「…읍/…면」 — 「…리」는 넣지 않는다 (설계 §4-2, 도로명주소법 시행령 참고항목) */
+    if (v && v !== sigunguName && /(동|읍|면|가)$/.test(v) && !/(구|시|군)$/.test(v)) {
       dong = v;
       break;
     }

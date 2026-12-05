@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Eye, MessageSquare } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i18n";
+import { communityRegionLabelText } from "@/lib/community/community-display-fallbacks";
 import { openCommunityPost } from "@/lib/community/open-community-post";
 import { communityPostSeedFromFeedPost } from "@/lib/community/community-feed-card-model";
 import { homePostCardImageSrc } from "@/lib/home/home-feed-image";
@@ -115,7 +116,9 @@ export function useHomePosts({
  * 휴대폰 = 글 왼쪽·사진 오른쪽 / 태블릿·PC = 사진(16:10) 위·글 아래. 크기·열은 `.home-mag` (2열 · PC 4열).
  */
 export function HomePostMagCard({ post }: { post: NeighborhoodFeedPostDTO }) {
-  const { t, language } = useI18n();
+  const { language, t } = useI18n();
+  /** 공개 지역(시) — 서버가 공개 단계로 만든 값, 저장 호환값 「동네」는 화면 언어 키로 (주소 단일 정의 2단계) */
+  const regionLabel = communityRegionLabelText(post.location_label, t);
   const router = useRouter();
   const img = post.images?.[0] ? homePostCardImageSrc(post.images[0]) : "";
   /** 재감사 2026-11-27: 서버가 주제 이름을 비워 보내도(옛 행·영어) 화면 언어 주제 이름으로 — 빈칸 0 */
@@ -152,7 +155,7 @@ export function HomePostMagCard({ post }: { post: NeighborhoodFeedPostDTO }) {
             <MessageSquare className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             {post.comment_count}
           </span>
-          {post.location_label ? <span className="truncate">{post.location_label}</span> : null}
+          {regionLabel ? <span className="truncate">{regionLabel}</span> : null}
         </span>
       </span>
     </button>

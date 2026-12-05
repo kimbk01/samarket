@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-05 06:08 PHT",
+ "generatedAtPht": "2026-12-06 04:16 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -74,14 +74,10 @@
    "contexts/LatestMenuNavigationContext.tsx": 1,
    "hooks/use-store-business-hub-entry-modal.ts": 1,
    "hooks/usePromotionOrderTargets.ts": 1,
-   "lib/addresses/address-book-line.ts": 1,
-   "lib/addresses/address-defaults-snapshot-resolvers.ts": 1,
-   "lib/addresses/canonical-address-display.ts": 3,
    "lib/addresses/community-public-region-label.ts": 1,
    "lib/addresses/delivery-home-header-address.ts": 1,
    "lib/addresses/shop-address-nickname.ts": 1,
    "lib/addresses/user-address-api-error-i18n.ts": 12,
-   "lib/addresses/user-address-display-ssot.ts": 1,
    "lib/addresses/user-address-format.ts": 1,
    "lib/admin-business/suspend-owner-store-sales-on-member-sanction.ts": 1,
    "lib/admin-community-messenger/call-force-end-reasons.ts": 7,

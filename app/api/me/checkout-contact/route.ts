@@ -7,7 +7,7 @@ import {
   getUserAddressDefaults,
   pickAddressRowForDeliveryRouting,
 } from "@/lib/addresses/user-address-service";
-import { formatUserAddressFull } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { resolveProfilePhoneDb09 } from "@/lib/profile/resolve-profile-phone";
 
 export const runtime = "nodejs";
@@ -54,7 +54,8 @@ export async function GET() {
     const masterDeliveryRow = pickAddressRowForDeliveryRouting(defs);
     if (masterDeliveryRow) {
       default_delivery = toCheckoutDeliveryPayload(masterDeliveryRow);
-      masterAddressFullLine = formatUserAddressFull(masterDeliveryRow)?.trim() || null;
+      /** 주소 단일 정의 2단계 — 대표 주소 한 줄 단계 */
+      masterAddressFullLine = formatAddress(addressRecordFromUser(masterDeliveryRow), "oneLine")?.trim() || null;
       const dp = masterDeliveryRow.phoneNumber?.trim() ?? "";
       if (!contact_phone && dp) contact_phone = dp;
     }

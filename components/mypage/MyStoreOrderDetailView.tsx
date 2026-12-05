@@ -904,9 +904,7 @@ export function MyStoreOrderDetailView({ ordersHub = false }: { ordersHub?: bool
           ) : order.delivery_address_summary?.trim() || order.delivery_address_detail?.trim() ? (
             <div className="mt-1.5 text-sm leading-relaxed text-sam-fg">
               <StoreOrderDeliveryAddressDisplay
-                summary={order.delivery_address_summary}
-                detail={order.delivery_address_detail}
-                showDetailLabel={false}
+                order={order}
               />
               {(() => {
                 const line = formatStoreOrderCheckoutEtaSummaryI18n(t, {

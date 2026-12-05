@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { maskBuyerContactForOwner } from "@/lib/stores/mask-buyer-contact-for-owner";
 import { getRouteUserId } from "@/lib/auth/get-route-user-id";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeFullAddressLines } from "@/lib/stores/store-location-label";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { ownerAcceptRequiresRecordedPayment } from "@/lib/stores/owner-order-payment-policy";
 import {
@@ -50,26 +50,12 @@ function pickupLinesFromSnapshot(
   } | null | undefined
 ): string[] {
   if (!addr) return [];
-  return formatStorePickupAddressLines({
-    region: addr.region,
-    city: addr.city,
-    district: addr.district,
-    address_line1: addr.address_line1,
-    address_line2: addr.address_line2,
-  });
+  return storeFullAddressLines(addr);
 }
 
 function pickupLinesFromStoreRow(storeAddr: Record<string, unknown> | null | undefined): string[] {
   if (!storeAddr) return [];
-  return formatStorePickupAddressLines({
-    region: storeAddr.region as string | null | undefined,
-    city: storeAddr.city as string | null | undefined,
-    district: storeAddr.district as string | null | undefined,
-    address_line1: storeAddr.address_line1 as string | null | undefined,
-    address_line2: storeAddr.address_line2 as string | null | undefined,
-    barangay: storeAddr.barangay as string | null | undefined,
-    canonical_lgu_id: storeAddr.canonical_lgu_id as string | null | undefined,
-  });
+  return storeFullAddressLines(storeAddr as Parameters<typeof storeFullAddressLines>[0]);
 }
 
 /** 매장 오너: 해당 매장 주문 목록 + 라인 (?meta_only=1 이면 목록 없이 meta만) */
@@ -232,7 +218,7 @@ export async function GET(
       }),
       sb
         .from("stores")
-        .select("region, city, district, address_line1, address_line2, barangay, canonical_lgu_id")
+        .select("region, city, district, address_line1, address_line2, barangay, barangay_code, canonical_lgu_id")
         .eq("id", id)
         .maybeSingle(),
     ]);

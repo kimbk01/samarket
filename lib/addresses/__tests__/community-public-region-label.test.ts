@@ -3,12 +3,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   COMMUNITY_PUBLIC_REGION_FALLBACK,
-  formatCommunityPublicRegionLabel,
   publicRegionLabelLeaksPrivateDetail,
   sanitizePublicRegionLabel,
 } from "@/lib/addresses/community-public-region-label";
-import { formatPublicAddress } from "@/lib/addresses/user-address-format";
+import { buildPublicAllowListAddressLine } from "@/lib/addresses/public-address-allow-list";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
+import {
+  communityPostPublicRegionLabel,
+  communityPostRegionLguIdOf,
+} from "@/lib/community/community-post-public-region";
 
 function addr(partial: Partial<UserAddressDTO> & { id: string }): UserAddressDTO {
   return {
@@ -64,51 +67,28 @@ describe("community public region CITY-ONLY (CUT 1)", () => {
     expect(COMMUNITY_PUBLIC_REGION_FALLBACK).toBe("동네");
   });
 
-  it("writer source is formatPublicAddress City — not TITLE/building", () => {
+  it("writer source is public City — not TITLE/building", () => {
     const row = addr({
       id: "m1",
       buildingName: "Commonwealth Tower",
       detailAddress: "Unit 1203",
       unitFloorRoom: "Unit 1203",
     });
-    expect(formatPublicAddress(row)).toBe("Quezon City");
-    expect(sanitizePublicRegionLabel(formatPublicAddress(row))).toBe("Quezon City");
-  });
-
-  it("reader fail-closes TITLE-like stored labels without comma City invention", () => {
-    expect(formatCommunityPublicRegionLabel({ regionLabel: "Commonwealth Tower" })).toBe(
-      COMMUNITY_PUBLIC_REGION_FALLBACK,
-    );
-    expect(formatCommunityPublicRegionLabel({ regionLabel: "123 Ayala Avenue" })).toBe(
-      COMMUNITY_PUBLIC_REGION_FALLBACK,
-    );
-    expect(
-      formatCommunityPublicRegionLabel({
-        regionLabel: "123 Ayala Avenue, Makati",
-      }),
-    ).toBe(COMMUNITY_PUBLIC_REGION_FALLBACK);
-    expect(formatCommunityPublicRegionLabel({ regionLabel: "Makati" })).toBe("Makati");
-    expect(
-      formatCommunityPublicRegionLabel({
-        regionLabel: "Commonwealth Tower",
-        locationCity: "Quezon City",
-      }),
-    ).toBe("Quezon City");
+    expect(buildPublicAllowListAddressLine(row)).toBe("Quezon City");
+    expect(sanitizePublicRegionLabel(buildPublicAllowListAddressLine(row))).toBe("Quezon City");
   });
 
   it("community POST writers ignore client region_label and use server resolver", () => {
     const posts = readFileSync(join(process.cwd(), "app/api/community/posts/route.ts"), "utf8");
     const hood = readFileSync(join(process.cwd(), "app/api/community/neighborhood-posts/route.ts"), "utf8");
-    const writer = readFileSync(
-      join(process.cwd(), "lib/addresses/community-public-region-label.ts"),
-      "utf8",
-    );
-    expect(posts).toContain("resolveCommunityPublicRegionLabelForUser");
+    const writer = readFileSync(join(process.cwd(), "lib/community/community-post-public-region.ts"), "utf8");
+    expect(posts).toContain("resolveCommunityPostRegionForUser");
+    expect(posts).toContain("region_lgu_id");
     expect(posts).not.toMatch(/body\.region_label/);
-    expect(hood).toContain("resolveCommunityPublicRegionLabelForUser");
+    expect(hood).toContain("resolveCommunityPostRegionForUser");
     expect(hood).not.toMatch(/region_label: locationName/);
-    expect(writer).toContain("formatPublicAddress");
-    expect(writer).not.toContain("resolveUserAddressTitle");
+    /** 주소 단일 정의 2단계 — 공개 단계 함수 하나 */
+    expect(writer).toContain('formatAddress(addressRecordFromUser(master), "public")');
   });
 
   it("trade/service POST rejects private-detail region injection", () => {
@@ -122,9 +102,23 @@ describe("community public region CITY-ONLY (CUT 1)", () => {
       join(process.cwd(), "lib/addresses/address-defaults-snapshot-resolvers.ts"),
       "utf8",
     );
-    expect(resolvers).toContain("formatUserAddressPublic");
-    expect(resolvers).not.toMatch(
-      /resolveExplorationAddressLineFromSnapshot[\s\S]*formatUserAddressTitle/,
-    );
+    expect(resolvers).toContain('formatAddress(addressRecordFromUser(master), "public")');
+  });
+});
+
+describe("라운지 글 공개 지역 — 주소 단일 정의 2단계 (글 시 코드 → 공개 단계)", () => {
+  it("시 코드가 있으면 저장 글자보다 우선 (KR 코드)", () => {
+    expect(communityPostPublicRegionLabel({ regionLguId: "KR:11680", regionLabel: "동네" })).toBe("서울 강남구");
+  });
+  it("코드 없는 예전 글 — 「필리핀」·「동네」는 장소가 아니라 저장 호환값", () => {
+    expect(communityPostPublicRegionLabel({ regionLabel: "필리핀" })).toBe(COMMUNITY_PUBLIC_REGION_FALLBACK);
+    expect(communityPostPublicRegionLabel({ regionLabel: "Philippines" })).toBe(COMMUNITY_PUBLIC_REGION_FALLBACK);
+    expect(communityPostPublicRegionLabel({ regionLabel: "동네" })).toBe(COMMUNITY_PUBLIC_REGION_FALLBACK);
+    expect(communityPostPublicRegionLabel({ regionLabel: "Pasig City" })).toBe("Pasig City");
+  });
+  it("행의 region_lgu_id 읽기", () => {
+    expect(communityPostRegionLguIdOf({ region_lgu_id: " 1381300000 " })).toBe("1381300000");
+    expect(communityPostRegionLguIdOf({ region_lgu_id: null })).toBeNull();
+    expect(communityPostRegionLguIdOf(null)).toBeNull();
   });
 });

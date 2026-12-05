@@ -8,17 +8,17 @@ import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { TradeLocationNationalPicker } from "@/components/trade/TradeLocationNationalPicker";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 export type CommunityPostLocationPick = { lguId: string; name: string };
 
 /**
- * 고른 동네가 지금 저장된 동네와 다른가 — 서버가 저장할 이름(`lguPublicName` = `resolvePublicCityName`)과 region_label 비교.
+ * 고른 동네가 지금 저장된 동네와 다른가 — 서버가 저장할 이름(공개 단계 `formatAddress(record, "public")`)과 region_label 비교.
  * 같은 동네를 다시 골랐으면 저장 버튼을 켜지 않는다 (3단계 재감사 9).
  */
 export function isCommunityPostLocationPickChanged(pick: CommunityPostLocationPick | null, currentLabel: string | null | undefined): boolean {
   if (!pick) return false;
-  const next = resolvePublicCityName({ cityLguId: pick.lguId, cityText: null }) ?? pick.name;
+  const next = formatAddress(addressRecordFromRegion({ cityLguId: pick.lguId }), "public") ?? pick.name;
   return next.trim() !== String(currentLabel ?? "").trim();
 }
 

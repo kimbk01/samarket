@@ -3,7 +3,7 @@
  * 홈(`useMypageHomeModel`)과 계정 S03 이 같은 함수를 쓴다 — 추가 요청 없음(이미 받은 응답만 해석).
  */
 import type { AddressDefaultsSnapshot } from "@/lib/addresses/address-defaults-snapshot";
-import { formatUserAddressPublic } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import type { RequiredInfoStatus } from "@/lib/mypage/mypage-home-snapshot";
 
@@ -25,7 +25,7 @@ export function resolveRequiredAddressFromSnapshot(
     if (master != null) {
       return {
         status: "complete",
-        publicLabel: formatUserAddressPublic(master as UserAddressDTO)?.trim() || null,
+        publicLabel: formatAddress(addressRecordFromUser(master as UserAddressDTO), "public"),
         activeCount,
       };
     }

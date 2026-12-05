@@ -46,7 +46,8 @@ describe("H2 — 도로·바랑가이 칸이 없는 예전 행의 결제·주문
       unit_floor_room: "zxzx22",
       canonical_lgu_id: "1380600000",
     });
-    expect(toCheckoutDeliveryPayload(dto).summary_line).toBe("684-718, 1001 Paterno St, Quiapo, Manila");
+    /** 공개 화면과 같은 시 이름 「Manila City」 (formatLguPublicDisplayName) */
+    expect(toCheckoutDeliveryPayload(dto).summary_line).toBe("684-718, 1001 Paterno St, Quiapo, Manila City");
   });
 });
 

@@ -1,6 +1,6 @@
 import { inferAppLocationIdsFromUserAddress } from "@/lib/addresses/infer-app-location-from-user-address";
 import type { UserAddressDTO, UserAddressWritePayload } from "@/lib/addresses/user-address-types";
-import { formatPhDeliveryStreetSummary } from "@/lib/addresses/ph-address-display";
+import { addressRecordFromUser, formatAddress, type AddressRecord } from "@/lib/addresses/address-format";
 import {
   buildProfileRegionNameForStorage,
   encodeProfileAppLocationStorage,
@@ -97,6 +97,24 @@ function asInferDto(a: AdminCreateMemberAddressInput): UserAddressDTO {
   };
 }
 
+/**
+ * 관리자 수동 회원 주소 → 주소 문장 함수 record (주소 단일 정의 2단계 D12 — 앱과 같은 함수).
+ * 바랑가이 코드는 서버가 저장 때 PSGC 목록으로 정하므로 여기서는 없음(바랑가이를 그리지 않음).
+ */
+export function adminCreateMemberAddressRecord(
+  a: AdminCreateMemberAddressInput,
+  opts?: { withUnit?: boolean },
+): AddressRecord | null {
+  const record = addressRecordFromUser(asInferDto(a));
+  if (!record) return null;
+  return opts?.withUnit === false ? { ...record, unit: null } : record;
+}
+
+/** 세부를 뺀 한 줄 주소 — 예전 필리핀 도로 요약 함수 자리 */
+function adminAddressStreetLine(a: AdminCreateMemberAddressInput): string {
+  return formatAddress(adminCreateMemberAddressRecord(a, { withUnit: false }), "oneLine")?.trim() ?? "";
+}
+
 export function inferTradeLocationFromAdminAddress(
   a: AdminCreateMemberAddressInput
 ): { regionId: string; cityId: string } | null {
@@ -108,7 +126,7 @@ export function buildAdminCreateMemberContactAddressLine(
   regionId: string,
   cityId: string
 ): string {
-  const streetPreview = formatPhDeliveryStreetSummary(asInferDto(a));
+  const streetPreview = adminAddressStreetLine(a);
   const lines: string[] = [];
   if (streetPreview.trim()) lines.push(streetPreview.trim());
   const detail = a.unitFloorRoom.trim();
@@ -126,7 +144,7 @@ export function buildUserAddressSeedPayload(
   const full =
     a.fullAddress.trim() ||
     a.formattedAddress.trim() ||
-    formatPhDeliveryStreetSummary(dto) ||
+    adminAddressStreetLine(a) ||
     "Philippines";
 
   return {
@@ -180,7 +198,7 @@ export function profileGeoFromAdminAddress(a: AdminCreateMemberAddressInput): {
   const cityId = inferred?.cityId ?? "";
   const street =
     a.streetAddress.trim() ||
-    formatPhDeliveryStreetSummary(asInferDto(a)) ||
+    adminAddressStreetLine(a) ||
     a.formattedAddress.trim() ||
     null;
   const full =

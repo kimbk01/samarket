@@ -38,8 +38,7 @@ import {
 } from "@/lib/stores/store-commerce-extras";
 import { readPublicNoticesFromBusinessRecord } from "@/lib/stores/store-detail-meta";
 import {
-  formatStoreAddressDetailOnly,
-  formatStoreAddressStreetDisplay,
+  storeAddressEditFields,
 } from "@/lib/stores/store-location-label";
 import {
   formatPaymentMethodsDisplayLine,
@@ -246,12 +245,7 @@ function hasPersistedPublicCommerceDetail(v: OwnerStoreProfileFormValues): boole
 
 function rowToFormValues(row: StoreRow): OwnerStoreProfileFormValues {
   const { intro, kakao } = splitStoreDescriptionAndKakao(row.description, row.kakao_id ?? null);
-  const street = formatStoreAddressStreetDisplay({
-    district: row.district,
-    address_line1: row.address_line1,
-    address_line2: row.address_line2,
-  });
-  const detail = formatStoreAddressDetailOnly(row.address_line2);
+  const { street, detail } = storeAddressEditFields(row);
   const lat = row.lat != null && Number.isFinite(Number(row.lat)) ? String(row.lat) : "";
   const lng = row.lng != null && Number.isFinite(Number(row.lng)) ? String(row.lng) : "";
   const br = readBreakHoursFormFields(row.business_hours_json);

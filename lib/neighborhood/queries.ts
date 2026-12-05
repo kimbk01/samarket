@@ -11,9 +11,7 @@ import type { CommunityFeedSortMode } from "@/lib/community-feed/constants";
 import type { CommunityTopicDTO } from "@/lib/community-feed/types";
 import { rankByRecommended } from "@/lib/community-feed/feed-ranking";
 import { extractHashtagPreview, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
-import {
-  formatCommunityPublicRegionLabel,
-} from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 import { loadLocationCitiesByIdsShared } from "@/lib/neighborhood/location-cities-shared.server";
 import {
   buildPhilifeTopicColorLookup,
@@ -378,35 +376,35 @@ export async function listNeighborhoodFeed(options: {
 
   const ORIGIN_TAIL = ", origin_kind, display_author_name, display_author_avatar_url, display_date";
   const FEED_SELECT_FULL =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
     ORIGIN_TAIL;
   const FEED_SELECT_FULL_NO_TOPIC_SLUG =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
     ORIGIN_TAIL;
   const FEED_SELECT_BASE =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
     ORIGIN_TAIL;
   const FEED_SELECT_BASE_NO_TOPIC_SLUG =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
     ORIGIN_TAIL;
   /** published_at kept; origin columns stripped */
   const FEED_SELECT_FULL_NO_ORIGIN =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
   const FEED_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
   const FEED_SELECT_BASE_NO_ORIGIN =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
   const FEED_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
   /** Pre-published_at DBs — no published_at, no origin */
   const FEED_SELECT_FULL_LEGACY =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
   const FEED_SELECT_FULL_NO_TOPIC_SLUG_LEGACY =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
   const FEED_SELECT_BASE_LEGACY =
-    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
   const FEED_SELECT_BASE_NO_TOPIC_SLUG_LEGACY =
-    "id, user_id, title, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
+    "id, user_id, title, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
 
   const keysetCursor =
     !hashtag &&
@@ -747,7 +745,8 @@ export async function listNeighborhoodFeed(options: {
   const posts = rows.map((r) => {
     const uid = String(r.user_id ?? "");
     const locationId = String((r as { location_id?: unknown }).location_id ?? "").trim();
-    const locationLabel = formatCommunityPublicRegionLabel({
+    const locationLabel = communityPostPublicRegionLabel({
+      regionLguId: communityPostRegionLguIdOf(r),
       regionLabel: String(r.region_label ?? "").trim(),
       locationCity: locationId ? locationCityById.get(locationId) ?? null : null,
     });
@@ -972,33 +971,33 @@ export async function getNeighborhoodPostDetail(
   const v = options?.viewerUserId?.trim() ?? "";
   const DETAIL_ORIGIN = ", origin_kind, display_author_name, display_author_avatar_url, display_date";
   const DETAIL_SELECT_FULL =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
     DETAIL_ORIGIN;
   const DETAIL_SELECT_FULL_NO_TOPIC_SLUG =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status" +
     DETAIL_ORIGIN;
   const DETAIL_SELECT_BASE =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
     DETAIL_ORIGIN;
   const DETAIL_SELECT_BASE_NO_TOPIC_SLUG =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status" +
     DETAIL_ORIGIN;
   const DETAIL_SELECT_FULL_NO_ORIGIN =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
   const DETAIL_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_question, is_deleted, is_hidden, status";
   const DETAIL_SELECT_BASE_NO_ORIGIN =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
   const DETAIL_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, published_at, is_deleted, is_hidden, status";
   const DETAIL_SELECT_FULL_LEGACY =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
   const DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_question, is_deleted, is_hidden, status";
   const DETAIL_SELECT_BASE_LEGACY =
-    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, topic_slug, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
   const DETAIL_SELECT_BASE_NO_TOPIC_SLUG_LEGACY =
-    "id, user_id, title, content, summary, category, images, location_id, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
+    "id, user_id, title, content, summary, category, images, location_id, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, is_deleted, is_hidden, status";
 
   /** 보는 사람 조건(공개 글 또는 내 글) — 공유 캐시는 조건 없이 읽고 같은 조건을 캐시 뒤에서 건다 */
   const applyViewerFilter = <Q extends { or: (f: string) => Q; eq: (c: string, v: string) => Q }>(q: Q): Q =>
@@ -1143,7 +1142,8 @@ export async function getNeighborhoodPostDetail(
   const sourceAttribution = postExtras.attribution;
 
   const locationId = String(row.location_id ?? "").trim();
-  const locationLabel = formatCommunityPublicRegionLabel({
+  const locationLabel = communityPostPublicRegionLabel({
+    regionLguId: communityPostRegionLguIdOf(row),
     regionLabel: String(row.region_label ?? "").trim(),
     locationCity: locationId ? locationCityById.get(locationId) ?? null : null,
   });

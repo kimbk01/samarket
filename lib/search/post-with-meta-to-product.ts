@@ -2,13 +2,13 @@ import type { Product } from "@/lib/types/product";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { postHasTradePromotionOverlay } from "@/lib/promotion/trade-promotion-overlay";
 import { normalizeSellerListingState } from "@/lib/products/seller-listing-state";
-import { resolveTradeListingPublicCityLabel } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 
 export function postWithMetaToSearchProduct(post: PostWithMeta): Product {
   const sellerId = post.user_id?.trim() || post.author_id?.trim() || "";
   /** 피드 카드와 같은 공개 도시명 (원시 region·city·barangay 연결 금지 — TM-34) */
   const location =
-    resolveTradeListingPublicCityLabel({
+    formatTradePostPublicCity({
       tradeLguId: post.trade_lgu_id ?? null,
       region: post.region ?? null,
       city: post.city ?? null,

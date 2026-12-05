@@ -326,7 +326,7 @@ describe("컴포넌트 계약", () => {
   });
 
   it("대표주소 훅·주소 재조회 없음 (루트 네트워크 계약)", () => {
-    expect(src).not.toMatch(/useRepresentativeFullAddressLine|useRepresentativeAddressLine/);
+    expect(src).not.toMatch(/use-representative-address-line/);
     expect(src).not.toMatch(/fetchAddressDefaultsSnapshot\s*\(/);
   });
 

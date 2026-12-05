@@ -5,7 +5,7 @@
  */
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { imageResolveTradePostDetailImageUrls } from "@/lib/image";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { hasJobsMeta, hasRealEstateMeta, hasRentCarMeta } from "@/lib/posts/post-variant";
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
@@ -58,6 +58,6 @@ export function buildTradePostJsonLd(item: PostWithMeta): JsonLdObject | null {
     price,
     currency: resolveTradePostCurrency(item.meta, "PHP"),
     availability: item.status === "sold" ? "sold_out" : item.status === "reserved" ? "limited" : "in_stock",
-    areaName: resolveTradePostListingLocationLine(meta, item.region, item.city, item.trade_lgu_id) || "",
+    areaName: formatTradePostPublicCity({ tradeLguId: item.trade_lgu_id, region: item.region, city: item.city }) || "",
   });
 }

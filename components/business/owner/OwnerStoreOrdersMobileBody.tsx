@@ -9,7 +9,7 @@ import { OwnerStoreOrderChatSlidePanel } from "@/components/business/owner/Owner
 import { OwnerStoreOrderMockCard } from "@/components/business/owner/OwnerStoreOrderMockCard";
 import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
 import { useRegisterOwnerMobileAdminHeaderTrailing } from "@/components/business/owner/OwnerMobileAdminHeaderTrailingContext";
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import type {
   OwnerStoreOrderListRow,
 } from "@/lib/business/owner-store-order-list-row-bridge";
@@ -212,10 +212,7 @@ export function OwnerStoreOrdersMobileBody({
           o.order_no,
           o.buyer_public_label,
           o.buyer_phone,
-          formatStoreOrderDeliveryAddressPlain({
-            summary: o.delivery_address_summary,
-            detail: o.delivery_address_detail,
-          }),
+          formatAddress(addressRecordFromOrder(o), "oneLine"),
         ]
           .filter(Boolean)
           .join(" ")

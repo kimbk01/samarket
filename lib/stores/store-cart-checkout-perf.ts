@@ -26,6 +26,10 @@ export type StoreCartHead = {
   district: string | null;
   address_line1: string | null;
   address_line2: string | null;
+  /** 주소 단일 정의 — 매장 바랑가이(코드 있을 때만 표시)·시 코드 */
+  barangay?: string | null;
+  barangay_code?: string | null;
+  canonical_lgu_id?: string | null;
   can_order_store?: boolean;
   owner_block_message?: string | null;
   /** S-05 — 판매 승인(summary/legacy meta `canSell`). 응답에 없으면 undefined(막지 않음) */
@@ -76,6 +80,9 @@ export function parseStoreCartHeadFromPublicJson(
     district: typeof raw.district === "string" ? raw.district : null,
     address_line1: typeof raw.address_line1 === "string" ? raw.address_line1 : null,
     address_line2: typeof raw.address_line2 === "string" ? raw.address_line2 : null,
+    barangay: typeof raw.barangay === "string" ? raw.barangay : null,
+    barangay_code: typeof raw.barangay_code === "string" ? raw.barangay_code : null,
+    canonical_lgu_id: typeof raw.canonical_lgu_id === "string" ? raw.canonical_lgu_id : null,
     can_order_store: meta?.can_order_store !== false,
     owner_block_message:
       typeof meta?.owner_block_message === "string" ? meta.owner_block_message : null,

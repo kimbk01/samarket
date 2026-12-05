@@ -45,7 +45,7 @@ import { useTradePostDetailSlideHost } from "@/components/community-messenger/ro
 import { useStoreOrderDeliveryMessengerHeader } from "@/lib/store-order-chat/use-store-order-delivery-messenger-header";
 import { roomShowsStoreOrderWindowHeader } from "@/lib/store-order-chat/messenger-delivery-room-header";
 import { useStoreOrderDeliveryRoomOptional } from "@/components/community-messenger/room/phase2/store-order-delivery-room-context";
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import {
   resolveDirectChatInboundRecipient,
   shouldHidePeerAddContactForInitiator,
@@ -326,11 +326,9 @@ export function CommunityMessengerRoomPhase2OneToOneDotMenu({ vm }: { vm: Messen
     if (!isDeliveryRoom || deliveryHeaderModel.mode !== "buyer_store") return undefined;
     const snap = deliveryRoomSnap?.snapshot;
     const addressLine =
-      snap?.orderCard?.addressLines?.[0] ??
-      formatStoreOrderDeliveryAddressPlain({
-        summary: snap?.buyerOrder?.delivery_address_summary,
-        detail: snap?.buyerOrder?.delivery_address_detail,
-      }) ??
+      /** 주소 단일 정의 2단계 — 카드 주소 줄(전체 단계)을 한 줄로, 없으면 주문 사본 → 한 줄 단계 */
+      (snap?.orderCard?.addressLines?.length ? snap.orderCard.addressLines.join(", ") : null) ??
+      formatAddress(addressRecordFromOrder(snap?.buyerOrder), "oneLine") ??
       null;
     return {
       storeName: deliveryHeaderModel.title,

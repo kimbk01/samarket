@@ -476,7 +476,8 @@ describe("C-48 static: HTTP-mutating QA scripts call assertQaHttpWriteTarget bef
     // 2026-11-12 죽은 코드 정리 D1: 추적 해제한 `.qa-logs/` QA 스크립트 8개 제외 → 105.
     // 2026-11-12 D6: 호출처 없는 고아 스크립트 1개 삭제 → 104.
     // 2026-12-04 재감사 v2 정리: 지워진 어드민 API 에 묶인 스크립트 8개 삭제 → 96.
-    expect(mutating.length).toBeGreaterThanOrEqual(96);
+    // 2026-12-06 주소 단일 정의 2단계: 지운 표시 함수에 묶인 QA 스크립트(address-ssot-runtime-matrix) 1개 삭제 → 95.
+    expect(mutating.length).toBeGreaterThanOrEqual(95);
     const offenders = mutating.filter((rel) => {
       const src = read(rel);
       const imported =
@@ -513,7 +514,8 @@ describe("C-48 static: guarded HTTP QA scripts default to a non-Production origi
     // 2026-11-12 D6: 호출처 없는 고아 스크립트 1개 삭제 → 109.
     // 2026-12-04 재감사 v2 정리: 지워진 어드민 API 에 묶인 스크립트 8개 삭제 → 101.
     // 2026-12-05 홈 v2·유튜브 뉴스: 기사 가져오기(크롤링) 코드 삭제와 함께 그 운영 확인 스크립트 1개 삭제 → 100.
-    expect(guarded.length).toBeGreaterThanOrEqual(100);
+    // 2026-12-06 주소 단일 정의 2단계: QA 스크립트 1개 삭제 → 99.
+    expect(guarded.length).toBeGreaterThanOrEqual(99);
     const offenders: string[] = [];
     for (const rel of guarded) {
       const src = read(rel);

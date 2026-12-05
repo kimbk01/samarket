@@ -1,5 +1,5 @@
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
-import { formatUserAddressPublic } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { isLoginDeniedMemberAccount } from "@/lib/auth/member-account-state";
 
 /**
@@ -20,5 +20,5 @@ export function isPublicProfileHidden(row: { status?: string | null; deleted_at?
 }
 
 export function resolvePublicTradeLocationLine(master: UserAddressDTO | null | undefined): string | null {
-  return formatUserAddressPublic(master);
+  return formatAddress(addressRecordFromUser(master), "public");
 }

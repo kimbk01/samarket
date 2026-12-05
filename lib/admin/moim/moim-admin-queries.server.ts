@@ -2,7 +2,7 @@ import "server-only";
 import { MOIM_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 import type { SupabaseServer } from "@/lib/chat/supabase-server";
-import { lguPublicName } from "@/lib/neighborhood/lgu-location.server";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 import { isUuidString } from "@/lib/shared/uuid-string";
 import { manilaDayStartMs } from "@/lib/admin/community-admin/community-admin-period";
 import { resolveMoimRooms } from "@/lib/admin/moim/moim-room-ref.server";
@@ -298,7 +298,7 @@ export async function listAdminMoims(
       categoryLabelEn: cats.get(r.category_id)?.labelEn ?? null,
       topicLabel: r.topic_label ?? null,
       lguId: r.lgu_id,
-      lguLabel: lguPublicName(r.lgu_id),
+      lguLabel: formatAddress(addressRecordFromRegion({ cityLguId: r.lgu_id }), "public"),
       memberCount: r.member_count,
       capacity: r.capacity,
       host: person(people, r.host_user_id),
@@ -316,7 +316,7 @@ export async function loadAdminMoimFacets(sb: Sb): Promise<{ lgus: { id: string;
     listAdminMoimCategories(sb),
   ]);
   const ids = [...new Set(((lguRows ?? []) as { lgu_id: string }[]).map((r) => r.lgu_id).filter(Boolean))];
-  const lgus = ids.map((id) => ({ id, label: lguPublicName(id) ?? id })).sort((a, b) => a.label.localeCompare(b.label));
+  const lgus = ids.map((id) => ({ id, label: formatAddress(addressRecordFromRegion({ cityLguId: id }), "public") ?? id })).sort((a, b) => a.label.localeCompare(b.label));
   return { lgus, categories };
 }
 
@@ -390,7 +390,7 @@ export async function loadAdminMoimInfo(sb: Sb, moimId: string) {
       categoryId: moim.category_id as string,
       topicLabel: (moim.topic_label as string | null) ?? null,
       lguId: moim.lgu_id,
-      lguLabel: lguPublicName(moim.lgu_id),
+      lguLabel: formatAddress(addressRecordFromRegion({ cityLguId: moim.lgu_id }), "public"),
       joinMode: moim.join_mode as string,
       capacity: (moim.capacity as number | null) ?? null,
       memberCount: moim.member_count as number,

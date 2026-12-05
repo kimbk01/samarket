@@ -24,7 +24,8 @@ import type {
   StoreRatingConfidenceLoadStatus,
   StoreRatingConfidencePolicyAuthority,
 } from "@/lib/stores/store-rating-confidence-policy";
-import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import { buildBrowseStoreCommerceSnapshot } from "@/lib/stores/browse-store-commerce-snapshot";
 import { formatBrowseStoreRowLabels } from "@/lib/stores/browse-store-row-labels";
 import {
@@ -372,7 +373,7 @@ export const STORE_ROW_BROWSE_FIELDS = `
         first_listed_at`;
 
 export const BROWSE_STORE_ROW_SELECTED_COLUMNS =
-  "id,store_category_id,store_topic_id,store_name,slug,region,city,district,profile_image_url,is_open,point_commerce_blocked,rating_avg,review_count,delivery_available,pickup_available,visit_available,reservation_available,is_featured,featured_start_at,featured_end_at,lat,lng,delivery_radius_km,business_hours_json,business_type,first_listed_at,store_kind";
+  "id,store_category_id,store_topic_id,store_name,slug,region,city,district,barangay,barangay_code,canonical_lgu_id,profile_image_url,is_open,point_commerce_blocked,rating_avg,review_count,delivery_available,pickup_available,visit_available,reservation_available,is_featured,featured_start_at,featured_end_at,lat,lng,delivery_radius_km,business_hours_json,business_type,first_listed_at,store_kind";
 
 export function mapBrowseEmbedRows(raw: unknown[]): StoreBrowseRow[] {
   return (raw ?? []).map((row) => {
@@ -1030,7 +1031,7 @@ export function assembleStoresBrowseResponse(
     /** CUT 2 — display/status OOR always from dual-mode evaluator (not shadow prefer). */
     const distanceOutOfRange = rowDistance.outOfRange;
     const status = statusById.get(r.id) ?? resolveBrowseStoreRowStatus(r, distanceOutOfRange);
-    const regionLabel = formatStoreLocationLine(r) ?? translate(uiLang, "store_location_unregistered");
+    const regionLabel = formatAddress(storeAddressRecord(r), "area") ?? translate(uiLang, "store_location_unregistered");
     const extras = parseCommerceExtrasFromHoursJson(r.business_hours_json, uiLang);
     const commerce = buildBrowseStoreCommerceSnapshot(r.business_hours_json, uiLang);
 

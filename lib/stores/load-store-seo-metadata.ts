@@ -2,7 +2,8 @@ import {
   getApprovedStoreBySlug,
   STORE_SELECT_SEO,
 } from "@/lib/stores/get-approved-store-by-slug";
-import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { translate } from "@/lib/i18n/messages";
@@ -34,7 +35,7 @@ export async function loadStoreSeoMetadataBySlug(slug: string): Promise<StoreSeo
   const lang = await resolveRequestAppLanguageOr("en");
   const title = String(s.store_name ?? translate(lang, "my_store_orders_store_fallback"));
   const descRaw = typeof s.description === "string" ? s.description.trim() : "";
-  const region = formatStoreLocationLine(s) ?? "";
+  const region = formatAddress(storeAddressRecord(s), "area") ?? "";
   const description = (
     descRaw ||
     (region ? translate(lang, "store_seo_desc_region", { region }) : translate(lang, "store_seo_desc_default"))

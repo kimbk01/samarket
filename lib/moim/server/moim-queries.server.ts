@@ -2,7 +2,7 @@ import "server-only";
 import { applyMoimTimeCursor, moimTimeCursorExpr, moimTimeCursorOf, parseMoimTimeCursor } from "@/lib/moim/server/moim-time-cursor.server";
 
 import type { SupabaseServer } from "@/lib/chat/supabase-server";
-import { lguPublicName } from "@/lib/neighborhood/lgu-location.server";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 import { resolveMasterAddressLgu } from "@/lib/addresses/master-address-lgu.server";
 import { listUpcomingScheduleTeasers } from "@/lib/moim/server/moim-schedule-queries.server";
 import {
@@ -92,7 +92,7 @@ const MEMBER_COLS = "moim_id, user_id, role, status, nickname, avatar_url, bio, 
 
 function cityLabel(lguId: string | null | undefined): string | null {
   const id = (lguId ?? "").trim();
-  return id ? lguPublicName(id) : null;
+  return id ? formatAddress(addressRecordFromRegion({ cityLguId: id }), "public") : null;
 }
 
 export async function listMoimCategories(sb: SupabaseServer): Promise<MoimCategoryDto[]> {

@@ -9,15 +9,6 @@ function read(rel: string): string {
 }
 
 describe("address location pick keyboard / CTA contract", () => {
-  it("AddressSelectClient map CTA uses form keyboard inset SSOT, not stacked safe-area", () => {
-    const src = read("components/map/AddressSelectClient.tsx");
-    expect(src).toContain("useFormKeyboardViewport");
-    expect(src).toContain("data-form-keyboard-footer");
-    expect(src).toContain("effectiveBottomInset");
-    expect(src).not.toContain("ADDR_BOTTOM_BAR");
-    expect(src).not.toMatch(/safe-area-pb/);
-  });
-
   it("Address Platform Search uses AutocompleteService, not Autocomplete widget", () => {
     const src = read("components/addresses/AddressPlatformSearchClient.tsx");
     expect(src).toContain("AddressEditorLocationSearch");
@@ -33,13 +24,6 @@ describe("address location pick keyboard / CTA contract", () => {
     expect(src).toContain("useFormKeyboardViewport");
     expect(src).toContain('data-form-keyboard-footer="1"');
     expect(src).not.toContain("AddressFineTuneSheet");
-    expect(src).not.toContain("new google.maps.places.Autocomplete");
-  });
-
-  it("AddressSearch member path uses AutocompleteService, not Autocomplete widget", () => {
-    const src = read("components/map/AddressSearch.tsx");
-    expect(src).toContain("fetchPlacePredictionsPh");
-    expect(src).toContain("AddressEditorLocationSearch");
     expect(src).not.toContain("new google.maps.places.Autocomplete");
   });
 

@@ -3,7 +3,7 @@
  */
 import { stripStoreInternalOrderFields } from "@/lib/stores/buyer-store-order-money";
 import { stripDeliveryProofStorageFromClientRow } from "@/lib/stores/delivery-proof-admin-view";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeFullAddressLines } from "@/lib/stores/store-location-label";
 import {
   mapBuyerStoreOrderReviewRow,
   type BuyerStoreOrderReviewSummary,
@@ -133,13 +133,7 @@ export function buildBuyerStoreOrderDetailResponseBody(
       ? order.community_messenger_room_id.trim()
       : "";
   const room_id_exists = linkedRoomId ? 1 : 0;
-  const store_pickup_address_lines = formatStorePickupAddressLines({
-    region: store.region as string | null | undefined,
-    city: store.city as string | null | undefined,
-    district: store.district as string | null | undefined,
-    address_line1: store.address_line1 as string | null | undefined,
-    address_line2: store.address_line2 as string | null | undefined,
-  });
+  const store_pickup_address_lines = storeFullAddressLines(store as Parameters<typeof storeFullAddressLines>[0]);
   const completed = order.order_status === "completed";
   const canSubmitReview = completed && !data.review && !data.reviewsUnavailable;
   const storeProfileImageUrl =

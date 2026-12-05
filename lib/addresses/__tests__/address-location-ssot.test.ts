@@ -13,10 +13,9 @@ import {
   extractPhilippinesPostalCodeFromAddressLine,
   mapUserAddressToAppLocation,
 } from "@/lib/addresses/map-user-address-to-app-location";
-import { formatPublicAddress } from "@/lib/addresses/user-address-format";
+import { buildPublicAllowListAddressLine } from "@/lib/addresses/public-address-allow-list";
 import {
   resolveExplorationAddressLineFromSnapshot,
-  resolveRepresentativeFullAddressLineFromSnapshot,
 } from "@/lib/addresses/address-defaults-snapshot-resolvers";
 import { resolveRequiredAddressFromSnapshot } from "@/lib/mypage/required-address-from-snapshot";
 import {
@@ -146,14 +145,10 @@ describe("주소 SSOT — zxzx11 대표 주소가 모든 화면에서 같은 값
 
   it("내정보 필수정보 대표 주소 값 = Manila (이전: 빈칸)", () => {
     expect(resolveRequiredAddressFromSnapshot(snap)).toMatchObject({ status: "complete", publicLabel: "Manila City" });
-    // 표시 필드는 바꾸지 않는다 — 전체 주소는 이전과 같은 한 줄
-    expect(resolveRepresentativeFullAddressLineFromSnapshot(snap)).toBe(
-      "zxzx22, 684-718, 1001 Paterno St, Quiapo, Manila",
-    );
   });
 
   it("커뮤니티 글 지역 = Manila City (이전: 「동네」)", () => {
-    expect(formatPublicAddress(master)).toBe("Manila City");
+    expect(buildPublicAllowListAddressLine(master)).toBe("Manila City");
   });
 
   it("거래·하단 지역 = Quiapo (이전: Binondo) · 커뮤니티 보는 동네 = Manila City", () => {

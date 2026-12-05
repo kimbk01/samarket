@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { formatUserAddressFull } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddressFullText } from "@/lib/addresses/address-format";
+import { AddressLines } from "@/components/addresses/AddressLines";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { ADMIN_USERS_LITE_CARD } from "@/lib/ui/admin-users-lite-styles";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -66,6 +67,7 @@ export function AdminMemberAddressPanel({ userId }: { userId: string }) {
   }
 
   const { profileAddress, addresses } = state.data;
+  const master = addresses.find((a) => a.isDefaultMaster) ?? null;
   const fmt = (value: string | null) => {
     if (!value) return empty;
     const time = new Date(value).getTime();
@@ -79,15 +81,20 @@ export function AdminMemberAddressPanel({ userId }: { userId: string }) {
         <h3 className="text-[12px] font-bold uppercase tracking-wide text-sam-muted">
           {t("admin_users_col_region")}
         </h3>
-        <p className="mt-1 text-[13px] font-medium text-sam-fg">{profileAddress.regionName || profileAddress.regionCode || empty}</p>
+        <p className="mt-1 text-[13px] font-medium text-sam-fg">{profileAddress.regionName || empty}</p>
       </div>
       <div className={`${ADMIN_USERS_LITE_CARD} p-3`}>
         <h3 className="text-[12px] font-bold uppercase tracking-wide text-sam-muted">
           {safeT("admin_users_cc_address_default")}
         </h3>
-        <p className="mt-1 text-[13px] font-medium text-sam-fg">
-          {profileAddress.lines.length > 0 ? profileAddress.lines.join(" · ") : empty}
-        </p>
+        {/* 대표 주소 = 전체 단계 (주소 단일 정의 2단계 D12) — 예전 프로필 칸·숫자 코드는 주소로 보이지 않는다 */}
+        <div className="mt-1 text-[13px] font-medium text-sam-fg">
+          {master && formatAddressFullText(addressRecordFromUser(master)) ? (
+            <AddressLines record={addressRecordFromUser(master)} />
+          ) : (
+            <p>{empty}</p>
+          )}
+        </div>
       </div>
       {addresses.length === 0 ? (
         <div className={`${ADMIN_USERS_LITE_CARD} py-6 text-center text-sm text-sam-muted`}>
@@ -104,7 +111,13 @@ export function AdminMemberAddressPanel({ userId }: { userId: string }) {
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 text-sm text-sam-fg">{formatUserAddressFull(addr) || empty}</p>
+            <div className="mt-1 text-sm text-sam-fg">
+              {formatAddressFullText(addressRecordFromUser(addr)) ? (
+                <AddressLines record={addressRecordFromUser(addr)} />
+              ) : (
+                <p>{empty}</p>
+              )}
+            </div>
             <p className="mt-1 text-xs text-sam-muted">
               {addr.recipientName || empty} · {addr.phoneNumber || empty}
             </p>

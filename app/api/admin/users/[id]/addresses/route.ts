@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
 import { withDerivedAddressLocation } from "@/lib/addresses/address-location-ssot.server";
-import { formatPublicAddress } from "@/lib/addresses/user-address-format";
-import { formatUserAddressFull } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { isAdminMemberUuidSearch } from "@/lib/admin-users/admin-member-list-query";
 import { rowToUserAddressDTO } from "@/lib/addresses/user-address-mapper";
-import { resolveProfileLocationAddressLines } from "@/lib/profile/profile-location";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ADDRESS_SELECT =
-  "id,user_id,label_type,linked_store_id,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,place_id,formatted_address,road_address,detail_address,delivery_note,full_address,neighborhood_name,app_region_id,app_city_id,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,last_used_at,created_at,updated_at";
+  "id,user_id,label_type,linked_store_id,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,place_id,formatted_address,road_address,detail_address,delivery_note,full_address,neighborhood_name,app_region_id,app_city_id,canonical_lgu_id,barangay_code,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,last_used_at,created_at,updated_at";
+
+/** 전체 단계 3줄(제목·주소·세부) — 빈 줄 제외 */
+function fullAddressLines(dto: Parameters<typeof addressRecordFromUser>[0]): string[] {
+  const f = formatAddress(addressRecordFromUser(dto), "full");
+  return [f.title, f.address, f.detail].filter((x): x is string => Boolean(x));
+}
 
 /** READ ONLY. listUserAddresses is also read-only; this route selects member rows directly. */
 export async function GET(
@@ -27,36 +31,17 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }
 
-  const [{ data: profile, error: profileError }, { data: rows, error: addressError }] = await Promise.all([
-    gate.sb
-      .from("profiles")
-      .select("region_code, region_name, address_street_line, address_detail")
-      .eq("id", userId)
-      .maybeSingle(),
-    gate.sb.from("user_addresses").select(ADDRESS_SELECT).eq("user_id", userId).eq("is_active", true),
-  ]);
+  /** 주소 = 회원 주소록만 (주소 단일 정의 2단계 D12) — profiles 예전 주소 칸은 주소로 쓰지 않는다 */
+  const { data: rows, error: addressError } = await gate.sb
+    .from("user_addresses")
+    .select(ADDRESS_SELECT)
+    .eq("user_id", userId)
+    .eq("is_active", true);
 
-  if (profileError) {
-    console.error("[/api/admin/users/[id]/addresses GET]", "profile_load_failed", profileError.message);
-    return NextResponse.json({ ok: false, error: "profile_load_failed", code: "profile_load_failed" }, { status: 500 });
-  }
   if (addressError) {
     console.error("[/api/admin/users/[id]/addresses GET]", "address_load_failed", addressError.message);
     return NextResponse.json({ ok: false, error: "address_load_failed", code: "address_load_failed" }, { status: 500 });
   }
-
-  const prof = (profile ?? {}) as {
-    region_code?: string | null;
-    region_name?: string | null;
-    address_street_line?: string | null;
-    address_detail?: string | null;
-  };
-  const profileLines = resolveProfileLocationAddressLines({
-    region_code: prof.region_code,
-    region_name: prof.region_name,
-    address_street_line: prof.address_street_line,
-    address_detail: prof.address_detail,
-  });
 
   const addresses = (rows ?? [])
     .map((row) => withDerivedAddressLocation(rowToUserAddressDTO(row as Record<string, unknown>)))
@@ -68,8 +53,8 @@ export async function GET(
     ok: true,
     profileAddress: {
       regionCode: master?.canonicalLguId ?? null,
-      regionName: master ? formatPublicAddress(master) : null,
-      lines: master ? [formatUserAddressFull(master)].filter((x): x is string => Boolean(x)) : profileLines,
+      regionName: master ? formatAddress(addressRecordFromUser(master), "public") : null,
+      lines: master ? fullAddressLines(master) : [],
     },
     addresses,
   });

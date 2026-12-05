@@ -12,6 +12,7 @@ import {
   loadTradeNationalLguDataset,
 } from "@/lib/trade/location/national/load-national-lgu-dataset";
 import { resolveTradeNationalLguFromAddressFields } from "@/lib/trade/location/national/resolve-from-address-fields";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,10 @@ export async function GET(req: NextRequest) {
         datasetVersion: loadTradeNationalLguDataset().datasetVersion,
         item: {
           canonicalId: lgu.canonicalId,
-          displayName: lgu.displayName,
+          /** 화면 이름 = 공개 단계(「City of Bacoor」 → 「Bacoor City」) — 주소 단일 정의 2단계 D5 */
+          displayName:
+            formatAddress(addressRecordFromRegion({ cityLguId: lgu.canonicalId, cityText: lgu.displayName }), "public") ??
+            lgu.displayName,
           lguType: lgu.lguType,
           regionCode: lgu.regionCode,
           regionName: lgu.regionName,

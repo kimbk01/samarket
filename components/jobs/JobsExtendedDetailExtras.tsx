@@ -1,7 +1,7 @@
 "use client";
 
 import type { PostWithMeta } from "@/lib/posts/schema";
-import { getLocationLabel } from "@/lib/products/form-options";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   EXPERIENCE_LEVEL_LABELS,
@@ -37,15 +37,6 @@ function formatHireLanguagesPipe(
     .join(", ");
 }
 
-function tradeMeetDisplayLine(meta: Record<string, unknown>): string {
-  const spot = meta.trade_meet_spot;
-  if (spot && typeof spot === "object" && !Array.isArray(spot)) {
-    const line = String((spot as { display_line?: unknown }).display_line ?? "").trim();
-    if (line) return line;
-  }
-  return "";
-}
-
 function seekerStartLabel(t: ReturnType<typeof useI18n>["t"], meta: Record<string, unknown>): string {
   const raw = String(meta.seeker_start ?? "").trim() as JobSeekerStartValue | "";
   const opt = JOB_SEEKER_START_OPTIONS.find((o) => o.value === raw);
@@ -55,11 +46,13 @@ function seekerStartLabel(t: ReturnType<typeof useI18n>["t"], meta: Record<strin
   return base || "";
 }
 
-function locationLine(post: PostWithMeta, meta: Record<string, unknown>): { geoLine: string; meetLine: string } {
-  const regionId = post.region?.trim() ?? "";
-  const cityId = post.city?.trim() ?? "";
-  const geoLine = regionId && cityId ? getLocationLabel(regionId, cityId) : "";
-  return { geoLine, meetLine: tradeMeetDisplayLine(meta) };
+/**
+ * 구인·구직 공개 지역 = 공개 단계(시)만 — 주소 단일 정의 2단계 D6.
+ * 근무지 자유 입력(`meta.work_address`)·약속 장소 전체 주소(`meta.trade_meet_spot`)는 도로 단위라 공개 화면에 그리지 않는다
+ * (지원 뒤 채팅에서 주고받음).
+ */
+function publicCityLine(post: PostWithMeta): string {
+  return formatTradePostPublicCity({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city }) ?? "";
 }
 
 function HiringExtras({ post, meta }: { post: PostWithMeta; meta: Record<string, unknown> }) {
@@ -69,7 +62,6 @@ function HiringExtras({ post, meta }: { post: PostWithMeta; meta: Record<string,
   const hireTimeNegotiable = meta.hire_time_negotiable === true;
   const workNegotiable = meta.work_negotiable === true;
   const sameDayPay = meta.same_day_pay === true;
-  const workAddress = String(meta.work_address ?? "").trim();
   const headcountRaw = meta.hire_headcount != null ? String(meta.hire_headcount).trim() : "";
   const headcount =
     headcountRaw ||
@@ -81,8 +73,7 @@ function HiringExtras({ post, meta }: { post: PostWithMeta; meta: Record<string,
     workTimeStart && workTimeEnd ? `${workTimeStart} ~ ${workTimeEnd}` : workTimeStart ? workTimeStart : null;
   const hireSlotsLabel = formatJobHireTimeSlotsPipe(meta);
   const hireDaysLabel = formatJobHireWeekDays(meta);
-  const { geoLine } = locationLine(post, meta);
-  const locLine = [workAddress, geoLine].filter(Boolean).join(" · ");
+  const locLine = publicCityLine(post);
 
   const workTimeParts: string[] = [];
   if (timeRange) {
@@ -135,8 +126,7 @@ function HiringExtras({ post, meta }: { post: PostWithMeta; meta: Record<string,
 function SeekingExtras({ post, meta }: { post: PostWithMeta; meta: Record<string, unknown> }) {
   const { t } = useI18n();
   const slotsLine = formatSeekTimeSlotsPipe(meta);
-  const { geoLine, meetLine } = locationLine(post, meta);
-  const hopeWorkRegion = geoLine || meetLine || "";
+  const hopeWorkRegion = publicCityLine(post);
   const visaRaw = String(meta.seeker_visa ?? "").trim();
   const visaOpt = JOB_SEEKER_VISA_OPTIONS.find((o) => o.value === visaRaw);
   const visaLabel = visaOpt ? jobOptionLabel(t, visaOpt.labelKey) : visaRaw || "";
@@ -149,9 +139,6 @@ function SeekingExtras({ post, meta }: { post: PostWithMeta; meta: Record<string
   if (langLine) extraRows.push({ label: t("ui_jobs_row_languages_available"), value: langLine });
   if (visaLabel) extraRows.push({ label: t("ui_jobs_row_visa_status"), value: visaLabel });
   if (startLine) extraRows.push({ label: t("ui_jobs_row_start_availability"), value: startLine });
-  if (geoLine && meetLine && meetLine !== geoLine) {
-    extraRows.push({ label: t("ui_jobs_row_mobility_region"), value: meetLine });
-  }
 
   return (
     <div className="flex flex-col gap-2">

@@ -8,7 +8,7 @@ import { getStoreIfOwner } from "@/lib/stores/owner-product-gate";
 import { getCachedStoreIfOwner } from "@/lib/stores/owner-store-ownership-cache";
 import { fetchOwnerStoreOrderDetailSnapshot } from "@/lib/stores/fetch-store-order-detail-snapshot-rpc";
 import { isValidOrderStatus } from "@/lib/stores/order-status-transitions";
-import { formatStorePickupAddressLines } from "@/lib/stores/store-location-label";
+import { storeFullAddressLines } from "@/lib/stores/store-location-label";
 import { loadOwnerStoreOrderReviewForOrder } from "@/lib/stores/owner-store-order-review-meta";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { invalidateOwnerHubBadgeCache } from "@/lib/chats/owner-hub-badge-cache";
@@ -138,13 +138,7 @@ export async function GET(
     }
     const storeRow = snapshotGate.store;
     const order = snapshotGate.order;
-    const store_pickup_address_lines = formatStorePickupAddressLines({
-      region: storeRow.region as string | null | undefined,
-      city: storeRow.city as string | null | undefined,
-      district: storeRow.district as string | null | undefined,
-      address_line1: storeRow.address_line1 as string | null | undefined,
-      address_line2: storeRow.address_line2 as string | null | undefined,
-    });
+    const store_pickup_address_lines = storeFullAddressLines(storeRow as Parameters<typeof storeFullAddressLines>[0]);
     const room_id_exists: 0 | 1 =
       typeof order.community_messenger_room_id === "string" && order.community_messenger_room_id.trim()
         ? 1
@@ -207,25 +201,17 @@ export async function GET(
 
   const { data: storeRow } = await sb
     .from("stores")
-    .select("store_name, slug, region, city, district, address_line1, address_line2, barangay, canonical_lgu_id")
+    .select("store_name, slug, region, city, district, address_line1, address_line2, barangay, barangay_code, canonical_lgu_id")
     .eq("id", sid)
     .maybeSingle();
   const store_pickup_address_lines = storeRow
-    ? formatStorePickupAddressLines({
-        region: storeRow.region as string | null | undefined,
-        city: storeRow.city as string | null | undefined,
-        district: storeRow.district as string | null | undefined,
-        address_line1: storeRow.address_line1 as string | null | undefined,
-        address_line2: storeRow.address_line2 as string | null | undefined,
-        barangay: storeRow.barangay as string | null | undefined,
-        canonical_lgu_id: storeRow.canonical_lgu_id as string | null | undefined,
-      })
+    ? storeFullAddressLines(storeRow as Parameters<typeof storeFullAddressLines>[0])
     : [];
 
   const { data: order, error: oErr } = await sb
     .from("store_orders")
     .select(
-      "id, order_no, buyer_user_id, total_amount, discount_amount, payment_amount, delivery_fee_amount, delivery_courier_label, payment_status, order_status, fulfillment_type, buyer_note, buyer_phone, buyer_payment_method, buyer_payment_method_detail, delivery_address_summary, delivery_address_detail, delivery_user_address_id, delivery_place_id, delivery_formatted_address, delivery_detail_address, delivery_note, delivery_latitude, delivery_longitude, created_at, updated_at, auto_complete_at, community_messenger_room_id, estimated_prep_minutes, estimated_ready_at, accepted_at, sla_warning_level, sla_warning_reason, sla_warning_at, needs_admin_attention, checkout_prep_minutes, checkout_ride_minutes, checkout_eta_minutes, checkout_eta_computed_at, checkout_route_distance_meters, checkout_straight_distance_meters"
+      "id, order_no, buyer_user_id, total_amount, discount_amount, payment_amount, delivery_fee_amount, delivery_courier_label, payment_status, order_status, fulfillment_type, buyer_note, buyer_phone, buyer_payment_method, buyer_payment_method_detail, delivery_address_summary, delivery_address_detail, delivery_user_address_id, delivery_place_id, delivery_formatted_address, delivery_detail_address, delivery_street, delivery_place_name, delivery_barangay, delivery_barangay_code, delivery_city_name, delivery_lgu_id, delivery_note, delivery_latitude, delivery_longitude, created_at, updated_at, auto_complete_at, community_messenger_room_id, estimated_prep_minutes, estimated_ready_at, accepted_at, sla_warning_level, sla_warning_reason, sla_warning_at, needs_admin_attention, checkout_prep_minutes, checkout_ride_minutes, checkout_eta_minutes, checkout_eta_computed_at, checkout_route_distance_meters, checkout_straight_distance_meters"
     )
     .eq("id", oid)
     .eq("store_id", sid)

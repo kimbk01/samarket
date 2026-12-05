@@ -1,15 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getUserAddressDefaults } from "@/lib/addresses/user-address-service";
-import { formatPublicAddress } from "@/lib/addresses/user-address-format";
-import {
-  addressDisplayPartsFromStoreRow,
-  formatAddressPublicArea,
-} from "@/lib/addresses/address-display-levels";
+import { addressDisplayPartsFromStoreRow } from "@/lib/addresses/address-display-levels";
+import { addressRecordFromRegion, formatAddress } from "@/lib/addresses/address-format";
 
 /**
  * COMMUNITY PUBLIC LOCATION SSOT — CITY ONLY (CUT 1).
  *
- * Writer: master structured City (`formatPublicAddress` ← city_municipality / taxonomy).
+ * Writer: master structured City (`formatAddress(record, "public")` ← city_municipality / LGU).
  * Reader: fail-closed — never invent City via comma/split of TITLE/full address.
  * Forbidden fallback: street / building / unit / detail / TITLE.
  */
@@ -52,36 +48,6 @@ export function sanitizePublicRegionLabel(label: string | null | undefined): str
   return t.slice(0, 80);
 }
 
-/**
- * Community public display from stored `region_label` and/or `locations.city`.
- * Prefer structured `locations.city`; never promote TITLE-like `region_label`.
- */
-export function formatCommunityPublicRegionLabel(input: {
-  regionLabel?: string | null;
-  locationCity?: string | null;
-}): string {
-  const fromLocation = sanitizePublicRegionLabel(input.locationCity);
-  if (fromLocation) return fromLocation;
-  const fromStored = sanitizePublicRegionLabel(input.regionLabel);
-  if (fromStored) return fromStored;
-  return COMMUNITY_PUBLIC_REGION_FALLBACK;
-}
-
-/**
- * Community/Philife `region_label` writer SSOT.
- * Client `region_label` / freeform locationName is not authority.
- * City only — never TITLE / street / building.
- */
-export async function resolveCommunityPublicRegionLabelForUser(
-  sb: SupabaseClient<any>,
-  userId: string,
-): Promise<string> {
-  const defaults = await getUserAddressDefaults(sb, userId);
-  const city = sanitizePublicRegionLabel(formatPublicAddress(defaults.master));
-  if (city) return city;
-  return COMMUNITY_PUBLIC_REGION_FALLBACK;
-}
-
 /** Batch `locations.city` for public City display (existing posts with location_id). */
 export async function loadLocationCitiesByIds(
   sb: SupabaseClient<any>,
@@ -108,7 +74,9 @@ export function addLocationCities(out: Map<string, string>, rows: readonly Locat
      * (지역, 동네) 쌍을 거래 공개 도시와 같은 시/군 이름으로 바꾼다. 못 바꾸면 기존 city.
      */
     const store = addressDisplayPartsFromStoreRow({ region: row.city ?? null, city: row.name ?? null });
-    const city = formatAddressPublicArea(store) || String(row.city ?? "").trim();
+    const city =
+      formatAddress(addressRecordFromRegion({ cityLguId: store?.cityLguId, cityText: store?.cityText }), "public") ||
+      String(row.city ?? "").trim();
     if (city) out.set(id, city);
   }
 }

@@ -3,12 +3,6 @@ import {
   buildPublicAllowListAddressLine,
   resolvePublicCityMunicipalityLabel,
 } from "@/lib/addresses/public-address-allow-list";
-import {
-  buildExplorationRegionSubtitleLine,
-  buildTradePublicLine,
-  formatDeliveryAddress,
-  formatPublicAddress,
-} from "@/lib/addresses/user-address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 
 function addr(partial: Partial<UserAddressDTO> & { id?: string }): UserAddressDTO {
@@ -62,16 +56,13 @@ function addr(partial: Partial<UserAddressDTO> & { id?: string }): UserAddressDT
 describe("PH public = City/Municipality only", () => {
   it("Pasig fixture: PUBLIC is Pasig City only", () => {
     const row = addr({});
-    expect(formatPublicAddress(row)).toBe("Pasig City");
     expect(resolvePublicCityMunicipalityLabel(row)).toBe("Pasig City");
     expect(buildPublicAllowListAddressLine(row)).toBe("Pasig City");
-    expect(buildExplorationRegionSubtitleLine(row)).toBe("Pasig City");
-    expect(buildTradePublicLine(row)).toBe("Pasig City");
   });
 
   it("PUBLIC never leaks unit/street/barangay/building/province", () => {
     const row = addr({});
-    const line = formatPublicAddress(row) ?? "";
+    const line = buildPublicAllowListAddressLine(row) ?? "";
     expect(line).not.toMatch(/Unit|4B|Maharlika|Greenview|San Antonio|1605|Metro Manila|PHILIPPINES/i);
     expect(line).toBe("Pasig City");
   });
@@ -95,41 +86,14 @@ describe("PH public = City/Municipality only", () => {
       appRegionId: "manila",
       appCityId: "m36",
     });
-    expect(formatPublicAddress(row)).toBe("Pasay");
+    expect(buildPublicAllowListAddressLine(row)).toBe("Pasay");
   });
 });
 
-describe("PH delivery full address order", () => {
-  it("Pasig fixture: DELIVERY has PH order with unit first", () => {
-    const del = formatDeliveryAddress(addr({}));
-    const lines = del.split("\n");
-    expect(lines[0]).toBe("Unit 4B");
-    expect(lines).toContain("123 Maharlika Street");
-    expect(lines).toContain("Greenview Subdivision");
-    expect(lines.some((l) => /Barangay San Antonio/i.test(l))).toBe(true);
-    expect(lines).toContain("Pasig City");
-    expect(lines).toContain("Metro Manila");
-    expect(lines[lines.length - 1]).toBe("PHILIPPINES");
-    expect(del).not.toMatch(/\n\n/);
-  });
-
-  it("omits empty fields without blank lines", () => {
-    const del = formatDeliveryAddress(
-      addr({
-        unitFloorRoom: null,
-        detailAddress: null,
-        landmark: null,
-        buildingName: null,
-        barangay: null,
-      }),
-    );
-    expect(del.split("\n")[0]).toBe("123 Maharlika Street");
-    expect(del).not.toMatch(/\n\n/);
-  });
-
+describe("PH public variants", () => {
   it("province city + municipality + building variants stay city-only on PUBLIC", () => {
     expect(
-      formatPublicAddress(
+      buildPublicAllowListAddressLine(
         addr({
           cityMunicipality: "Cebu City",
           province: "Cebu",
@@ -141,7 +105,7 @@ describe("PH delivery full address order", () => {
       ),
     ).toBe("Cebu City");
     expect(
-      formatPublicAddress(
+      buildPublicAllowListAddressLine(
         addr({
           cityMunicipality: "Cainta",
           province: "Rizal",
@@ -155,7 +119,7 @@ describe("PH delivery full address order", () => {
       ),
     ).toBe("Cainta");
     expect(
-      formatPublicAddress(
+      buildPublicAllowListAddressLine(
         addr({
           cityMunicipality: "Davao City",
           province: "Davao del Sur",

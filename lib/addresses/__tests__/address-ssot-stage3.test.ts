@@ -104,6 +104,6 @@ describe("M5 — 새 상품 거래 지역은 REGIONS 선택칸이 아니다", ()
   const src = readFileSync(join(process.cwd(), "components/product/form/ProductLocationSelect.tsx"), "utf8");
   it("대표 주소 시/군 표시", () => {
     expect(src).not.toContain("@/lib/products/form-options");
-    expect(src).toContain("formatAddressPublicArea");
+    expect(src).toContain('formatAddress(addressRecordFromUser(master), "public")');
   });
 });

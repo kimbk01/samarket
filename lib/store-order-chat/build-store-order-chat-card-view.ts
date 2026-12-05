@@ -1,4 +1,4 @@
-import { formatStoreOrderDeliveryAddressPlain } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import {
   formatBuyerPaymentDisplay,
   normalizeCheckoutPaymentMethodId,
@@ -96,11 +96,23 @@ function buildAddressLines(input: StoreOrderChatCardInput, fulfillmentType: stri
     return input.storePickupAddressLines.filter(Boolean);
   }
   const order = input.order;
-  const plain = formatStoreOrderDeliveryAddressPlain({
-    summary: text(order.delivery_address_summary) || text(order.delivery_formatted_address),
-    detail: text(order.delivery_address_detail) || text(order.delivery_detail_address),
-  });
-  return plain ? [plain] : [];
+  /** 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 전체 단계 3줄 (예전 주문만 한 줄 사본) */
+  const full = formatAddress(
+    addressRecordFromOrder({
+      delivery_country_code: text(order.delivery_country_code),
+      delivery_lgu_id: text(order.delivery_lgu_id),
+      delivery_city_name: text(order.delivery_city_name),
+      delivery_barangay: text(order.delivery_barangay),
+      delivery_barangay_code: text(order.delivery_barangay_code),
+      delivery_street: text(order.delivery_street),
+      delivery_place_name: text(order.delivery_place_name),
+      delivery_detail_address: text(order.delivery_detail_address),
+      delivery_address_detail: text(order.delivery_address_detail),
+      delivery_address_summary: text(order.delivery_address_summary) || text(order.delivery_formatted_address),
+    }),
+    "full",
+  );
+  return [full.title, full.address, full.detail].filter((x): x is string => Boolean(x));
 }
 
 export function buildStoreOrderChatCardView(input: StoreOrderChatCardInput): StoreOrderChatCardView {

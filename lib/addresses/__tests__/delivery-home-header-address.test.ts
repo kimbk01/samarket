@@ -21,6 +21,7 @@ function addr(partial: Partial<UserAddressDTO> & { id: string }): UserAddressDTO
     province: partial.province === undefined ? "Metro Manila" : partial.province,
     cityMunicipality: partial.cityMunicipality === undefined ? "Manila" : partial.cityMunicipality,
     barangay: partial.barangay ?? null,
+    barangayCode: partial.barangayCode ?? null,
     district: partial.district ?? null,
     streetAddress: partial.streetAddress ?? null,
     buildingName: partial.buildingName ?? null,
@@ -117,8 +118,11 @@ describe("normalizeDeliveryHomeHeaderDisplayLine", () => {
   });
 });
 describe("resolveDeliveryHomeHeaderDisplayLine", () => {
-  /** Owner 2026-11-09: 배달 헤더 = ② 배달 지역 「바랑가이, 시/군」 (이전 TITLE 장소 이름 대체) */
-  it("② 배달 지역 = 「Diliman, Quezon City」 — 장소 이름·세부·도로 없음", () => {
+  /**
+   * Owner 2026-11-09: 배달 헤더 = 지역 단계 「바랑가이, 시」 (이전 TITLE 장소 이름 대체).
+   * 주소 단일 정의 2단계 (설계 §8 배달 머리말): 바랑가이는 PSGC 코드가 있을 때만 — 「Diliman」은 구역 이름(코드 없음) → 시만.
+   */
+  it("지역 단계 — 바랑가이 코드 없는 구역 이름(Diliman)은 빼고 시만 · 장소 이름·세부·도로 없음", () => {
     const row = addr({
       id: "office1",
       labelType: "office",
@@ -133,16 +137,32 @@ describe("resolveDeliveryHomeHeaderDisplayLine", () => {
         "UP EEEI Smart Systems Laboratory, 3/F Room, 310 P. Velasquez Street, Diliman, Quezon City, Metro Manila, Philippines",
     });
     const line = resolveDeliveryHomeHeaderDisplayLine(row);
-    expect(line).toBe("Diliman, Quezon City");
+    expect(line).toBe("Quezon City");
     expect(line).not.toContain("wwwww");
     expect(line).not.toContain("UP EEEI");
   });
 
-  it("바랑가이가 동네 이름보다 먼저 — 「Malate, Manila」", () => {
+  it("바랑가이 코드가 있으면 「바랑가이, 시」 — 동네(단지) 이름은 쓰지 않음", () => {
     const line = resolveDeliveryHomeHeaderDisplayLine(
-      addr({ id: "a5", buildingName: null, barangay: "Malate", neighborhoodName: "Ermita", detailAddress: "1003 - COD" }),
+      addr({
+        id: "a5",
+        buildingName: null,
+        barangay: "San Antonio",
+        barangayCode: "1380300023",
+        cityMunicipality: "Makati City",
+        canonicalLguId: "1380300000",
+        neighborhoodName: "Ermita",
+        detailAddress: "1003 - COD",
+      }),
     );
-    expect(line).toBe("Malate, Manila");
+    expect(line).toBe("San Antonio, Makati City");
+  });
+
+  it("바랑가이 글자만 있고 코드가 없으면 시만 (예전 행)", () => {
+    const line = resolveDeliveryHomeHeaderDisplayLine(
+      addr({ id: "a5b", buildingName: null, barangay: "Malate", neighborhoodName: "Ermita", detailAddress: "1003 - COD" }),
+    );
+    expect(line).toBe("Manila");
   });
 
   it("바랑가이 없으면 시/군만", () => {

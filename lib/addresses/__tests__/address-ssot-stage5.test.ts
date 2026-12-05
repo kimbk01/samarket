@@ -6,14 +6,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { rowToUserAddressDTO } from "@/lib/addresses/user-address-mapper";
-import { formatAddressBookLine, formatAddressBookLineSegments } from "@/lib/addresses/address-book-line";
-import { formatUserAddressFull } from "@/lib/addresses/user-address-display-ssot";
+import { formatAddressBookLineSegments } from "@/lib/addresses/address-book-line";
 import { toCheckoutDeliveryPayload } from "@/lib/addresses/user-address-format";
-import {
-  addressDisplayPartsFromUserAddress,
-  formatAddressFullLines,
-  formatAddressFullOneLine,
-} from "@/lib/addresses/address-display-levels";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
+
+/** 세부 없는 한 줄 — 주소록 `rest`·결제 `summary_line` 과 같은 규칙 */
+const mainLine = (r: UserAddressDTO) => {
+  const rec = addressRecordFromUser(r);
+  return formatAddress(rec ? { ...rec, unit: null } : null, "oneLine");
+};
 import { resolveMemberCanonicalLguId } from "@/lib/delivery/service-area/resolve-member-canonical-lgu";
 import { resolveAddressCanonicalLguId } from "@/lib/addresses/address-location-ssot.server";
 import { formatLguPublicDisplayName } from "@/lib/trade/location/national/lgu-public-display-name";
@@ -35,11 +36,11 @@ describe("전체 주소 = ③ 하나 (주소록·관리자·결제 같은 문장
     formatted_address: "Ra Cafe, Sct. Tuason Street, Diliman, Quezon City, Metro Manila, Philippines",
   });
   it("주소록·관리자·결제가 같은 값", () => {
-    const one = formatAddressFullOneLine(addressDisplayPartsFromUserAddress(ra));
-    expect(one).toBe("24k mansion, Ra Cafe, Sct. Tuason Street, Diliman, Quezon City");
-    expect(formatAddressBookLine(ra)).toBe(one);
-    expect(formatUserAddressFull(ra)).toBe(one);
+    /** 바랑가이 「Diliman」은 PSGC 코드가 없어 그리지 않는다 (주소 단일 정의 2단계) */
+    const one = ["24k mansion", toCheckoutDeliveryPayload(ra).summary_line].join(", ");
+    expect(one).toBe("24k mansion, Ra Cafe, Sct. Tuason Street, Quezon City");
     const seg = formatAddressBookLineSegments(ra)!;
+    expect(seg.plain).toBe(one);
     expect(seg.detail).toBe("24k mansion");
     expect(seg.rest).toBe(toCheckoutDeliveryPayload(ra).summary_line);
   });
@@ -55,16 +56,15 @@ describe("전체 주소 = ③ 하나 (주소록·관리자·결제 같은 문장
   });
   it("한국어 순서 한 줄 주소 — 국가·우편번호 구간 제거", () => {
     const r = row({ formatted_address: "필리핀 1008 Metro Manila, Manila, Tondo, 메트로폴리탄 메디컬 센터" });
-    const f = formatAddressFullLines(addressDisplayPartsFromUserAddress(r));
-    expect(f.main).toBe("Manila, Tondo, 메트로폴리탄 메디컬 센터");
+    expect(mainLine(r)).toBe("Manila, Tondo, 메트로폴리탄 메디컬 센터");
   });
   it("번지는 지우지 않는다", () => {
     const r = row({ formatted_address: "1001 Paterno St, Quiapo, Manila, 1001 Metro Manila", canonical_lgu_id: "1380600000" });
-    expect(formatAddressFullLines(addressDisplayPartsFromUserAddress(r)).main).toBe("1001 Paterno St, Quiapo, Manila");
+    expect(mainLine(r)).toBe("1001 Paterno St, Quiapo, Manila City");
   });
   it("한글 자모 세부 중복 1회", () => {
     const r = row({ unit_floor_room: "ㄱㄷㄷㄱ", detail_address: "ㄱㄷㄷㄱ", formatted_address: "Tagaytay City" });
-    expect(formatAddressFullLines(addressDisplayPartsFromUserAddress(r)).detail).toBe("ㄱㄷㄷㄱ");
+    expect(formatAddress(addressRecordFromUser(r), "full").detail).toBe("ㄱㄷㄷㄱ");
   });
 });
 
@@ -117,21 +117,8 @@ describe("인덱스 마이그레이션", () => {
   });
 });
 
-describe("주소관리 목록(제목·주소 줄) = ③ 전체 주소", () => {
-  it("주소 줄에 도·우편번호 없음, 주소록 문장과 같음", async () => {
-    const { resolveCanonicalDisplayLines, displayInputFromDto } = await import("@/lib/addresses/canonical-address-display");
-    const r = row({
-      unit_floor_room: "zxzx22",
-      street_address: "684-718",
-      formatted_address: "684-718, 1001 Paterno St, Quiapo, Manila, 1001 Metro Manila, Philippines",
-      canonical_lgu_id: "1380600000",
-    });
-    const l = resolveCanonicalDisplayLines(displayInputFromDto(r, { home: "집", office: "회사", shop: "매장" }));
-    expect([l.detailLine, l.title, l.addressLine].filter(Boolean).join(", ")).toBe(formatAddressBookLine(r));
-    expect(l.addressLine).not.toMatch(/Metro Manila|1001 Metro/);
-  });
-  it("한국어 순서 주소 제목은 국가·우편번호가 아니다", async () => {
-    const { formattedHeadline } = await import("@/lib/addresses/canonical-address-display");
-    expect(formattedHeadline("필리핀 1008 Metro Manila, Manila, Tondo")).toBe("Manila");
+describe("주소 제목", () => {
+  it("한국어 순서 주소 제목은 국가·우편번호가 아니다", () => {
+    expect(formatAddress(addressRecordFromUser(row({ formatted_address: "필리핀 1008 Metro Manila, Manila, Tondo" })), "title")).toBe("Manila");
   });
 });

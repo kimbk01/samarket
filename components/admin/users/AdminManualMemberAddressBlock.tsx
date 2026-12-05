@@ -8,10 +8,9 @@ import { fetchPlacePredictionsPh, type PlacePredictionRow } from "@/lib/map/fetc
 import { PLACE_FIELDS_POI_FULL } from "@/lib/map/places-new-api";
 import { fetchPlaceDetailsAsLegacyPlaceResultCached } from "@/lib/addresses/google-place-details-client-cache";
 import { buildCanonicalDraftFromPlaceResult } from "@/lib/addresses/canonical-address-resolver";
-import { formatPhDeliveryStreetSummary } from "@/lib/addresses/ph-address-display";
-import { stripCountryFromAddressDisplayLine } from "@/lib/addresses/user-address-format";
-import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
+import { formatAddress } from "@/lib/addresses/address-format";
 import {
+  adminCreateMemberAddressRecord,
   emptyAdminCreateMemberAddress,
   type AdminCreateMemberAddressInput,
 } from "@/lib/admin-users/admin-create-member-address";
@@ -42,16 +41,11 @@ export function AdminManualMemberAddressBlock(props: {
   const showDetailSection =
     value.latitude != null && value.longitude != null && Boolean(value.placeId.trim());
 
-  const streetPreview = useMemo(() => {
-    const dto = {
-      countryCode: "PH",
-      countryName: "Philippines",
-      roadAddress: value.roadAddress || null,
-      formattedAddress: value.formattedAddress || null,
-      fullAddress: value.fullAddress || null,
-    } as UserAddressDTO;
-    return formatPhDeliveryStreetSummary(dto);
-  }, [value.roadAddress, value.formattedAddress, value.fullAddress]);
+  /** 요약 = 제목 + 주소 (주소 단일 정의 2단계 D12 — 앱 저장 화면과 같은 함수). 세부는 아래 입력칸 */
+  const summaryLines = useMemo(
+    () => formatAddress(adminCreateMemberAddressRecord(value, { withUnit: false }), "full"),
+    [value],
+  );
 
   const detailViol =
     attempted && showDetailSection && !value.unitFloorRoom.trim();
@@ -202,17 +196,14 @@ export function AdminManualMemberAddressBlock(props: {
             <div className="mt-1.5 flex gap-3 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2.5">
               <AddressSummaryMapPreview lat={value.latitude!} lng={value.longitude!} sizePx={72} />
               <div className="min-w-0 flex-1 space-y-1">
-                {value.buildingName.trim() ? (
-                  <p className="sam-text-body font-semibold leading-snug text-sam-fg">{value.buildingName.trim()}</p>
+                {summaryLines.title ? (
+                  <p className="sam-text-body font-semibold leading-snug text-sam-fg">{summaryLines.title}</p>
                 ) : null}
-                <p className="sam-text-body-secondary leading-relaxed text-sam-fg">
-                  {streetPreview ||
-                    stripCountryFromAddressDisplayLine(
-                      (value.formattedAddress || value.fullAddress).trim(),
-                      "Philippines"
-                    ) ||
-                    `${value.latitude!.toFixed(5)}, ${value.longitude!.toFixed(5)}`}
-                </p>
+                {summaryLines.address || !summaryLines.title ? (
+                  <p className="sam-text-body-secondary leading-relaxed text-sam-fg">
+                    {summaryLines.address || `${value.latitude!.toFixed(5)}, ${value.longitude!.toFixed(5)}`}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>

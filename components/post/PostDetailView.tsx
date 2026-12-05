@@ -23,7 +23,7 @@ import {
   setTradeDetailSurfacePhase,
   subscribeTradeMarketProductComposition,
 } from "@/lib/trade/marketplace/trade-market-product-composition";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { formatPrice, parseMetaAmount } from "@/lib/utils/format";
 import { tradeListingAgeLabel } from "@/lib/trade/marketplace/trade-listing-age";
 import { useTradeListingNowMs } from "@/lib/trade/marketplace/use-trade-listing-now";
@@ -1270,20 +1270,11 @@ export function PostDetailView({
     author?.nickname?.trim() || t("trade_detail_seller_fallback");
 
   const listingLocationLine = useMemo(() => {
-    const re =
-      post.meta && typeof post.meta === "object" && !Array.isArray(post.meta)
-        ? (post.meta as Record<string, unknown>)
-        : undefined;
-    const fromPost = resolveTradePostListingLocationLine(
-      re,
-      post.region,
-      post.city,
-      post.trade_lgu_id
-    );
+    const fromPost = formatTradePostPublicCity({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city });
     if (fromPost) return fromPost;
     const t = sellerTradeLocationLine?.trim();
     return t || null;
-  }, [post.region, post.city, post.trade_lgu_id, post.meta, sellerTradeLocationLine]);
+  }, [post.region, post.city, post.trade_lgu_id, sellerTradeLocationLine]);
 
   const reMeta = (post.meta ?? {}) as Record<string, unknown>;
   const reDealType = (reMeta.deal_type as string)?.trim();
@@ -1413,12 +1404,7 @@ export function PostDetailView({
       ? formatPrice(post.price, defaultCurrency)
       : "";
   const compositionLocationText =
-    resolveTradePostListingLocationLine(
-      (post.meta as Record<string, unknown>) ?? null,
-      post.region,
-      post.city,
-      post.trade_lgu_id
-    ) || "";
+    formatTradePostPublicCity({ tradeLguId: post.trade_lgu_id, region: post.region, city: post.city }) || "";
 
   useEffect(() => {
     armCompositionBackRef.current = () => {

@@ -61,7 +61,9 @@ describe("커뮤니티 글쓰기 — 동네는 서버가 시/군 LGU 로 정한�
     expect(src).not.toContain("resolveNeighborhoodLocationId(sb, locationKey");
   });
   it("lgu 키도 공식 시/군인지 확인", () => {
-    expect(src).toContain("lguPublicName(lguFromKey) ? lguFromKey : null");
+    expect(src).toContain("communityPublicCityFromLguId(lguFromKey) ? lguFromKey : null");
+    /** 작성 당시 시 코드 저장 — 주소 단일 정의 2단계 D1 */
+    expect(src).toContain("region_lgu_id: lguIdForPost");
   });
 });
 

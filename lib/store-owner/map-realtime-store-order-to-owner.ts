@@ -1,4 +1,4 @@
-import { formatStoreOrderDeliveryAddressMultiline } from "@/lib/addresses/store-order-delivery-address-display";
+import { addressRecordFromOrder, formatAddress } from "@/lib/addresses/address-format";
 import { mapApiOrderToOwnerOrder, type ApiStoreOrderRow } from "./map-api-order-to-owner";
 import type { OwnerOrder, OwnerOrderStatus } from "./types";
 import { formatStoreOrderCheckoutEtaSummary } from "@/lib/stores/format-store-order-checkout-display";
@@ -150,11 +150,22 @@ export function mergeRealtimeRecordIntoOwnerOrder(
   const dad =
     record.delivery_address_detail != null ? String(record.delivery_address_detail) : null;
   if (das != null || dad != null) {
-    const formatted = formatStoreOrderDeliveryAddressMultiline({
-      summary: das,
-      detail: dad,
-    });
-    const nextAddr = formatted === "—" ? null : formatted;
+    /** 주소 단일 정의 2단계 (D9) — 주문 사본 칸 → 한 줄 단계 (Realtime 행 = store_orders 전체 칸) */
+    const str = (v: unknown): string | null => (v != null ? String(v) : null);
+    const nextAddr = formatAddress(
+      addressRecordFromOrder({
+        delivery_lgu_id: str(record.delivery_lgu_id),
+        delivery_city_name: str(record.delivery_city_name),
+        delivery_barangay: str(record.delivery_barangay),
+        delivery_barangay_code: str(record.delivery_barangay_code),
+        delivery_street: str(record.delivery_street),
+        delivery_place_name: str(record.delivery_place_name),
+        delivery_detail_address: str(record.delivery_detail_address),
+        delivery_address_detail: dad,
+        delivery_address_summary: das,
+      }),
+      "oneLine",
+    );
     if (nextAddr !== prev.delivery_address) {
       next.delivery_address = nextAddr;
       changed = true;

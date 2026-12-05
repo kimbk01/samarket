@@ -27,7 +27,7 @@ import {
   resolveProfileLessAdminNickname,
 } from "@/lib/admin-users/admin-users-list-server";
 import { rowToUserAddressDTO } from "@/lib/addresses/user-address-mapper";
-import { formatUserAddressFull } from "@/lib/addresses/user-address-display-ssot";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import type { AdminUserDetail } from "@/lib/types/admin-user";
 import { getOnboardingStatus } from "@/lib/auth/get-onboarding-status";
@@ -119,11 +119,12 @@ function phoneStatusToPatch(status: (typeof PHONE_VERIFICATION_STATUSES)[number]
 type AdminUserDetailRow = AdminUserDetail;
 
 const AUTH_ONLY_ADDRESS_SELECT =
-  "id,user_id,label_type,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,full_address,neighborhood_name,app_region_id,app_city_id,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,created_at,updated_at";
+  "id,user_id,label_type,nickname,recipient_name,phone_number,country_code,country_name,province,city_municipality,barangay,district,street_address,building_name,unit_floor_room,landmark,latitude,longitude,formatted_address,road_address,detail_address,full_address,neighborhood_name,app_region_id,app_city_id,canonical_lgu_id,barangay_code,use_for_life,use_for_trade,use_for_delivery,is_default_master,is_default_life,is_default_trade,is_default_delivery,is_active,sort_order,created_at,updated_at";
 
 function locationLineFromUserAddress(dto: UserAddressDTO | null | undefined): string {
   if (!dto) return "";
-  return formatUserAddressFull(dto)?.trim() ?? "";
+  /** 주소 단일 정의 2단계 — 한 줄 단계 (D12) */
+  return formatAddress(addressRecordFromUser(dto), "oneLine")?.trim() ?? "";
 }
 
 function pickAdminLocationAddressForUser(rows: UserAddressDTO[]): UserAddressDTO | null {

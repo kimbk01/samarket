@@ -11,7 +11,8 @@ import {
   STORE_DETAIL_STICKY_TOP_SAFE,
 } from "@/lib/stores/store-detail-ui";
 import { APP_TIER1_BAR_INNER_ALIGNED_CLASS } from "@/lib/ui/app-content-layout";
-import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
+import { storeAddressRecord } from "@/lib/stores/store-location-label";
+import { formatAddress } from "@/lib/addresses/address-format";
 import { resolveStoreDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
 import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 import {
@@ -199,7 +200,7 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
 
   useRefetchOnPageShowRestore(() => void loadSticky({ silent: true }));
 
-  const locationSubtitle = store ? formatStoreLocationLine(store) : null;
+  const locationSubtitle = store ? formatAddress(storeAddressRecord(store), "area") : null;
 
   void openTick;
   /** S23 — 상단 줄 상태 알약도 목록·상세와 같은 4가지 · D4 판매 중지·샘플도 상세 요약과 같은 입력 */

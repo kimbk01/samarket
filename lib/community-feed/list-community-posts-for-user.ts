@@ -6,7 +6,7 @@ import { COMMUNITY_POST_FEED_STATUS_ACTIVE } from "@/lib/neighborhood/community-
 import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-error";
 import { normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
 import type { CommunityFeedPostDTO } from "@/lib/community-feed/types";
-import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 import { resolveCommunityAuthorForFeedRow } from "@/lib/community/resolve-community-author";
 import {
   isCommunityImportedOrigin,
@@ -23,10 +23,10 @@ type Sb = ReturnType<typeof getSupabaseServer>;
 const ORIGIN_COLS = "origin_kind, display_author_name, display_author_avatar_url";
 
 const MINIMAL_POST_COLS =
-  "id, section_slug, topic_slug, title, summary, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_hidden";
+  "id, section_slug, topic_slug, title, summary, region_label, region_lgu_id, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_hidden";
 
 const BASE_POST_COLS =
-  "id, section_slug, topic_slug, title, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_deleted, is_hidden, status";
+  "id, section_slug, topic_slug, title, summary, region_label, region_lgu_id, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_deleted, is_hidden, status";
 
 const EMBED_WITH_SKIN = (withOrigin: boolean) =>
   `${BASE_POST_COLS}${withOrigin ? `, ${ORIGIN_COLS}` : ""}, community_topics ( name, name_en, slug, color, feed_list_skin )`;
@@ -159,7 +159,8 @@ function mapAuthorPostRow(
     title: String(r.title ?? ""),
     content: summaryRaw,
     summary: summaryRaw || "",
-    region_label: formatCommunityPublicRegionLabel({
+    region_label: communityPostPublicRegionLabel({
+      regionLguId: communityPostRegionLguIdOf(r),
       regionLabel: String(r.region_label ?? ""),
     }),
     is_question: !!r.is_question,

@@ -116,11 +116,11 @@ export async function createCommunityAdminPost(
   if (!meta || meta.is_feed_sort || meta.id !== topicId) return bad("invalid_topic");
   if (isQuestion && meta.allow_question !== true) return bad("question_not_allowed");
 
-  let location: { locationId: string; regionLabel: string } | null = null;
+  let location: { locationId: string; regionLabel: string; regionLguId: string } | null = null;
   if (body.locationLguId !== undefined && body.locationLguId !== null && body.locationLguId !== "") {
     const loc = await resolveAdminPostLocation(sb, body.locationLguId);
     if (!loc.ok) return { status: loc.error === "location_invalid" ? 400 : 500, body: { ok: false, error: loc.error } };
-    location = { locationId: loc.locationId, regionLabel: loc.regionLabel };
+    location = { locationId: loc.locationId, regionLabel: loc.regionLabel, regionLguId: loc.regionLguId };
   }
 
   const { data: sec } = await sb
@@ -141,7 +141,7 @@ export async function createCommunityAdminPost(
     content,
     summary: summarizeCommunityPostContent(content),
     region_label: location?.regionLabel ?? COMMUNITY_PUBLIC_REGION_FALLBACK,
-    ...(location ? { location_id: location.locationId } : {}),
+    ...(location ? { location_id: location.locationId, region_lgu_id: location.regionLguId } : {}),
     category: deriveCommunityPostCategoryBucket({ topicOrCategoryRaw: topicSlug }),
     is_question: isQuestion,
     status: "active",

@@ -12,7 +12,7 @@ import {
   sliceMypageKeysetPage,
   type MypageListCursor,
 } from "@/lib/mypage/mypage-list-cursor";
-import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
+import { communityPostPublicRegionLabel, communityPostRegionLguIdOf } from "@/lib/community/community-post-public-region";
 
 function isMissingTableError(message: string, table: string): boolean {
   const lowered = message.toLowerCase();
@@ -42,7 +42,7 @@ function mapPostEngagementRows(
       title: typeof post?.title === "string" ? post.title : deletedTitle,
       regionLabel:
         typeof post?.region_label === "string"
-          ? formatCommunityPublicRegionLabel({ regionLabel: post.region_label })
+          ? communityPostPublicRegionLabel({ regionLguId: communityPostRegionLguIdOf(post), regionLabel: post.region_label })
           : null,
       createdAt: String(row.created_at ?? ""),
     };
@@ -140,7 +140,7 @@ export async function loadCommunityActivityHubServer(
   if (postIds.length > 0) {
     const { data: posts } = await sb
       .from("community_posts")
-      .select("id, title, region_label")
+      .select("id, title, region_label, region_lgu_id")
       .in("id", postIds);
     for (const row of (posts ?? []) as Record<string, unknown>[]) {
       const id = String(row.id ?? "").trim();
@@ -163,7 +163,7 @@ export async function loadCommunityActivityHubServer(
         postTitle: typeof post?.title === "string" ? post.title : deletedTitle,
         regionLabel:
           typeof post?.region_label === "string"
-            ? formatCommunityPublicRegionLabel({ regionLabel: post.region_label })
+            ? communityPostPublicRegionLabel({ regionLguId: communityPostRegionLguIdOf(post), regionLabel: post.region_label })
             : null,
         content: String(row.content ?? ""),
         createdAt: String(row.created_at ?? ""),
@@ -244,7 +244,7 @@ async function loadPostMetaMap(
   if (!ids.length) return map;
   const { data, error } = await sb
     .from("community_posts")
-    .select("id, title, region_label, status, is_hidden, is_deleted")
+    .select("id, title, region_label, region_lgu_id, status, is_hidden, is_deleted")
     .in("id", ids);
   if (error) throw new Error(error.message ?? "posts_fetch_failed");
   for (const row of (data ?? []) as Record<string, unknown>[]) {
@@ -301,7 +301,7 @@ export async function loadCommunityActivityTabPageServer(
           postTitle: visible && typeof post?.title === "string" ? post.title : "",
           regionLabel:
             visible && typeof post?.region_label === "string"
-              ? formatCommunityPublicRegionLabel({ regionLabel: post.region_label })
+              ? communityPostPublicRegionLabel({ regionLguId: communityPostRegionLguIdOf(post), regionLabel: post.region_label })
               : null,
           content: String(row.content ?? ""),
           createdAt: String(row.created_at ?? ""),
@@ -337,7 +337,7 @@ export async function loadCommunityActivityTabPageServer(
           title: visible && typeof post?.title === "string" ? post.title : "",
           regionLabel:
             visible && typeof post?.region_label === "string"
-              ? formatCommunityPublicRegionLabel({ regionLabel: post.region_label })
+              ? communityPostPublicRegionLabel({ regionLguId: communityPostRegionLguIdOf(post), regionLabel: post.region_label })
               : null,
           createdAt: String(row.created_at ?? ""),
           postVisible: visible,

@@ -435,9 +435,7 @@ function BuyerOrderDetailBody({
               </span>
               <StoreOrderDeliveryAddressDisplay
                 className="mt-0.5"
-                summary={order.delivery_address_summary}
-                detail={order.delivery_address_detail}
-                showDetailLabel={false}
+                order={order}
               />
             </span>
           </li>

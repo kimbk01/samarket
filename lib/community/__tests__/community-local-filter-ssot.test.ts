@@ -136,12 +136,11 @@ describe("community local filter SSOT — 시/군 LGU (주소 SSOT 2단계)", ()
     expect(hook).toContain("fetchAddressDefaultsSnapshot");
   });
 
-  it("CUT 1 City-only writer still uses formatPublicAddress", () => {
+  it("CUT 1 City-only writer uses the public address level", () => {
     const writer = readFileSync(
-      join(process.cwd(), "lib/addresses/community-public-region-label.ts"),
+      join(process.cwd(), "lib/community/community-post-public-region.ts"),
       "utf8",
     );
-    expect(writer).toContain("formatPublicAddress");
-    expect(writer).not.toContain("resolveUserAddressTitle");
+    expect(writer).toContain('formatAddress(addressRecordFromUser(master), "public")');
   });
 });

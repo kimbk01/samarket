@@ -1,6 +1,6 @@
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { REGIONS } from "@/lib/products/form-options";
-import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
+import { addressCityName, addressRecordFromRegion } from "@/lib/addresses/address-format";
 
 /**
  * PUBLIC ADDRESS SSOT — Community / Trade / open surfaces.
@@ -55,7 +55,7 @@ function taxonomyCityLeadingLabel(appRegionId: string | null | undefined, appCit
 export function resolvePublicCityMunicipalityLabel(a: UserAddressDTO | null | undefined): string | null {
   if (!a) return null;
   /** ① 공개 지역 = LGU 이름(거래 공개 도시와 같은 이름 — 「Manila City」「Quezon City」) · 주소 표시 SSOT */
-  const fromLgu = clean(resolvePublicCityName({ cityLguId: a.canonicalLguId ?? null, cityText: null }));
+  const fromLgu = clean(addressCityName(addressRecordFromRegion({ cityLguId: a.canonicalLguId })));
   if (isUsableCityMunicipalityLabel(fromLgu)) return fromLgu;
 
   const fromColumn = clean(a.cityMunicipality);
@@ -71,7 +71,7 @@ export function resolvePublicCityMunicipalityLabel(a: UserAddressDTO | null | un
   return null;
 }
 
-/** @deprecated Prefer `formatPublicAddress` — kept as the allow-list implementation name. */
+/** 공개 단계 시/군 한 줄 — 화면 표시는 `formatAddress(record, "public")` (주소 단일 정의 2단계). */
 export function buildPublicAllowListAddressLine(a: UserAddressDTO | null | undefined): string | null {
   return resolvePublicCityMunicipalityLabel(a);
 }

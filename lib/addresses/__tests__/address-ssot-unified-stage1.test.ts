@@ -180,6 +180,23 @@ describe("normalizeAddressWrite — 서버 단일 정리", () => {
     expect(out.precision).toBe("street");
   });
 
+  it("한 줄 사본 — 문장 함수 한 줄을 세 열에 같은 값 (설계 §3-2-7)", () => {
+    const out = normalizeAddressWrite({
+      full: base({ buildingName: "Aic Grande Tower", streetAddress: "35 Garnet Rd", unitFloorRoom: "Unit 1204", barangayCandidates: ["San Antonio"] }),
+      incoming: { unitFloorRoom: "Unit 1204", barangayCandidates: ["San Antonio"] },
+      lguId: PASIG,
+      locationChanged: true,
+    });
+    expect(out.formattedAddress).toBe("Unit 1204, Aic Grande Tower, 35 Garnet Rd, San Antonio, Pasig City");
+    expect(out.roadAddress).toBe(out.formattedAddress);
+    expect(out.fullAddress).toBe(out.formattedAddress);
+  });
+
+  it("이름·대표만 바꾸는 수정은 한 줄 사본을 건드리지 않는다", () => {
+    const out = normalizeAddressWrite({ full: base(), incoming: { nickname: "x" }, lguId: PASIG, locationChanged: false });
+    expect("formattedAddress" in out).toBe(false);
+  });
+
   it("매장 행은 매장 바랑가이 글자를 후보로", () => {
     const out = normalizeAddressWrite({
       full: base({ labelType: "shop", barangay: "San Antonio" }),

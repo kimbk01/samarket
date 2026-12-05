@@ -5,7 +5,7 @@
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { formatPrice, formatTimeAgo, parseMetaAmount } from "@/lib/utils/format";
 import { getLocationLabel } from "@/lib/products/form-options";
-import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-location-label";
+import { formatTradePostPublicCity } from "@/lib/posts/trade-post-public-city";
 import { postPreviewT } from "@/lib/posts/post-list-preview-i18n";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
@@ -393,12 +393,12 @@ export function buildPostListPreviewModel(
 
   const region = str(post.region);
   const city = str(post.city);
-  const locationLabel = resolveTradePostListingLocationLine(
-    meta,
-    region || undefined,
-    city || undefined,
-    str(post.trade_lgu_id) || null
-  );
+  /** 목록 지역 = 공개 단계(시) — 주소 단일 정의 2단계 */
+  const locationLabel = formatTradePostPublicCity({
+    tradeLguId: str(post.trade_lgu_id) || null,
+    region: region || null,
+    city: city || null,
+  });
   /** 가격 통화 = 글에 저장된 통화(meta.currency, 한국 주소 지원 3단계) → 없으면 앱 기본 */
   const currency = resolveTradePostCurrency(meta, opts.currency || DEFAULT_APP_SETTINGS.defaultCurrency);
   const locale = opts.locale || "ko-KR";
@@ -687,11 +687,8 @@ export function buildPostListPreviewModel(
       payAmountNum != null && !Number.isNaN(payAmountNum)
         ? `${jobPayTypeLabel(jt, payTypeMeta)} ${formatPrice(payAmountNum, currency)}`
         : null;
-    const workAddressLabel = str(meta.work_address) || locationLabel || "";
-    const regionId = str(row.region);
-    const cityId = str(row.city);
-    const geoLabel =
-      regionId && cityId ? getLocationLabel(regionId, cityId) : locationLabel || workAddressLabel || "";
+    /** 구인 공개 지역 = 공개 단계(시)만 — 근무지 자유 입력(`meta.work_address`)은 도로 단위라 목록에 그리지 않는다 (D6) */
+    const geoLabel = locationLabel || "";
 
     const wt = str(meta.work_term) || str(row.job_employment_type);
     const wtLabel = wt ? jobWorkTermLabel(jt, wt) : "";
@@ -806,7 +803,7 @@ export function buildPostListPreviewModel(
       listFooter: buildListFooter(
         post,
         "trade",
-        geoLabel || workAddressLabel || postPreviewT(locale, "post_preview_location_unknown"),
+        geoLabel || postPreviewT(locale, "post_preview_location_unknown"),
         locale,
         createdAt
       ),

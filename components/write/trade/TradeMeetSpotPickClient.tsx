@@ -20,10 +20,11 @@ import {
   fetchPlaceDetailsAsLegacyPlaceResult,
 } from "@/lib/map/places-new-api";
 import {
+  formatTradeMeetSpotDisplayLine,
   resolveTradeMeetSpotDisplayLine,
   TRADE_MEET_SPOT_NEARBY_POI_MAX_METERS,
 } from "@/lib/map/resolve-trade-meet-spot-display-line";
-import { buildPhFriendlyAddress, isSuitableEstablishmentDisplayName } from "@/lib/map/ph-friendly-address";
+import { isSuitableEstablishmentDisplayName } from "@/lib/map/ph-friendly-address";
 import {
   clearTradeMeetSpotGeocodeHint,
   getTradeMeetSpotGeocodeHint,
@@ -467,7 +468,7 @@ export function TradeMeetSpotPickClient() {
         const name = place.name?.trim() ?? "";
         const components = place.address_components ?? [];
         if (name && isSuitableEstablishmentDisplayName(name, components)) {
-          const line = buildPhFriendlyAddress({ components, placeName: name }).trim();
+          const line = formatTradeMeetSpotDisplayLine({ components, placeName: name });
           if (line) {
             setAddressTouched(true);
             setDisplayLine(line);

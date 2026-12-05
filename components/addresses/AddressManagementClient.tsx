@@ -76,7 +76,7 @@ import {
   writeMemberAddressCallerContext,
 } from "@/lib/addresses/member-address-caller-context";
 import { mapUserAddressToAppLocation } from "@/lib/addresses/map-user-address-to-app-location";
-import { buildExplorationRegionSubtitleLine } from "@/lib/addresses/user-address-format";
+import { addressRecordFromUser, formatAddress } from "@/lib/addresses/address-format";
 import { broadcastUserAddressesChanged } from "@/lib/addresses/user-addresses-sync";
 import { runHistoryBackWithFallback } from "@/lib/navigation/history-back-fallback";
 import { tapHaptic } from "@/lib/ui/tap-haptic";
@@ -136,7 +136,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
   );
 
   useEffect(() => {
-    if (!pathname || pathname.startsWith("/address/select")) return;
+    if (!pathname) return;
     if (pathname.startsWith("/mypage/addresses/edit")) return;
     if (pathname.startsWith("/mypage/addresses/search")) return;
     if (!pathname.startsWith("/mypage/addresses") && !embedded) return;
@@ -270,7 +270,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
     const row = list.find((a) => a.id === id);
     if (!row) return false;
     const inferred = mapUserAddressToAppLocation(row);
-    const line = (buildExplorationRegionSubtitleLine(row) ?? "").trim();
+    const line = (formatAddress(addressRecordFromUser(row), "public") ?? "").trim();
     if (inferred && callerCtx) {
       writeMemberAddressCallerContext({
         ...callerCtx,

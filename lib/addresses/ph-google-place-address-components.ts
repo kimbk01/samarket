@@ -8,7 +8,7 @@
  * | `administrative_area_level_1` | `province` | NCR·Metro Manila 등 |
  * | `route` + `street_number` | `street_address` (한 줄) | 번지+도로 |
  * | `premise`, `point_of_interest`, `establishment` | 보조 헤드라인 | `name`과 함께 landmark 후보 |
- * | `formatted_address` (원문) | `formatted_address` | 저장용 스냅샷 — UI 표시는 `ph-address-display` |
+ * | `formatted_address` (원문) | `formatted_address` | 저장용 스냅샷 — UI 표시는 `address-format` |
  * | Place `name` | `building_name` / 헤드라인 | 콘도·몰·단지명 |
  * | 사용자 입력 | `detail_address`, `landmark`, `delivery_note` | Place에서 오지 않음 |
  */
