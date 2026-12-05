@@ -81,7 +81,11 @@ async function loadOwnedPostsForSalesScope(
   return { rows: [], error: new Error(lastMsg || "posts load failed") };
 }
 
-export type TradeHistoryLoadOpts = { forCount?: boolean };
+export type TradeHistoryLoadOpts = {
+  forCount?: boolean;
+  /** 홈 카드처럼 숫자만 읽는 곳 — 거래 상태 맞추기(쓰기)를 돌리지 않는다 (요약 계약: 부수효과 금지) */
+  skipReconcile?: boolean;
+};
 
 export async function loadPurchaseHistoryRows(
   sbAny: SupabaseClient<any>,
@@ -103,7 +107,7 @@ export async function loadPurchaseHistoryRows(
 
   const postIdsFromRooms = [...new Set(roomsAsBuyer.map((r) => r.item_id).filter(Boolean))];
 
-  void runItemTradeReconcileBuyerIfStale(sbAny, userId, postIdsFromRooms).catch(() => {});
+  if (!opts?.skipReconcile) void runItemTradeReconcileBuyerIfStale(sbAny, userId, postIdsFromRooms).catch(() => {});
 
   const pcSel = forCount ? PURCHASE_COUNT_SEL : PURCHASE_SEL;
   const { data: byBuyerId, error: e1 } = await sbAny

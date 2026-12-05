@@ -1,15 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
-import { HomeV2Hero } from "@/components/home-hub/v2/HomeV2Hero";
 import type { HomeLayoutConfig, HomeText } from "@/lib/home/home-layout-contract";
+import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_PATH, HOME_PREVIEW_READY_MESSAGE } from "@/lib/home/home-preview-bridge";
 import {
+  HOME_DESIGNS,
   HOME_V2_BG_COLORS,
   HOME_V2_BG_MOTIONS,
+  HOME_V2_MOTION_AMOUNTS,
+  homeV2HeaderColor,
   HOME_V2_ICON_MOTIONS,
   HOME_V2_ICON_SLOTS,
   HOME_V2_PRESET_IDS,
@@ -27,6 +30,7 @@ import {
   type HomeV2IconMotion,
   type HomeV2IconSlot,
   type HomeV2Look,
+  type HomeV2MotionAmount,
   type HomeV2PresetId,
   type HomeV2SellColor,
   type HomeV2SellImage,
@@ -51,13 +55,48 @@ const BG_LABEL: Record<HomeV2BgColor, MessageKey> = {
   xmas: "admin_home_v2_bg_xmas",
   lunar: "admin_home_v2_bg_lunar",
   summer: "admin_home_v2_bg_summer",
+  night: "admin_home_v2_bg_night",
+  sunset: "admin_home_v2_bg_sunset",
+  blossom: "admin_home_v2_bg_blossom",
+  autumn: "admin_home_v2_bg_autumn",
+  mint: "admin_home_v2_bg_mint",
+  lavender: "admin_home_v2_bg_lavender",
+  gold: "admin_home_v2_bg_gold",
+  white: "admin_home_v2_bg_white",
 };
 const BG_MOTION_LABEL: Record<HomeV2BgMotion, MessageKey> = {
   icons: "admin_home_v2_motion_icons",
   snow: "admin_home_v2_motion_snow",
+  bigsnow: "admin_home_v2_motion_bigsnow",
   sparkle: "admin_home_v2_motion_sparkle",
+  stars: "admin_home_v2_motion_stars",
+  petals: "admin_home_v2_motion_petals",
+  leaves: "admin_home_v2_motion_leaves",
+  rain: "admin_home_v2_motion_rain",
+  confetti: "admin_home_v2_motion_confetti",
+  fireworks: "admin_home_v2_motion_fireworks",
+  hearts: "admin_home_v2_motion_hearts",
+  bubbles: "admin_home_v2_motion_bubbles",
   none: "admin_home_v2_motion_none",
 };
+const AMOUNT_LABEL: Record<HomeV2MotionAmount, MessageKey> = {
+  low: "admin_home_v2_amount_low",
+  mid: "admin_home_v2_amount_mid",
+  high: "admin_home_v2_amount_high",
+};
+const DESIGN_LABEL: Record<HomeDesign, { label: MessageKey; hint: MessageKey }> = {
+  v1: { label: "admin_home_design_v1", hint: "admin_home_design_v1_hint" },
+  v2_admin: { label: "admin_home_design_v2_admin", hint: "admin_home_design_v2_admin_hint" },
+  v2: { label: "admin_home_design_v2_all", hint: "admin_home_design_v2_all_hint" },
+};
+/** 미리보기 기기 — 실제 폭으로 띄우고 375 칸에 맞게 줄여 보여 준다 */
+const PREVIEW_DEVICES = {
+  phone: { w: 375, h: 780, label: "admin_home_v2_preview_phone" },
+  tablet: { w: 768, h: 1024, label: "admin_home_v2_preview_tablet" },
+  pc: { w: 1280, h: 860, label: "admin_home_v2_preview_pc" },
+} as const satisfies Record<string, { w: number; h: number; label: MessageKey }>;
+type PreviewDevice = keyof typeof PREVIEW_DEVICES;
+const PREVIEW_BOX_W = 375;
 const ICON_MOTION_LABEL: Record<HomeV2IconMotion, MessageKey> = {
   float: "admin_home_v2_icon_float",
   sway: "admin_home_v2_icon_sway",
@@ -90,6 +129,7 @@ export const HOME_V2_SAVE_ERROR_KEY: Readonly<Record<string, MessageKey>> = {
   invalid_v2_schedule: "admin_home_v2_err_schedule",
   too_many_v2_schedule: "admin_home_v2_err_schedule",
   invalid_v2_hero: "admin_home_v2_err_image",
+  invalid_v2_header_color: "admin_home_v2_err_header_color",
 };
 
 export const HOME_V1_PREVIEW_SRC = "/images/home-v2/v1-preview.webp";
@@ -200,33 +240,44 @@ function ImageSlot({
   );
 }
 
-/** 미리보기 — 앱과 같은 `HomeV2Hero` 부품, 휴대폰 폭 375 */
-function V2Preview({ look, presetId, language }: { look: HomeV2Look; presetId: HomeV2PresetId; language: string }) {
+/**
+ * 미리보기 = 실제 앱 홈(`/home?homePreview=1`)을 iframe 으로 띄우고 저장 전 값만 보낸다 (Owner 「어드민 미리보기≠앱」 2026-12-05).
+ * 같은 출처 창끼리만 주고받는다. 홈이 준비되면(READY) 지금 값을 다시 보낸다.
+ */
+function LivePreview({ draft, preset, tr }: { draft: HomeLayoutConfig; preset: HomeV2PresetId; tr: Tr }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [device, setDevice] = useState<PreviewDevice>("phone");
+  const send = useCallback(() => {
+    frame.current?.contentWindow?.postMessage({ type: HOME_PREVIEW_MESSAGE, layout: draft, preset }, window.location.origin);
+  }, [draft, preset]);
+  useEffect(() => {
+    send();
+  }, [send]);
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      if ((e.data as { type?: unknown } | null)?.type === HOME_PREVIEW_READY_MESSAGE) send();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
+  const d = PREVIEW_DEVICES[device];
+  const scale = Math.min(1, PREVIEW_BOX_W / d.w);
   return (
-    <div className="w-full max-w-[375px] overflow-hidden rounded-ui-rect border border-sam-border" data-admin-home-v2-preview>
-      <div
-        className="hv2"
-        data-bg={look.background.kind === "photo" ? "photo" : look.background.color}
-        data-ba={look.backgroundMotion}
-        data-ia={look.iconMotion}
-        data-hl={look.marketHighlight ? "on" : "off"}
-      >
-        <HomeV2Hero
-          look={look}
-          presetId={presetId}
-          header={
-            <div className="hv2-hdr">
-              <span className="hv2-logo" aria-hidden>
-                diba<em>Y</em>
-              </span>
-            </div>
-          }
-          canOpen
-          badges={{ chat: 3 }}
-          onOpen={() => undefined}
-          language={language}
+    <div data-admin-home-v2-preview>
+      <Seg value={device} options={(Object.keys(PREVIEW_DEVICES) as PreviewDevice[]).map((k) => ({ value: k, label: tr(PREVIEW_DEVICES[k].label) }))} onChange={setDevice} />
+      <div className="mt-2 overflow-hidden rounded-ui-rect border border-sam-border bg-sam-surface-muted" style={{ width: d.w * scale, height: d.h * scale }}>
+        <iframe
+          ref={frame}
+          src={HOME_PREVIEW_PATH}
+          title={tr("admin_home_design_preview")}
+          width={d.w}
+          height={d.h}
+          style={{ width: d.w, height: d.h, border: 0, transform: `scale(${scale})`, transformOrigin: "top left" }}
+          onLoad={send}
         />
       </div>
+      <p className="mt-2 max-w-[375px] sam-text-helper text-sam-muted">{tr("admin_home_v2_preview_hint")}</p>
     </div>
   );
 }
@@ -247,7 +298,7 @@ export function AdminHomeV2DesignSection({
   editing: HomeV2PresetId;
   setEditing: (id: HomeV2PresetId) => void;
 }) {
-  const { t: tr, language } = useI18n();
+  const { t: tr } = useI18n();
   const hero = draft.v2Hero;
   const look = hero.presets[editing];
   const [openedAt] = useState(() => Date.now());
@@ -281,35 +332,30 @@ export function AdminHomeV2DesignSection({
         <b className="sam-text-section-title">{tr("admin_home_design_title")}</b>
         <p className="mt-1 sam-text-helper text-sam-muted">{tr("admin_home_design_hint")}</p>
       </div>
-      <div className="flex flex-wrap gap-4" role="radiogroup" aria-label={tr("admin_home_design_title")}>
-        {(["v1", "v2"] as const).map((v) => {
+      <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={tr("admin_home_design_title")}>
+        {HOME_DESIGNS.map((v) => {
           const on = draft.design === v;
           return (
             <label
               key={v}
-              className={`flex cursor-pointer flex-col gap-2 rounded-ui-rect border p-3 ${on ? "border-sam-primary bg-sam-primary-soft" : "border-sam-border"}`}
+              className={`flex cursor-pointer flex-col gap-1 rounded-ui-rect border p-3 ${on ? "border-sam-primary bg-sam-primary-soft" : "border-sam-border"}`}
               data-admin-home-design-option={v}
             >
               <span className="flex items-center gap-2 sam-text-body font-semibold">
                 <input type="radio" name="home-design" checked={on} onChange={() => setDesign(v)} />
-                {tr(v === "v1" ? "admin_home_design_v1" : "admin_home_design_v2")}
+                {tr(DESIGN_LABEL[v].label)}
               </span>
+              <span className="sam-text-helper text-sam-muted">{tr(DESIGN_LABEL[v].hint)}</span>
               {v === "v1" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 운영 v1 홈 캡처(고정 그림)
-                <img src={HOME_V1_PREVIEW_SRC} alt={tr("admin_home_design_v1_preview_alt")} width={180} height={320} className="w-[180px] rounded-ui-rect border border-sam-border object-cover object-top" style={{ height: 320 }} />
-              ) : (
-                <div className="w-[180px] overflow-hidden rounded-ui-rect border border-sam-border" style={{ height: 320 }}>
-                  <div style={{ transform: "scale(.48)", transformOrigin: "top left", width: 375 }}>
-                    <V2Preview look={hero.presets[nowPreset]} presetId={nowPreset} language={language} />
-                  </div>
-                </div>
-              )}
+                <img src={HOME_V1_PREVIEW_SRC} alt={tr("admin_home_design_v1_preview_alt")} width={120} height={213} className="mt-1 w-[120px] rounded-ui-rect border border-sam-border object-cover object-top" style={{ height: 213 }} />
+              ) : null}
             </label>
           );
         })}
       </div>
 
-      {draft.design === "v2" ? (
+      {draft.design !== "v1" ? (
         <div className="border-t border-sam-border pt-4" data-admin-home-v2-editor>
           <b className="sam-text-section-title">{tr("admin_home_v2_editor_title")}</b>
           <p className="mt-1 sam-text-helper text-sam-muted">{tr("admin_home_v2_now_showing", { name: tr(PRESET_LABEL[nowPreset]) })}</p>
@@ -356,8 +402,32 @@ export function AdminHomeV2DesignSection({
                   </div>
                 ) : null}
               </Field>
+              <Field label={tr("admin_home_v2_header_color")} hint={tr("admin_home_v2_header_hint")}>
+                <div className="flex flex-wrap items-center gap-2" data-admin-home-v2-header-color>
+                  <span className="inline-block h-6 w-6 shrink-0 rounded-ui-rect border border-sam-border" style={{ background: homeV2HeaderColor(look) }} aria-hidden />
+                  <span className="sam-text-body tabular-nums">{homeV2HeaderColor(look)}</span>
+                  <AdminChipButton role="radio" aria-checked={!look.headerColor} selected={!look.headerColor} onClick={() => patchLook({ headerColor: "" })}>
+                    {tr("admin_home_v2_header_auto")}
+                  </AdminChipButton>
+                  <label className="inline-flex items-center gap-1.5 sam-text-body">
+                    <input
+                      type="color"
+                      value={homeV2HeaderColor(look)}
+                      onChange={(e) => patchLook({ headerColor: e.target.value.toUpperCase() })}
+                      aria-label={tr("admin_home_v2_header_pick")}
+                    />
+                    {tr("admin_home_v2_header_pick")}
+                  </label>
+                </div>
+              </Field>
               <Field label={tr("admin_home_v2_bg_motion")}>
                 <Seg value={look.backgroundMotion} options={HOME_V2_BG_MOTIONS.map((m) => ({ value: m, label: tr(BG_MOTION_LABEL[m]) }))} onChange={(v) => patchLook({ backgroundMotion: v })} />
+                {look.backgroundMotion !== "none" && look.backgroundMotion !== "icons" ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="sam-text-helper text-sam-muted">{tr("admin_home_v2_motion_amount")}</span>
+                    <Seg value={look.motionAmount} options={HOME_V2_MOTION_AMOUNTS.map((m) => ({ value: m, label: tr(AMOUNT_LABEL[m]) }))} onChange={(v) => patchLook({ motionAmount: v })} />
+                  </div>
+                ) : null}
               </Field>
               <Field label={tr("admin_home_v2_person")} hint={tr("admin_home_v2_person_hint")}>
                 <ImageSlot kind="person" url={look.personImageUrl} onChange={(url) => patchLook({ personImageUrl: url })} tr={tr} size={72} />
@@ -414,7 +484,7 @@ export function AdminHomeV2DesignSection({
               <div className="mb-1 sam-text-body font-semibold">
                 {tr("admin_home_design_preview")} · {tr(PRESET_LABEL[editing])}
               </div>
-              <V2Preview look={look} presetId={editing} language={language} />
+              <LivePreview draft={draft} preset={editing} tr={tr} />
             </div>
           </div>
         </div>

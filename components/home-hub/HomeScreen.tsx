@@ -18,11 +18,15 @@ import { updateLastRunSnapshot } from "@/lib/startup/last-run-snapshot";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import {
   HOME_MENU_CATALOG,
+  normalizeHomeLayout,
   resolveAudienceBanners,
   resolveVisibleHomeSections,
   type HomeLayoutConfig,
   type HomeMenuKey,
 } from "@/lib/home/home-layout-contract";
+import { HOME_V2_PRESET_IDS, homeDesignShowsV2, type HomeV2PresetId } from "@/lib/home/home-v2-hero-contract";
+import { readRememberedHomeV2AdminViewer, rememberHomeV2AdminViewer } from "@/lib/home/home-v2-preset-memory";
+import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_QUERY, HOME_PREVIEW_READY_MESSAGE } from "@/lib/home/home-preview-bridge";
 import type { HomeCatalog } from "@/lib/home/home-catalog-types";
 import { addHomePullRefreshHandler, homePtrStore } from "@/lib/home/home-pull-refresh-store";
 import { HomePullRefreshHost } from "@/components/home-hub/HomePullRefreshHost";
@@ -50,7 +54,7 @@ import { HomeNoticeLine } from "@/components/home-hub/HomeNoticeLine";
 import { HomeDiscoverFeed } from "@/components/home-hub/HomeDiscoverFeed";
 import { useHomeRotation } from "@/components/home-hub/use-home-rotation";
 import { HomeV2Screen } from "@/components/home-hub/v2/HomeV2Screen";
-import type { YoutubeNewsItem } from "@/lib/news/youtube-news-contract";
+import type { YoutubeNewsItem, YoutubeNewsPublicPayload } from "@/lib/news/youtube-news-contract";
 
 /**
  * 앱 홈 `/`·`/home` — 슈퍼앱 개편 (Owner 「제안대로 승인」 2026-11-26 · `docs/design/home-superapp-redesign-design-2026-11-26.md`,
@@ -70,6 +74,8 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
 /** 서버−기기 시각 차이 — 문서(앱 실행)당 첫 홈에서 한 번 잰다 (홈 v2 꾸미기 기간 판정용) */
 let homeServerClockOffset: number | null = null;
 const noClockSubscribe = () => () => undefined;
+/** 어드민 미리보기(`/home?homePreview=1`, 어드민 화면 iframe) 여부 — 서버·hydration 은 false */
+const readHomePreviewFlag = () => new URLSearchParams(window.location.search).get(HOME_PREVIEW_QUERY) === "1";
 
 export function HomeScreen({
   initialLayout,
@@ -172,6 +178,61 @@ export function HomeScreen({
     [reloadLayout, rotateNow]
   );
 
+  /**
+   * 홈 v2 판정 (설계 home-v2-redo §2) — v2 = 모두, v2_admin = 관리자(`privilegedAdmin`)만.
+   * 회원 확인 중에는 이 기기의 지난 회원이 관리자였는지(기억)로 모양만 정하고, 확인되면 그 값으로 다시 정한다.
+   */
+  const previewRequested = useSyncExternalStore(noClockSubscribe, readHomePreviewFlag, () => false);
+  const rememberedAdmin = useSyncExternalStore(noClockSubscribe, readRememberedHomeV2AdminViewer, () => false);
+  const isAdmin = membership.status === "member" && membership.profile.privilegedAdmin === true;
+  /** `?homePreview=1` 은 관리자만 — 주소만 붙여 「v2 관리자만」 화면을 보는 것을 막는다 */
+  const preview = previewRequested && isAdmin;
+  useEffect(() => {
+    if (previewRequested || membership.status === "checking") return;
+    rememberHomeV2AdminViewer(isAdmin);
+  }, [previewRequested, membership.status, isAdmin]);
+  /** 어드민 미리보기 — 어드민 화면이 보낸 저장 전 값(같은 출처 부모 창만)으로 그린다 */
+  const [previewDraft, setPreviewDraft] = useState<{ layout: HomeLayoutConfig; preset: HomeV2PresetId | null } | null>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const d = e.data as { type?: unknown; layout?: unknown; preset?: unknown } | null;
+      if (!d || d.type !== HOME_PREVIEW_MESSAGE) return;
+      const preset = (HOME_V2_PRESET_IDS as readonly string[]).includes(String(d.preset)) ? (d.preset as HomeV2PresetId) : null;
+      setPreviewDraft({ layout: normalizeHomeLayout(d.layout), preset });
+    };
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({ type: HOME_PREVIEW_READY_MESSAGE }, window.location.origin);
+    return () => window.removeEventListener("message", onMessage);
+  }, [preview]);
+  const viewLayout = previewDraft?.layout ?? layout;
+  const showV2 =
+    preview ||
+    homeDesignShowsV2(
+      viewLayout.design,
+      membership.status === "member" ? isAdmin : membership.status === "checking" && authCookieHint && rememberedAdmin
+    );
+  /**
+   * 홈 v2 「오늘 영상 뉴스」 — 첫 값은 서버가 넣고, 당겨서 새로고침 때 다시 받는다(공개 API · CDN 60초).
+   * 어드민 미리보기는 저장된 디자인이 v1 이면 서버가 뉴스를 넣지 않으므로 처음 한 번 받는다.
+   */
+  const [news, setNews] = useState<YoutubeNewsItem[]>(initialNews);
+  useEffect(() => {
+    if (!showV2) return;
+    if (refreshSeq <= 0 && !(preview && initialNews.length === 0)) return;
+    let alive = true;
+    void fetch("/api/public/youtube-news", { cache: "no-store" })
+      .then(async (r) => (r.ok ? ((await r.json()) as YoutubeNewsPublicPayload) : null))
+      .catch(() => null)
+      .then((j) => {
+        if (alive && j?.ok) setNews(j.enabled ? j.items : []);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refreshSeq, showV2, preview, initialNews.length]);
+
   const openMenu = useCallback(
     (k: HomeMenuKey) => {
       const m = HOME_MENU_CATALOG[k];
@@ -202,6 +263,11 @@ export function HomeScreen({
     [layout, bannerAudienceMember, isMember]
   );
   const presence = useMemo(() => resolveHomeFirstFoldPresence(layout, sectionsMember), [layout, sectionsMember]);
+  /** v2 피드 칸 켜짐 — 미리보기는 저장 전 값(viewLayout) 기준 */
+  const v2ShowFeed = useMemo(
+    () => resolveVisibleHomeSections(viewLayout, !sectionsMember).includes("feed"),
+    [viewLayout, sectionsMember]
+  );
 
   const showBanner = presence.banner && banners.length > 0;
   const showServices = presence.services;
@@ -306,11 +372,14 @@ export function HomeScreen({
    * 홈 v2 (어드민 「홈 디자인」 = v2 · Owner 2026-12-05) — 머리줄 판정·피드·정보 띠는 v1 과 같은 값·같은 부품을 넘긴다.
    * 모양(칸 구성 기록)은 v1 효과가 그대로 남긴다 — v2 는 첫 화면 자리를 `HomeHubFirstFold` 의 v2 뼈대로 그린다.
    */
-  if (layout.design === "v2") {
+  if (showV2) {
     return (
       <div onClickCapture={homePressDelegate} onPointerDownCapture={homePressPointerDown}>
         <HomeV2Screen
-          layout={layout}
+          layout={viewLayout}
+          showFeed={v2ShowFeed}
+          preview={preview}
+          previewPreset={previewDraft?.preset ?? null}
           memberProfile={membership.status === "member" ? membership.profile : null}
           memberPending={memberPending}
           headerMember={headerMember}
@@ -322,7 +391,7 @@ export function HomeScreen({
           }}
           bell={<Tier1NotificationAnchor />}
           showLogin={!headerMember && (isGuest || (membershipChecking && !authCookieHint))}
-          newsItems={initialNews}
+          newsItems={news}
           infoStrip={
             <HomeInfoStrip
               isMember={isMember}
@@ -332,20 +401,7 @@ export function HomeScreen({
               onRateCalcOpenChange={setRateCalcOpen}
             />
           }
-          feed={
-            sections.includes("feed") ? (
-              <HomeDiscoverFeed
-                layout={layout}
-                tradeCategories={catalog.tradeCategories}
-                storeCategories={catalog.storeCategories}
-                isMember={isMember}
-                membershipChecking={membership.status === "checking"}
-                memberPending={memberPending}
-                rot={rot}
-                refreshSeq={refreshSeq}
-              />
-            ) : null
-          }
+          rot={rot}
           refreshSeq={refreshSeq}
           pullHost={<HomePullRefreshHost />}
           ptrSlot={<DibayPtrSlot store={homePtrStore} tone="onBrand" dataAttribute="data-home-ptr-hint" />}

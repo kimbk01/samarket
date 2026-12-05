@@ -11,17 +11,79 @@
 import type { HomeText } from "@/lib/home/home-layout-contract";
 import { homeV2NewsMessages } from "@/lib/i18n/catalog/home-v2-news";
 
-export const HOME_DESIGNS = ["v1", "v2"] as const;
+/**
+ * 홈 디자인 — v1(지금 홈) · v2_admin(v2 를 관리자 계정에만, 나머지는 v1) · v2(모두에게 v2).
+ * 설계 `docs/design/home-v2-redo-design-2026-12-05.md` §2: Owner 휴대폰 실기를 먼저 하고 전체로 켠다.
+ */
+export const HOME_DESIGNS = ["v1", "v2_admin", "v2"] as const;
 export type HomeDesign = (typeof HOME_DESIGNS)[number];
+
+/** 이 사람에게 v2 를 보여 주는지 — v2_admin 은 관리자(`privilegedAdmin`)만 */
+export function homeDesignShowsV2(design: HomeDesign, isAdmin: boolean): boolean {
+  return design === "v2" || (design === "v2_admin" && isAdmin);
+}
 
 export const HOME_V2_PRESET_IDS = ["base", "xmas", "lunar", "summer"] as const;
 export type HomeV2PresetId = (typeof HOME_V2_PRESET_IDS)[number];
 
-export const HOME_V2_BG_COLORS = ["green", "xmas", "lunar", "summer"] as const;
+/** 배경 색 12가지 + 사진 1 = 13 (시안 v14 §4) */
+export const HOME_V2_BG_COLORS = [
+  "green",
+  "xmas",
+  "lunar",
+  "summer",
+  "night",
+  "sunset",
+  "blossom",
+  "autumn",
+  "mint",
+  "lavender",
+  "gold",
+  "white",
+] as const;
 export type HomeV2BgColor = (typeof HOME_V2_BG_COLORS)[number];
 
-export const HOME_V2_BG_MOTIONS = ["icons", "snow", "sparkle", "none"] as const;
+/** 머리줄 자동 색 = 배경 맨 위 색 (시안 v14 `--hc`). 사진 = 짙은 회색 */
+export const HOME_V2_HEADER_AUTO: Readonly<Record<HomeV2BgColor | "photo", string>> = {
+  green: "#0B421A",
+  xmas: "#5E0A18",
+  lunar: "#6E1410",
+  summer: "#0A3F66",
+  night: "#0B1026",
+  sunset: "#3B1F4A",
+  blossom: "#C05A7B",
+  autumn: "#5A2D0C",
+  mint: "#0F5C55",
+  lavender: "#3D2E7A",
+  gold: "#5A4300",
+  white: "#0B421A",
+  photo: "#1B1F24",
+};
+
+/** 배경 움직임 13가지 (시안 v14 §4) */
+export const HOME_V2_BG_MOTIONS = [
+  "icons",
+  "snow",
+  "bigsnow",
+  "sparkle",
+  "stars",
+  "petals",
+  "leaves",
+  "rain",
+  "confetti",
+  "fireworks",
+  "hearts",
+  "bubbles",
+  "none",
+] as const;
 export type HomeV2BgMotion = (typeof HOME_V2_BG_MOTIONS)[number];
+
+/** 움직임 양 — 적게 12 · 보통 24 · 많이 40 (조각 수) */
+export const HOME_V2_MOTION_AMOUNTS = ["low", "mid", "high"] as const;
+export type HomeV2MotionAmount = (typeof HOME_V2_MOTION_AMOUNTS)[number];
+export const HOME_V2_MOTION_AMOUNT_COUNT: Readonly<Record<HomeV2MotionAmount, number>> = { low: 12, mid: 24, high: 40 };
+
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 export const HOME_V2_ICON_MOTIONS = ["float", "sway", "pulse", "none"] as const;
 export type HomeV2IconMotion = (typeof HOME_V2_ICON_MOTIONS)[number];
@@ -46,6 +108,9 @@ export const HOME_V2_PERSON_IMAGE_MAX_BYTES = 600 * 1024;
 export type HomeV2Look = {
   background: { kind: "color"; color: HomeV2BgColor } | { kind: "photo"; url: string };
   backgroundMotion: HomeV2BgMotion;
+  motionAmount: HomeV2MotionAmount;
+  /** 머리줄 색 — 빈 문자열 = 자동(배경 맨 위 색), 아니면 `#RRGGBB` */
+  headerColor: string;
   /** 빈 문자열 = 기본 사람 그림 */
   personImageUrl: string;
   /** 빈 문자열 = 기본 아이콘 그림 */
@@ -84,6 +149,8 @@ function look(
   return {
     background: { kind: "color", color },
     backgroundMotion: motion,
+    motionAmount: "mid",
+    headerColor: "",
     personImageUrl: "",
     iconImages: emptyIcons(),
     iconMotion: "float",
@@ -146,6 +213,8 @@ function normalizeLook(raw: unknown, d: HomeV2Look): HomeV2Look {
   return {
     background,
     backgroundMotion: pick(raw.backgroundMotion, HOME_V2_BG_MOTIONS, d.backgroundMotion),
+    motionAmount: pick(raw.motionAmount, HOME_V2_MOTION_AMOUNTS, d.motionAmount),
+    headerColor: HEX_COLOR.test(String(raw.headerColor ?? "").trim()) ? String(raw.headerColor).trim().toUpperCase() : "",
     personImageUrl: str(raw.personImageUrl, URL_MAX),
     iconImages,
     iconMotion: pick(raw.iconMotion, HOME_V2_ICON_MOTIONS, d.iconMotion),
@@ -220,6 +289,8 @@ export function validateHomeV2HeroPayload(raw: unknown, isSafeImageUrl: (u: stri
       urls.push(str(sell.imageUrl, URL_MAX));
     }
     if (urls.some((u) => !isSafeImageUrl(u))) return "invalid_v2_image";
+    const hc = String(p.headerColor ?? "").trim();
+    if (hc && !HEX_COLOR.test(hc)) return "invalid_v2_header_color";
   }
   if (Array.isArray(raw.schedule)) {
     if (raw.schedule.length > HOME_V2_SCHEDULE_MAX) return "too_many_v2_schedule";
@@ -252,6 +323,28 @@ export function resolveHomeV2Look(c: HomeV2HeroConfig, now: number): { presetId:
   return { presetId, look: c.presets[presetId] };
 }
 
+/** 배경 키 (`data-bg`) — 색 이름 또는 photo */
+export function homeV2BgKey(l: HomeV2Look): HomeV2BgColor | "photo" {
+  return l.background.kind === "photo" ? "photo" : l.background.color;
+}
+
+/** 머리줄 색 — 어드민이 고른 색, 없으면 배경 맨 위 색 */
+export function homeV2HeaderColor(l: HomeV2Look): string {
+  return l.headerColor || HOME_V2_HEADER_AUTO[homeV2BgKey(l)];
+}
+
+/**
+ * 머리줄 글자 색 — 흰 글자·검정 글자 중 대비가 더 큰 쪽 (설계 「대비 4.5 이상」).
+ * 상대 밝기 L 에서 흰색 대비 1.05/(L+0.05) 와 검정 대비 (L+0.05)/0.05 가 같아지는 L ≈ 0.179 가 경계.
+ */
+export function homeV2HeaderInk(hex: string): "light" | "dark" {
+  const m = /^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/.exec(hex.trim());
+  if (!m) return "light";
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x!, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return (lum + 0.05) / 0.05 > 1.05 / (lum + 0.05) ? "dark" : "light";
+}
+
 /** `{…}` 강조 나누기 — 「앱 하나로, 모든 정보가 {한곳에}」 → 보통·강조 조각 */
 export function splitHomeV2Highlight(s: string): { text: string; hi: boolean }[] {
   const out: { text: string; hi: boolean }[] = [];
@@ -271,6 +364,8 @@ function cloneLook(l: HomeV2Look): HomeV2Look {
   return {
     background: l.background.kind === "photo" ? { kind: "photo", url: l.background.url } : { kind: "color", color: l.background.color },
     backgroundMotion: l.backgroundMotion,
+    motionAmount: l.motionAmount,
+    headerColor: l.headerColor,
     personImageUrl: l.personImageUrl,
     iconImages: { ...l.iconImages },
     iconMotion: l.iconMotion,
