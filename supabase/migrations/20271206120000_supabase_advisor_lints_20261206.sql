@@ -31,12 +31,13 @@ BEGIN;
 -- ---------------------------------------------------------------------------
 -- 0) 되돌림용 백업 — 바꾸기 전 public RLS 정책 정의 전체 (docs/data-backup-retention-ssot.md)
 --    되돌림: payload 의 tablename·policyname·cmd·roles·qual·with_check 로 CREATE POLICY 재생성.
+--    원본 백업 표가 없는 압축본 전용 → original_dropped_at 을 채운다(data_backups_original_is_backup_object_check).
 -- ---------------------------------------------------------------------------
 INSERT INTO archive.data_backups(label, source_schema, source_table, row_count, reason,
-  original_created_on, keep_original_until, keep_archive_until, payload)
+  original_created_on, keep_original_until, keep_archive_until, original_dropped_at, payload)
 SELECT 'advisor_lints_20261206', 'pg_catalog', 'pg_policies', count(*),
-  'Supabase 경고 정리 전 public RLS 정책 정의 (2026-12-06)',
-  DATE '2026-12-06', DATE '2027-01-05', DATE '2027-12-06',
+  'Supabase 경고 정리 전 public RLS 정책 정의 (2026-12-06) · 원본 표 없음(압축본만)',
+  DATE '2026-12-06', DATE '2026-12-06', DATE '2027-12-06', now(),
   coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.tablename, p.policyname), '[]'::jsonb)
 FROM pg_policies p
 WHERE p.schemaname = 'public'
