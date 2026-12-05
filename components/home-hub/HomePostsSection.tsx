@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { Eye, MessageSquare } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i18n";
-import { philifeAppPaths } from "@/lib/philife/paths";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { communityPostSeedFromFeedPost } from "@/lib/community/community-feed-card-model";
 import { homePostCardImageSrc } from "@/lib/home/home-feed-image";
 import { buildPhilifeNeighborhoodFeedClientUrl } from "@/lib/philife/neighborhood-feed-client-url";
 import { fetchNeighborhoodFeedShortTtl } from "@/lib/philife/fetch-neighborhood-feed-short-ttl";
@@ -114,7 +115,7 @@ export function useHomePosts({
  * 휴대폰 = 글 왼쪽·사진 오른쪽 / 태블릿·PC = 사진(16:10) 위·글 아래. 크기·열은 `.home-mag` (2열 · PC 4열).
  */
 export function HomePostMagCard({ post }: { post: NeighborhoodFeedPostDTO }) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const router = useRouter();
   const img = post.images?.[0] ? homePostCardImageSrc(post.images[0]) : "";
   /** 재감사 2026-11-27: 서버가 주제 이름을 비워 보내도(옛 행·영어) 화면 언어 주제 이름으로 — 빈칸 0 */
@@ -122,7 +123,14 @@ export function HomePostMagCard({ post }: { post: NeighborhoodFeedPostDTO }) {
   return (
     <button
       type="button"
-      onClick={() => router.push(philifeAppPaths.post(post.id))}
+      onClick={() =>
+        /** 글 열기 단일 함수 — ‹ 가 홈으로(N7)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+        openCommunityPost({
+          postId: post.id,
+          router,
+          seed: communityPostSeedFromFeedPost(post, { t, language, untitledLabel: t("community_no_title") }),
+        })
+      }
       className={`home-mag-card${img ? "" : " home-mag-card--noimg"}`}
       data-home-feed-post={post.id}
     >

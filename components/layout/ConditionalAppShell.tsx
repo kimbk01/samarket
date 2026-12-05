@@ -126,6 +126,12 @@ const GlobalPopupHostLazy = dynamic(
   () => import("@/components/platform-popup/GlobalPopupHost").then((m) => m.GlobalPopupHost),
   { ssr: false }
 );
+/** 라운지 글 읽기 첫 화면 층 — 누른 프레임에 목록 값으로 그림 (라운지 목록 카드 SSOT 설계 §6 9번). 셸에 1번만 */
+const CommunityPostEntrySeedLayerLazy = dynamic(
+  () =>
+    import("@/components/community/CommunityPostEntrySeedLayer").then((m) => m.CommunityPostEntrySeedLayer),
+  { ssr: false }
+);
 const CommunityMessengerRoomOpeningOverlayHostLazy = dynamic(
   () =>
     import("@/components/community-messenger/room/CommunityMessengerRoomOpeningOverlayHost").then(
@@ -530,6 +536,7 @@ export function ConditionalAppShell({
       ) : null}
       <MessagingGlobalChrome regionBarInLayout={regionBarInLayout} />
       <CommunityMessengerRoomOpeningOverlayHostLazy />
+      <CommunityPostEntrySeedLayerLazy />
       <WebConnectivityBanner />
       {f.showRegionBar ? <RegionBar /> : null}
       {/**

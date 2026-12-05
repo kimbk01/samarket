@@ -8,6 +8,7 @@ import { useMainBottomNavTabs } from "@/contexts/MainBottomNavTabsContext";
 import { subscribePopstateBeforeRouter } from "@/lib/navigation/popstate-before-router";
 import { isLaunchEntryMotionSuppressed } from "@/components/route-transition/launch-entry-motion";
 import { consumeRouteTransitionBackIntent } from "@/lib/navigation/route-transition-back-intent";
+import { isCommunityPostSeedLayerShowingPath } from "@/lib/community/open-community-post";
 
 /**
  * pathname 변경 직후(useLayoutEffect) canonical 방향을 계산해 ref 에 넣는다.
@@ -83,7 +84,12 @@ export function useRouteTransitionKindRef(pathname: string | null): MutableRefOb
       resolveIndex: resolveIndexRef.current,
     });
 
-    kindRef.current = nextKind;
+    /**
+     * 라운지 글 읽기 첫 화면 층이 이미 그 글을 보여 주는 중이면 도착 때 움직이지 않는다 — 움직임은 누를 때 층이 1번
+     * (같은 두 화면 사이의 움직임 그대로). 방향 기록(lastForwardAxisRef)은 위 계산이 이미 맞춰 둬 ‹ 움직임은 그대로.
+     * 라운지 목록 카드 SSOT 설계 §6 15번 — 이중 움직임 막기.
+     */
+    kindRef.current = !popBack && isCommunityPostSeedLayerShowingPath(pathKey) ? "none" : nextKind;
   }, [pathname]);
 
   return kindRef;

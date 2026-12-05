@@ -11,6 +11,8 @@ import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { DibayActionSheet, dibayConfirm, type DibayActionSheetItem } from "@/components/ui/dibay-overlay";
 import type { OwnCommunityPostDTO, OwnCommunityPostStatus } from "@/lib/community-feed/list-community-posts-for-user";
 import { philifeNeighborhoodPostUrl } from "@/lib/philife/api";
+import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i18n";
+import { openCommunityPost } from "@/lib/community/open-community-post";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { formatMypageDate } from "@/lib/mypage/format-mypage-date";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
@@ -66,8 +68,11 @@ export function MypageCommunityPostsList({
   viewerId: string;
   initial: OwnCommunityPostsInitial;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const router = useRouter();
+  /** 주제 이름은 화면 언어로 — 예전 `topic_name`(한국어)만 써서 영어 화면에도 한국어가 보였다 (라운지 목록 카드 SSOT §4) */
+  const topicLabelOf = (p: OwnCommunityPostDTO) =>
+    resolveCommunityTopicUILabel(language, p.topic_name, p.topic_name_en, p.topic_slug);
   const [tab, setTab] = useMypageTabParam<OwnCommunityPostStatus>({
     values: OWN_COMMUNITY_POST_TABS,
     defaultValue: "active",
@@ -215,6 +220,20 @@ export function MypageCommunityPostsList({
               <div className="flex items-start gap-2 px-4 py-3 md:px-5">
                 <Link
                   href={`/philife/${encodeURIComponent(p.id)}`}
+                  /** 글 열기 단일 함수 — ‹ 가 내 글로(N9)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+                  onClick={(e) =>
+                    openCommunityPost({
+                      postId: p.id,
+                      router,
+                      event: e,
+                      seed: {
+                        topicLabel: topicLabelOf(p),
+                        isQuestion: p.is_question,
+                        title: p.title || t("mypage_r5_cposts_untitled"),
+                        summary: p.summary || undefined,
+                      },
+                    })
+                  }
                   className="flex min-w-0 flex-1 items-start gap-3 active:bg-sam-pressed-surface"
                 >
                   <span className="min-w-0 flex-1">
@@ -230,7 +249,7 @@ export function MypageCommunityPostsList({
                       <span className="mt-0.5 line-clamp-1 block sam-text-helper text-sam-muted">{p.hiddenReason}</span>
                     ) : null}
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 sam-text-helper text-sam-meta">
-                      {p.topic_name ? <span>{p.topic_name}</span> : null}
+                      {topicLabelOf(p) ? <span>{topicLabelOf(p)}</span> : null}
                       <span className="inline-flex items-center gap-0.5">
                         <MessageCircle className="h-3.5 w-3.5" aria-hidden />
                         {p.comment_count}

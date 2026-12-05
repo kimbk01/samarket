@@ -95,8 +95,8 @@ vi.mock("@/lib/community-messenger/cm-home-list-copy", () => ({
 vi.mock("@/lib/auth/viewer-user-id", () => ({
   getViewerUserId: () => null,
 }));
-vi.mock("@/components/community/CommunityPostCard", () => ({
-  CommunityPostCard: () => null,
+vi.mock("@/components/community/CommunityCard", () => ({
+  CommunityCard: () => null,
 }));
 vi.mock("@/components/post/PostCard", () => ({
   PostCard: () => null,

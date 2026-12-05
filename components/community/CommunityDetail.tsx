@@ -29,8 +29,10 @@ import {
 import { philifeAppPaths } from "@domain/philife/paths";
 import {
   peekCommunityPostEntryOrigin,
+  reconcileCommunityPostEntryOriginOnArrival,
   resolveCommunityDetailBackHref,
 } from "@/lib/community/community-post-entry-nav";
+import { isCommunityPostSeedArrival, markCommunityPostDetailPainted } from "@/lib/community/open-community-post";
 import { MemberPostPromoteSheet } from "@/components/post/MemberPostPromoteSheet";
 import { usePhilifePostComments } from "@/hooks/use-philife-post-comments";
 import {
@@ -88,7 +90,6 @@ export function CommunityDetail({
   /** 「번역 보기」 — 버튼은 주제 줄 오른쪽(시안 v3 2026-12-04), 본문은 같은 상태로 번역 값을 그린다 */
   const postTranslation = usePostTranslation({ domain: "community", postId: post.id, title: post.title, content: post.content });
   const communityPostNotificationReadOnceRef = useRef<string | null>(null);
-  const [mounted, setMounted] = useState(false);
   /** 지금 보는 회원 = 회원 상태 SSOT(`useClientMembershipState`) — 캐시가 늦게 차도(주소로 바로 연 상세) 다시 그린다 */
   const membership = useClientMembershipState("community-detail");
   const me = membership.status === "member" ? membership.profile : null;
@@ -97,9 +98,15 @@ export function CommunityDetail({
   const viewerIsPostAuthor =
     !!me?.id && isSameUserId(post.author_id, me.id) && !isCommunityImportedOrigin(post.origin_kind);
 
+  /**
+   * 알림 읽음 — 회원만 (비회원은 401 헛요청이었다 · 라운지 목록 카드 SSOT 설계 §6 14번 N6).
+   * 알림 칸 정리(notification target)는 이 요청 안에서 서버가 함께 한다(`notify-read-service` → `clearTargetsAfterThreadReadBestEffort`).
+   * 예전에 따로 보내던 `/api/me/notification-targets/clear` 는 같은 정리를 한 번 더 해서 삭제(N5).
+   */
+  const viewerIsMember = membership.status === "member";
   useEffect(() => {
     const postId = post.id?.trim();
-    if (!postId) return;
+    if (!postId || !viewerIsMember) return;
     if (communityPostNotificationReadOnceRef.current === postId) return;
     communityPostNotificationReadOnceRef.current = postId;
     void postNotificationThreadRead(postId, {
@@ -107,7 +114,7 @@ export function CommunityDetail({
       readReason: "community_post_opened",
       categories: ["community_activity"],
     });
-  }, [post.id]);
+  }, [post.id, viewerIsMember]);
 
   const [actionToast, setActionToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -177,20 +184,6 @@ export function CommunityDetail({
   const detailRootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted || !post.id) return;
-    void fetch("/api/me/notification-targets/clear", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetType: "community_post", targetId: post.id }),
-    }).catch(() => {});
-  }, [mounted, post.id]);
-
-  useEffect(() => {
     setLikeCount(post.like_count);
     setViewCount(post.view_count);
     setLikedByViewer(post.viewer?.liked_by_viewer ?? false);
@@ -209,8 +202,19 @@ export function CommunityDetail({
   /** 이 글로 들어온 앱 내 진입 기록(같은 postId 출처)이 있는지 — Navigation API 없는 환경의 settle 판단용 */
   const [hasEntryOriginForPost, setHasEntryOriginForPost] = useState(false);
   useLayoutEffect(() => {
+    /** 앱 안 열기·뒤로가기·새로고침이 아닌 도착(알림·공유 링크)이면 옛 기록을 지운다 (CASE D) */
+    reconcileCommunityPostEntryOriginOnArrival(post.id);
     setBackToFeedHref(resolveCommunityDetailBackHref({ postId: post.id }));
-    setHasEntryOriginForPost(peekCommunityPostEntryOrigin()?.postId === post.id);
+    setHasEntryOriginForPost(peekCommunityPostEntryOrigin(post.id) != null);
+  }, [post.id]);
+  /**
+   * 읽기 첫 화면 층(`CommunityPostEntrySeedLayer`)이 이 글을 보여 주는 중이었는지 — 첫 렌더에서 1번.
+   * 그랬으면 나타남 효과(0.22초 흐려짐)를 건너뛴다: 층을 걷는 그 프레임에 이 화면이 투명하면 바탕이 비친다.
+   */
+  const seedArrival = useMemo(() => isCommunityPostSeedArrival(post.id), [post.id]);
+  /** 이 글이 그려졌다 — 같은 프레임(그리기 전)에 첫 화면 층을 걷는다 (설계 §6 9·14번) */
+  useLayoutEffect(() => {
+    markCommunityPostDetailPainted(post.id);
   }, [post.id]);
   const hashtags = useMemo(
     () => extractPostDetailHashtagsForDisplay(post.title, post.content),
@@ -547,7 +551,10 @@ export function CommunityDetail({
   }, [me, post.author_id]);
 
   return (
-    <div ref={detailRootRef} className="community-post-detail-fade-in pb-[max(1rem,var(--safe-bottom))]">
+    <div
+      ref={detailRootRef}
+      className={`${seedArrival ? "" : "community-post-detail-fade-in "}pb-[max(1rem,var(--safe-bottom))]`}
+    >
       <CommunityDetailKeyboardGap rootRef={detailRootRef} articleRef={articleRef} />
       <CommunityPostDetailHeader
         titleText={tier1Title}

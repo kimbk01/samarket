@@ -3,6 +3,9 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { communityAuthorNameText } from "@/lib/community/community-display-fallbacks";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { normalizeFeedListBodyPreview } from "@/lib/community/community-feed-card-model";
 import { useEffect, useState } from "react";
 import type { ActiveAdFeedItem as AdFeedPost } from "@/lib/ads/types";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
@@ -45,6 +48,7 @@ async function loadCommunityInlineAd(currentPostId: string | null): Promise<AdFe
 
 export function CommunityInlineAdCard({ currentPostId = null }: { currentPostId?: string | null }) {
   const { safeT, t } = useI18n();
+  const router = useRouter();
   const [ad, setAd] = useState<AdFeedPost | null>(null);
 
   useEffect(() => {
@@ -70,7 +74,8 @@ export function CommunityInlineAdCard({ currentPostId = null }: { currentPostId?
   const href = ad.postId ? philifeAppPaths.post(ad.postId) : "#";
   const thumb = (Array.isArray(post.images) ? post.images.find((u) => (u ?? "").trim()) : null) ?? null;
   const title = post.title?.trim() || safeT("community_no_title");
-  const summary = ((post.summary ?? "").trim() || String(post.content ?? "").replace(/\s+/g, " ").trim()).slice(0, 180);
+  /** 목록 카드와 같은 정리 — 본문 첫머리 사진(`![](…)`)·태그가 요약·첫 화면에 그대로 나오지 않게 */
+  const summary = normalizeFeedListBodyPreview((post.summary ?? "").trim() || String(post.content ?? "")).slice(0, 180);
 
   return (
     <section className="mt-4">
@@ -79,7 +84,17 @@ export function CommunityInlineAdCard({ currentPostId = null }: { currentPostId?
           href={href}
           className="block active:bg-[var(--cm-primary-soft)]/50"
           onClick={(e) => {
-            if (href === "#") e.preventDefault();
+            if (href === "#") {
+              e.preventDefault();
+              return;
+            }
+            /** 글 열기 단일 함수 — ‹ 가 지금 글로(N10)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+            openCommunityPost({
+              href,
+              router,
+              event: e,
+              seed: { title, summary, authorName: communityAuthorNameText(post.author_name, t), isAd: true },
+            });
           }}
         >
           <div className="flex gap-3">

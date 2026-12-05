@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { PublicProfileNeighborFollow } from "@/components/users/PublicProfileNeighborFollow";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
 import { philifeAppPaths } from "@domain/philife/paths";
 import type { CommunityFeedPostDTO } from "@/lib/community-feed/types";
 import type { PublicSellerProfileDTO } from "@/lib/users/map-profile-to-public-seller";
@@ -18,6 +20,7 @@ export function PublicUserProfileView({
   communityPosts?: CommunityFeedPostDTO[];
 }) {
   const { t, language } = useI18n();
+  const router = useRouter();
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6">
@@ -53,7 +56,27 @@ export function PublicUserProfileView({
           <ul className="divide-y divide-sam-border">
             {communityPosts.map((post) => (
               <li key={post.id}>
-                <Link href={philifeAppPaths.post(post.id)} className="block px-4 py-3 hover:bg-sam-app">
+                <Link
+                  href={philifeAppPaths.post(post.id)}
+                  /** 글 열기 단일 함수 — ‹ 가 이 프로필로·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+                  onClick={(e) =>
+                    openCommunityPost({
+                      postId: post.id,
+                      router,
+                      event: e,
+                      seed: {
+                        topicLabel: resolveCommunityTopicUILabel(
+                          language,
+                          post.topic_name ?? "",
+                          post.topic_name_en,
+                          post.topic_slug
+                        ),
+                        title: post.title,
+                      },
+                    })
+                  }
+                  className="block px-4 py-3 hover:bg-sam-app"
+                >
                   <p className="sam-text-body font-semibold text-sam-fg">{post.title}</p>
                   <p className="mt-1 sam-text-helper text-sam-muted">
                     {resolveCommunityTopicUILabel(

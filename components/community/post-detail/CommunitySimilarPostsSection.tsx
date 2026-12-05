@@ -6,7 +6,12 @@ import { ThumbsUp, MessageCircle } from "lucide-react";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import { formatTimeAgo } from "@/lib/utils/format";
 import { philifeAppPaths } from "@domain/philife/paths";
-import { normalizeFeedListBodyPreview } from "../feed-list-layouts";
+import { useRouter } from "next/navigation";
+import {
+  communityPostSeedFromFeedPost,
+  normalizeFeedListBodyPreview,
+} from "@/lib/community/community-feed-card-model";
+import { openCommunityPost } from "@/lib/community/open-community-post";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 
@@ -23,6 +28,7 @@ type Props = {
  */
 export function CommunitySimilarPostsSection({ currentPostId, topicLabel, posts }: Props) {
   const { t, language } = useI18n();
+  const router = useRouter();
   /** 「2일 전」은 지금 시각 기준 — hydration 뒤에만 (작성자 줄과 같은 규칙) */
   const hydrated = useShellHydrated();
   const rows = useMemo(
@@ -48,7 +54,19 @@ export function CommunitySimilarPostsSection({ currentPostId, topicLabel, posts 
       <ul className="m-0 mt-1 list-none divide-y divide-[var(--cm-border)] p-0">
         {rows.map(({ post: p, timeLabel, preview }) => (
           <li key={p.id}>
-            <Link href={philifeAppPaths.post(p.id)} className="block min-w-0 py-3 active:opacity-80">
+            <Link
+              href={philifeAppPaths.post(p.id)}
+              /** 글 열기 단일 함수 — ‹ 가 지금 글로(N10)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+              onClick={(e) =>
+                openCommunityPost({
+                  postId: p.id,
+                  router,
+                  event: e,
+                  seed: communityPostSeedFromFeedPost(p, { t, language, untitledLabel: t("community_no_title") }),
+                })
+              }
+              className="block min-w-0 py-3 active:opacity-80"
+            >
               <p className="m-0 line-clamp-1 text-[16px] font-semibold leading-[1.4] text-[var(--cm-text)]">
                 {p.title || t("community_no_title")}
               </p>

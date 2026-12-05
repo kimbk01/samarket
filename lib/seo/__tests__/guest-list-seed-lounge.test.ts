@@ -143,7 +143,10 @@ describe("L3·L4·L5 — 시드가 실제로 쓰이고, 회원에게 다시 쓰�
   it("L5 카드 「N분 전」은 hydration 뒤 (구조 확인)", () => {
     const card = read("components/community/CommunityCard.tsx");
     expect(card).toContain("const hydrated = useShellHydrated();");
-    expect(card).toContain('showTime && clockIso && !Number.isNaN(Date.parse(clockIso)) ? formatTimeAgo(clockIso, language) : "";');
-    expect(card).toContain('buildNeighborhoodFeedListViewModel(post, t("community_no_title"), language, t, hydrated)');
+    /** 라운지 목록 카드 SSOT(2026-12-06) — 카드 값은 `buildCommunityFeedCardViewModel` 하나, 시간은 hydration 뒤에만 */
+    expect(card).toContain("showTime: hydrated,");
+    expect(read("lib/community/community-feed-card-model.ts")).toContain(
+      'timeLabel: opts.showTime ? communityFeedCardTimeLabel(post, language) : "",'
+    );
   });
 });
