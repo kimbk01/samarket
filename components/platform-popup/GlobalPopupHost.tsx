@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { isDibayHomePreviewFrame } from "@/lib/device/dibay-preview-device";
 import { usePathname, useRouter } from "next/navigation";
 import { newPlatformPopupExposureId } from "@/lib/platform-popup/popup-exposure-id";
 import { DibayPopupAd } from "@/components/platform-popup/DibayPopupAd";
@@ -135,7 +136,20 @@ const PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS: ReadonlySet<string> = new 
   "policy_disabled",
 ]);
 
+const noopSubscribe = () => () => {};
+const readInHomePreviewFrame = () => isDibayHomePreviewFrame();
+
+/**
+ * 어드민 홈 미리보기 iframe 안에서는 광고 팝업을 띄우지 않는다 — 미리보기를 덮고, 노출·닫기 기록이 실제 광고 집계에 섞이므로
+ * (Owner 2026-12-05 미리보기 결함). 그 밖의 모든 화면은 그대로.
+ */
 export function GlobalPopupHost() {
+  const inPreview = useSyncExternalStore(noopSubscribe, readInHomePreviewFrame, () => false);
+  if (inPreview) return null;
+  return <GlobalPopupHostRuntime />;
+}
+
+function GlobalPopupHostRuntime() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   /** 광고 감사 PT-01: 화면이 바뀌면 당김 후 광고 「기록 없이 닫기」 보류 해제 (PTR 없는 화면 이동 포함) */

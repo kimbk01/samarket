@@ -6,7 +6,7 @@ import {
   MAIN_BOTTOM_NAV_TAB_ICONS,
 } from "@/components/main-menu/MainBottomNavTabIcons";
 import { resolveLucideBottomNavIcon } from "@/lib/main-menu/lucide-bottom-nav-icon-registry";
-import { ServiceBrandIcon } from "@/components/brand/ServiceBrandIcon";
+import { ServiceBrandIcon, type ServiceBrandIconVariant } from "@/components/brand/ServiceBrandIcon";
 
 type MainBottomNavTabIconProps = {
   tab: Pick<BottomNavItemConfig, "icon" | "lucideIcon">;
@@ -16,20 +16,22 @@ type MainBottomNavTabIconProps = {
    * 넘기지 않으면(FAB·Admin·배달 스위처) 지금처럼 채움.
    */
   selected?: boolean;
+  /** 서비스 키 그림 모양을 직접 정할 때(배달 메뉴 버튼 어두운 칸 = `line`). 넘기면 `selected` 보다 우선. */
+  variant?: ServiceBrandIconVariant;
 };
 
 /**
  * 하단 탭 아이콘 — 서비스 키(home·community·trade·stores·chat·my)는 브랜드 대표 아이콘 고정
  * (같은 브랜드 = 같은 그림, Owner 2026-11-13). 그 밖의 키만 Lucide(운영 선택) 우선, 없으면 앱 기본 SVG.
  */
-export function MainBottomNavTabIcon({ tab, className, selected }: MainBottomNavTabIconProps) {
+export function MainBottomNavTabIcon({ tab, className, selected, variant }: MainBottomNavTabIconProps) {
   const brand = BOTTOM_NAV_ICON_KEY_BRAND[tab.icon];
   if (brand) {
     return (
       <ServiceBrandIcon
         brand={brand}
         className={className}
-        variant={selected === false ? "outline" : "fill"}
+        variant={variant ?? (selected === false ? "outline" : "fill")}
       />
     );
   }

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   DIBAY_SERVICE_BRAND,
   DIBAY_SERVICE_BRAND_ICON_NAME,
-  DIBAY_SERVICE_BRAND_ICON_PATH,
+  DIBAY_SERVICE_BRAND_ICON_PARTS,
+  DIBAY_SERVICE_BRAND_ICON_VIEWBOX,
   DIBAY_SERVICE_BRAND_IDS,
   DIBAY_SERVICE_BRAND_PARENT,
 } from "@/lib/brand/dibay-service-brand";
@@ -90,21 +91,27 @@ describe("브랜드 명칭 SSOT", () => {
 });
 
 describe("대표 아이콘 SSOT", () => {
-  it("브랜드 8개 = Phosphor Fill 8종, 경로 데이터 1벌", () => {
+  it("브랜드 8개 = 시안 v14 두 색 아이콘 8종, 그림 데이터 1벌 (Owner 2026-12-05 「모든 곳에 바꿔」)", () => {
     expect(DIBAY_SERVICE_BRAND_ICON_NAME).toEqual({
-      HOME: "PiHouseFill",
-      LOUNGE: "PiUsersThreeFill",
-      FEED: "PiNewspaperFill",
-      MARKET: "PiShoppingBagFill",
-      CREW: "PiFlagFill",
-      DIPICK: "PiMopedFill",
-      LETARING: "PiChatsCircleFill",
-      MY: "PiUserCircleFill",
+      HOME: "v14:home",
+      LOUNGE: "v14:lounge",
+      FEED: "v14:philife",
+      MARKET: "v14:trade",
+      CREW: "v14:moim",
+      DIPICK: "v14:stores",
+      LETARING: "v14:chat",
+      MY: "v14:my",
     });
+    expect(DIBAY_SERVICE_BRAND_ICON_VIEWBOX).toBe("0 0 32 32");
     for (const id of DIBAY_SERVICE_BRAND_IDS) {
-      expect(DIBAY_SERVICE_BRAND_ICON_PATH[id].length, id).toBeGreaterThan(40);
+      expect(DIBAY_SERVICE_BRAND_ICON_PARTS[id].length, id).toBeGreaterThan(1);
     }
-    expect(new Set(Object.values(DIBAY_SERVICE_BRAND_ICON_PATH)).size).toBe(8);
+    expect(new Set(Object.values(DIBAY_SERVICE_BRAND_ICON_PARTS).map((parts) => JSON.stringify(parts))).size).toBe(8);
+  });
+
+  it("홈 서비스 칸·홈 v2 그림도 같은 아이콘 하나를 쓴다 (복사 금지)", () => {
+    expect(read("components/home-hub/home-service-icons.tsx")).toContain('<ServiceBrandIcon brand="LETARING"');
+    expect(read("components/home-hub/v2/home-v2-icons.tsx")).toContain("<ServiceBrandIcon brand={BRAND_OF[name]}");
   });
 
   it("하단 탭 아이콘 키 → 브랜드 (Lucide 덮어쓰기보다 브랜드 우선)", () => {
@@ -143,7 +150,7 @@ describe("하단 탭 선택 상태 (텔레그램형 바·토큰 + 계약 v2 채�
   const start = css.indexOf("메인 하단 탭 (텔레그램형 바·토큰 2026-11-13");
   const block = css.slice(start, css.indexOf("/* 채팅·허브 배지", start));
 
-  it("26px 고정 · 선택 = #0B421A(--dibay-green) · 비선택 = --sam-icon-soft · 배경 없음 · 10px/500", () => {
+  it("26px 고정 · 선택 = #0B421A(--dibay-green) · 비선택 = --sam-icon-soft · 탭 칸 배경 없음 · 10px", () => {
     expect(block).toContain("--app-bottom-nav-accent: var(--dibay-green);");
     expect(block).toContain("--app-bottom-nav-icon-muted: var(--sam-icon-soft);");
     expect(block).toContain("--app-bottom-nav-text-muted: var(--sam-icon-soft);");
@@ -154,22 +161,24 @@ describe("하단 탭 선택 상태 (텔레그램형 바·토큰 + 계약 v2 채�
     expect(block).not.toMatch(/background: #111111|width: 30px|width: 18px/);
   });
 
-  it("선택 글자 굵기 = 500 (굵기 변화 없음), 눌림 = 투명도(크기 변화 없음)", () => {
+  it("비선택 글자 500 · 선택 글자 800 + 아이콘 뒤 연초록 알약 56×31 (시안 v14 `.tabi`), 눌림 = 투명도(크기 변화 없음)", () => {
     expect(block).toMatch(/\.app-bottom-nav-label--philife-tab \{\n {2}font-size: var\(--app-bottom-nav-label-size\);\n {2}font-weight: 500;/);
+    expect(block).toMatch(/\[data-active="true"\] \.app-bottom-nav-label--philife-tab \{\n {2}font-weight: 800;/);
+    expect(block).toMatch(/\.app-bottom-nav-inline-icon:not\(\.app-bottom-nav-inline-icon--avatar\)::before \{[\s\S]*?width: 56px;\n {2}height: 31px;[\s\S]*?background: #e3f1e7;/);
     expect(block).not.toContain("font-weight: 700");
     expect(block).toMatch(/\[data-app-bottom-nav\] \.app-bottom-nav-item:active \{\n {2}opacity: 0\.55;/);
     // 축소(scale)는 사장님 하단 바 전용
     expect(css).toMatch(/:where\(\.app-bottom-nav-shell:not\(\[data-app-bottom-nav\]\)\) \.app-bottom-nav-item:active \{\n {2}transform: scale\(0\.97\);/);
   });
 
-  it("계약 v2 — 선택 = 채움 · 비선택 = 외곽선(같은 Phosphor Regular 짝) · 바뀌는 순간 애니메이션 없음", () => {
+  it("계약 v2 — 선택 = 색 · 비선택 = 회색 선(시안 v14 svgIcon on/off) · 바뀌는 순간 애니메이션 없음", () => {
     const icon = read("components/main-menu/MainBottomNavTabIcon.tsx");
-    expect(icon).toContain('variant={selected === false ? "outline" : "fill"}');
+    expect(icon).toContain('variant={variant ?? (selected === false ? "outline" : "fill")}');
+    expect(read("components/layout/MainBottomNavFabSector.tsx")).toContain('className="main-bottom-nav-fab-sector__glyph" variant="line"');
     expect(read("components/layout/BottomNav.tsx")).toContain("selected={isActive}");
     const brand = read("lib/brand/dibay-service-brand.ts");
-    for (const n of ["PiHouse", "PiUsersThree", "PiShoppingBag", "PiMoped", "PiChatsCircle", "PiUserCircle"]) {
-      expect(brand).toContain(`"${n}"`);
-    }
+    expect(brand).toContain('DIBAY_SERVICE_BRAND_ICON_OUTLINE_STROKE = "#7A847C"');
+    expect(brand).toContain("DIBAY_SERVICE_BRAND_ICON_OUTLINE_MIN_STROKE = 1.9");
     expect(block).toMatch(/\[data-app-bottom-nav\] \.app-bottom-nav-item,[\s\S]*?transition: none;/);
   });
 

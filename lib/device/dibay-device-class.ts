@@ -1,5 +1,6 @@
 import { resolveCapacitorShellPlatform } from "@/lib/platform/capacitor-native";
 import { readNativeDibayDeviceClass } from "@/lib/device/dibay-device-class-native";
+import { dibayPreviewDeviceClass, readDibayPreviewDevice } from "@/lib/device/dibay-preview-device";
 
 export type DibayDeviceClass =
   | "PHONE_ANDROID"
@@ -301,6 +302,9 @@ async function resolveDibayDeviceClassUncached(): Promise<DibayDeviceClassResult
       reason: "native_plugin_unavailable",
     };
   }
+  /** 어드민 홈 미리보기 iframe 안 — 고른 기기로 판정 (첫 그림 `readDibayDeviceClassSync` 와 같은 값) */
+  const previewDevice = readDibayPreviewDevice();
+  if (previewDevice) return dibayPreviewDeviceClass(previewDevice);
   return classifyWebDeviceClass(readWebDeviceClassEvidence());
 }
 

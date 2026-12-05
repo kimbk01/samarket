@@ -687,6 +687,35 @@ html[data-shell-bottom-nav-delivery] {
   transition: none;
 }
 
+/*
+ * 홈 시안 v14 하단 메뉴 (Owner 2026-12-05 「하단 메뉴 아이콘」「모든 곳에 바꿔」 · docs/design/home-v14-real-mockup-2026-12-05.html `.tabi`)
+ * - 선택 = 아이콘 뒤 연초록 알약 56×31 (#E3F1E7) + 글자 진초록 800 · 비선택 = 회색 선 아이콘(ServiceBrandIcon outline) + 글자 500
+ * - 알약은 ::before 로 아이콘 뒤에만 깔아 줄 높이·배지 자리는 그대로 둔다. MY(프로필 사진)는 알약 없이 기존 테두리.
+ */
+[data-app-bottom-nav] .app-bottom-nav-item[data-active="true"] .app-bottom-nav-inline-icon:not(.app-bottom-nav-inline-icon--avatar)::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 31px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: #e3f1e7;
+  z-index: -1;
+}
+
+[data-app-bottom-nav] .app-bottom-nav-item[data-active="true"] .app-bottom-nav-inline-icon {
+  isolation: isolate;
+}
+
+[data-app-bottom-nav] .app-bottom-nav-container .app-bottom-nav-item[data-active="true"] .app-bottom-nav-label,
+[data-app-bottom-nav] .app-bottom-nav-container .app-bottom-nav-item[data-active="true"] .app-bottom-nav-label--delivery-tab,
+[data-app-bottom-nav] .app-bottom-nav-container .app-bottom-nav-item[data-active="true"] .app-bottom-nav-label--trade-tab,
+[data-app-bottom-nav] .app-bottom-nav-container .app-bottom-nav-item[data-active="true"] .app-bottom-nav-label--philife-tab {
+  font-weight: 800;
+}
+
 [data-app-bottom-nav]:not(.app-bottom-nav-shell--delivery) .app-bottom-nav-container {
   align-items: stretch;
   padding-top: 0;
