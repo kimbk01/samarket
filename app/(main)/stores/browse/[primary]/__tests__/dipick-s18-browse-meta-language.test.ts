@@ -3,18 +3,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ lang: "en", cache: null as unknown }));
+const env = vi.hoisted(() => ({ lang: "en" as "en" | "ko", cache: null as unknown }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => ({ get: (k: string) => (k === "accept-language" ? (env.lang === "en" ? "en-US" : "ko-KR") : null) }),
-  cookies: async () => ({ get: () => ({ value: env.lang }) }),
-}));
 vi.mock("@/lib/stores/store-taxonomy-public-server-cache", () => ({
   peekStoreTaxonomyPublicServerCache: () => env.cache,
 }));
-vi.mock("@/components/delivery/presentation/DeliveryBrowseRouteBridge", () => ({ DeliveryBrowseRouteBridge: () => null }));
 
-import { generateMetadata } from "../page";
+import { buildStoresBrowsePrimaryMeta } from "@/lib/stores/browse-primary-meta";
 
 const CACHE = {
   ok: true,
@@ -29,11 +24,7 @@ const CACHE = {
 };
 
 async function title(primary: string, sub?: string): Promise<string> {
-  const m = await generateMetadata({
-    params: Promise.resolve({ primary }),
-    searchParams: Promise.resolve(sub ? { sub } : {}),
-  });
-  return String(m.title ?? "");
+  return buildStoresBrowsePrimaryMeta({ primary, sub: sub ?? null, lang: env.lang }).title;
 }
 
 describe("S18 browse 메타 제목 언어", () => {
