@@ -27,6 +27,7 @@ vi.mock("@/lib/philife/fetch-neighborhood-feed-short-ttl", () => ({
 }));
 
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { __resetConnectivityRestoredForTest, dispatchConnectivityRestored } from "@/lib/net/connectivity-restored-event";
 import { useHomePosts } from "@/components/home-hub/HomePostsSection";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,6 +47,7 @@ const ctx = (trigger: "resume" | "reconnect", epoch = 1) => ({
 
 beforeEach(() => {
   tasks.length = 0;
+  __resetConnectivityRestoredForTest();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -150,7 +152,7 @@ describe("재감사 보완 — 순환·겹침 방지", () => {
     await tasks[0]!.run(ctx("reconnect", 4));
     expect(retry).toHaveBeenCalledTimes(4);
   });
-  it("감사 2차 §7-9: 같은 순번에서 앱 복귀·연결 복귀가 5초 안에 겹치면 1번만 읽는다(어느 쪽이 먼저든)", async () => {
+  it("감사 2차 §7-9: 같은 순번에서 앱 복귀·연결 복귀가 5초 안에 겹치면 그 자리에서는 1번만 읽는다(어느 쪽이 먼저든)", async () => {
     const retry = vi.fn();
     act(() => root.render(<HookHarness active={true} retry={retry} />));
     await tasks[0]!.run(ctx("resume", 2));
@@ -158,6 +160,119 @@ describe("재감사 보완 — 순환·겹침 방지", () => {
     await tasks[0]!.run(ctx("reconnect", 3));
     await tasks[0]!.run(ctx("resume", 3));
     expect(retry).toHaveBeenCalledTimes(2);
+  });
+  it("최종 감사 결함 1 ①: 앱 복귀 다시 읽기가 실패한 채 5초 안에 연결이 돌아오면 — 창이 끝날 때 1번 더 읽는다", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 2)); // 끊긴 채 복귀 — 곧 실패(화면은 여전히 실패)
+      vi.advanceTimersByTime(2_000);
+      await tasks[0]!.run(ctx("reconnect", 2)); // 2초 뒤 연결 복귀 — 겹침 창 안
+      expect(retry).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(3_000)); // 창 끝 — 여전히 실패
+      expect(retry).toHaveBeenCalledTimes(2);
+      await tasks[0]!.run(ctx("reconnect", 2)); // 같은 순번 연결 복귀는 1회
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(retry).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("최종 감사 결함 1 ①: 앞 다시 읽기가 성공해 오류가 풀리면 미룬 연결 복귀는 취소 — 두 번 읽지 않는다", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 2));
+      await tasks[0]!.run(ctx("reconnect", 2));
+      act(() => root.render(<HookHarness active={false} retry={retry} />)); // 성공 — 해제
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("최종 감사 결함 1 ②: 다시 읽기 중(작업 빠짐)에 연결이 돌아오고 그 다시 읽기가 실패하면 — 다시 등록될 때 1번 읽는다", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 2)); // 다시 읽기 시작
+      act(() => root.render(<HookHarness active={false} retry={retry} />)); // 다시 읽는 중 = 오류 해제(작업 빠짐)
+      vi.advanceTimersByTime(1_000);
+      dispatchConnectivityRestored("health_ok"); // 받을 작업이 없는 사이 연결 복귀
+      act(() => root.render(<HookHarness active={true} retry={retry} />)); // 끊긴 채 보낸 다시 읽기가 실패 — 다시 등록
+      act(() => vi.advanceTimersByTime(0));
+      expect(retry).toHaveBeenCalledTimes(2);
+      // 또 실패해도 같은 순번에서 따라잡기는 더 없음(순환 없음) · 진짜 연결 복귀 1회 권한은 남는다(재감사 B)
+      act(() => root.render(<HookHarness active={false} retry={retry} />));
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(retry).toHaveBeenCalledTimes(2);
+      await tasks[0]!.run(ctx("reconnect", 2));
+      expect(retry).toHaveBeenCalledTimes(3);
+      await tasks[0]!.run(ctx("reconnect", 2));
+      expect(retry).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("최종 감사 결함 1 ②: 다시 읽기 앞에 온 연결 복귀는 놓친 신호가 아니다", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      dispatchConnectivityRestored("health_ok");
+      vi.advanceTimersByTime(1_000);
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 2));
+      act(() => root.render(<HookHarness active={false} retry={retry} />));
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("재감사 B: 정상인 동안 온 오래된 연결 신호로 따라잡기가 헛돌아도, 진짜 연결 복귀 때는 다시 읽는다", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 3)); // 복귀 다시 읽기 성공
+      act(() => root.render(<HookHarness active={false} retry={retry} />));
+      vi.advanceTimersByTime(10_000);
+      dispatchConnectivityRestored("online_verified"); // 정상인 동안 온 신호(와이파이 전환 등)
+      vi.advanceTimersByTime(10_000);
+      act(() => root.render(<HookHarness active={true} retry={retry} />)); // 새로 끊겨 실패
+      act(() => vi.advanceTimersByTime(0)); // 따라잡기 1번(끊긴 채라 실패)
+      expect(retry).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(10_000);
+      await tasks[0]!.run(ctx("reconnect", 3)); // 진짜 연결 복귀
+      expect(retry).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("재감사 D: 앱 복귀 다시 읽기가 진행 중일 때 온 연결 복귀 — 끝났는데 여전히 실패면 1번 더", async () => {
+    let release!: () => void;
+    const retry = vi.fn(() => new Promise<void>((r) => (release = r)));
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    const running = tasks[0]!.run(ctx("resume", 4));
+    await Promise.resolve();
+    expect(retry).toHaveBeenCalledTimes(1);
+    dispatchConnectivityRestored("health_ok"); // 조정자는 실행 중이라 작업에 넘기지 않는다
+    const second = vi.fn(async () => {});
+    retry.mockImplementation(second as never);
+    release(); // 끊긴 채 보낸 다시 읽기 실패로 끝남 — 화면은 여전히 실패(등록 유지)
+    await running;
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+  it("재감사 D: 진행 중 신호가 없었으면 끝난 뒤 더 읽지 않는다", async () => {
+    const retry = vi.fn(async () => {});
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("resume", 5));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
   it("재감사 결함 1: 끊긴 채 복귀해 앱 복귀 다시 읽기가 실패 → 화면을 보는 중 연결이 돌아오면(5초 뒤) 다시 읽는다", async () => {
     const retry = vi.fn();

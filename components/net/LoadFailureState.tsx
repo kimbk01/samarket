@@ -11,6 +11,8 @@ import {
   type NetworkHealthState,
 } from "@/lib/net/network-health.client";
 import type { MessageKey } from "@/lib/i18n/messages";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 
 /**
  * 「내용 없음 + 불러오기 실패」 화면 — 단일 정의 (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §5-1 B·D ·
@@ -65,6 +67,9 @@ function useHealthWithBrowserOffline(): NetworkHealthState {
   return health === "ok" && browserOffline ? "device_offline" : health;
 }
 
+/** 화면이 이미 앱 복귀 때 스스로 다시 읽을 때 쓰는 자동 다시 읽기 신호 — 연결 복귀만 */
+export const LOAD_FAILURE_RECONNECT_ONLY: readonly AppResumeTrigger[] = ["reconnect"];
+
 export function LoadFailureState({
   onRetry,
   className = "",
@@ -72,6 +77,8 @@ export function LoadFailureState({
   testId,
   reason = "auto",
   detail,
+  autoRetryOnReconnect = true,
+  autoRetryTriggers,
 }: {
   /** 그 화면 첫 쪽 제자리 다시 읽기. Promise 를 돌려주면 끝날 때까지 스피너 */
   onRetry?: () => unknown;
@@ -85,8 +92,29 @@ export function LoadFailureState({
    * 연결 문제(끊김·느림·DIBAY)일 때는 연결 문구가 더 정확하므로 쓰지 않는다(재감사 결함 4).
    */
   detail?: string | null;
+  /**
+   * 연결이 돌아오거나 앱이 다시 보이면 `onRetry` 를 1번 부른다(설계 §5-3·C 「실패 화면 자동 다시 읽기」 · 최종 감사 2026-12-06 결함 4).
+   * 화면이 이미 `useRetryOnReconnect` 로 같은 다시 읽기를 등록했으면 `false` — 두 번 부르지 않게.
+   */
+  autoRetryOnReconnect?: boolean;
+  /**
+   * 자동 다시 읽기 신호 — 기본은 연결 복귀·앱 복귀 둘 다.
+   * 화면이 이미 앱 복귀 때 스스로 다시 읽으면(`useRefetchOnPageShowRestore` 등) `["reconnect"]` — 앱 복귀 1번에 요청 2번 나가지 않게(재감사 2차).
+   */
+  autoRetryTriggers?: readonly AppResumeTrigger[];
 }) {
   const { t } = useI18n();
+  /** 다시 읽기마다 이 화면이 사라졌다 다시 그려져도 같은 경로·같은 실패 화면이면 같은 순환 막기 기록 */
+  const [retryGuardKey] = useState(
+    () => `load-failure:${typeof window === "undefined" ? "" : window.location.pathname}:${testId ?? ""}`
+  );
+  const autoRetryActive = autoRetryOnReconnect && reason !== "forbidden" && !!onRetry;
+  const onRetryRef = useRef(onRetry);
+  useEffect(() => {
+    onRetryRef.current = onRetry;
+  }, [onRetry]);
+  const autoRetry = useCallback(() => onRetryRef.current?.(), []);
+  useRetryOnReconnect(testId ?? "load-failure", autoRetryActive, autoRetry, autoRetryTriggers, { guardKey: retryGuardKey });
   const health = useHealthWithBrowserOffline();
   const copy = resolveLoadFailureCopy(health, reason);
   const detailText = detail?.trim() && copy.tone === "generic" && reason !== "forbidden" ? detail.trim() : null;

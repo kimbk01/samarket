@@ -61,6 +61,11 @@ html.sam-main-shell-viewport-lock .main-shell-viewport-root {
   /** SSOT — max(env, native) + 통화 바. Shell·header·bottom nav·fixed CTA 가 이 토큰만 사용 */
   --safe-top: calc(var(--safe-top-device) + var(--dibay-call-bar-h, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--dibay-safe-bottom, 0px));
+  /**
+   * 기기 하단 안전영역 원값 — `--safe-bottom` 과 같지만 바뀌지 않는다. 하단 탭 없는 화면은 네트워크 상태 띠가 뜨는 동안
+   * `--safe-bottom` 에 띠 높이를 더하므로(app-bottom-nav.css) 띠 자신의 위치에만 쓴다.
+   */
+  --safe-bottom-device: max(env(safe-area-inset-bottom, 0px), var(--dibay-safe-bottom, 0px));
   --safe-left: max(env(safe-area-inset-left, 0px), var(--dibay-safe-left, 0px));
   --safe-right: max(env(safe-area-inset-right, 0px), var(--dibay-safe-right, 0px));
 

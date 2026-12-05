@@ -831,9 +831,10 @@ html:not([data-shell-hydrated]) [data-main-hub-scroll-body] {
   font-size: 13px;
   line-height: 1;
   white-space: nowrap;
-  /* 기본(하단 탭 없음·숨음) — 안전 영역 바로 위 전체 폭 한 줄 (설계 §5-2) */
+  /* 기본(하단 탭 없음·숨음) — 기기 안전 영역 바로 위 전체 폭 한 줄 (설계 §5-2).
+     `--safe-bottom` 이 아니라 기기 값 그대로 — 탭 없는 화면은 띠가 뜨는 동안 `--safe-bottom` 에 띠 높이를 더하므로(아래). */
   top: auto;
-  bottom: var(--safe-bottom, 0px);
+  bottom: var(--safe-bottom-device, 0px);
   left: 0;
   right: 0;
   height: 32px;
@@ -866,6 +867,19 @@ html[data-shell-bottom-nav][data-shell-bottom-nav-scroll-hidden]:not([data-shell
  */
 html[data-network-notice][data-shell-bottom-nav]:not([data-shell-bottom-nav-keyboard-hidden]) {
   --network-status-bar-h: 32px;
+}
+/*
+ * 하단 탭 없는 화면(채팅방·메신저 방·글/상품 상세·주문·내정보 기능 화면 등) — 띠가 뜨는 동안 안전 영역 값에 띠 높이 32px 를 더한다
+ * (최종 감사 2026-12-06 결함 2: 띠가 입력창·고정 버튼·목록 끝 32px 를 가렸다 · 2026-12-06 00:28 PHT Samsung 메신저 방 실기 마지막 말풍선 가림).
+ * 입력창·고정 버튼·시트·토스트는 모두 안전 영역 값 하나(`--safe-bottom`, 키보드 연동 값도 이것을 따름)로 아래 여백을 잡으므로 화면마다 고치지 않고 한 곳에서 띠 위로 올라간다.
+ * 키보드가 열린 동안은 더하지 않고 띠를 숨긴다 — Android 는 화면이 키보드만큼 줄어 띠가 키보드 바로 위 입력창을 가리고,
+ * iOS 는 띠가 키보드 뒤에 있어 32px 빈 칸만 생긴다(하단 탭 화면도 키보드 중엔 올림 0 — 위 규칙과 같음).
+ */
+html[data-network-notice]:not([data-shell-bottom-nav]):not([data-kb-open="true"]) {
+  --safe-bottom: calc(var(--safe-bottom-device, 0px) + 32px);
+}
+html[data-network-notice]:not([data-shell-bottom-nav])[data-kb-open="true"] .network-status-bar {
+  visibility: hidden;
 }
 .network-status-bar svg {
   width: 16px;

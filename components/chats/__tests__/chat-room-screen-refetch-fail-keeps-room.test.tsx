@@ -100,6 +100,8 @@ describe("거래 채팅방 — 다시 받기 실패가 보이던 방을 지우�
     await act(async () => root.render(<ChatRoomScreen roomId="r1" listHref="/chats" initialViewerUserId="u1" />));
     expect(q("chat-detail")).toBeNull();
     expect(q("trade-chat-room-load-failure")).not.toBeNull();
-    expect(retryRegistrations.at(-1)).toEqual({ name: "trade-chat-room", active: true });
+    expect(retryRegistrations.filter((r) => r.name === "trade-chat-room").at(-1)).toEqual({ name: "trade-chat-room", active: true });
+    // 표준 실패 화면의 자동 다시 읽기는 꺼 둔다 — 화면이 같은 다시 읽기를 이미 등록(두 번 부르지 않음 · 최종 감사 2026-12-06 결함 4)
+    expect(retryRegistrations.filter((r) => r.name === "trade-chat-room-load-failure").every((r) => !r.active)).toBe(true);
   });
 });
