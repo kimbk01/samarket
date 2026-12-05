@@ -39,6 +39,18 @@ describe("evaluateRequestBudget", () => {
     });
     expect(r.breaches).toEqual([{ kind: "unbudgeted_route", metric: "api.new-route", calls: 1200, requests: 100 }]);
   });
+  it("예산 없는 라우트: 하루 1,000건 미만이어도 24시간 요청 30회 이상·1회당 5 초과면 바로 경보 (2026-12-06 F8)", () => {
+    const r = evaluateRequestBudget({
+      last24h: [
+        { metric: "api.me.mypage-summary-x", calls: 520, requests: 40 }, // 13/회 — 예전에는 7일 판정까지 기다림
+        { metric: "api.light-route", calls: 120, requests: 40 }, // 3/회 — 경보 없음
+        { metric: "api.rare-route", calls: 200, requests: 10 }, // 요청 적음 — 7일 판정으로
+      ],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(r.breaches).toEqual([{ kind: "unbudgeted_route", metric: "api.me.mypage-summary-x", calls: 520, requests: 40 }]);
+  });
   it("하루 총량이 직전 중앙값 × 1.5 초과면 경보", () => {
     const r = evaluateRequestBudget({
       last24h: [{ metric: "unknown", calls: 16_000, requests: 0 }],

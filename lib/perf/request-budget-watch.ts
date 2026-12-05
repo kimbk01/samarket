@@ -108,7 +108,12 @@ export function evaluateRequestBudget(input: RequestBudgetWatchInput): RequestBu
     }
     /** 미들웨어·저장소 밖 호출은 라우트 판정 제외(총량으로만 본다) */
     if (u.metric === "unknown") continue;
-    if (u.calls >= UNBUDGETED_ROUTE_DAILY_CALL_ALERT) {
+    /**
+     * 2026-12-06 호출 급증 감사(F8) — 예산 없는 라우트는 하루 1,000건 이상일 때만 잡혀, 요청 1번에 10~30번 부르는 라우트도
+     * 요청이 적으면 7일 판정까지 기다렸다. 24시간 요청이 최소 표본 이상이고 1번당 기준을 넘으면 바로 경보.
+     */
+    const perRequestUnbudgeted = u.requests >= ROUTE_BUDGET_MIN_REQUESTS && u.calls / u.requests > UNBUDGETED_ROUTE_PER_REQUEST_ALERT;
+    if (u.calls >= UNBUDGETED_ROUTE_DAILY_CALL_ALERT || perRequestUnbudgeted) {
       breaches.push({ kind: "unbudgeted_route", metric: u.metric, calls: u.calls, requests: u.requests });
     }
   }
