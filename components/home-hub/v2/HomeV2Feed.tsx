@@ -16,7 +16,8 @@ import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i
 import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import type { YoutubeNewsItem } from "@/lib/news/youtube-news-contract";
-import { philifeAppPaths } from "@/lib/philife/paths";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { communityPostSeedFromFeedPost } from "@/lib/community/community-feed-card-model";
 import { resolveTradeCardCityAreaLine } from "@/lib/posts/post-listing-location-label";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
@@ -198,7 +199,14 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
               const img = p.images?.[0] ? homePostCardImageSrc(p.images[0]) : "";
               const topic = resolveCommunityTopicUILabel(language, p.category_label, p.category_name_en, p.category);
               return (
-                <button key={p.id} type="button" className="hv2-nl-row" onClick={() => router.push(philifeAppPaths.post(p.id))} data-home-v2-post={p.id}>
+                <button key={p.id} type="button" className="hv2-nl-row" onClick={() =>
+                    /** 글 열기 단일 함수 — ‹ 가 홈으로(N7)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+                    openCommunityPost({
+                      postId: p.id,
+                      router,
+                      seed: communityPostSeedFromFeedPost(p, { t, language, untitledLabel: t("community_no_title") }),
+                    })
+                  } data-home-v2-post={p.id}>
                   {img ? (
                     <span className="ph">
                       {/* eslint-disable-next-line @next/next/no-img-element -- 정보 공유 글 사진 */}

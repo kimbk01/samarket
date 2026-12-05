@@ -14,7 +14,7 @@ export function NotFoundClient() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sam-app px-4 text-center">
+    <div data-app-terminal-screen="" className="flex min-h-screen flex-col items-center justify-center bg-sam-app px-4 text-center">
       <p className="sam-text-hero font-bold text-sam-meta">404</p>
       <p className="mt-2 sam-text-body-lg font-medium text-sam-fg">{t("ui_finish_not_found_title")}</p>
       <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("ui_finish_not_found_subtitle")}</p>

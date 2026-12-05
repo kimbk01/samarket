@@ -63,7 +63,7 @@ vi.mock("@/lib/community-messenger/community-messenger-room-forward-navigation",
 }));
 vi.mock("@/lib/community-messenger/cm-home-list-copy", () => ({ getRoomTypeBadgeLabel: () => "" }));
 vi.mock("@/lib/auth/viewer-user-id", () => ({ getViewerUserId: () => null }));
-vi.mock("@/components/community/CommunityPostCard", () => ({ CommunityPostCard: () => null }));
+vi.mock("@/components/community/CommunityCard", () => ({ CommunityCard: () => null }));
 vi.mock("@/components/post/PostCard", () => ({ PostCard: () => null }));
 vi.mock("@/components/common/SamarketThumbnail", () => ({ SamarketThumbnail: () => null }));
 vi.mock("@/lib/layout/main-bottom-nav-hub-clearance", () => ({

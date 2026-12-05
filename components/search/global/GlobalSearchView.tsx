@@ -11,7 +11,7 @@ import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useFailureCollapsed } from "@/lib/net/use-network-notice-problem";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
-import { CommunityPostCard } from "@/components/community/CommunityPostCard";
+import { CommunityCard } from "@/components/community/CommunityCard";
 import { PostCard } from "@/components/post/PostCard";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
@@ -64,7 +64,7 @@ import { runCommunityMessengerRoomForwardNavigation } from "@/lib/community-mess
 import { getRoomTypeBadgeLabel } from "@/lib/community-messenger/cm-home-list-copy";
 import { resolveMessengerRoomDisplayTitle } from "@/lib/community-messenger/room/messenger-room-display-title";
 import { getViewerUserId } from "@/lib/auth/viewer-user-id";
-import type { CommunityFeedPostDTO } from "@/lib/community-feed/types";
+import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import type { DeliverySearchMenu, DeliverySearchStore } from "@/components/delivery/search/DeliverySearchResults";
 import { DeliverySearchTopBanner } from "@/components/delivery/search/DeliverySearchTopBanner";
@@ -246,7 +246,7 @@ export function GlobalSearchView() {
   const [tradeStatus, setTradeStatus] = useState<DomainLoad>("idle");
   const [deliveryStatus, setDeliveryStatus] = useState<DomainLoad>("idle");
   const [chatStatus, setChatStatus] = useState<DomainLoad>("idle");
-  const [communityPosts, setCommunityPosts] = useState<CommunityFeedPostDTO[]>([]);
+  const [communityPosts, setCommunityPosts] = useState<NeighborhoodFeedPostDTO[]>([]);
   const [tradePosts, setTradePosts] = useState<PostWithMeta[]>([]);
   /** 설계 §1-3 (재감사 S2): 관리자·판매자 숨김·삭제 방송 → 검색 결과에서도 그 카드를 뺀다(홈·카테고리와 같음) */
   useTradeListingVisibilityRemoval((postId) => setTradePosts((prev) => prev.filter((p) => p.id !== postId)));
@@ -697,7 +697,7 @@ export function GlobalSearchView() {
           <ul className="space-y-2">
             {communityPosts.map((post) => (
               <li key={post.id}>
-                <CommunityPostCard post={post} highlightQuery={activeQuery} />
+                <CommunityCard post={post} highlightQuery={activeQuery} />
               </li>
             ))}
           </ul>

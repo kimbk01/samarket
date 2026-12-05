@@ -53,16 +53,31 @@ async function PhilifeNeighborhoodPostPageBody({ paramsPromise }: { paramsPromis
    * - `post`만 먼저 로드해 본문을 그린다.
    * - 댓글/유사글은 클라이언트 훅에서 로드 (`usePhilifePostComments`, `similarPosts=[]`).
    */
-  const { post } = await loadPhilifePostForRequest(seg);
+  /**
+   * 글 조회와 광고 여부를 동시에 (라운지 목록 카드 SSOT 설계 §6 13번 — N4: 예전에는 글 조회 뒤 광고 여부를 따로 기다렸다).
+   * Owner 결정 O-3: 광고 중이면 상세에도 「광고」 — 보는 사람과 상관없어 공유 캐시(설계 2026-12-01 §4 1단계), 실패면 직접.
+   * 없는 글이면 광고 여부 결과는 버린다. 실패 처리는 예전과 같다(직렬 때처럼 오류는 그대로 올라감).
+   */
+  const postPromise = loadPhilifePostForRequest(seg);
+  /**
+   * 공유 캐시에 있으면 DB 0번(글 조회와 동시). 캐시에 없으면 글이 있을 때만 DB 1번 — 없는 글(삭제·숨김)에 광고 조회를 보내지 않는다.
+   */
+  const postFound = postPromise.then(
+    (r) => r.post != null,
+    () => false
+  );
+  const [{ post }, sharedPromotion] = await Promise.all([
+    postPromise,
+    readCommunityPromotionLiveShared(seg, { onlyIf: postFound }),
+  ]);
   if (!post) {
     notFound();
   }
-
-  const promoSb = tryCreateSupabaseServiceClient();
-  /** Owner 결정 O-3: 광고 중이면 상세에도 「광고」 — 보는 사람과 상관없어 공유 캐시(설계 2026-12-01 §4 1단계), 실패면 직접 */
-  const promotionLive =
-    (await readCommunityPromotionLiveShared(seg)) ??
-    (promoSb ? await isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg }) : false);
+  let promotionLive = sharedPromotion;
+  if (promotionLive == null) {
+    const promoSb = tryCreateSupabaseServiceClient();
+    promotionLive = promoSb ? await isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg }) : false;
+  }
 
   return (
     <Detail

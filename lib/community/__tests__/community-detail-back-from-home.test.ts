@@ -41,16 +41,16 @@ describe("상세 ‹ 목적지 — HOME 진입", () => {
   });
 
   it("HOME 에서 연 글의 ‹ 목적지는 HOME", () => {
-    writeCommunityPostEntryOrigin({ postId, originHref: "/home", scrollY: 0 });
+    writeCommunityPostEntryOrigin({ postId, originHref: "/home" });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/home");
-    writeCommunityPostEntryOrigin({ postId, originHref: "/", scrollY: 0 });
+    writeCommunityPostEntryOrigin({ postId, originHref: "/" });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/");
   });
 
   it("LOUNGE·검색·직접 진입은 그대로", () => {
-    writeCommunityPostEntryOrigin({ postId, originHref: "/philife?category=phlifee", scrollY: 0 });
+    writeCommunityPostEntryOrigin({ postId, originHref: "/philife?category=phlifee" });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/philife?category=phlifee");
-    writeCommunityPostEntryOrigin({ postId, originHref: "/search?q=a", scrollY: 0 });
+    writeCommunityPostEntryOrigin({ postId, originHref: "/search?q=a" });
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/search?q=a");
     sessionStorage.clear();
     expect(resolveCommunityDetailBackHref({ postId })).toBe("/philife");

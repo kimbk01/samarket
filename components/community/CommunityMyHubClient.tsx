@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { communityPostSeedFromFeedPost } from "@/lib/community/community-feed-card-model";
 import { useCallback, useEffect, useState } from "react";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import { fetchCommunityMyHubPostsDeduped } from "@/lib/community/fetch-community-my-hub-posts-deduped";
@@ -12,6 +15,7 @@ import { COMMUNITY_FEED_ERROR_KEYS } from "@/lib/community/community-api-error-t
 
 export function CommunityMyHubClient({ userId }: { userId: string }) {
   const { t, language } = useI18n();
+  const router = useRouter();
   const [mine, setMine] = useState<NeighborhoodFeedPostDTO[]>([]);
   const [err, setErr] = useState("");
 
@@ -55,7 +59,19 @@ export function CommunityMyHubClient({ userId }: { userId: string }) {
           ) : (
             mine.map((p) => (
               <li key={p.id} className="py-3">
-                <Link href={philifeAppPaths.post(p.id)} className="sam-text-body font-medium text-sky-800">
+                <Link
+                  href={philifeAppPaths.post(p.id)}
+                  /** 글 열기 단일 함수 — ‹ 가 이 화면으로·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+                  onClick={(e) =>
+                    openCommunityPost({
+                      postId: p.id,
+                      router,
+                      event: e,
+                      seed: communityPostSeedFromFeedPost(p, { t, language, untitledLabel: t("community_no_title") }),
+                    })
+                  }
+                  className="sam-text-body font-medium text-sky-800"
+                >
                   {p.title}
                 </Link>
                 <p className="sam-text-helper text-sam-muted">

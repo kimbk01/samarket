@@ -16,10 +16,34 @@ function monthDayFormatter(loc: string): Intl.DateTimeFormat {
   return f;
 }
 
+const yearMonthDayFormatters = new Map<string, Intl.DateTimeFormat>();
+function yearMonthDayFormatter(loc: string): Intl.DateTimeFormat {
+  let f = yearMonthDayFormatters.get(loc);
+  if (!f) {
+    f = new Intl.DateTimeFormat(loc, { year: "numeric", month: "short", day: "numeric" });
+    yearMonthDayFormatters.set(loc, f);
+  }
+  return f;
+}
+
+export type RelativeTimeAgoOptions = {
+  /**
+   * 7일 지난 날짜가 올해가 아니면 연도까지 (라운지 목록 카드 SSOT 2026-12-05 §3 · C17).
+   * 기본 끔 — 다른 화면의 표시는 바꾸지 않는다.
+   */
+  yearWhenDifferent?: boolean;
+  /** 시험·서버 시각 맞춤용 — 없으면 기기 지금 시각 */
+  now?: Date;
+};
+
 /** 피드·목록 등 UI 상대 시각 (게시글 본문 아님) */
-export function formatRelativeTimeAgo(isoString: string, lang: AppLanguageCode): string {
+export function formatRelativeTimeAgo(
+  isoString: string,
+  lang: AppLanguageCode,
+  options?: RelativeTimeAgoOptions
+): string {
   const date = new Date(isoString);
-  const now = new Date();
+  const now = options?.now ?? new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMin = Math.floor(diffMs / (1000 * 60));
   const diffHour = Math.floor(diffMs / (1000 * 60 * 60));
@@ -32,5 +56,8 @@ export function formatRelativeTimeAgo(isoString: string, lang: AppLanguageCode):
   if (diffMin < 60) return tr("mypage_hub_time_minutes_ago", { count: diffMin });
   if (diffHour < 24) return tr("mypage_hub_time_hours_ago", { count: diffHour });
   if (diffDay < 7) return tr("mypage_hub_time_days_ago", { count: diffDay });
+  if (options?.yearWhenDifferent && date.getFullYear() !== now.getFullYear()) {
+    return yearMonthDayFormatter(loc).format(date);
+  }
   return monthDayFormatter(loc).format(date);
 }
