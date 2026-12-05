@@ -26,7 +26,8 @@ import {
 } from "@/lib/home/home-layout-contract";
 import { HOME_V2_PRESET_IDS, homeDesignShowsV2, type HomeV2PresetId } from "@/lib/home/home-v2-hero-contract";
 import { readRememberedHomeV2AdminViewer, rememberHomeV2AdminViewer } from "@/lib/home/home-v2-preset-memory";
-import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_QUERY, HOME_PREVIEW_READY_MESSAGE } from "@/lib/home/home-preview-bridge";
+import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_READY_MESSAGE } from "@/lib/home/home-preview-bridge";
+import { isDibayHomePreviewFrame } from "@/lib/device/dibay-preview-device";
 import type { HomeCatalog } from "@/lib/home/home-catalog-types";
 import { addHomePullRefreshHandler, homePtrStore } from "@/lib/home/home-pull-refresh-store";
 import { HomePullRefreshHost } from "@/components/home-hub/HomePullRefreshHost";
@@ -75,7 +76,7 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
 let homeServerClockOffset: number | null = null;
 const noClockSubscribe = () => () => undefined;
 /** 어드민 미리보기(`/home?homePreview=1`, 어드민 화면 iframe) 여부 — 서버·hydration 은 false */
-const readHomePreviewFlag = () => new URLSearchParams(window.location.search).get(HOME_PREVIEW_QUERY) === "1";
+const readHomePreviewFlag = () => isDibayHomePreviewFrame();
 
 export function HomeScreen({
   initialLayout,

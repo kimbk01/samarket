@@ -25,68 +25,12 @@ function Svg({ className, children }: DuoProps & { children: React.ReactNode }) 
   );
 }
 
-/** 정보 공유 — 말풍선 2개 (뒤 노랑 · 앞 초록 테두리) */
-function DuoPhilife(p: DuoProps) {
-  return (
-    <Svg {...p}>
-      <path d="M7 4h11a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-7l-4 3.2V17a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill={Y} stroke={G} strokeWidth="1.6" />
-      <path d="M14 12h11a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4v3.2L21 25h-7a4 4 0 0 1-4-4v-5a4 4 0 0 1 4-4z" fill={W} stroke={G} strokeWidth="2.2" />
-      <path d="M15 17.5h9M15 21h6" stroke={G} strokeWidth="2" />
-    </Svg>
-  );
-}
-
-/** 마켓 — 노랑 쇼핑백 */
-function DuoTrade(p: DuoProps) {
-  return (
-    <Svg {...p}>
-      <path d="M6.5 11h19l-1.3 15a2.2 2.2 0 0 1-2.2 2H10a2.2 2.2 0 0 1-2.2-2z" fill={Y} stroke={G} strokeWidth="2" />
-      <path d="M11.5 14v-4a4.5 4.5 0 0 1 9 0v4" stroke={G} strokeWidth="2.2" />
-    </Svg>
-  );
-}
-
-/** 모임 — 사람 3 (가운데 노랑) */
-function DuoMoim(p: DuoProps) {
-  return (
-    <Svg {...p}>
-      <circle cx="7.5" cy="11.5" r="3.2" fill={G} />
-      <circle cx="24.5" cy="11.5" r="3.2" fill={G} />
-      <path d="M2 25a5.5 5.5 0 0 1 11 0zM19 25a5.5 5.5 0 0 1 11 0z" fill={G} />
-      <circle cx="16" cy="9.5" r="4.2" fill={Y} stroke={G} strokeWidth="1.6" />
-      <path d="M8.8 27a7.2 7.2 0 0 1 14.4 0z" fill={Y} stroke={G} strokeWidth="1.6" />
-    </Svg>
-  );
-}
-
-/** DIPICK — 노랑 배달 상자 + 초록 스쿠터 */
-function DuoStores(p: DuoProps) {
-  return (
-    <Svg {...p}>
-      <rect x="3.5" y="8.5" width="11" height="9" rx="1.6" fill={Y} stroke={G} strokeWidth="1.8" />
-      <path d="M8 24h9.5l3.5-9h3.5l3.5 9" stroke={G} strokeWidth="2.2" />
-      <path d="M21.5 9h3.5l1.5 6" stroke={G} strokeWidth="2.2" />
-      <circle cx="8" cy="24" r="3.6" fill={W} stroke={G} strokeWidth="2.2" />
-      <circle cx="25.5" cy="24" r="3.6" fill={W} stroke={G} strokeWidth="2.2" />
-    </Svg>
-  );
-}
-
-/** telRING — 초록 전화 + 노랑 신호 */
-function DuoChat(p: DuoProps) {
-  return (
-    <Svg {...p}>
-      <path
-        d="M24.5 21.6v3.1a2.1 2.1 0 0 1-2.3 2.1A20.8 20.8 0 0 1 4.3 8.8 2.1 2.1 0 0 1 6.4 6.5h3.1a2.1 2.1 0 0 1 2.1 1.8c.1 1 .4 2 .7 2.9a2.1 2.1 0 0 1-.5 2.2l-1.3 1.3a16.8 16.8 0 0 0 6.3 6.3l1.3-1.3a2.1 2.1 0 0 1 2.2-.5c.9.3 1.9.6 2.9.7a2.1 2.1 0 0 1 1.8 2.1z"
-        fill="#E3F1E7"
-        stroke={G}
-        strokeWidth="2"
-      />
-      <path d="M19 4a9 9 0 0 1 9 9" stroke={Y} strokeWidth="2.6" />
-      <path d="M19 8.6a4.4 4.4 0 0 1 4.4 4.4" stroke={Y} strokeWidth="2.6" />
-    </Svg>
-  );
-}
+/** 서비스 5종(정보 공유·마켓·모임·DIPICK·telRING) = 서비스 대표 아이콘 그대로 (Owner 2026-12-05 「모든 곳에 바꿔」 · 그림 1벌) */
+const DuoPhilife = (p: DuoProps) => <ServiceBrandIcon brand="FEED" className={p.className} />;
+const DuoTrade = (p: DuoProps) => <ServiceBrandIcon brand="MARKET" className={p.className} />;
+const DuoMoim = (p: DuoProps) => <ServiceBrandIcon brand="CREW" className={p.className} />;
+const DuoStores = (p: DuoProps) => <ServiceBrandIcon brand="DIPICK" className={p.className} />;
+const DuoChat = (p: DuoProps) => <ServiceBrandIcon brand="LETARING" className={p.className} />;
 
 /** 이벤트 — 노랑 선물 */
 function DuoEvents(p: DuoProps) {

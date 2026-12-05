@@ -6,7 +6,8 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import type { HomeLayoutConfig, HomeText } from "@/lib/home/home-layout-contract";
-import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_PATH, HOME_PREVIEW_READY_MESSAGE } from "@/lib/home/home-preview-bridge";
+import { HOME_PREVIEW_MESSAGE, HOME_PREVIEW_READY_MESSAGE, homePreviewPath } from "@/lib/home/home-preview-bridge";
+import { dibayHomePreviewFrameName } from "@/lib/device/dibay-preview-device";
 import {
   HOME_DESIGNS,
   HOME_V2_BG_COLORS,
@@ -268,8 +269,10 @@ function LivePreview({ draft, preset, tr }: { draft: HomeLayoutConfig; preset: H
       <Seg value={device} options={(Object.keys(PREVIEW_DEVICES) as PreviewDevice[]).map((k) => ({ value: k, label: tr(PREVIEW_DEVICES[k].label) }))} onChange={setDevice} />
       <div className="mt-2 overflow-hidden rounded-ui-rect border border-sam-border bg-sam-surface-muted" style={{ width: d.w * scale, height: d.h * scale }}>
         <iframe
+          key={device}
           ref={frame}
-          src={HOME_PREVIEW_PATH}
+          name={dibayHomePreviewFrameName(device)}
+          src={homePreviewPath(device)}
           title={tr("admin_home_design_preview")}
           width={d.w}
           height={d.h}

@@ -6,6 +6,7 @@ import {
   type DibayDeviceClassResult,
 } from "@/lib/device/dibay-device-class";
 import { resolveCapacitorShellPlatform } from "@/lib/platform/capacitor-native";
+import { dibayPreviewDeviceClass, readDibayPreviewDevice } from "@/lib/device/dibay-preview-device";
 
 export const DIBAY_DEVICE_CLASS_INJECT_KEY = "__DIBAY_DEVICE_CLASS__";
 
@@ -61,6 +62,10 @@ export function readInjectedDibayDeviceClass(): DibayDeviceClassResult | null {
 export function readDibayDeviceClassSync(): DibayDeviceClassResult {
   const session = peekDibayDeviceClassSession();
   if (session) return session;
+
+  /** 어드민 홈 미리보기 iframe 안 — 고른 기기(휴대폰·태블릿·PC)로 판정 (`dibay-preview-device.ts`) */
+  const previewDevice = readDibayPreviewDevice();
+  if (previewDevice) return seedDibayDeviceClassSession(dibayPreviewDeviceClass(previewDevice));
 
   const injected = readInjectedDibayDeviceClass();
   if (injected && injected.deviceClass !== "UNKNOWN") {

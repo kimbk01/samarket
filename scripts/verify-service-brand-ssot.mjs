@@ -67,13 +67,18 @@ const codeFiles = ["app", "components", "lib", "hooks"].filter((d) => fs.existsS
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 // 2) 아이콘 경로 데이터는 한 곳, 그리는 곳은 한 곳
-const iconPaths = Object.values(brandMod.DIBAY_SERVICE_BRAND_ICON_PATH ?? {});
-if (iconPaths.length !== EXPECTED.length) fail(`브랜드 아이콘 경로 개수 ${iconPaths.length} (기대 ${EXPECTED.length})`);
+const iconParts = brandMod.DIBAY_SERVICE_BRAND_ICON_PARTS ?? {};
+if (Object.keys(iconParts).length !== EXPECTED.length) fail(`브랜드 아이콘 개수 ${Object.keys(iconParts).length} (기대 ${EXPECTED.length})`);
+/** 복사 검사용 — 시안 v14 아이콘의 path d 중 충분히 긴 것 */
+const iconPaths = Object.values(iconParts)
+  .flat()
+  .map((p) => p.d)
+  .filter((d) => typeof d === "string" && d.length >= 30);
 for (const rel of codeFiles) {
   if (rel === BRAND_FILE) continue;
   const src = read(rel);
-  for (const d of iconPaths) if (d && src.includes(d.slice(0, 40))) fail(`${rel}: 브랜드 아이콘 경로를 복사함 — ${ICON_RENDERER} 를 쓴다`);
-  if (rel !== ICON_RENDERER && /\bDIBAY_SERVICE_BRAND_ICON_PATH\b/.test(src)) fail(`${rel}: 아이콘 경로 상수를 직접 그림 — ${ICON_RENDERER} 를 쓴다`);
+  for (const d of iconPaths) if (d && src.includes(d.slice(0, 30))) fail(`${rel}: 브랜드 아이콘 경로를 복사함 — ${ICON_RENDERER} 를 쓴다`);
+  if (rel !== ICON_RENDERER && /\bDIBAY_SERVICE_BRAND_ICON_PARTS\b/.test(src)) fail(`${rel}: 아이콘 경로 상수를 직접 그림 — ${ICON_RENDERER} 를 쓴다`);
 }
 
 // 카탈로그 실행
@@ -128,5 +133,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `[verify:service-brand-ssot] PASS — 이름 ${EXPECTED.length} · 아이콘 경로 ${iconPaths.length} · 코드 파일 ${codeFiles.length} · 하단 탭 키 ${Object.keys(NAV_KEYS).length} · 보류 키 ${PENDING_UNUSED.size}`
+  `[verify:service-brand-ssot] PASS — 이름 ${EXPECTED.length} · 아이콘 ${Object.keys(iconParts).length} · 코드 파일 ${codeFiles.length} · 하단 탭 키 ${Object.keys(NAV_KEYS).length} · 보류 키 ${PENDING_UNUSED.size}`
 );
