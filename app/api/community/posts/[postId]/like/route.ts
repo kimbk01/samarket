@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
-import { resolveCanonicalCommunityPostId } from "@/lib/community-feed/queries";
+import { resolveCanonicalCommunityPostId, resolveCommunityPostGateRow } from "@/lib/community-feed/queries";
 import { isBlockedEitherWay } from "@/lib/community-messenger/social-relations";
 import { isCommunityPostPubliclyVisible } from "@/lib/community-engine/visibility";
 import {
@@ -10,7 +10,6 @@ import {
 } from "@/lib/neighborhood/dev-sample-data";
 import { notifyCommunityPostLikeReceived } from "@/lib/notifications/community-social-inapp-notify";
 import { loadCommunityImportPrincipalUserId } from "@/lib/community/community-import-principal";
-import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-error";
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
 import { requireRegistrationForAction } from "@/lib/auth/require-registration-for-action.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
@@ -19,16 +18,23 @@ import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detai
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function assertPostEngagementAllowed(sb: ReturnType<typeof getSupabaseServer>, postId: string, userId: string) {
-  const { data: postRow, error } = await sb
-    .from("community_posts")
-    .select("user_id, status, is_deleted, is_hidden")
-    .eq("id", postId)
-    .maybeSingle();
-  if (error && isMissingDbColumnError(error, "user_id")) {
-    return { ok: false as const, status: 500, error: "post_load_failed" };
-  }
-  const post = postRow as Record<string, unknown> | null;
+type EngagementPostRow = {
+  id?: string | null;
+  user_id?: string | null;
+  status?: string | null;
+  is_deleted?: boolean | null;
+  is_hidden?: boolean | null;
+};
+
+/** 공감 판정에 쓰는 글 칸 — id 확인과 한 번에 읽는다 (라운지 호출 줄이기 설계 2026-12-06 ①) */
+const ENGAGEMENT_POST_COLUMNS = "id, user_id, status, is_deleted, is_hidden";
+
+/**
+ * 글 공개·작성자·차단 판정. 글 행은 `resolveCommunityPostGateRow` 가 id 확인과 함께 읽은 것을 받는다
+ * (예전: id 확인 1번 + 같은 글 다시 읽기 1번).
+ * 차단 확인 결과(`blockedEitherWay=false`)를 돌려줘 알림 단계가 같은 두 사람 확인을 다시 하지 않게 한다 (설계 ④).
+ */
+async function assertPostEngagementAllowed(post: EngagementPostRow, userId: string) {
   if (!post?.user_id) return { ok: false as const, status: 404, error: "not_found" };
   const authorId = String(post.user_id);
   const visible = isCommunityPostPubliclyVisible(post as never) || authorId === userId;
@@ -50,15 +56,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
   if (!raw) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    const id = await resolveCanonicalCommunityPostId(raw);
-    if (!id) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    const found = await resolveCommunityPostGateRow<EngagementPostRow>(raw, ENGAGEMENT_POST_COLUMNS);
+    if (!found) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    const id = found.id;
     if (process.env.NODE_ENV !== "production" && getNeighborhoodDevSamplePost(id)) {
       const next = toggleNeighborhoodDevSamplePostLike(id, auth.userId);
       if (!next) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       return NextResponse.json({ ok: true, liked: next.liked, like_count: next.like_count, fallback: "dev_samples" });
     }
     const sb = getSupabaseServer();
-    const gate = await assertPostEngagementAllowed(sb, id, auth.userId);
+    const gate = await assertPostEngagementAllowed(found.row, auth.userId);
     if (!gate.ok) {
       // 언어 사후 검토 — 문장 대신 코드. 화면(CommunityDetail)은 code → 키(`community_like_blocked_relation`)로 그린다.
       return NextResponse.json({ ok: false, error: gate.error, code: gate.error }, { status: gate.status });
@@ -120,6 +127,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
             postAuthorUserId: gate.authorId,
             likerUserId: auth.userId,
             likeId,
+            /** 위 `assertPostEngagementAllowed` 가 방금(기억 없이) 두 사람 차단 없음을 확인했다 — 알림 단계 재확인 생략 (설계 ④) */
+            blockCheckedRecipientIds: [gate.authorId],
           }).catch(() => {}));
         }
       }
