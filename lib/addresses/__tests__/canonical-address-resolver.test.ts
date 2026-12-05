@@ -81,7 +81,7 @@ describe("canonical resolver Place Details → draft", () => {
       address_components: [
         component("123", ["street_number"]),
         component("Sampaguita Street", ["route"]),
-        component("San Antonio", ["sublocality_level_1", "sublocality", "political"]),
+        component("San Antonio", ["sublocality_level_2", "sublocality", "political"]),
         component("Pasig", ["locality", "political"]),
         component("Metro Manila", ["administrative_area_level_1"]),
         component("Philippines", ["country", "political"]),

@@ -22,7 +22,7 @@ describe("parsePhFromGooglePlaceResult mapping", () => {
         [
           { long_name: "123", types: ["street_number"] },
           { long_name: "Maharlika Street", types: ["route"] },
-          { long_name: "San Antonio", types: ["sublocality_level_1", "sublocality", "political"] },
+          { long_name: "San Antonio", types: ["sublocality_level_2", "sublocality", "political"] },
           { long_name: "Pasig", types: ["locality", "political"] },
           { long_name: "Metro Manila", types: ["administrative_area_level_1", "political"] },
           { long_name: "Philippines", types: ["country", "political"] },
@@ -41,7 +41,7 @@ describe("parsePhFromGooglePlaceResult mapping", () => {
   it("never stores Metro Manila or Barangay as city_municipality", () => {
     const noLocality = parsePhFromGooglePlaceResult(
       place([
-        { long_name: "San Antonio", types: ["sublocality_level_1", "sublocality"] },
+        { long_name: "San Antonio", types: ["sublocality_level_2", "sublocality"] },
         { long_name: "Metro Manila", types: ["administrative_area_level_1"] },
       ]),
     );

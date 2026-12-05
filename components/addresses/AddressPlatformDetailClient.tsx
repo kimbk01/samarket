@@ -18,10 +18,15 @@ import { mapUserAddressToAppLocation } from "@/lib/addresses/map-user-address-to
 import { translateUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
 import {
   isLocationOnlyAddressNickname,
-  decodeLocationOnlyAddressNicknameId,
   encodePendingLocationOnlyNickname,
   encodeLocationOnlyAddressNickname,
 } from "@/lib/addresses/location-only-address-nickname";
+import {
+  AddressBarangayField,
+  EMPTY_BARANGAY_VALUE,
+  type AddressBarangayLoadState,
+  type AddressBarangayValue,
+} from "@/components/addresses/AddressBarangayField";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { useFormKeyboardViewport } from "@/lib/ui/use-form-keyboard-viewport";
 import { useFormKeyboardFocusVisibility } from "@/lib/ui/use-form-keyboard-focus-visibility";
@@ -157,8 +162,6 @@ export function AddressPlatformDetailClient(props: {
   const noteRef = useRef<HTMLInputElement | null>(null);
   /** 지금 입력 중인 칸(0 세부 주소 · 1 찾아오는 길 · 2 요청사항) — 버튼 문구 「다음 칸 / 키보드 닫기」 */
   const [focusedField, setFocusedField] = useState<number | null>(null);
-  /** 신규 생성은 성공했지만 후속 보정이 실패한 경우 — 다시 저장하면 POST 가 아닌 PATCH(중복 생성 방지) */
-  const createdIdRef = useRef<string | null>(null);
   /** 신규 생성 멱등 키 — 화면 단위로 한 번 만들고 재시도에도 같은 값 (ADDR-DATA-003) */
   const clientRequestIdRef = useRef<string>(generateAddressClientRequestId());
 
@@ -170,6 +173,19 @@ export function AddressPlatformDetailClient(props: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const userFieldsHydratedRef = useRef(false);
+  /** 바랑가이 (주소 단일 정의 1단계 · 설계 §4-1) — 자동 확정 또는 사용자가 그 시 목록에서 고른 값 */
+  const [barangay, setBarangay] = useState<AddressBarangayValue>(EMPTY_BARANGAY_VALUE);
+  const [barangayLoad, setBarangayLoad] = useState<{ state: AddressBarangayLoadState; hasList: boolean }>({
+    state: "idle",
+    hasList: false,
+  });
+  const savedBarangay = useMemo<AddressBarangayValue | null>(
+    () =>
+      mode === "edit" && initial?.barangayCode
+        ? { code: initial.barangayCode, name: initial.barangay ?? null, sub: initial.submunicipalityCode ?? null, auto: false }
+        : null,
+    [initial?.barangay, initial?.barangayCode, initial?.submunicipalityCode, mode],
+  );
 
   useEffect(() => {
     if (props.draft) {
@@ -230,7 +246,7 @@ export function AddressPlatformDetailClient(props: {
     );
   }, [draft, detail, landmark, deliveryNote]);
 
-  const dirty = useMemo(
+  const baseDirty = useMemo(
     () =>
       isAddressDetailDirty({
         mode,
@@ -244,6 +260,13 @@ export function AddressPlatformDetailClient(props: {
       }),
     [deliveryNote, detail, draft, initial, label, landmark, masterOn, mode],
   );
+  /** 바랑가이를 새로 고름 · 「이 건물이 아니에요」로 건물 이름을 지움 — 수정에서도 저장할 것이 생긴다 */
+  const dirty =
+    baseDirty ||
+    (mode === "edit" &&
+      Boolean(initial) &&
+      ((Boolean(barangay.code) && barangay.code !== (initial?.barangayCode ?? null)) ||
+        (Boolean((initial?.buildingName ?? "").trim()) && !(draft?.placeName ?? "").trim())));
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -288,6 +311,10 @@ export function AddressPlatformDetailClient(props: {
   /** 배달은 항상 누를 수 있다(빈 세부 주소를 그 칸 아래에서 알려 줌) · 일반 수정은 바뀐 것이 있을 때만 */
   const canSave = Boolean(draft) && !busy && (isDelivery || mode === "create" || dirty);
   const detailMissing = isDelivery && !detail.trim();
+  const isKrDraft = draft?.countryCode === "KR";
+  /** 배달 주소는 바랑가이 필수 — 목록을 못 받았으면(실패) 저장하지 않는다 (설계 §6 ③ 배달) */
+  const barangayMissing =
+    isDelivery && !isKrDraft && !barangay.code && (barangayLoad.hasList || barangayLoad.state === "failed" || barangayLoad.state === "loading");
 
   async function save() {
     if (!draft) {
@@ -299,6 +326,16 @@ export function AddressPlatformDetailClient(props: {
       return;
     }
     /** 배달 주소만 세부 주소 필수 — 일반 주소는 선택 (시안 4·6번) */
+    if (isDelivery && isKrDraft) {
+      tapHaptic("error");
+      setErr(t("addr_kr_no_delivery"));
+      return;
+    }
+    if (barangayMissing) {
+      setTriedSave(true);
+      tapHaptic("error");
+      return;
+    }
     if (isDelivery && !detail.trim()) {
       setTriedSave(true);
       tapHaptic("error");
@@ -331,8 +368,6 @@ export function AddressPlatformDetailClient(props: {
         resolvedNickname = existing;
       } else if (mode === "edit" && initial?.id) {
         resolvedNickname = encodeLocationOnlyAddressNickname(initial.id);
-      } else if (createdIdRef.current) {
-        resolvedNickname = encodeLocationOnlyAddressNickname(createdIdRef.current);
       } else {
         resolvedNickname = encodePendingLocationOnlyNickname();
       }
@@ -364,8 +399,7 @@ export function AddressPlatformDetailClient(props: {
         label,
         masterOn,
         initialIsMaster: initial?.isDefaultMaster === true,
-        mode: createdIdRef.current ? "edit" : mode,
-        createdNow: Boolean(createdIdRef.current),
+        mode,
         masterLocked: masterInit.locked,
         /** 사용자가 켠 대표 지정 — 배달 새 주소도 여기서 켜져 있다 */
         fields: {
@@ -374,7 +408,17 @@ export function AddressPlatformDetailClient(props: {
           countryCode: isKr ? "KR" : "PH",
           countryName: isKr ? "South Korea" : "Philippines",
           nickname: resolvedNickname,
-          barangay: draft.barangay,
+          barangay: isKr ? null : barangay.name ?? draft.barangay,
+          /** 바랑가이 — 코드는 고른·자동 확정 값만, 서버가 그 시 목록에서 다시 확인. 후보는 구글 level_2/level_1 원문 */
+          ...(isKr
+            ? {}
+            : {
+                ...(barangay.code ? { barangayCode: barangay.code } : {}),
+                ...(barangay.sub ? { submunicipalityCode: barangay.sub } : {}),
+                ...(draft.barangayCandidates !== undefined ? { barangayCandidates: draft.barangayCandidates } : {}),
+                ...(draft.areaCandidates !== undefined ? { areaCandidates: draft.areaCandidates } : {}),
+              }),
+          postalCode: isKr ? draft.postalCode ?? null : null,
           cityMunicipality: draft.cityMunicipality,
           province: draft.province,
           streetAddress: draft.streetAddress,
@@ -394,11 +438,12 @@ export function AddressPlatformDetailClient(props: {
           appCityId: isKr ? null : taxonomy?.cityId ?? initial?.appCityId ?? null,
           useForLife: true,
           useForTrade: true,
-          useForDelivery: true,
+          /** 한국 주소는 배달에 쓰지 않는다 (설계 §3-2 8번 — 서버도 같은 값으로 덮음) */
+          useForDelivery: !isKr,
         },
       });
-      const targetId = createdIdRef.current ?? initial?.id ?? "";
-      const isCreate = mode === "create" && !createdIdRef.current;
+      const targetId = initial?.id ?? "";
+      const isCreate = mode === "create";
       const url = isCreate ? "/api/me/addresses" : `/api/me/addresses/${targetId}`;
       const res = await fetch(url, {
         method: isCreate ? "POST" : "PATCH",
@@ -411,7 +456,6 @@ export function AddressPlatformDetailClient(props: {
         error?: string;
         code?: string;
         step?: string;
-        address?: { id?: string };
       };
       if (!res.ok || !j.ok) {
         // F4 — 새 주소 등록은 동의 뒤 (C4 B6): 오류 문구 없이 동의 화면으로
@@ -425,31 +469,6 @@ export function AddressPlatformDetailClient(props: {
         showMypageToast(msg, "error");
         return;
       }
-      const createdId = typeof j.address?.id === "string" ? j.address.id.trim() : "";
-      if (
-        isCreate &&
-        createdId &&
-        resolvedNickname &&
-        isLocationOnlyAddressNickname(resolvedNickname) &&
-        !decodeLocationOnlyAddressNicknameId(resolvedNickname)
-      ) {
-        /** 생성 후 닉네임 보정 PATCH — 실패도 오류로 처리(다시 저장하면 같은 행을 PATCH) */
-        createdIdRef.current = createdId;
-        const fix = await fetch(`/api/me/addresses/${createdId}`, {
-          method: "PATCH",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nickname: encodeLocationOnlyAddressNickname(createdId) }),
-        }).catch(() => null);
-        const fixJson = fix ? ((await fix.json().catch(() => ({}))) as { ok?: boolean; error?: string }) : null;
-        if (!fix || !fix.ok || !fixJson?.ok) {
-          const msg = translateUserAddressApiError(fixJson?.error, t, "addr_ui_save_failed");
-          setErr(msg);
-          showMypageToast(msg, "error");
-          return;
-        }
-      }
-      createdIdRef.current = null;
       tapHaptic("success");
       showMypageToast(t("mypage_s07_saved_toast"), "success");
       await Promise.resolve(onSaved());
@@ -500,11 +519,8 @@ export function AddressPlatformDetailClient(props: {
   const onLastField = focusedField === 2;
 
   const summary = (
-    <button
-      type="button"
-      onClick={() => draft && onChangeLocation?.(draft)}
-      disabled={!onChangeLocation}
-      className={`sam-press flex w-full items-start gap-3 rounded-ui-rect border border-sam-border-soft bg-sam-surface p-4 text-left disabled:cursor-default ${Sam.focusRing}`}
+    <div
+      className="flex w-full items-start gap-3 rounded-ui-rect border border-sam-border-soft bg-sam-surface p-4 text-left"
       data-testid="address-detail-summary"
     >
       <svg className="mt-0.5 h-5 w-5 shrink-0 text-sam-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -516,17 +532,57 @@ export function AddressPlatformDetailClient(props: {
         {lines.addressLine ? (
           <span className="mt-0.5 block sam-text-body-secondary leading-snug text-sam-muted">{lines.addressLine}</span>
         ) : null}
+        {/* 「이 건물이 아니에요」 — 건물 이름·장소 id 만 지우고 위치는 그대로 (설계 §6 ③ · P8) */}
+        {(draft.placeName ?? "").trim() && !isShop ? (
+          <button
+            type="button"
+            onClick={() => {
+              tapHaptic("select");
+              setDraft((d) => (d ? { ...d, placeName: null, placeId: null, placeTypes: [] } : d));
+            }}
+            className={`mt-2 sam-text-helper font-semibold text-sam-muted underline ${Sam.focusRing}`}
+            data-testid="address-detail-not-this-building"
+          >
+            {t("addr_not_this_building")}
+          </button>
+        ) : null}
       </span>
       {onChangeLocation ? (
-        <span className="shrink-0 sam-text-body-secondary font-semibold text-sam-primary">{t("addr_v3_change_location")}</span>
+        <button
+          type="button"
+          onClick={() => draft && onChangeLocation(draft)}
+          className={`sam-press shrink-0 sam-text-body-secondary font-semibold text-sam-primary ${Sam.focusRing}`}
+          data-testid="address-detail-change-location"
+        >
+          {t("addr_v3_change_location")}
+        </button>
       ) : null}
-    </button>
+    </div>
   );
+
+  const barangayField = (
+    <AddressBarangayField
+      draft={draft}
+      value={barangay}
+      onChange={setBarangay}
+      savedValue={savedBarangay}
+      required={isDelivery}
+      invalid={triedSave && barangayMissing}
+      onLoadState={(state, hasList) => setBarangayLoad({ state, hasList })}
+    />
+  );
+
+  /** 한국 주소 — 배달에 쓸 수 없다는 안내 (시안 ⑤ · 설계 §3-2 8번) */
+  const krNotice = isKrDraft ? (
+    <p className="sam-text-helper text-sam-muted" data-testid="address-detail-kr-no-delivery">
+      {t("addr_kr_no_delivery")}
+    </p>
+  ) : null;
 
   const detailField = (
     <label className="block">
       <span className={sectionLabelClass}>
-        {isDelivery ? t("addr_v3_detail_label_delivery") : t("addr_v3_detail_label")}{" "}
+        {t("addr_v3_detail_label")}{" "}
         <span className={`sam-text-helper font-bold ${isDelivery ? "text-sam-danger" : "font-medium text-sam-muted"}`}>
           {isDelivery ? t("addr_v3_required") : `(${t("addr_v3_optional")})`}
         </span>
@@ -587,6 +643,8 @@ export function AddressPlatformDetailClient(props: {
         <div ref={scrollRootRef} className={`${MYPAGE_BODY_COLUMN_CLASS} min-h-0 flex-1 space-y-4 overflow-y-auto py-4`}>
           {draftRestoredBar}
           {summary}
+          {krNotice}
+          {barangayField}
           {detailField}
           <label className="block">
             <span className={sectionLabelClass}>
@@ -683,7 +741,9 @@ export function AddressPlatformDetailClient(props: {
       >
         {draftRestoredBar}
         {summary}
+        {barangayField}
         {detailField}
+        {krNotice}
 
         {isShop ? (
           <p className="rounded-ui-rect bg-sam-warning-soft px-3 py-2 sam-text-helper font-semibold text-sam-warning">

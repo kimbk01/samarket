@@ -368,7 +368,14 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
 
   /** 배달 세부 주소(호수·층)가 없는 주소 — 주문 서버 검사(`delivery_detail_address_required`)와 같은 기준 */
   function needsDeliveryDetail(row: UserAddressDTO): boolean {
-    return !(row.detailAddress ?? "").trim() && !(row.unitFloorRoom ?? "").trim();
+    if (!(row.detailAddress ?? "").trim() && !(row.unitFloorRoom ?? "").trim()) return true;
+    /** 예전 필리핀 주소는 바랑가이 코드가 없다 — 배달에서 고를 때 「바랑가이를 골라 주세요」로 채운다 (설계 §4-1) */
+    /** 시 코드(PSGC 10자리)가 있는 주소만 — 시 코드가 없으면 고를 목록이 없어 배달 정보 화면을 되풀이하게 된다 */
+    return (
+      String(row.countryCode ?? "PH").toUpperCase() === "PH" &&
+      /^\d{10}$/.test(String(row.canonicalLguId ?? "")) &&
+      !(row.barangayCode ?? "").trim()
+    );
   }
 
   const deliveryPickRow =
