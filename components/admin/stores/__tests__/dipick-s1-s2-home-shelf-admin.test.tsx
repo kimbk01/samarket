@@ -6,7 +6,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/i18n/AppLanguageProvider", () => ({
-  useI18n: () => ({ language: "ko", t: (key: string) => key, safeT: (key: string) => key, tt: (x: string) => x }),
+  useI18n: () => ({
+    language: "ko",
+    t: (key: string, vars?: Record<string, string>) => (vars?.city ? `${key}(${vars.city})` : key),
+    safeT: (key: string) => key,
+    tt: (x: string) => x,
+  }),
 }));
 vi.mock("@/components/admin/access/use-admin-route-access", () => {
   const allowed = { allowed: true, loading: false, reason: null };
@@ -82,5 +87,33 @@ describe("S2 빈 선반 행 표시", () => {
     );
     expect(html).toContain("admin_dfb_home_shelf_visible_yes");
     expect(html).not.toContain("admin_stores_home_hidden_no_data");
+  });
+});
+
+describe("D20 판정 줄 기준 도시", () => {
+  const hidden = diagnoseHomeShelfCustomerHidden({
+    unavailable: false,
+    enabled: true,
+    scheduleOk: true,
+    candidateCount: 0,
+    allocatedCount: 0,
+  });
+  it("「앱에 안 나옴」 줄에 기준 도시 표시", () => {
+    const html = renderToStaticMarkup(
+      <AdminHomeShelfRowStatus homeFeedStatus="ready" candidateCount={0} renderedCount={0} diag={hidden} basisCity="Makati City" />
+    );
+    expect(html).toContain("admin_stores_home_hidden_no_data");
+    expect(html).toContain("admin_stores_home_judge_basis_city(Makati City)");
+  });
+  it("도시를 모르면 「내 계정 배달 주소」 기준으로 표시", () => {
+    const html = renderToStaticMarkup(
+      <AdminHomeShelfRowStatus homeFeedStatus="ready" candidateCount={0} renderedCount={0} diag={hidden} />
+    );
+    expect(html).toContain("admin_stores_home_judge_basis_admin_address");
+  });
+  it("문구 ko·en 둘 다 있음 (도시 자리 채움)", async () => {
+    const { translate } = await import("@/lib/i18n/messages");
+    expect(translate("ko", "admin_stores_home_judge_basis_city" as never, { city: "Makati City" })).toBe("기준: Makati City");
+    expect(translate("en", "admin_stores_home_judge_basis_city" as never, { city: "Makati City" })).toBe("Based on: Makati City");
   });
 });

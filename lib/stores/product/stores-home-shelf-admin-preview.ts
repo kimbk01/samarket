@@ -16,6 +16,7 @@ import type { StoresHomeInsertionMeta } from "@/lib/stores/composition/stores-co
 import type { StoresHomeFeedComposition } from "@/lib/stores/stores-home-composer";
 import type { StoresHomeShelfResolvedConfig } from "@/lib/stores/product/stores-home-shelf-product-resolve";
 import { isWithinProductScheduleWindow } from "@/lib/stores/product/stores-product-schedule-window";
+import { homeShelfRenderableCount } from "@/lib/stores/composition/stores-composition-home-section-order";
 
 export type AdminHomeShelfDraftPreview = {
   shelves: StoresHomeShelfResolvedConfig[];
@@ -63,16 +64,14 @@ export function buildAdminHomeShelfDraftPreview(input: {
   return { shelves, policyMeta, composition };
 }
 
-/** 앱에 실제로 그려질 항목 수 (선반 최대 개수 적용 후). */
+/** 앱에 실제로 그려질 항목 수 (선반 최대 개수 적용 후) — 앱 각 칸과 같은 `homeShelfRenderableCount` (D19). */
 export function countAdminHomeShelfRenderedItems(
   composition: StoresHomeFeedComposition,
   shelf: Pick<StoresHomeShelfResolvedConfig, "composerSlot" | "max">
 ): number {
   const slot: StoresHomeCompositionSlotKey | null = shelf.composerSlot;
   if (!slot) return 0;
-  const items = composition[slot];
-  const n = Array.isArray(items) ? items.length : 0;
-  return shelf.max != null ? Math.min(n, Math.max(0, shelf.max)) : n;
+  return homeShelfRenderableCount(slot, composition, shelf);
 }
 
 /**

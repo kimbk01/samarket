@@ -14,6 +14,7 @@ import {
 } from "@/lib/main-menu/main-bottom-nav-fab-types";
 import { createMainBottomNavFabStoreAdminItem } from "@/lib/main-menu/main-bottom-nav-fab-store-admin";
 import { OWNER_ROUTES_BASE } from "@/lib/business/owner-routes";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 /** 1차 FAB 노출 — CUT-D: consumer floating hub FAB removed (header owns actions). */
 export function isMainBottomNavFabDeliverySurface(pathname: string | null | undefined): boolean {
@@ -28,7 +29,8 @@ export const DEFAULT_DELIVERY_FAB_ITEMS: readonly MainBottomNavFabStoredItem[] =
     id: "fab_delivery_orders",
     visible: true,
     label: "Orders",
-    href: "/orders",
+    /** D17 — 옛 `/orders` 는 redirect 1번 더 → 정본 주소 */
+    href: BUYER_STORE_ORDERS_LIST_PATH,
     icon: "orders",
   },
   {
@@ -111,7 +113,8 @@ export function isMainBottomNavFabHrefActive(
 ): boolean {
   const p = normalizeDeliveryBottomNavPath(pathname);
   const target = href.split("?")[0]?.trim().replace(/\/+$/, "") || "/";
-  if (target === "/orders") return isDeliveryOrderHistoryBottomNavPath(p);
+  /** 저장된 옛 FAB(`/orders`)·정본 주소 모두 주문내역 활성 판정 */
+  if (target === "/orders" || target === BUYER_STORE_ORDERS_LIST_PATH) return isDeliveryOrderHistoryBottomNavPath(p);
   if (target === "/stores/cart") return isDeliveryCartBottomNavPath(p);
   if (target === "/stores") return p === "/stores";
   if (target === OWNER_ROUTES_BASE || target.startsWith(`${OWNER_ROUTES_BASE}/`)) {

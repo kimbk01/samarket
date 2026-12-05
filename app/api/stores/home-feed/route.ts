@@ -544,6 +544,8 @@ export async function GET(req: Request) {
         viewer_gate: viewerGate,
         origin_source: origin.source,
         origin_address_id: origin.addressId,
+        /** D20 — 어드민 홈 선반 「앱에 안 나옴」 판정 기준 도시 표시용 (새 조회 없음, 배달 주소에서 이미 계산한 LGU) */
+        origin_lgu_id: origin.canonicalLguId,
         popularProductStats: { status: popularProductStatsStatus },
         discoveryCampaigns: { status: discoveryCampaignsStatus },
         popularityOverlay: {
