@@ -122,6 +122,7 @@ vi.mock("@/lib/notifications/notification-user-language", () => ({
 }));
 
 import { POST } from "@/app/api/admin/delivery-ads/partner/memberships/route";
+import { notifyExpiredPartnerMemberships } from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
 import { NextRequest } from "next/server";
 
 const postReq = (body: Row) =>
@@ -182,5 +183,63 @@ describe("P17 — 어드민 종료는 읽은 상태일 때만 (조건부 UPDATE)
       "utf8"
     );
     expect(view).toContain("res.status === 409");
+  });
+});
+
+describe("P4 — Partner 결정 알림 (입점 결정과 같은 경로)", () => {
+  for (const [op, action] of [
+    ["approve", "partner_membership_approve"],
+    ["reject", "partner_membership_reject"],
+    ["end", "partner_membership_end"],
+  ] as const) {
+    it(`${op} 성공 → 사장님 알림 1건 · kind admin_store_decision · 키에 멤버십 id · Partner 화면 링크`, async () => {
+      decideResult = { ok: true, membership: membershipRow("m1", op === "reject" ? "REJECTED" : "ACTIVE") };
+      const res = await POST(postReq({ op, membershipId: "m1", reason: "사유" }));
+      expect(res.status).toBe(200);
+      expect(notifications).toHaveLength(1);
+      const n = notifications[0];
+      expect(n.user_id).toBe("owner-1");
+      expect((n.meta as Row).kind).toBe("admin_store_decision");
+      expect((n.meta as Row).action).toBe(action);
+      expect((n.meta as Row).membership_id).toBe("m1");
+      expect(String(n.dedupe_key)).toBe(`admin_store_decision:s1:${action}:m1`);
+      expect(n.link_url).toBe("/stores/owner/ads/partner?storeId=s1");
+      expect(String(n.title)).not.toMatch(/notify_store_decision/);
+    });
+  }
+
+  it("결정 실패(400)면 알림 0건", async () => {
+    decideResult = { ok: false, error: "funding_missing" };
+    const res = await POST(postReq({ op: "approve", membershipId: "m1" }));
+    expect(res.status).toBe(400);
+    expect(notifications).toHaveLength(0);
+  });
+
+  it("만료 감사 행 → 멤버십마다 알림 1건 (같은 멤버십 중복 행은 1건)", async () => {
+    auditRows = [{ entity_id: "m1" }, { entity_id: "m1" }, { entity_id: "m2" }];
+    membershipsById = { m1: membershipRow("m1", "ENDED", "s1"), m2: membershipRow("m2", "ENDED", "s2") };
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-03T00:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 2 });
+    expect(notifications.map((n) => n.dedupe_key).sort()).toEqual([
+      "admin_store_decision:s1:partner_membership_expire:m1",
+      "admin_store_decision:s2:partner_membership_expire:m2",
+    ]);
+    expect(String(notifications[0].body)).toContain("30");
+  });
+
+  it("만료 감사 행 0건 → 조회 1회로 끝 (매장·멤버십 조회 없음)", async () => {
+    auditRows = [];
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-03T00:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 0 });
+    expect(tableReads).toEqual(["delivery_ad_commercial_override_audit"]);
+    expect(notifications).toHaveLength(0);
+  });
+
+  it("cron 라우트가 만료 알림을 부른다 (구조 확인)", () => {
+    const cron = readFileSync(
+      join(process.cwd(), "app/api/cron/delivery-ads-schedule-transitions/route.ts"),
+      "utf8"
+    );
+    expect(cron).toContain("notifyExpiredPartnerMemberships(sb");
   });
 });

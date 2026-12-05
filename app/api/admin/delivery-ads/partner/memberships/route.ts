@@ -20,6 +20,7 @@ import {
 } from "@/lib/stores/advertising/delivery-ad-partner-membership-writer";
 import { formatDeliveryAdPhpMinor } from "@/lib/stores/advertising/delivery-ad-commercial-labels";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { notifyPartnerMembershipDecision } from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -160,6 +161,14 @@ export async function POST(req: NextRequest) {
       action: "delivery_ad_partner_membership.approve",
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null, periodDays: body.periodDays ?? null },
     });
+    // P4 — 사장님 알림 (실패해도 결정 유지)
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_approve",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
+    });
     return NextResponse.json({
       ok: true,
       membership: result.membership,
@@ -183,6 +192,13 @@ export async function POST(req: NextRequest) {
       action: "delivery_ad_partner_membership.reject",
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null, refundIdempotent: result.refundIdempotent },
     });
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_reject",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
+    });
     return NextResponse.json({
       ok: true,
       membership: result.membership,
@@ -205,6 +221,13 @@ export async function POST(req: NextRequest) {
       targetId: membershipId,
       action: `delivery_ad_partner_membership.${op}`,
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null },
+    });
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_end",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
     });
     return NextResponse.json({ ok: true, membership: result.membership });
   }

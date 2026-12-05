@@ -5,6 +5,10 @@ import { clientSafeInternalErrorMessage } from "@/lib/http/api-route";
 import { verifyCronRequestAuthorization } from "@/lib/security/cron-auth";
 import { runDeliveryAdSchedulePromoterBatch } from "@/lib/stores/advertising/delivery-ad-schedule-promoter";
 import { runPartnerMembershipExpiryBatch } from "@/lib/stores/advertising/delivery-ad-partner-membership-writer";
+import {
+  notifyExpiredPartnerMemberships,
+  PARTNER_EXPIRED_NOTICE_LOOKBACK_MS,
+} from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { runStoreCouponAutoEndBatch } from "@/lib/stores/store-coupon-auto-end";
 import { rejectCronIfSideEffectsBlocked } from "@/lib/security/cron-side-effect-gate";
@@ -72,6 +76,14 @@ async function runSchedulePromoterJob(req: Request) {
       console.error("[cron delivery-ads-schedule-transitions] partner expiry", partnerExpiry.error);
     }
     const partnerEnded = partnerExpiry.ok ? partnerExpiry.ended : null;
+    // P4 (2026-12-05) — 기간 만료 종료 알림 (idle·전체 경로 모두 여기 1회 · 사장님 가입 함수 안에서 끝난 행도 감사 행으로 잡힘).
+    // 실패는 로그만 — cron 결과 불변.
+    const partnerNotice = await notifyExpiredPartnerMemberships(sb, {
+      sinceIso: new Date(Date.now() - PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toISOString(),
+    }).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
+    if (!partnerNotice.ok) {
+      console.error("[cron delivery-ads-schedule-transitions] partner expiry notice", partnerNotice.error);
+    }
     // 3-C ADS-23 — 같은 크론에서 기간 끝난 쿠폰 lifecycle 정합 (실패는 광고 배치 응답에 영향 없음).
     const couponAutoEnd = idleTick
       ? idleTick.couponAutoEnd
