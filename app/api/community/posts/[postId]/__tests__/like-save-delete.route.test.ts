@@ -16,7 +16,16 @@ vi.mock("@/lib/auth/api-session", () => ({
       ? { ok: true, userId: "u1" }
       : { ok: false, response: new Response(JSON.stringify({ ok: false }), { status: 401 }) },
 }));
-vi.mock("@/lib/chat/supabase-server", () => ({ getSupabaseServer: () => createFakeSupabase(db, { failTables }) }));
+/**
+ * POST 공감은 먼저 DB 함수 `community_post_like_set` 을 부른다 — 이 시험은 함수가 없는 DB(PGRST202)의 예전 경로를 본다.
+ * 함수 경로는 `lib/community/__tests__/lounge-engagement-single-call.test.ts` 가 같은 판정임을 확인한다.
+ */
+vi.mock("@/lib/chat/supabase-server", () => ({
+  getSupabaseServer: () =>
+    Object.assign(createFakeSupabase(db, { failTables }), {
+      rpc: async () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
+    }),
+}));
 vi.mock("@/lib/community-feed/queries", () => ({
   // 숨김·삭제 글은 canonical 해석이 null 을 돌려준다(현행 `is_hidden=false` 조건)
   resolveCanonicalCommunityPostId: async (raw: string) =>

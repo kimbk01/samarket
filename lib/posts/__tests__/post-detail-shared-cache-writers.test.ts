@@ -156,7 +156,8 @@ describe("글 상세 공유 캐시 — 쓰기 지점마다 지우기", () => {
 
   it("라운지 좋아요·글 수정은 상세 캐시를 지운다(수정은 사진 저장 전에)", () => {
     const like = readFileSync(join(process.cwd(), "app/api/community/posts/[postId]/like/route.ts"), "utf8");
-    expect((like.match(/invalidateCommunityPostDetailSharedCache\(\[id\]\)/g) ?? []).length).toBe(2);
+    /** POST(DB 함수 경로) · POST 예전 경로(함수 없는 DB) · DELETE */
+    expect((like.match(/invalidateCommunityPostDetailSharedCache\(\[id\]\)/g) ?? []).length).toBe(3);
     const edit = readFileSync(join(process.cwd(), "app/api/community/neighborhood-posts/[postId]/route.ts"), "utf8");
     const patch = edit.slice(edit.indexOf("export async function PATCH"), edit.indexOf("export async function DELETE"));
     expect(patch.indexOf("invalidateCommunityPostDetailSharedCache([id])")).toBeGreaterThan(patch.indexOf('"post_save_failed"'));

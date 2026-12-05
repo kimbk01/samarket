@@ -79,9 +79,19 @@ export async function applyCommunityPointRewardOnCommentWrite(input: {
    * (라운지 호출 줄이기 설계 2026-12-06 ①). 없으면 지금처럼 읽는다.
    */
   post?: { user_id?: string | null; is_question?: boolean | null; topic_slug?: string | null } | null;
+  /**
+   * 호출처가 같은 요청에서 이미 읽은 같은 회원의 profiles 칸(닉네임·회원 종류) — 있으면 profiles 를 다시 읽지 않는다
+   * (라운지 댓글 호출 줄이기 2026-12-06). 없으면 지금처럼 읽는다.
+   */
+  author?: { nickname?: string | null; member_type?: string | null } | null;
 }): Promise<void> {
   await withServiceClient(async (sb) => {
-    const author = await loadAuthorProfile(sb, input.userId);
+    const author = input.author
+      ? {
+          nickname: String(input.author.nickname ?? "").trim() || input.userId,
+          userType: resolveRewardUserType(input.author.member_type),
+        }
+      : await loadAuthorProfile(sb, input.userId);
     let row: { user_id?: string | null; is_question?: boolean | null; topic_slug?: string | null } | null;
     if (input.post) {
       row = input.post;

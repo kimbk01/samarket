@@ -111,6 +111,7 @@
 
 ## 7. 등록 이력
 
+- 2026-12-06 라운지 공감·댓글 쓰기 **내림** — `/api/philife/posts/[postId]/like` 24.8 → **20.8** · `…/comments@post` 28.2 → **24.2**. 요청 안 확인을 DB 함수 1번으로(`community_post_like_set`·`community_comment_guard`, 마이그레이션 `20271206200000_community_engagement_single_call.sql`, 함수가 없으면 예전 경로) · 댓글 쓰기 운영 설정은 공유 캐시 · 포인트 단계 profiles 다시 읽기 제거. 시험으로 센 요청 안 호출: 공감 새로 넣기 6 → 2 · 해제 5 → 1 · 이미 공감 4 → 2 · 댓글 쓰기(앞 관문 뒤) 6 → 2(`lib/community/__tests__/lounge-engagement-single-call.test.ts`). 회원별 시간·하루 한도는 넣지 않음(Owner 2026-12-06 범위 변경). DB 적용 뒤 7일 운영 값으로 내리기만
 - 2026-12-06 회원 주소 쓰기 경로 **신규 등록** — `/api/me/addresses@get` 1.1 · `@post` 9.0 · `/api/me/addresses/[id]@patch` 8.0 · `@delete` 7.0 · `…/mark-used` 1.1 (코드 계산값, 계산 내역 §4-11 · 7일 뒤 운영 값으로 내리기만) — 주소 단일 정의 3단계 O11
 - 2026-12-06 라운지 공감·댓글·조회 **신규 등록** — `/api/philife/posts/[postId]/like` 24.8 · `…/comments@post` 28.2 · `…/comments@get` 4.1 · `…/view` 2.7. 수정 전 운영 7일 계수기 실측(공감 25.76 · 댓글 쓰기 30.13 · 댓글 읽기 5.07 · 조회 3.64)에서 모든 요청에서 확실히 빠지는 호출(글 id 확인과 글 읽기를 한 번으로 · 포인트 단계 글 다시 읽기 제거)만 뺀 값. 알림이 갈 때만 줄어드는 차단 재확인 생략은 넣지 않음. 7일 뒤 운영 값으로 내리기만 — 로컬 `docs/audit/lounge-engagement-request-cost-design-2026-12-06.md` v2
 - 2026-12-05 `/api/me/store-coupons/claimable` = 7.0 **신규 등록** (디픽 화면 S22 매장 상세 쿠폰 줄 · 매장 상세 진입당 유휴 시 1회, 기기 메모리 60초 · 샘플·판매 차단 매장은 부르지 않아 지금 운영(전부 샘플)은 0 요청 · 코드 계산 최대 = 로그인 1 + 활성 캠페인 1 + 회원 문맥 2(주문·보유 쿠폰) + 보유 쿠폰 1 + 캠페인 상세 1 + 매장 그림 1 = 7, 최소 2 · 7일 뒤 운영 값으로 내리기만) — `docs/audit/dipick-audit-2026-12-05/design-screen.md` S22 §4
