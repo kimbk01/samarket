@@ -29,7 +29,7 @@ describe("홈 v2 날씨·환율 넓은 폭 · 구조 확인", () => {
     expect(center).toBeGreaterThan(-1);
     expect(fail).toBeGreaterThan(center);
     // 폭 조건 밖에는 되돌림 규칙이 없다
-    const outside = css.replace(wide, "");
+    const outside = css.replace(wide, "").replace(blockAfter("@container homer3 (max-width: 389px)"), "");
     expect(outside).not.toContain(".hv2 .home-info .home-info-main {");
     expect(outside).not.toContain(".hv2 .home-info .home-info-cell {");
   });
@@ -40,5 +40,13 @@ describe("홈 v2 날씨·환율 넓은 폭 · 구조 확인", () => {
     expect(block).toContain(
       ".hv2 .home-info.home-info--solo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }"
     );
+  });
+});
+
+describe("홈 v2 휴대폰 환율 줄 잘림 · 구조 확인 (2026-12-06 Samsung 세로 실기)", () => {
+  it("홈 칸 폭 389 이하는 작은 글자 값(12.5px·간격 3·등락 10.5px) — v1 359 경계 위 360~389 도 포함", () => {
+    const block = blockAfter("@container homer3 (max-width: 389px)");
+    expect(block).toContain(".hv2 .home-info .home-info-main { gap: 3px; font-size: 12.5px; }");
+    expect(block).toContain(".hv2 .home-info .home-info-delta { font-size: 10.5px; }");
   });
 });

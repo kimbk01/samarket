@@ -234,6 +234,15 @@
   .hv2 .home-info .home-info-temp { font-size: 20px; }
   .hv2 .home-info .home-info-wlabel { display: inline; }
 }
+/*
+ * 휴대폰 환율 줄 잘림 — 「1 PHP = 20.60원 ▼ 0.1%」(14.5px)는 약 156px 인데 칸 글자 자리(좌우 여백 12)는 홈 칸 폭 360 에서 151px.
+ * v1 의 작은 글자 값(12.5px·간격 3·등락 10.5px)은 359 이하에서만 켜져 360~389(Samsung 384 화면 · iPhone 390·393)에서 끝이 잘렸다
+ * (2026-12-06 00:02 PHT Samsung SM-M156S 세로 실기 「▼ 0.1」에서 잘림). 이 화면은 389 까지 같은 작은 값을 쓴다.
+ */
+@container homer3 (max-width: 389px) {
+  .hv2 .home-info .home-info-main { gap: 3px; font-size: 12.5px; }
+  .hv2 .home-info .home-info-delta { font-size: 10.5px; }
+}
 
 /* ── 칸 제목 · 격자 ── */
 .hv2-sec { margin-top: 24px; }
