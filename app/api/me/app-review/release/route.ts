@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 /**
  * 앱 스토어 리뷰 요청 되돌림 — 폰이 창을 띄우지 않았다고 확인됐을 때만 앱이 부른다
  * (설계 `docs/audit/app-store-review-prompt-design-2026-12-05.md` §10-7).
- * DB 함수 `release_app_review_prompt` 1번 호출(Supabase 1건). 그 기기가 선점한 토큰과 같을 때만 기록을 비운다.
+ * DB 함수 `release_app_review_prompt(p_token)` 1번 호출(Supabase 1건). 그 토큰으로 선점한 기록만 비운다 —
+ * 토큰은 그 기기만 아는 무작위 값이라, 폰에서 계정이 바뀐 뒤에도 지금 로그인 계정으로 되돌릴 수 있다(다른 계정 기록은 건드리지 않음).
  */
 type Body = { token?: unknown };
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return jsonErrorWithRequest(req, "service_unavailable", 503);
 
-  const { data, error } = await sb.rpc("release_app_review_prompt", { p_user_id: auth.userId, p_token: token });
+  const { data, error } = await sb.rpc("release_app_review_prompt", { p_token: token });
   if (error) {
     console.error("[me/app-review/release]", error.message);
     return jsonErrorWithRequest(req, "release_failed", 500);

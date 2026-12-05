@@ -13,6 +13,7 @@ const native = {
   recent: false,
   beginOk: true,
   pending: null as Pending,
+  pendingUnknown: false,
   launched: new Set<string>(),
   requestImpl: null as null | ((token: string) => Promise<{ launched: boolean; reason?: string }>),
   wasLaunchedImpl: null as null | ((token: string) => Promise<boolean | null>),
@@ -33,7 +34,8 @@ vi.mock("@/lib/app-review/native-app-review-bridge", () => ({
     native.pending = { token, userId: uid };
     return true;
   },
-  getAppReviewPending: async () => native.pending,
+  getAppReviewPending: async () =>
+    native.pendingUnknown ? { state: "unknown" } : native.pending ? { state: "some", pending: native.pending } : { state: "none" },
   clearAppReviewPending: async (token: string) => {
     calls.push("clearPending");
     if (native.pending?.token === token) native.pending = null;
@@ -121,6 +123,7 @@ beforeEach(() => {
     recent: false,
     beginOk: true,
     pending: null,
+    pendingUnknown: false,
     launched: new Set<string>(),
     requestImpl: null,
     wasLaunchedImpl: null,
@@ -265,13 +268,28 @@ describe("앱 리뷰 요청 실행부 v3", () => {
     expect(bodyOf(fetchMock, 0).token).toBe("3b241101-e2bb-4255-8caf-4136c566a962");
   });
 
-  it("남은 진행 중이 다른 계정 것 → 요청 없음 · 되돌림 5xx → 하루 안에는 다시 안 함", async () => {
+  it("남은 진행 중이 다른 계정 것 → 지금 계정으로 토큰 되돌림(막히지 않음) · 그 계정 기억만 지움", async () => {
     native.pending = { token: "3b241101-e2bb-4255-8caf-4136c566a962", userId: "other" };
-    const fetchMock = server(claimed, { status: 500, body: { ok: false } });
-    await runMoment();
-    expect(fetchMock).not.toHaveBeenCalled();
-    native.pending = { token: "3b241101-e2bb-4255-8caf-4136c566a962", userId: "user-1" };
+    window.localStorage.setItem("dibay.appReview.v1.account.other", JSON.stringify({ state: "wait", until: Date.now() + DAY }));
+    window.localStorage.setItem("dibay.appReview.v1.account.user-1", JSON.stringify({ state: "wait", until: Date.now() + DAY }));
+    const fetchMock = server(claimed);
     const m = await runtime();
+    expect(await m.recoverAppReviewPending()).toBe(true);
+    expect(calls).toEqual(["wasLaunched", "POST release", "clearPending"]);
+    expect(bodyOf(fetchMock, 0).token).toBe("3b241101-e2bb-4255-8caf-4136c566a962");
+    expect(native.pending).toBeNull();
+    expect(window.localStorage.getItem("dibay.appReview.v1.account.other")).toBeNull();
+    expect(window.localStorage.getItem("dibay.appReview.v1.account.user-1")).not.toBeNull();
+  });
+
+  it("남은 진행 중 + 로그인 없음 → 요청 없음 · 되돌림 5xx → 하루 안에는 다시 안 함", async () => {
+    native.pending = { token: "3b241101-e2bb-4255-8caf-4136c566a962", userId: "user-1" };
+    userId = null;
+    const fetchMock = server(claimed, { status: 500, body: { ok: false } });
+    const m = await runtime();
+    expect(await m.recoverAppReviewPending()).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    userId = "user-1";
     expect(await m.recoverAppReviewPending()).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(native.pending).not.toBeNull();
@@ -280,6 +298,36 @@ describe("앱 리뷰 요청 실행부 v3", () => {
     vi.setSystemTime(Date.now() + DAY + 1);
     await m.recoverAppReviewPending();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("폰 진행 중 기록을 읽지 못함(모름) → 새 토큰 기록·선점 없음", async () => {
+    native.pendingUnknown = true;
+    const fetchMock = server(claimed);
+    await runMoment();
+    expect(calls).not.toContain("beginClaim");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("폰이 이유 없이(또는 알 수 없는 이유로) 띄우지 않음 → 되돌림 + 기기 24시간 기다림(다른 계정도 선점 안 함)", async () => {
+    native.requestImpl = async () => ({ launched: false, reason: "no_activity" });
+    server(claimed);
+    await runMoment();
+    expect(calls).toContain("POST release");
+    const until = Number(window.localStorage.getItem("dibay.appReview.v1.deviceWait"));
+    expect(until - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+    userId = "user-2";
+    calls.length = 0;
+    native.requestImpl = null;
+    await runMoment();
+    expect(calls).toEqual([]);
+  });
+
+  it("창 요청 시간 초과 뒤 폰이 「안 띄움」 → 되돌림 + 기기 24시간 기다림", async () => {
+    native.requestImpl = () => new Promise(() => undefined);
+    server(claimed);
+    await runMoment();
+    expect(calls).toContain("POST release");
+    expect(Number(window.localStorage.getItem("dibay.appReview.v1.deviceWait"))).toBeGreaterThan(Date.now());
   });
 
   it("되돌림 not_found·403 → 끝(진행 중 지움)", async () => {

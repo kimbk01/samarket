@@ -46,6 +46,20 @@ describe("앱 리뷰 네이티브 계약 v3 (구조 확인)", () => {
     expect(plugin).toMatch(/putString\(KEY_PENDING_TOKEN, token\)[^;]*\.commit\(\)/);
   });
 
+  it("Android: 진행 중 다른 토큰이면 선점 거절 · 흐름 상태는 프로세스 단위 · 콜백 실패·무응답에도 풀림 · 파괴된 화면에 띄우지 않음", () => {
+    const plugin = read("android/app/src/main/java/com/dibay/app/DibayInAppReviewPlugin.java");
+    const begin = plugin.slice(plugin.indexOf("public void beginClaim(PluginCall call)"), plugin.indexOf("public void getPending("));
+    expect(begin.indexOf('call.reject("pending_exists")')).toBeGreaterThan(-1);
+    expect(begin.indexOf('call.reject("pending_exists")')).toBeLessThan(begin.indexOf("putString(KEY_PENDING_TOKEN, token)"));
+    expect(plugin).toContain("private static final Object lock");
+    expect(plugin).toContain("private static final Set<String> abandoned");
+    expect(plugin).toContain("private static boolean flowInFlight");
+    expect(plugin).toContain("FLOW_STALE_MS");
+    expect(plugin).toContain("!activity.isDestroyed()");
+    expect(plugin).toContain("failFlow(call, launchSaved.get())");
+    expect(plugin).toContain('call.reject("launch_unknown")');
+  });
+
   it("iOS: 등록·Xcode 소스·메서드·계약 번호·통화 확인·키체인·설치본 둘 다 판정", () => {
     expect(read("ios/App/App/DibayRootBridgeViewController.swift")).toContain("DibayInAppReviewPlugin(),");
     expect(read("ios/App/App.xcodeproj/project.pbxproj")).toContain("DibayInAppReviewPlugin.swift in Sources");
@@ -63,6 +77,11 @@ describe("앱 리뷰 네이티브 계약 v3 (구조 확인)", () => {
     const idx = order.map((s) => body.indexOf(s));
     for (const i of idx) expect(i).toBeGreaterThan(-1);
     expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+    expect(plugin).toContain('call.reject("pending_exists")');
+    expect(plugin).toContain('call.reject("keychain_unavailable")');
+    expect(plugin).toContain("private static var abandoned");
+    expect(plugin).toContain("withCheckedContinuation");
+    expect(plugin).not.toContain("withTaskGroup");
   });
 
   it("설정 저장(/api/me/settings PATCH 는 읽고 합쳐 service_role 로 저장)이 리뷰 기록 열을 읽지 않음 — 기록이 지워지지 않게", () => {
@@ -91,6 +110,7 @@ describe("앱 리뷰 네이티브 계약 v3 (구조 확인)", () => {
       expect(src).toContain('from "@/lib/app-review/note-app-review-moment"');
       expect(src).not.toContain("app-review-runtime");
     }
+    expect(read("app/api/me/app-review/release/route.ts")).toContain('rpc("release_app_review_prompt", { p_token: token })');
     const entry = read("lib/app-review/note-app-review-moment.ts");
     expect(entry).not.toMatch(/^import[^\n]*app-review-runtime/m);
     expect(entry).not.toContain("@/lib/call/");

@@ -43,8 +43,8 @@ export function noteAppReviewAppOpen(now: Date = new Date()): void {
     /* ignore */
   }
   void getAppReviewPending()
-    .then((pending) => {
-      if (!pending) return;
+    .then((read) => {
+      if (read.state !== "some") return;
       return import("@/lib/app-review/app-review-runtime").then((m) => m.runAppReviewRecoveryEntry());
     })
     .catch(() => undefined);

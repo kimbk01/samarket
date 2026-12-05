@@ -44,8 +44,8 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
   private static let deviceGuardSeconds: TimeInterval = 365 * 24 * 60 * 60
   private static let appTransactionTimeoutNs: UInt64 = 3_000_000_000
 
-  /// 메인 스레드에서만 읽고 쓴다
-  private var abandoned = Set<String>()
+  /// 메인 스레드에서만 읽고 쓴다. 플러그인 인스턴스가 다시 만들어져도 같은 값을 보도록 프로세스 단위(static)
+  private static var abandoned = Set<String>()
 
   @objc func contractVersion(_ call: CAPPluginCall) {
     call.resolve(["version": Self.contractVersionValue])
@@ -101,6 +101,17 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
       return
     }
     DispatchQueue.main.async {
+      switch Self.keychainLookup(Self.keyPendingToken) {
+      case .failed:
+        call.reject("keychain_unavailable")
+        return
+      case .found(let existing) where existing != token:
+        // 정리 안 된 다른 진행 중 기록이 있으면 새로 선점하지 않는다(그 기록은 복구가 먼저 정리)
+        call.reject("pending_exists")
+        return
+      default:
+        break
+      }
       guard Self.keychainWrite(Self.keyPendingToken, token), Self.keychainWrite(Self.keyPendingUser, userId) else {
         call.reject("persist_failed")
         return
@@ -111,9 +122,13 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
 
   @objc func getPending(_ call: CAPPluginCall) {
     DispatchQueue.main.async {
-      if let token = Self.keychainRead(Self.keyPendingToken), let userId = Self.keychainRead(Self.keyPendingUser) {
+      // 읽기 오류(키체인 잠김 등)는 「없음」이 아니라 거절 — 웹은 「모름」으로 보고 새 선점을 하지 않는다
+      switch (Self.keychainLookup(Self.keyPendingToken), Self.keychainLookup(Self.keyPendingUser)) {
+      case (.failed, _), (_, .failed):
+        call.reject("keychain_unavailable")
+      case (.found(let token), .found(let userId)):
         call.resolve(["token": token, "userId": userId])
-      } else {
+      default:
         call.resolve([:])
       }
     }
@@ -132,9 +147,9 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
 
   @objc func wasLaunched(_ call: CAPPluginCall) {
     let token = call.getString("token")
-    DispatchQueue.main.async { [weak self] in
+    DispatchQueue.main.async {
       let launched = token != nil && token == Self.keychainRead(Self.keyLaunchedToken)
-      if !launched, let token = token { self?.abandoned.insert(token) }
+      if !launched, let token = token { Self.abandoned.insert(token) }
       call.resolve(["launched": launched])
     }
   }
@@ -157,7 +172,7 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["launched": false, "reason": "system_call"])
         return
       }
-      if self.abandoned.contains(token) {
+      if Self.abandoned.contains(token) {
         call.resolve(["launched": false, "reason": "abandoned"])
         return
       }
@@ -190,23 +205,26 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     return CXCallObserver().calls.contains { !$0.hasEnded }
   }
 
+  /// AppTransaction.shared(화면 없음)를 3초까지만 기다린다. 늦게 끝나는 쪽은 무시(한 번만 resume).
+  /// 작업 그룹은 모든 자식이 끝날 때까지 기다리므로 쓰지 않는다 — 구조화되지 않은 Task 두 개의 경주.
   @available(iOS 16.0, *)
   private static func appTransactionEnvironment() async -> AppStore.Environment? {
-    return await withTaskGroup(of: AppStore.Environment?.self) { group in
-      group.addTask {
-        guard let result = try? await AppTransaction.shared else { return nil }
-        switch result {
-        case .verified(let tx): return tx.environment
-        case .unverified: return nil
+    return await withCheckedContinuation { (continuation: CheckedContinuation<AppStore.Environment?, Never>) in
+      let gate = ResumeOnce(continuation)
+      let fetch = Task {
+        let env: AppStore.Environment?
+        if let result = try? await AppTransaction.shared, case .verified(let tx) = result {
+          env = tx.environment
+        } else {
+          env = nil
         }
+        gate.resume(env)
       }
-      group.addTask {
+      Task {
         try? await Task.sleep(nanoseconds: appTransactionTimeoutNs)
-        return nil
+        gate.resume(nil)
+        fetch.cancel()
       }
-      let first = await group.next() ?? nil
-      group.cancelAll()
-      return first
     }
   }
 
@@ -224,6 +242,24 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
       kSecAttrService as String: keychainService,
       kSecAttrAccount as String: key,
     ]
+  }
+
+  private enum KeychainLookup {
+    case found(String)
+    case missing
+    case failed
+  }
+
+  /// 없음과 읽기 오류를 구분한다
+  private static func keychainLookup(_ key: String) -> KeychainLookup {
+    var query = keychainQuery(key)
+    query[kSecReturnData as String] = true
+    query[kSecMatchLimit as String] = kSecMatchLimitOne
+    var out: AnyObject?
+    let status = SecItemCopyMatching(query as CFDictionary, &out)
+    if status == errSecItemNotFound { return .missing }
+    guard status == errSecSuccess, let data = out as? Data, let value = String(data: data, encoding: .utf8) else { return .failed }
+    return .found(value)
   }
 
   private static func keychainRead(_ key: String) -> String? {
@@ -251,5 +287,23 @@ public class DibayInAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
 
   private static func keychainDelete(_ key: String) {
     SecItemDelete(keychainQuery(key) as CFDictionary)
+  }
+}
+
+/// continuation 을 정확히 한 번만 resume (경주에서 늦은 쪽은 무시)
+private final class ResumeOnce<T>: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<T, Never>?
+
+  init(_ continuation: CheckedContinuation<T, Never>) {
+    self.continuation = continuation
+  }
+
+  func resume(_ value: T) {
+    lock.lock()
+    let c = continuation
+    continuation = nil
+    lock.unlock()
+    c?.resume(returning: value)
   }
 }

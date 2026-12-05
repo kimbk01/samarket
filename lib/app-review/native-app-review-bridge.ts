@@ -12,6 +12,8 @@ export const APP_REVIEW_PLUGIN_ID = "DibayInAppReview" as const;
 export const APP_REVIEW_PLUGIN_CONTRACT_MIN = 3;
 
 export type AppReviewPending = { token: string; userId: string };
+/** 폰 진행 중 기록 읽기 결과 — 모름(브리지 오류·시간 초과)이면 새 선점을 하지 않는다 */
+export type AppReviewPendingRead = { state: "none" } | { state: "some"; pending: AppReviewPending } | { state: "unknown" };
 export type AppReviewLaunchResult = { launched: boolean; reason?: string };
 
 type DibayInAppReviewPlugin = {
@@ -110,7 +112,7 @@ export async function isAppReviewDeviceRecentlyLaunched(): Promise<boolean> {
   }
 }
 
-/** 선점 전 토큰을 폰 저장소에 즉시 기록. 실패하면 false(선점하지 않음) */
+/** 선점 전 토큰을 폰 저장소에 즉시 기록. 실패(다른 토큰이 이미 있음 `pending_exists` 포함)면 false(선점하지 않음) */
 export async function beginAppReviewClaim(token: string, userId: string): Promise<boolean> {
   try {
     await q(Plugin.beginClaim({ token, userId }));
@@ -120,12 +122,15 @@ export async function beginAppReviewClaim(token: string, userId: string): Promis
   }
 }
 
-export async function getAppReviewPending(): Promise<AppReviewPending | null> {
+export async function getAppReviewPending(): Promise<AppReviewPendingRead> {
   try {
     const r = await q(Plugin.getPending());
-    return typeof r?.token === "string" && typeof r?.userId === "string" ? { token: r.token, userId: r.userId } : null;
+    if (typeof r?.token === "string" && typeof r?.userId === "string") {
+      return { state: "some", pending: { token: r.token, userId: r.userId } };
+    }
+    return { state: "none" };
   } catch {
-    return null;
+    return { state: "unknown" };
   }
 }
 

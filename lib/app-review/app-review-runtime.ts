@@ -126,9 +126,14 @@ async function postJson(url: string, body: unknown): Promise<{ status: number | 
   }
 }
 
+/** 이 기기 「바쁨」 기다림 — 이번 좋은 순간이 창을 띄우지 못하고 되돌렸으면 24시간 선점하지 않는다(선점·되돌림 반복 방지) */
+function markDeviceWait(): void {
+  writeNumber(DEVICE_WAIT_KEY, Date.now() + APP_REVIEW_DEVICE_BUSY_WAIT_MS);
+}
+
 /**
  * 진행 중 토큰의 서버 기록을 되돌린다(폰이 띄우지 않았다고 확인된 뒤에만 부른다).
- * 끝난 결과면 진행 중·계정 기억을 지운다. 네트워크·5xx 면 남기고 하루 뒤 복구가 다시.
+ * 끝난 결과면 진행 중·그 계정 기억을 지운다. 네트워크·5xx 면 남기고 하루 뒤 복구가 다시.
  */
 async function releaseClaim(pending: AppReviewPending): Promise<void> {
   const { status, json } = await postJson(APP_REVIEW_RELEASE_API, { token: pending.token });
@@ -142,8 +147,11 @@ async function releaseClaim(pending: AppReviewPending): Promise<void> {
   writeNumber(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token, Date.now());
 }
 
-/** 띄웠는지 폰에 물어 결과에 맞게 정리. 확인 못 하면 다음 실행으로 */
-async function settleByNative(pending: AppReviewPending): Promise<void> {
+/**
+ * 띄웠는지 폰에 물어 결과에 맞게 정리. 확인 못 하면 다음 실행으로.
+ * fromMoment: 좋은 순간 흐름에서 띄우지 못했으면 기기 기다림(24시간)도 건다.
+ */
+async function settleByNative(pending: AppReviewPending, fromMoment: boolean): Promise<void> {
   const launched = await wasAppReviewLaunched(pending.token);
   if (launched === true) {
     writeMemo(pending.userId, { state: "done" });
@@ -151,6 +159,7 @@ async function settleByNative(pending: AppReviewPending): Promise<void> {
     removeKey(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token);
     return;
   }
+  if (fromMoment) markDeviceWait();
   if (launched === false) {
     await releaseClaim(pending);
     return;
@@ -159,26 +168,28 @@ async function settleByNative(pending: AppReviewPending): Promise<void> {
 }
 
 /**
- * 앱 시작·좋은 순간 앞: 남은 진행 중 기록 복구. 진행 중 계정 = 지금 로그인 계정일 때만, 재시도는 하루 1번.
- * 진행 중이 없으면 요청 0건. 처리했으면(또는 기다리는 중이면) true — 이번 좋은 순간은 넘긴다.
+ * 앱 시작·좋은 순간 앞: 남은 진행 중 기록 복구.
+ * 되돌림은 토큰으로만 맞추므로 지금 로그인한 어느 계정이든 정리할 수 있다(계정이 바뀌어도 막히지 않음). 로그인 없으면 요청 없이 넘김.
+ * 재시도는 하루 1번. 진행 중이 없으면 요청 0건 → false. 진행 중이 있거나 폰 기록을 읽지 못했으면 true — 이번 좋은 순간은 넘긴다.
  */
 export async function recoverAppReviewPending(): Promise<boolean> {
   const platform = await resolveAppReviewReadyPlatform();
   if (!platform) return false;
-  const pending = await getAppReviewPending();
-  if (!pending) return false;
-  const userId = getCurrentUser()?.id ?? null;
-  if (!userId || userId !== pending.userId) return true;
+  const read = await getAppReviewPending();
+  if (read.state === "none") return false;
+  if (read.state === "unknown") return true;
+  const pending = read.pending;
+  if (!getCurrentUser()?.id) return true;
   const last = readNumber(APP_REVIEW_RECOVERY_KEY_PREFIX + pending.token);
   if (last !== null && Date.now() - last < APP_REVIEW_RECOVERY_RETRY_MS) return true;
-  await settleByNative(pending);
+  await settleByNative(pending, false);
   return true;
 }
 
 async function launchAfterClaim(pending: AppReviewPending): Promise<void> {
   // 기록은 남았다. 그 사이 웹에서 통화·대화상자·화면 숨김이 생겼으면 띄우지 않고 되돌린다.
   if (isAppReviewScreenBusy()) {
-    await settleByNative(pending);
+    await settleByNative(pending, true);
     return;
   }
   let launch: { launched: boolean; reason?: string } | null = null;
@@ -186,7 +197,7 @@ async function launchAfterClaim(pending: AppReviewPending): Promise<void> {
     launch = await requestNativeAppReview(pending.token, APP_REVIEW_NATIVE_REQUEST_TIMEOUT_MS);
   } catch {
     // 거절·시간 초과로는 되돌리지 않는다 — 폰에 띄웠는지 묻고, 안 띄웠으면 그 토큰을 포기시킨 뒤 되돌림
-    await settleByNative(pending);
+    await settleByNative(pending, true);
     return;
   }
   if (launch.launched) {
@@ -194,9 +205,8 @@ async function launchAfterClaim(pending: AppReviewPending): Promise<void> {
     await clearAppReviewPending(pending.token);
     return;
   }
-  if (launch.reason && /busy|call|audio|notification/.test(launch.reason)) {
-    writeNumber(DEVICE_WAIT_KEY, Date.now() + APP_REVIEW_DEVICE_BUSY_WAIT_MS);
-  }
+  // 이유와 상관없이 띄우지 못했으면 기기 기다림 — 같은 원인으로 선점·되돌림을 반복하지 않는다
+  markDeviceWait();
   await releaseClaim(pending);
 }
 

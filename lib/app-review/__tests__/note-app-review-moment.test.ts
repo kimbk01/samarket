@@ -11,7 +11,7 @@ const runRecovery = vi.fn();
 
 vi.mock("@/lib/app-review/native-app-review-bridge", () => ({
   resolveAppReviewNativePlatform: () => platform,
-  getAppReviewPending: async () => pending,
+  getAppReviewPending: async () => (pending ? { state: "some", pending } : { state: "none" }),
 }));
 vi.mock("@/lib/app-review/app-review-runtime", () => ({
   runAppReviewMomentEntry: (k: string) => runMoment(k),
