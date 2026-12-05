@@ -218,7 +218,7 @@ describe("dibay-back-ssot-cut-3", () => {
     });
     expect(r.action).toBe("HISTORY");
     if (r.action === "HISTORY") {
-      expect(r.fallbackHref).toBe("/orders");
+      expect(r.fallbackHref).toBe("/mypage/store-orders");
     }
   });
 
