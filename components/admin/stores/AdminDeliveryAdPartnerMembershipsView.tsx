@@ -213,7 +213,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
     <AdminDeliveryCmsChrome>
       <div className="space-y-4 pb-10" data-admin-partner-memberships="design-board">
         <div>
-          <p className="text-[12px] text-sam-muted">Delivery › Ads › Partner</p>
+          <p className="text-[12px] text-sam-muted">{t("admin_delivery_ads_partner_breadcrumb")}</p>
           <AdminPageHeader
             titleKey="admin_delivery_ads_partner_manage_title"
             descriptionKey="admin_delivery_ads_partner_manage_desc"

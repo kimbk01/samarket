@@ -109,7 +109,8 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_partner_memberships_title: "Partner 멤버십",
     admin_delivery_ads_partner_memberships_desc:
       "가입 대기 · 이용 중 · 해지 예정 · 종료 (승인일부터 30일 · 자동 연장 없음)",
-    admin_delivery_ads_partner_manage_desc: "광고 Partner 요금과 가입 매장을 관리합니다.",
+    admin_delivery_ads_partner_breadcrumb: "배달 › 광고 › Partner 멤버십",
+    admin_delivery_ads_partner_manage_desc: "Partner 멤버십 이용료와 가입 매장을 관리합니다.",
     admin_delivery_ads_partner_payment_note:
       "Partner 이용료는 가입 신청 때 Cash 에서 한 번 받고 30일 뒤 끝납니다. 자동으로 연장되지 않습니다.",
     admin_delivery_ads_partner_filter_open: "진행 중",
@@ -251,7 +252,8 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_partner_memberships_title: "Partner memberships",
     admin_delivery_ads_partner_memberships_desc:
       "Pending · active · cancel pending · ended (30 days from approval · no auto-renewal)",
-    admin_delivery_ads_partner_manage_desc: "Manage Partner fees and enrolled stores.",
+    admin_delivery_ads_partner_breadcrumb: "Delivery › Ads › Partner membership",
+    admin_delivery_ads_partner_manage_desc: "Manage the Partner membership fee and member stores.",
     admin_delivery_ads_partner_payment_note:
       "The Partner fee is taken from Cash once at application and ends after 30 days. It doesn't renew automatically.",
     admin_delivery_ads_partner_filter_open: "Open",

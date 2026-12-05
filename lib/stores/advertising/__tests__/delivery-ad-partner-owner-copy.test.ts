@@ -133,3 +133,30 @@ describe("P14① — 입점 계약 화면: 매장 없음은 「불러오지 못�
     expect(branch).not.toContain("partner_load_failed");
   });
 });
+
+describe("P13②③④ — 이름 「Partner 멤버십」 통일", () => {
+  it("광고 안내·고객센터·어드민·Cash 안내 ko 에 「광고 파트너」「파트너 멤버십」「파트너 결제」가 없다", async () => {
+    const { pointsUiMessages } = await import("@/lib/i18n/catalog/points-ui");
+    const { supportUiMessages } = await import("@/lib/i18n/catalog/support-ui");
+    const pts = pointsUiMessages as unknown as Catalog;
+    const sup = supportUiMessages as unknown as Catalog;
+    const adm = adminDeliveryAdsMessages as unknown as Catalog;
+    const own = ownerDeliveryAdsMessages as unknown as Catalog;
+    for (const v of [
+      pts.ko.ad_guide_name_partner,
+      sup.ko.support_ref_partner_membership,
+      adm.ko.admin_delivery_ads_partner_manage_desc,
+      own.ko.owner_ads_business_cash_ad_only,
+    ]) {
+      expect(v).toContain("Partner 멤버십");
+      expect(v).not.toMatch(/파트너/);
+    }
+    expect(pts.en.ad_guide_name_partner).toBe("Partner membership");
+  });
+
+  it("어드민 Partner 화면 이동 줄은 키로 (구조 확인)", () => {
+    const view = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
+    expect(view).not.toContain("Delivery › Ads");
+    expect(view).toContain("admin_delivery_ads_partner_breadcrumb");
+  });
+});

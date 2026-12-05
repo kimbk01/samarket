@@ -269,7 +269,7 @@ export const supportUiMessages = {
     support_ref_platform_popup_owner_request: "팝업 광고 신청",
     support_ref_point_charge_request: "포인트 충전 신청",
     support_ref_business_cash_charge_request: "Cash 충전 신청",
-    support_ref_partner_membership: "파트너 멤버십",
+    support_ref_partner_membership: "Partner 멤버십",
     support_ref_coin_withdrawal_request: "Coin 출금 신청",
     support_ref_point_promotion_order: "포인트 프로모션 주문",
     support_ref_community_post: "커뮤니티 게시글",

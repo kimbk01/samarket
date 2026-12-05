@@ -184,7 +184,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_business_cash_title: "광고 결제",
     owner_ads_business_cash_label: "Cash",
     owner_ads_business_cash_preparing: "광고 결제 기능 준비 중",
-    owner_ads_business_cash_ad_only: "광고·프로모션·배너·파트너 결제에 Cash를 사용합니다",
+    owner_ads_business_cash_ad_only: "광고·프로모션·배너·Partner 멤버십 결제에 Cash를 사용합니다",
     owner_ads_business_cash_vs_credit:
       "광고비는 Cash에서 결제됩니다.",
     owner_ads_business_cash_pays_ads: "광고 결제에는 Cash를 사용합니다.",
@@ -683,7 +683,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_business_cash_title: "Ad payment",
     owner_ads_business_cash_label: "Cash",
     owner_ads_business_cash_preparing: "Ad payment coming soon",
-    owner_ads_business_cash_ad_only: "Cash pays for ads, promotions, banners, and partner products",
+    owner_ads_business_cash_ad_only: "Cash pays for ads, promotions, banners, and Partner membership",
     owner_ads_business_cash_vs_credit:
       "Ad fees are paid from Cash.",
     owner_ads_business_cash_pays_ads: "Ads are paid with Cash.",
