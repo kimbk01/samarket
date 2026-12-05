@@ -148,3 +148,24 @@ describe("재감사 결함 5 — 하단 탭 없는 화면도 띠는 안전 영�
     expect(base).not.toContain("translateX");
   });
 });
+
+describe("실기 FAIL 2026-12-05 22:24 — 옆 메뉴 화면도 띠 높이만큼 떠 있는 버튼을 올린다 · 구조 확인", () => {
+  it("올림 값 규칙이 옆 메뉴를 빼지 않는다(키보드 열림만 뺀다)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
+    const at = css.indexOf("--network-status-bar-h: 32px;");
+    const rule = css.slice(css.lastIndexOf("html[data-network-notice]", at), at);
+    expect(rule).toContain(":not([data-shell-bottom-nav-keyboard-hidden])");
+    expect(rule).not.toContain("side-rail");
+  });
+});
+
+describe("재감사 2026-12-05 — 하단 탭 없는 화면 토스트는 띠 위로 · 구조 확인", () => {
+  it("띠가 있을 때 탭 없는 화면 토스트 위치에 띠 높이 32px 을 더한다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/dibay-overlay.css`, "utf8");
+    const at = css.indexOf("html[data-network-notice]:not([data-shell-bottom-nav]) .dibay-toast-stack");
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(at, css.indexOf("}", at))).toContain("calc(var(--safe-bottom) + 1rem + 32px)");
+  });
+});
