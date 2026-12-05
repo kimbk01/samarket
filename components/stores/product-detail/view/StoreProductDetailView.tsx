@@ -3,9 +3,9 @@
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { ParsedOptionGroup } from "@/lib/stores/modifiers/types";
 import type { ModifierSelectionsWire } from "@/lib/stores/modifiers/types";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { StoreModifierPicker } from "@/components/stores/modifiers/StoreModifierPicker";
 import { StoreProductSheetOptionsSkeleton } from "@/components/stores/product-sheet/StoreProductSheetSkeleton";
-import { STORE_ORDER_TOUCH_BTN } from "@/components/stores/store-order-detail/store-order-brand";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { StoreProductDetailFooter } from "@/components/stores/product-detail/view/StoreProductDetailFooter";
 import { StoreProductDetailInfo } from "@/components/stores/product-detail/view/StoreProductDetailInfo";
@@ -31,7 +31,7 @@ export type StoreProductDetailViewProps = {
   optionsDisabled: boolean;
   awaitingOptionHydration: boolean;
   optionHydrationFailed: boolean;
-  onOptionRetry?: () => void;
+  onOptionRetry?: () => unknown;
   commerceBlockedMessage: string | null;
   soldOut: boolean;
   minOrderPhp: number | null;
@@ -150,19 +150,8 @@ export function StoreProductDetailView(props: StoreProductDetailViewProps) {
         {awaitingOptionHydration ? (
           <StoreProductSheetOptionsSkeleton />
         ) : optionHydrationFailed ? (
-          <div className="border-t-[8px] border-sam-surface-muted px-4 py-6 text-center">
-            <p className="text-[13px] font-medium text-sam-muted">
-              {t("store_product_option_load_failed")}
-            </p>
-            {onOptionRetry ? (
-              <button
-                type="button"
-                onClick={onOptionRetry}
-                className={`mt-3 text-[14px] font-bold text-[color:var(--delivery-primary)] ${STORE_ORDER_TOUCH_BTN}`}
-              >
-                {t("common_retry")}
-              </button>
-            ) : null}
+          <div className="border-t-[8px] border-sam-surface-muted">
+            <LoadFailureState compact onRetry={onOptionRetry} testId="store-product-detail-options-load-failure" />
           </div>
         ) : optionGroups.length > 0 ? (
           <div className="border-t-[8px] border-sam-surface-muted">

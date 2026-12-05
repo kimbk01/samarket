@@ -221,7 +221,6 @@ export const mypageHubMessages = {
     mypage_home_load_failed: "내 정보를 불러오지 못했어요",
     mypage_account_control_load_failed: "계정 정보를 불러오지 못했어요.",
     mypage_account_address_checking: "확인 중",
-    settings_notif_domain_load_failed: "알림 설정을 불러오지 못했습니다.",
     // R4 S01–S19 (최종 설계 Part B)
     mypage_s01_conflict_reloaded: "다른 기기에서 바뀌었어요. 최신 내용을 불러왔어요",
     mypage_s01_discard_confirm: "버리기",
@@ -236,7 +235,6 @@ export const mypageHubMessages = {
     mypage_s01_photo_camera_denied: "카메라 권한이 꺼져 있어요. 설정에서 허용해 주세요",
     mypage_s01_photo_default: "기본 이미지로",
     mypage_s01_saved_toast: "저장했어요",
-    mypage_s02_load_failed: "최신 값을 불러오지 못했어요",
     mypage_s02_new_member: "아직 거래 기록이 없어요",
     mypage_s03_id_change_done: "변경 완료",
     mypage_s03_id_change_once: "1회 변경 가능",
@@ -564,7 +562,6 @@ export const mypageHubMessages = {
     mypage_home_load_failed: "Couldn't load your info",
     mypage_account_control_load_failed: "Couldn't load account info.",
     mypage_account_address_checking: "Checking",
-    settings_notif_domain_load_failed: "Could not load notification settings.",
     // R4 S01–S19 (최종 설계 Part B)
     mypage_s01_conflict_reloaded: "It changed on another device. We loaded the latest info.",
     mypage_s01_discard_confirm: "Discard",
@@ -579,7 +576,6 @@ export const mypageHubMessages = {
     mypage_s01_photo_camera_denied: "Camera permission is off. Allow it in Settings.",
     mypage_s01_photo_default: "Use default image",
     mypage_s01_saved_toast: "Saved",
-    mypage_s02_load_failed: "Couldn't load the latest value",
     mypage_s02_new_member: "No trade history yet",
     mypage_s03_id_change_done: "Changed",
     mypage_s03_id_change_once: "Can change once",

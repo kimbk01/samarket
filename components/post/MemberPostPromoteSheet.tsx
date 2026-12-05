@@ -3,6 +3,7 @@
 import { POINT_CHARGE_DOMAIN_QUERY } from "@/lib/points/point-charge-service-domain";
 import { handlePriceChanged, isPriceChangedError } from "@/lib/ads/handle-price-changed";
 import { DibayPendingSpinner, DibaySpinner } from "@/components/ui/DibaySpinner";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -150,15 +151,13 @@ export function MemberPostPromoteSheet({
       setPendingExisting(false);
       setPausedExisting(false);
       setActiveEndAt(null);
+      /** 안내 문구는 공통 실패 화면이 띄운다(네트워크 오류 안내 단일 정의) — 따로 오류 줄을 두지 않는다 */
       setLoadFailed(true);
-      setErr(
-        safeT("promo_sheet_load_failed")
-      );
       return false;
     } finally {
       setLoading(false);
     }
-  }, [postId, domain, safeT]);
+  }, [postId, domain]);
 
   useEffect(() => {
     if (!open) return;
@@ -312,8 +311,9 @@ export function MemberPostPromoteSheet({
     ) : (
       <div className={OverlayUi.actionsRow}>
         {loadFailed ? (
-          <DibayOverlayButton roleTone="primary" data-promo-sheet-retry="1" onClick={() => void load()}>
-            {t("common_retry")}
+          /** 다시 시도는 본문 공통 실패 화면 버튼 하나 — 아래 줄은 닫기만 */
+          <DibayOverlayButton roleTone="secondary" onClick={onClose}>
+            {t("common_close")}
           </DibayOverlayButton>
         ) : !selected ? (
           <a href={chargeHref} className={`${OverlayUi.btn.primary} text-center`} data-promo-sheet-charge="1">
@@ -356,7 +356,7 @@ export function MemberPostPromoteSheet({
       footer={successFooter ?? catalogFooter}
     >
       <p className={`mb-2 line-clamp-2 ${OverlayUi.bodySecondary}`}>{postTitle}</p>
-      {!successEndAt && !statusOnly ? (
+      {!successEndAt && !statusOnly && !loadFailed ? (
         <div
           className="mb-2.5 flex items-center gap-2.5 rounded-ui-rect border border-[color:var(--currency-point-border)] bg-[color:var(--currency-point-bg)] px-3.5 py-3"
           data-promo-sheet-balance="1"
@@ -402,6 +402,11 @@ export function MemberPostPromoteSheet({
         </div>
       ) : loading ? (
         <DibayPendingSpinner layout="inline" />
+      ) : loadFailed ? (
+        /** 네트워크 오류 안내 단일 정의 — 상품·잔액 없이 실패하면 공통 실패 화면(시트 안 = compact) */
+        <div data-promo-sheet-load-failed="1">
+          <LoadFailureState compact onRetry={load} testId="member-post-promote-load-failure" />
+        </div>
       ) : statusOnly ? (
         <div className="rounded-[length:var(--overlay-radius-md)] border border-[color:var(--overlay-border)] bg-[color:var(--overlay-secondary)] p-4">
           <p className="text-[length:var(--overlay-body-2-size)] font-semibold text-[color:var(--overlay-text-primary)]">

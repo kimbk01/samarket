@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
+import { useRetryPending } from "@/components/net/use-retry-pending";
 
 /**
  * 목록 끝 「불러오지 못했어요 · 다시 시도」 한 줄 — 다음 쪽 실패 단일 정의
@@ -13,36 +13,14 @@ import { DibaySpinner } from "@/components/ui/DibaySpinner";
  */
 export function LoadMoreFailedRow({ onRetry, testId }: { onRetry: () => unknown; testId?: string }) {
   const { t } = useI18n();
-  const [retrying, setRetrying] = useState(false);
-  const aliveRef = useRef(true);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
-  const handle = useCallback(() => {
-    if (retrying) return;
-    setRetrying(true);
-    let result: unknown;
-    try {
-      result = onRetry();
-    } catch {
-      result = null;
-    }
-    void Promise.resolve(result)
-      .catch(() => undefined)
-      .finally(() => {
-        if (aliveRef.current) setRetrying(false);
-      });
-  }, [onRetry, retrying]);
+  const { retrying, handleRetry: handle } = useRetryPending(onRetry);
   return (
     <div
       data-load-more-failed
       data-testid={testId}
       className="flex items-center justify-center gap-2 border-t border-sam-border px-4 py-3 text-[13px] text-sam-muted"
     >
-      <span>{t("load_more_failed")}</span>
+      <span>{t("load_fail_generic_title")}</span>
       <button
         type="button"
         onClick={handle}

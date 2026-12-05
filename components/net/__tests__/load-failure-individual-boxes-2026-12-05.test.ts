@@ -52,16 +52,6 @@ describe("개별 실패 상자 → LoadFailureState (§7-23)", () => {
     expect(src).toMatch(/if \(!silent\) setState\(\{ kind: "error", message: "network_error" \}\)/);
   });
 
-  it("통합 검색: 칸별 「다시 시도」 대신 결과 전체 실패 1개, 결과가 있으면 실패 칸은 접는다", () => {
-    const src = read("components/search/global/GlobalSearchView.tsx");
-    expect(src).not.toMatch(/onClick=\{\(\) => retryDomain\("(community|trade|delivery|chat)"\)\}/);
-    expect(src).toContain("const searchFailedWhole = showResults && allSettled && !anyHits && anyError;");
-    expect(src).toMatch(/searchFailedWhole \? \(\s*<LoadFailureState onRetry=\{retryFailedDomains\}/);
-    for (const st of ["communityStatus", "tradeStatus", "deliveryStatus", "chatStatus"]) {
-      expect(src).toContain(`if (${st} === "error") return null;`);
-    }
-    // 다시 시도 = 실패한 칸만 다시 읽고, 끝날 때까지 버튼 자리 스피너(Promise)
-    expect(src).toMatch(/\): Promise<void> => \{/);
-    expect(src).toContain("return Promise.all(failed.map((d) => retryDomain(d)));");
-  });
+  // 통합 검색 실패 칸(결과 전체 실패 1개 · 끊김이면 접힘 · 연결 정상이면 칸 실패 화면)은 실제로 그려서 확인한다 —
+  // components/search/global/__tests__/global-search-failed-domain.test.tsx (재감사 낮음 5)
 });

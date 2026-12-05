@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { onCommunityMessengerBusEvent } from "@/lib/community-messenger/multi-tab-bus";
 import type { MessengerRoomBootstrapRefreshFn } from "@/lib/community-messenger/room/use-messenger-room-bootstrap-lifecycle";
 import { scheduleWhenBrowserIdle } from "@/lib/ui/network-policy";
@@ -40,6 +40,7 @@ export function useMessengerRoomVisibilityBusCatchup({
   catchUpNewerMessages,
   reconcileLatestMessages,
   refresh,
+  timelineFailureShown = false,
 }: {
   roomId: string;
   streamRoomId: string;
@@ -47,7 +48,18 @@ export function useMessengerRoomVisibilityBusCatchup({
   /** 복귀 시 최신 창 재조회 — 백그라운드 동안의 제자리 갱신·과거 created_at 기록(통화) 정합 */
   reconcileLatestMessages?: () => Promise<boolean>;
   refresh: MessengerRoomBootstrapRefreshFn;
+  /**
+   * 타임라인 첫 읽기 실패 화면이 떠 있음(`timelineLoadFailed` · 그릴 메시지 없음) — 그동안은 화면 복귀 따라잡기를 건너뛴다.
+   * 실패 화면(`LoadFailureState`)이 앱 복귀 때 `retryTimelineLoad` 를 1번 부르고, 조용한 따라잡기 결과는 실패 표시를 풀지 못한다
+   * (`use-messenger-room-timeline-bootstrap-failure` 는 조용한 결과를 무시) — 같은 복귀에 요청이 두 갈래로 나가던 것 방지(재감사 낮음 13).
+   * 성공 상태(메시지가 보이는 방)의 따라잡기는 그대로.
+   */
+  timelineFailureShown?: boolean;
 }): void {
+  const timelineFailureShownRef = useRef(timelineFailureShown);
+  useEffect(() => {
+    timelineFailureShownRef.current = timelineFailureShown;
+  }, [timelineFailureShown]);
   /** 통화 종료 직후 다른 탭에서 돌아올 때 스냅샷(activeCall)이 잠깐 옛값이면 배너가 남는 경우 완화 */
   useEffect(() => {
     let lastBumpAt = 0;
@@ -60,8 +72,12 @@ export function useMessengerRoomVisibilityBusCatchup({
       const now = Date.now();
       if (hiddenAt > 0 && now - hiddenAt < VISIBILITY_RESTORE_QUIET_MS) return;
       if (now - lastBumpAt < VISIBILITY_CATCHUP_COOLDOWN_MS) return;
+      /** 실패 화면이 앱 복귀 다시 읽기를 맡는다 — 따라잡기는 건너뜀(쿨다운도 쓰지 않음) */
+      if (timelineFailureShownRef.current) return;
       lastBumpAt = now;
       scheduleWhenBrowserIdle(() => {
+        /** 예약 사이에 실패 화면이 떴으면(첫 읽기 실패) 건너뜀 */
+        if (timelineFailureShownRef.current) return;
         /** 메시지 정합 전용 — silent_delta(읽음·통화 배너) 판단은 기존대로 `after=` 결과만 따른다. */
         void runMessengerRoomVisibilityResumeCatchup({ catchUpNewerMessages, reconcileLatestMessages, refresh });
       }, 1200);

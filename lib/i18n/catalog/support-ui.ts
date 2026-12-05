@@ -296,7 +296,6 @@ export const supportUiMessages = {
     support_error_empty_body: "내용을 입력해 주세요.",
     support_error_invalid_request: "요청을 처리하지 못했어요. 화면을 닫았다가 다시 열어 주세요.",
     support_error_server_failed: "처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
-    support_ticket_active_load_failed: "진행 중인 문의를 불러오지 못했어요.",
   },
   en: {
     support_fab_label: "Support",
@@ -595,6 +594,5 @@ export const supportUiMessages = {
     support_error_empty_body: "Please enter a message.",
     support_error_invalid_request: "We couldn't handle this request. Close this screen and open it again.",
     support_error_server_failed: "Couldn't finish this. Please try again soon.",
-    support_ticket_active_load_failed: "Couldn't load your open inquiries.",
   },
 } as const;

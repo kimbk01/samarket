@@ -7,6 +7,9 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { CommunityCard } from "@/components/community/CommunityCard";
 import { NeighborFollowButton, useNeighborFollowToggle } from "@/components/community/ui/NeighborFollowButton";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
+import { LoadMoreFailedRow } from "@/components/net/LoadMoreFailedRow";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 import { setNeighborFollowHeaderCount } from "@/components/mypage/community/NeighborFollowHeaderAction";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { NEIGHBOR_FOLLOW_LIMIT, NEIGHBOR_FOLLOW_PEOPLE_CACHE_PREFIX } from "@/lib/community/neighbor-follow-contract";
@@ -35,6 +38,8 @@ type NeighborItem = {
   createdAt: string;
 };
 
+/** 다음 쪽 자동 다시 받기는 연결 복귀만 */
+const NEIGHBOR_LOAD_MORE_RETRY_TRIGGERS: readonly AppResumeTrigger[] = ["reconnect"];
 const POSTS_PAGE = 20;
 
 /**
@@ -231,6 +236,11 @@ function NeighborPostsView({ items }: { items: NeighborItem[] }) {
     [selected],
   );
 
+  /** 다음 쪽 실패(글이 이미 보임) — 목록 끝 실패 줄 + 연결 복귀 때 그 다음 쪽만 1번 자동 다시 받기(네트워크 오류 안내 단일 정의) */
+  const moreFailed = failed && posts.length > 0;
+  const retryMore = useCallback(() => loadPage(true, cursor), [loadPage, cursor]);
+  useRetryOnReconnect("neighbor-follow-load-more", moreFailed, retryMore, NEIGHBOR_LOAD_MORE_RETRY_TRIGGERS);
+
   useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
@@ -305,17 +315,7 @@ function NeighborPostsView({ items }: { items: NeighborItem[] }) {
         </div>
       )}
       {hasMore ? <div ref={sentinelRef} className="h-px" aria-hidden /> : null}
-      {failed && posts.length > 0 ? (
-        <div className="px-4 pb-4 text-center md:px-5">
-          <button
-            type="button"
-            className={`${Sam.btn.secondaryCombo} ${Sam.btn.sm}`}
-            onClick={() => void loadPage(true, cursor)}
-          >
-            {t("common_retry")}
-          </button>
-        </div>
-      ) : null}
+      {moreFailed ? <LoadMoreFailedRow onRetry={retryMore} testId="neighbor-follow-load-more-failed" /> : null}
     </div>
   );
 }

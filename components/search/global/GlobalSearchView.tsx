@@ -3,11 +3,14 @@
 import { StoreSampleStoreBadge } from "@/components/stores/StoreSampleStoreBadge";
 import { appendMarketplaceLocationSearchParams } from "@/lib/trade/marketplace/query-contract";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SearchInputBar } from "@/components/search/SearchInputBar";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { useFailureCollapsed } from "@/lib/net/use-network-notice-problem";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 import { CommunityPostCard } from "@/components/community/CommunityPostCard";
 import { PostCard } from "@/components/post/PostCard";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
@@ -202,6 +205,10 @@ function ChatKindSection({
     </div>
   );
 }
+
+/** 칸 실패의 연결 복귀는 화면이 맡고, 칸 실패 화면은 앱 복귀만 받는다 */
+const RECONNECT_TRIGGER_ONLY: readonly AppResumeTrigger[] = ["reconnect"];
+const RESUME_TRIGGER_ONLY: readonly AppResumeTrigger[] = ["resume"];
 
 export function GlobalSearchView() {
   const { t } = useI18n();
@@ -604,7 +611,8 @@ export function GlobalSearchView() {
   const globalEmpty = showResults && allSettled && !anyHits && !anyError;
   /**
    * 실패 화면은 검색 결과 전체에 1개 — 모든 칸이 끝났는데 보일 결과가 없고 실패한 칸이 있을 때만.
-   * 다른 칸에 결과가 있으면 실패한 칸은 접는다(끊김 때 칸마다 「다시 시도」가 쌓이지 않게 · network-error-ui-ssot §7-23).
+   * 다른 칸에 결과가 있으면 실패한 칸은 끊김 때 접고(칸마다 「다시 시도」가 쌓이지 않게 · network-error-ui-ssot §7-23),
+   * 연결 정상(서버 실패)일 때는 칸 자리에 작은 실패 화면(`renderFailedDomain`).
    */
   const searchFailedWhole = showResults && allSettled && !anyHits && anyError;
   const retryFailedDomains = useCallback(() => {
@@ -616,6 +624,47 @@ export function GlobalSearchView() {
     return Promise.all(failed.map((d) => retryDomain(d)));
   }, [communityStatus, tradeStatus, deliveryStatus, chatStatus, retryDomain]);
 
+  /**
+   * 실패한 칸 — 하단 띠가 연결 문제를 보일 때 접고(연결 문제로 접힌 칸은 다시 읽기가 시작될 때까지 접힌 채 · `useFailureCollapsed`),
+   * 연결이 정상인데 실패(서버 500 등)면 띠가 안 뜨므로 칸 자리에 작은 실패 화면(재감사 낮음 5).
+   * 접힌 칸의 연결 복귀 다시 읽기는 이 화면이 1번 맡는다(접힌 칸은 실패 화면이 없어 신호를 못 받으므로 · 재감사) — 보이는 칸 실패 화면은 앱 복귀만.
+   * 결과 전체 실패 화면 1개(`searchFailedWhole`)는 그 화면이 연결·앱 복귀를 모두 맡는다.
+   */
+  const communityCollapsed = useFailureCollapsed(communityStatus === "error");
+  const tradeCollapsed = useFailureCollapsed(tradeStatus === "error");
+  const deliveryCollapsed = useFailureCollapsed(deliveryStatus === "error");
+  const chatCollapsed = useFailureCollapsed(chatStatus === "error");
+  const collapsedByDomain = { community: communityCollapsed, trade: tradeCollapsed, delivery: deliveryCollapsed, chat: chatCollapsed };
+  const collapsedRef = useRef(collapsedByDomain);
+  useLayoutEffect(() => {
+    collapsedRef.current = collapsedByDomain;
+  });
+  /** 접힌 칸만 — 보이는 칸 실패 화면(앱 복귀 전용)과 같은 실행에서 겹쳐 같은 칸을 두 번 읽지 않게(재감사 낮음 2) */
+  const retryCollapsedDomains = useCallback(() => {
+    const now = collapsedRef.current;
+    const domains = (Object.keys(now) as Array<keyof typeof now>).filter((d) => now[d]);
+    return Promise.all(domains.map((d) => retryDomain(d)));
+  }, [retryDomain]);
+  const anyCollapsed = communityCollapsed || tradeCollapsed || deliveryCollapsed || chatCollapsed;
+  useRetryOnReconnect("global-search-collapsed-domains", anyCollapsed && !searchFailedWhole, retryCollapsedDomains, RECONNECT_TRIGGER_ONLY);
+  const renderFailedDomain = (
+    domain: "community" | "trade" | "delivery" | "chat",
+    titleKey: "global_search_section_community" | "global_search_section_trade" | "global_search_section_delivery_store" | "global_search_section_chat"
+  ) => {
+    if (collapsedByDomain[domain]) return null;
+    return (
+      <section key={domain} data-global-search-section={domain} data-global-search-section-failed="" className="space-y-2">
+        <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t(titleKey)}</h2>
+        <LoadFailureState
+          compact
+          onRetry={() => retryDomain(domain)}
+          autoRetryTriggers={RESUME_TRIGGER_ONLY}
+          testId={`global-search-${domain}-load-failure`}
+        />
+      </section>
+    );
+  };
+
   const renderDomain = (domain: GlobalSearchEntryDomain) => {
     if (domain === "community") {
       if (communityStatus === "loading") {
@@ -626,8 +675,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
-      if (communityStatus === "error") return null;
+      // 실패한 칸: 연결 문제면 접고, 정상이면 칸 실패 화면 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (communityStatus === "error") return renderFailedDomain("community", "global_search_section_community");
       if (communityPosts.length === 0) return null;
       return (
         <section key="community" data-global-search-section="community" className="space-y-2">
@@ -652,8 +701,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
-      if (tradeStatus === "error") return null;
+      // 실패한 칸: 연결 문제면 접고, 정상이면 칸 실패 화면 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (tradeStatus === "error") return renderFailedDomain("trade", "global_search_section_trade");
       if (tradePosts.length === 0) return null;
       return (
         <section key="trade" data-global-search-section="trade" className="space-y-2">
@@ -694,8 +743,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
-      if (deliveryStatus === "error") return null;
+      // 실패한 칸: 연결 문제면 접고, 정상이면 칸 실패 화면 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (deliveryStatus === "error") return renderFailedDomain("delivery", "global_search_section_delivery_store");
       if (deliveryStores.length === 0 && deliveryMenus.length === 0) return null;
       return (
         <div key="delivery" className="space-y-6">
@@ -818,7 +867,7 @@ export function GlobalSearchView() {
         </section>
       );
     }
-    if (chatStatus === "error") return null;
+    if (chatStatus === "error") return renderFailedDomain("chat", "global_search_section_chat");
     if (chatHits.length === 0) return null;
     return (
       <section key="chat" data-global-search-section="chat" className="space-y-4">

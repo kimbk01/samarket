@@ -1,15 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
+import { useRetryPending } from "@/components/net/use-retry-pending";
+import { useNetworkNoticeProblem } from "@/lib/net/use-network-notice-problem";
 import { NetworkNoticeIcon, type LoadFailureIconTone } from "@/components/net/network-status-icons";
-import {
-  getNetworkHealthServerState,
-  getNetworkHealthState,
-  subscribeNetworkHealth,
-  type NetworkHealthState,
-} from "@/lib/net/network-health.client";
+import type { NetworkHealthState } from "@/lib/net/network-health.client";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
@@ -49,23 +46,6 @@ export function resolveLoadFailureCopy(health: NetworkHealthState, reason: LoadF
   return { title: "load_fail_generic_title", body: "load_fail_later_body", tone: "generic" };
 }
 
-function useHealthWithBrowserOffline(): NetworkHealthState {
-  const health = useSyncExternalStore(subscribeNetworkHealth, getNetworkHealthState, getNetworkHealthServerState);
-  const [browserOffline, setBrowserOffline] = useState(false);
-  useEffect(() => {
-    if (typeof navigator === "undefined") return;
-    setBrowserOffline(navigator.onLine === false);
-    const on = () => setBrowserOffline(false);
-    const off = () => setBrowserOffline(true);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
-  return health === "ok" && browserOffline ? "device_offline" : health;
-}
 
 /** 화면이 이미 앱 복귀 때 스스로 다시 읽을 때 쓰는 자동 다시 읽기 신호 — 연결 복귀만 */
 export const LOAD_FAILURE_RECONNECT_ONLY: readonly AppResumeTrigger[] = ["reconnect"];
@@ -115,33 +95,10 @@ export function LoadFailureState({
   }, [onRetry]);
   const autoRetry = useCallback(() => onRetryRef.current?.(), []);
   useRetryOnReconnect(testId ?? "load-failure", autoRetryActive, autoRetry, autoRetryTriggers, { guardKey: retryGuardKey });
-  const health = useHealthWithBrowserOffline();
+  const health: NetworkHealthState = useNetworkNoticeProblem() ?? "ok";
   const copy = resolveLoadFailureCopy(health, reason);
   const detailText = detail?.trim() && copy.tone === "generic" && reason !== "forbidden" ? detail.trim() : null;
-  const [retrying, setRetrying] = useState(false);
-  const aliveRef = useRef(true);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
-
-  const handleRetry = useCallback(() => {
-    if (retrying) return;
-    setRetrying(true);
-    let result: unknown;
-    try {
-      result = onRetry?.();
-    } catch {
-      result = null;
-    }
-    void Promise.resolve(result)
-      .catch(() => undefined)
-      .finally(() => {
-        if (aliveRef.current) setRetrying(false);
-      });
-  }, [onRetry, retrying]);
+  const { retrying, handleRetry } = useRetryPending(onRetry);
 
   return (
     <div

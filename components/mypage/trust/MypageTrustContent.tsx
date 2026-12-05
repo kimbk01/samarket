@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MyScreen } from "@/components/mypage/ds/MyScreen";
 import { getCurrentUser, getHydrationSafeCurrentUser } from "@/lib/auth/get-current-user";
 import { TEST_AUTH_CHANGED_EVENT } from "@/lib/auth/test-auth-store";
@@ -10,7 +11,6 @@ import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { CrewRepCard } from "@/components/trust/CrewRep";
 import { CrewRepDetailSections } from "@/components/trust/CrewRepDetailSections";
 import { MYPAGE_PROFILE_EDIT_SHEET_HREF } from "@/lib/mypage/mypage-profile-routes";
-import { Sam } from "@/lib/ui/sam-component-classes";
 import {
   buildMemberTrustSurface,
   type MemberTrustSurface,
@@ -63,7 +63,8 @@ function readMemory(): TrustSnapshot | null {
 /**
  * CREW REP (Owner 2026-11-16 S1) — `buildMemberTrustSurface` 1개 SSOT, `82 / 100` 하나만(`%` 없음).
  * 세션 값은 첫 그림용 — API 값 도착 후 덮어쓰고 세션이 다시 덮지 못함(Slice 4).
- * API 실패: 숫자 유지 + 한 줄 오류 + [다시 시도] (조용히 무시 금지).
+ * API 실패: 숫자가 보이면 숫자 유지(하단 상태 띠가 알림 · 네트워크 오류 안내 단일 정의 — 내용이 보이면 실패 상자 금지),
+ * 숫자가 없을 때만 공통 실패 화면 + [다시 시도].
  */
 export function MypageTrustContent() {
   const { t } = useI18n();
@@ -144,18 +145,8 @@ export function MypageTrustContent() {
             {t("mypage_s02_new_member")}
           </p>
         ) : null}
-        {loadFailed ? (
-          <div className="mt-3 flex flex-col items-center gap-2" role="alert" data-testid="mypage-trust-load-failed">
-            <p className="sam-text-body-secondary text-sam-danger">{t("mypage_s02_load_failed")}</p>
-            <button
-              type="button"
-              data-testid="mypage-trust-retry"
-              onClick={() => void loadFromApi()}
-              className={`${Sam.btn.secondaryCombo} ${Sam.btn.sm} ${Sam.focusRing}`}
-            >
-              {t("common_retry")}
-            </button>
-          </div>
+        {loadFailed && !surface ? (
+          <LoadFailureState compact onRetry={loadFromApi} testId="mypage-trust-load-failed" />
         ) : null}
         <p className="mt-4 sam-text-body-secondary leading-relaxed text-sam-muted" data-testid="mypage-trust-hint">
           {t("mypage_trust_hint")}

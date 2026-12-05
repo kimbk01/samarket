@@ -2,7 +2,6 @@
 export const moimManageMessages = {
   ko: {
     moim_manage_loading: "불러오는 중이에요",
-    moim_manage_retry_btn: "다시 시도",
     moim_manage_cancel_btn: "취소",
     moim_manage_save_btn: "저장",
     moim_manage_forbidden_title: "볼 수 없는 화면이에요",
@@ -267,7 +266,6 @@ export const moimManageMessages = {
   },
   en: {
     moim_manage_loading: "Loading",
-    moim_manage_retry_btn: "Try again",
     moim_manage_cancel_btn: "Cancel",
     moim_manage_save_btn: "Save",
     moim_manage_forbidden_title: "You cannot open this page",

@@ -340,8 +340,6 @@ export const storeCommerceUiMessages = {
     store_cart_aria_with_kinds: "장바구니 · {count}종",
     store_cart_entry_sub_api: "일시적으로 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.",
     store_cart_entry_sub_gone: "이 주소의 장바구니를 찾을 수 없습니다.",
-    store_cart_entry_sub_network: "네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
-    store_cart_entry_title_network: "장바구니를 불러오지 못했습니다",
     store_cart_entry_title_not_found: "장바구니를 찾을 수 없습니다",
     store_cart_option_updated_toast: "옵션을 수정했어요",
     store_chat_inquiry_menu: "채팅 문의",
@@ -792,7 +790,6 @@ export const storeCommerceUiMessages = {
 
     store_product_qty_count: "{count}개",
 
-    store_product_option_load_failed: "옵션 정보를 불러오지 못했습니다.",
 
     store_product_photo_disclaimer:
       "메뉴 사진은 연출된 이미지로 실제와 다를 수 있습니다.",
@@ -2142,8 +2139,6 @@ export const storeCommerceUiMessages = {
     store_cart_aria_with_kinds: "Cart · {count} items",
     store_cart_entry_sub_api: "Could not load right now. Try again shortly.",
     store_cart_entry_sub_gone: "No cart found at this address.",
-    store_cart_entry_sub_network: "Check your connection and try again.",
-    store_cart_entry_title_network: "Could not load cart",
     store_cart_entry_title_not_found: "Cart not found",
     store_cart_option_updated_toast: "Options updated",
     store_chat_inquiry_menu: "Chat inquiry",
@@ -2594,7 +2589,6 @@ export const storeCommerceUiMessages = {
 
     store_product_qty_count: "{count}",
 
-    store_product_option_load_failed: "Could not load options.",
 
     store_product_photo_disclaimer: "Photos may be styled and differ from the actual dish.",
 

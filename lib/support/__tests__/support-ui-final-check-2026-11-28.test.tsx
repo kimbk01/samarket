@@ -870,7 +870,8 @@ describe("U14 다시 시도 한 모양 · 로딩 = DIBAY 스피너 (동작)", ()
       openSupportModal({ caseId: "c2" });
     });
     await flush();
-    const detailRetry = q('[data-support-ticket-detail-retry="1"]')!;
+    // 2026-12-06: 문의 창 실패도 공통 실패 화면(LoadFailureState) — 상세·진행 중 목록이 같은 다시 시도 버튼
+    const detailRetry = q('[data-support-ticket-detail-error="1"] [role="alert"] button')!;
     expect(detailRetry).not.toBeNull();
     const retryClass = detailRetry.className;
     act(() => closeSupportModal());
@@ -878,12 +879,13 @@ describe("U14 다시 시도 한 모양 · 로딩 = DIBAY 스피너 (동작)", ()
     route = () => new Response("oops", { status: 500 });
     openCompose();
     await flush();
-    expect(q('[data-support-ticket-active-retry="1"]')!.className).toContain(retryClass);
+    expect(q('[data-support-ticket-active-error="1"] [role="alert"] button')!.className).toBe(retryClass);
   });
 
-  it("(구조 확인) 다시 시도 = SupportRetryButton 만 · 스켈레톤 없음", () => {
+  it("(구조 확인) 다시 시도 = 공통 실패 화면(LoadFailureState) 만 · 스켈레톤 없음", () => {
     const v = src("components/support/SupportTicketViews.tsx");
-    expect(v.match(/<SupportRetryButton/g)?.length).toBe(3);
+    expect(v.match(/<LoadFailureState/g)?.length).toBe(3);
+    expect(v).not.toContain("SupportRetryButton");
     expect(v).not.toContain('t("common_retry")}\n            </button>');
     expect(v).not.toContain("animate-pulse");
   });

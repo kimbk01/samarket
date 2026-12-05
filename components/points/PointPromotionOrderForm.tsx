@@ -2,7 +2,8 @@
 
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { DibayPendingSpinner, DibaySpinner } from "@/components/ui/DibaySpinner";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -52,7 +53,7 @@ interface PointPromotionOrderFormProps {
    * 부모 화면(포인트 상위노출 · 내 광고 신청)이 같은 값을 넘긴다.
    */
   loadFailed?: boolean;
-  onRetryLoad?: () => void;
+  onRetryLoad?: () => unknown;
 }
 
 export function PointPromotionOrderForm({
@@ -76,6 +77,11 @@ export function PointPromotionOrderForm({
   /** R-48: 상품 조회 실패 — 「판매 상품 없음」이 아니라 「불러오지 못했어요 · 다시 시도」 */
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const retryCatalog = useCallback(() => {
+    setCatalog(null);
+    setCatalogFailed(false);
+    setCatalogAttempt((n) => n + 1);
+  }, []);
   const [targetId, setTargetId] = useState("");
   const [productId, setProductId] = useState<MemberPromotionProductId | null>(null);
   /** TB-08: 고른 글의 진행 중 상위노출 — 있으면 결제 = 연장(종료일 표시) · 확인 중·멈춤이면 결제 불가(거래 광고 창과 같음) */
@@ -201,17 +207,9 @@ export function PointPromotionOrderForm({
   return (
     <form id={formId} onSubmit={handleSubmit} className="space-y-4">
       {loadFailed ? (
-        <div className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2" role="status" data-promo-form-load-failed="1">
-          <p className="sam-text-body-secondary text-sam-muted">{t("promo_sheet_load_failed")}</p>
-          {onRetryLoad ? (
-            <button
-              type="button"
-              className="mt-2 min-h-11 rounded-ui-rect border border-sam-border bg-sam-surface px-4 sam-text-body font-semibold text-sam-fg"
-              onClick={onRetryLoad}
-            >
-              {t("common_retry")}
-            </button>
-          ) : null}
+        /** 네트워크 오류 안내 단일 정의 — 잔액·내 글 목록 없이 실패하면 공통 실패 화면(좁은 칸 = compact) */
+        <div data-promo-form-load-failed="1">
+          <LoadFailureState compact onRetry={onRetryLoad} testId="promo-form-load-failure" />
         </div>
       ) : null}
       <div>
@@ -259,19 +257,8 @@ export function PointPromotionOrderForm({
         {catalog === null ? (
           <DibayPendingSpinner layout="inline" />
         ) : catalogFailed ? (
-          <div className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2" role="status" data-promo-catalog-failed="1">
-            <p className="sam-text-body-secondary text-sam-muted">{t("promo_products_load_failed")}</p>
-            <button
-              type="button"
-              className="mt-2 min-h-11 rounded-ui-rect border border-sam-border bg-sam-surface px-4 sam-text-body font-semibold text-sam-fg"
-              onClick={() => {
-                setCatalog(null);
-                setCatalogFailed(false);
-                setCatalogAttempt((n) => n + 1);
-              }}
-            >
-              {t("common_retry")}
-            </button>
+          <div data-promo-catalog-failed="1">
+            <LoadFailureState compact onRetry={retryCatalog} testId="promo-form-catalog-load-failure" />
           </div>
         ) : catalog.length === 0 ? (
           <p className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 sam-text-body-secondary text-sam-muted">

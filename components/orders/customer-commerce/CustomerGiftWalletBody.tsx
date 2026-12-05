@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayConfirm } from "@/components/ui/dibay-overlay";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { GiftVisualCard } from "@/components/gift-certificate/GiftVisualCard";
 import { WalletGiftFriendPicker } from "@/components/gift-certificate/WalletGiftFriendPicker";
 import { CommerceEmptyState } from "./CommerceEmptyState";
@@ -262,7 +263,7 @@ export function CustomerGiftWalletBody({
   from?: string | null;
   refresh?: boolean;
 }) {
-  const { t, safeT, language } = useI18n();
+  const { safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const formatExpiry = useGiftExpiryLabel();
   const [sendInstanceId, setSendInstanceId] = useState<string | null>(null);
@@ -324,12 +325,7 @@ export function CustomerGiftWalletBody({
           {safeT("gift_certificate_wallet_login")}
         </p>
       ) : error && !data ? (
-        <div className="flex flex-col items-center gap-3 py-10 text-center" data-wallet-error="1">
-          <p className="text-sm text-sam-muted">{t("common_fetch_list_failed")}</p>
-          <button type="button" className="sam-btn sam-btn--secondary sam-btn--sm" onClick={reload}>
-            {t("common_retry")}
-          </button>
-        </div>
+        <LoadFailureState onRetry={reload} testId="gift-wallet-load-failure" />
       ) : giftTab === "owned" ? (
         ownedRows.length === 0 ? (
           <CommerceEmptyState
@@ -397,12 +393,7 @@ export function CustomerGiftWalletBody({
         {history.periodCheck !== "ok" ? null : !history.loaded && !history.error ? (
           <GiftWalletCardsSkeleton />
         ) : history.error && !history.loaded ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center" data-wallet-error="1">
-            <p className="text-sm text-sam-muted">{t("common_fetch_list_failed")}</p>
-            <button type="button" className="sam-btn sam-btn--secondary sam-btn--sm" onClick={history.reload}>
-              {t("common_retry")}
-            </button>
-          </div>
+          <LoadFailureState onRetry={history.reload} testId="gift-wallet-history-load-failure" />
         ) : history.sentItems.length === 0 ? (
           <CommerceEmptyState
             title={safeT("gift_certificate_wallet_empty")}
@@ -449,12 +440,7 @@ export function CustomerGiftWalletBody({
         {history.periodCheck !== "ok" ? null : !history.loaded && !history.error ? (
           <GiftWalletCardsSkeleton />
         ) : history.error && !history.loaded ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center" data-wallet-error="1">
-            <p className="text-sm text-sam-muted">{t("common_fetch_list_failed")}</p>
-            <button type="button" className="sam-btn sam-btn--secondary sam-btn--sm" onClick={history.reload}>
-              {t("common_retry")}
-            </button>
-          </div>
+          <LoadFailureState onRetry={history.reload} testId="gift-wallet-history-load-failure" />
         ) : history.usedItems.length === 0 ? (
         <CommerceEmptyState
           title={safeT("gift_certificate_wallet_empty")}
