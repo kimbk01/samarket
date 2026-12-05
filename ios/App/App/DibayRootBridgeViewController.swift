@@ -195,6 +195,8 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
       DibayBackSwipePlugin(),
       // Apple in-app purchase (StoreKit 2 · Point top-up)
       DibayStoreKitPlugin(),
+      // App Store 리뷰 요청 — 계정당 1번 (docs/audit/app-store-review-prompt-design-2026-12-05.md)
+      DibayInAppReviewPlugin(),
       // Messenger contact sync — read phone contacts (SSOT messenger-contacts-sync-plan v5)
       DibayContactsPlugin(),
       // 진입 감사 5단계 — 로딩 시간 안의 네이티브 인트로(소재 저장·기록 신호)
