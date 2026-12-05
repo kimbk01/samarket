@@ -371,4 +371,39 @@ describe("앱 리뷰 요청 실행부 v3", () => {
     await runMoment();
     expect(calls).toContain("POST claim");
   });
+
+  it("구형 WebView(randomUUID·AbortSignal.timeout 없음)에서도 같은 형식 토큰으로 선점, 서버 무응답은 8초에 끊김", async () => {
+    const origUuid = Object.getOwnPropertyDescriptor(globalThis.crypto, "randomUUID");
+    Object.defineProperty(globalThis.crypto, "randomUUID", { value: undefined, configurable: true });
+    const origTimeout = AbortSignal.timeout;
+    Object.defineProperty(AbortSignal, "timeout", { value: undefined, configurable: true });
+    try {
+      const m = await runtime();
+      for (let i = 0; i < 20; i++) {
+        expect(m.createAppReviewToken()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      }
+      let aborted = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init?: RequestInit) =>
+            new Promise((_r, reject) => {
+              calls.push("POST claim");
+              init?.signal?.addEventListener("abort", () => {
+                aborted = true;
+                reject(new DOMException("aborted", "AbortError"));
+              });
+            })
+        )
+      );
+      await runMoment();
+      expect(calls.slice(0, 2)).toEqual(["beginClaim", "POST claim"]);
+      expect(aborted).toBe(true);
+      expect(native.pending).not.toBeNull();
+    } finally {
+      Object.defineProperty(AbortSignal, "timeout", { value: origTimeout, configurable: true });
+      if (origUuid) Object.defineProperty(globalThis.crypto, "randomUUID", origUuid);
+      else delete (globalThis.crypto as { randomUUID?: unknown }).randomUUID;
+    }
+  });
 });

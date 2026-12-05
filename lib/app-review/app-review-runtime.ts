@@ -110,19 +110,36 @@ export function isAppReviewScreenBusy(): boolean {
   return false;
 }
 
+/** 기기 토큰(uuid v4) — iOS 15.0~15.3 등 crypto.randomUUID 가 없는 WebView 도 같은 형식으로 만든다 */
+export function createAppReviewToken(): string {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  const b = new Uint8Array(16);
+  c.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** 서버 요청(제한 시간). AbortSignal.timeout 이 없는 WebView(iOS 16 미만 등)도 같은 제한 시간으로 끊는다 */
 async function postJson(url: string, body: unknown): Promise<{ status: number | null; json: Record<string, unknown> | null }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), APP_REVIEW_FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(url, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(APP_REVIEW_FETCH_TIMEOUT_MS),
+      signal: controller.signal,
     });
     const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     return { status: res.status, json };
   } catch {
     return { status: null, json: null };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -240,7 +257,7 @@ async function runAppReviewMoment(): Promise<void> {
   if (getCurrentUser()?.id !== userId) return;
   if (await isAppReviewNativeBusy()) return;
 
-  const pending: AppReviewPending = { token: crypto.randomUUID(), userId };
+  const pending: AppReviewPending = { token: createAppReviewToken(), userId };
   if (!(await beginAppReviewClaim(pending.token, userId))) return;
 
   const { status, json } = await postJson(APP_REVIEW_CLAIM_API, { platform, token: pending.token });
