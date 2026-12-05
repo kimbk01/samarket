@@ -108,4 +108,48 @@ describe("요청 예산 PR 단계 검사", () => {
   it("실제 저장소 — 거래 상세 페이지는 서버에서 Supabase 를 부른다", () => {
     expect(usesServerSupabase("app/(main)/post/[id]/page.tsx", process.cwd())).toBe(true);
   });
+
+  /* ---------- 독립 재감사(2026-12-06) 지적 5건 ---------- */
+  it("① \"use client\" 페이지·타입만 가져오기는 서버 Supabase 아님", () => {
+    const files = {
+      "app/(main)/p/page.tsx": `"use client";\nimport { load } from "@/lib/load";`,
+      "app/api/t/route.ts": `import type { SupabaseClient } from "@supabase/supabase-js";\nexport async function GET(){ return null; }`,
+      "lib/load.ts": `import { getSupabaseServer } from "@/lib/x";`,
+    };
+    const read = (p) => files[p] ?? (() => { throw new Error("none"); })();
+    const exists = (p) => p in files;
+    expect(usesServerSupabase("app/(main)/p/page.tsx", process.cwd(), read, exists)).toBe(false);
+    expect(usesServerSupabase("app/api/t/route.ts", process.cwd(), read, exists)).toBe(false);
+  });
+
+  it("② tsconfig 별칭(@domain/*)을 따라간다", () => {
+    const files = {
+      "app/api/d/route.ts": `import { db } from "@domain/chat-server/db";`,
+      "lib/chat/db.ts": `import { getSupabaseServer } from "./supabase-server";`,
+    };
+    const read = (p) => files[p] ?? (() => { throw new Error("none"); })();
+    const exists = (p) => p in files;
+    const aliases = [{ key: "@domain/chat-server/*", target: "lib/chat/*" }, { key: "@/*", target: "*" }];
+    expect(usesServerSupabase("app/api/d/route.ts", process.cwd(), read, exists, aliases)).toBe(true);
+  });
+
+  it("④ 키 이름 바꿔 올리기·예산 지우기도 올림으로 본다(라우트가 남아 있으면)", () => {
+    const renamedUp = run({ headBudgetSrc: table({ "/api/a@get": 9, "/api/b@post": 10 }) });
+    expect(renamedUp.ok).toBe(false);
+    const renamedDown = run({ headBudgetSrc: table({ "/api/a@get": 4, "/api/a@post": 5, "/api/b@post": 10 }) });
+    expect(renamedDown.ok).toBe(true);
+    const removed = run({ headBudgetSrc: table({ "/api/b@post": 10 }) });
+    expect(removed.ok).toBe(false);
+    const removedWithRoute = run({ headBudgetSrc: table({ "/api/b@post": 10 }), routeExists: (r) => r !== "/api/a" });
+    expect(removedWithRoute.ok).toBe(true);
+  });
+
+  it("⑤ 승인 줄의 키는 정확히 같아야 한다(다른 경로 앞부분으로 통과 금지)", () => {
+    const r = run({
+      headBudgetSrc: table({ "/api/a": 13.0, "/api/b@post": 10.0 }),
+      headDoc: `${doc}- \`/api/a/extra\` 5.0 → 13.0 (올림 · Owner 「승인」 2026-12-06)\n`,
+    });
+    expect(r.ok).toBe(false);
+  });
 });
+

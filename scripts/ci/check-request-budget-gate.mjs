@@ -50,12 +50,33 @@ export function parseBudgetTables(src) {
   return out;
 }
 
-/** base 보다 커진 예산 (새 키는 올림이 아니다 — 새 라우트 등록은 검사 2가 본다) */
-export function findRaises(base, head) {
+const bareKey = (k) => {
+  const noUnit = k.replace(/#per(Request|Unit)$/, "");
+  const at = noUnit.lastIndexOf("@");
+  return at > 0 ? noUnit.slice(0, at) : noUnit;
+};
+
+/**
+ * base 보다 커진 예산. 새 키는 올림이 아니다(새 라우트 등록은 검사 2가 본다).
+ * 키를 지우거나 이름을 바꾼 경우(`/x` → `/x@get`): 같은 경로의 남은 키가 모두 base 값 이하면 통과,
+ * 아니면(또는 같은 경로 키가 하나도 없는데 라우트가 남아 있으면) 올림으로 본다 — 지운 키 = 예산 없앰.
+ * @param {(route: string) => boolean} [routeExists] 라우트 파일이 지금 있는지(없으면 키 삭제는 정상)
+ */
+export function findRaises(base, head, routeExists = () => true) {
   const out = [];
   for (const [k, v] of head) {
     const b = base.get(k);
     if (b != null && v > b + 1e-9) out.push({ key: k, from: b, to: v });
+  }
+  for (const [k, b] of base) {
+    if (head.has(k)) continue;
+    const route = bareKey(k);
+    const same = [...head.entries()].filter(([hk]) => bareKey(hk) === route && !base.has(hk));
+    if (same.length === 0) {
+      if (routeExists(route)) out.push({ key: k, from: b, to: "삭제" });
+      continue;
+    }
+    for (const [hk, hv] of same) if (hv > b + 1e-9) out.push({ key: hk, from: b, to: hv });
   }
   return out;
 }
@@ -69,9 +90,13 @@ export function approvedRaiseLines(baseDoc, headDoc) {
     .filter((l) => l && !before.has(l) && /올림|상향/.test(l) && /Owner/.test(l) && /「[^」]+」/.test(l));
 }
 
+const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** 승인 줄에 키가 **정확히** 있는지(다른 경로의 앞부분으로 걸리지 않게 — 앞뒤가 경계 문자) */
 export function isRaiseApproved(raiseKey, lines) {
   const key = raiseKey.replace(/#per(Request|Unit)$/, "");
-  return lines.some((l) => l.includes(`\`${key}\``) || l.includes(key));
+  const re = new RegExp(`(^|[\\s\`(「])${escapeRe(key)}($|[\\s\`),:」·])`);
+  return lines.some((l) => re.test(l));
 }
 
 /** `app/(main)/post/[id]/page.tsx` → `/post/[id]` (라우트 그룹 괄호는 주소에서 빠짐) */
@@ -102,11 +127,41 @@ function defaultExists(root) {
   };
 }
 
-function resolveImport(fromFile, spec, exists) {
+/** tsconfig `paths` (`@/*`·`@domain/*` 등) — 저장소 설정 그대로 */
+export function loadPathAliases(root) {
+  const out = [];
+  for (const f of ["tsconfig.base.json", "tsconfig.json"]) {
+    try {
+      const j = JSON.parse(readFileSync(path.join(root, f), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+      for (const [k, v] of Object.entries(j?.compilerOptions?.paths ?? {})) {
+        const target = Array.isArray(v) ? v[0] : null;
+        if (typeof target === "string") out.push({ key: k, target: target.replace(/^\.\//, "") });
+      }
+    } catch {
+      /* 없는 설정 파일 */
+    }
+  }
+  if (!out.some((a) => a.key === "@/*")) out.push({ key: "@/*", target: "*" });
+  return out.sort((a, b) => b.key.length - a.key.length);
+}
+
+function applyAlias(spec, aliases) {
+  for (const a of aliases) {
+    if (a.key.endsWith("/*")) {
+      const pre = a.key.slice(0, -1);
+      if (spec.startsWith(pre)) return a.target.replace(/\*$/, "") + spec.slice(pre.length);
+    } else if (spec === a.key) {
+      return a.target;
+    }
+  }
+  return null;
+}
+
+function resolveImport(fromFile, spec, exists, aliases) {
   let base;
-  if (spec.startsWith("@/")) base = spec.slice(2);
-  else if (spec.startsWith(".")) base = path.join(path.dirname(fromFile), spec);
-  else return null;
+  if (spec.startsWith(".")) base = path.join(path.dirname(fromFile), spec);
+  else base = applyAlias(spec, aliases);
+  if (!base) return null;
   base = path.normalize(base);
   for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.mjs`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
     if (exists(c)) return c;
@@ -123,6 +178,7 @@ export function usesServerSupabase(
   root,
   read = (p) => readFileSync(path.join(root, p), "utf8"),
   exists = defaultExists(root),
+  aliases = loadPathAliases(root),
 ) {
   const seen = new Set();
   const stack = [file];
@@ -136,12 +192,15 @@ export function usesServerSupabase(
     } catch {
       continue;
     }
-    if (f !== file && /^\s*["']use client["']/.test(src)) continue;
-    if (SUPABASE_SERVER_RE.test(src)) return true;
-    for (const m of src.matchAll(IMPORT_RE)) {
+    /** 클라이언트 파일은 서버에서 Supabase 를 부르지 않는다(진입 파일이 `"use client"` 인 페이지 포함) */
+    if (/^\s*["']use client["']/.test(src)) continue;
+    /** 타입만 가져오기(`import type …` · `export type …`)는 실행 코드가 아니다 */
+    const code = src.replace(/^\s*(import|export)\s+type\s[^;]*;?/gm, "");
+    if (SUPABASE_SERVER_RE.test(code)) return true;
+    for (const m of code.matchAll(IMPORT_RE)) {
       const spec = m[1] ?? m[2];
       if (!spec) continue;
-      const r = resolveImport(f, spec, exists);
+      const r = resolveImport(f, spec, exists, aliases);
       if (r) stack.push(r);
     }
   }
@@ -165,7 +224,7 @@ export function checkRequestBudgetGate(i) {
   const base = parseBudgetTables(i.baseBudgetSrc);
   const head = parseBudgetTables(i.headBudgetSrc);
   const lines = approvedRaiseLines(i.baseDoc, i.headDoc);
-  for (const r of findRaises(base, head)) {
+  for (const r of findRaises(base, head, i.routeExists ?? (() => true))) {
     if (!isRaiseApproved(r.key, lines)) {
       errors.push(
         `예산 올림 ${r.key} ${r.from} → ${r.to}: ${BUDGET_DOC} 에 이 키·「올림」·Owner 원문(「…」)을 담은 줄을 같은 PR 에 넣어야 한다(값은 내리기만 — §4-1)`,
@@ -194,13 +253,20 @@ function showAt(sha, file) {
 }
 
 function main() {
-  const baseSha = process.env.BASE_SHA || process.argv[process.argv.indexOf("--base") + 1];
+  const at = process.argv.indexOf("--base");
+  const baseSha = process.env.BASE_SHA || (at > 0 ? process.argv[at + 1] : "");
   if (!baseSha || baseSha.startsWith("--")) {
     console.error("[request-budget-gate] BASE_SHA 필요");
     process.exit(2);
   }
   const root = process.cwd();
-  const added = git(["diff", "--name-only", "--diff-filter=A", `${baseSha}...HEAD`]).split("\n").filter(Boolean);
+  /** 새 파일(A)과 옮긴 파일(R — 주소가 바뀐 라우트)의 새 경로 */
+  const added = git(["diff", "--name-status", "--diff-filter=AR", "-M", `${baseSha}...HEAD`])
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.split("\t").at(-1))
+    .filter(Boolean);
+  const routeFiles = new Set(git(["ls-files", "app"]).split("\n").filter(isRouteFile).map(appFileToRoute));
   const res = checkRequestBudgetGate({
     baseBudgetSrc: showAt(baseSha, BUDGET_FILE),
     headBudgetSrc: readFileSync(path.join(root, BUDGET_FILE), "utf8"),
@@ -208,6 +274,7 @@ function main() {
     headDoc: existsSync(path.join(root, BUDGET_DOC)) ? readFileSync(path.join(root, BUDGET_DOC), "utf8") : "",
     addedFiles: added,
     usesSupabase: (f) => usesServerSupabase(f, root),
+    routeExists: (r) => routeFiles.has(r),
   });
   if (res.ok) {
     console.log(`[request-budget-gate] 통과 (새 파일 ${added.length}개 확인)`);
