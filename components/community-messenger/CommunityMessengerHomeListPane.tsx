@@ -635,7 +635,7 @@ export const CommunityMessengerHomeListPane = memo(function CommunityMessengerHo
 
       {!props.loading && !listHold && !props.authRequired && !props.data ? (
         /** 대화 목록 없음 + 불러오기 실패 — 단일 실패 화면 (설계 network-error-ui-ssot-audit-2026-12-05 §5-4) */
-        <LoadFailureState onRetry={props.onRetry} testId="messenger-home-load-failure" />
+        <LoadFailureState onRetry={props.onRetry} testId="messenger-home-load-failure" autoRetryOnReconnect={false} />
       ) : null}
     </>
   );

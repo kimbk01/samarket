@@ -72,7 +72,7 @@ export function HomeDiscoverFeed({
     <div data-home-feed>
       {allFailed ? (
         <section className="home-shelf" data-home-feed-failure>
-          <LoadFailureState onRetry={retryAll} testId="home-load-failure" />
+          <LoadFailureState onRetry={retryAll} testId="home-load-failure" autoRetryOnReconnect={false} />
         </section>
       ) : null}
       {/* ① 우리 동네 인기글 — 시안 v2 §3-7: 피드는 정보 공유 인기 글로 시작 · 내용 없이 실패하면 칸째 접음 */}

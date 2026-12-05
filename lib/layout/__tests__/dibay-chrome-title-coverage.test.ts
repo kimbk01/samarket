@@ -49,7 +49,7 @@ export const DIBAY_CHROME_TITLE_COVERAGE_ROUTES: readonly string[] = [
   "/stores/slug/order/o1",
   "/stores/slug/order/complete",
   "/stores/slug/report",
-  "/orders",
+  /* `/orders` — 서버 redirect 만 있는 옛 주소라 화면 제목 대상 아님 (디픽 D17 2026-12-06, 죽은 1단 분기 삭제) */
   "/orders/store/o1/review",
   "/orders/store/o1/chat",
   "/community-messenger",

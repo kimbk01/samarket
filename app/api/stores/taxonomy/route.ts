@@ -5,7 +5,10 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { loadBrowseScopeCustomerTaxonomyPolicy } from "@/lib/stores/product/stores-browse-scope-customer-meta";
 import { STORE_PUBLIC_API_ERROR_CODES } from "@/lib/stores/store-public-api-error-codes";
 import { syncStorePublicReadCachesWithSharedGeneration } from "@/lib/stores/store-public-shared-cache-generation";
-import { loadStoreTaxonomyPublicWithCache } from "@/lib/stores/store-taxonomy-public-server-cache";
+import {
+  loadStoreTaxonomyPublicWithCache,
+  StoreTaxonomyDegradedBody,
+} from "@/lib/stores/store-taxonomy-public-server-cache";
 import {
   loadDeliveryMenuLinkAvailability,
   loadDeliveryMenusPublic,
@@ -14,13 +17,6 @@ import type {
   DeliveryMenuLinkAvailability,
   DeliveryMenuPublic,
 } from "@/lib/stores/delivery-menus/delivery-menu-types";
-
-/** 정책 조회 실패 본문 — 응답에는 쓰고 캐시에는 저장하지 않기 위한 표식 */
-class TaxonomyUncacheableBody extends Error {
-  constructor(readonly body: unknown) {
-    super("taxonomy_uncacheable_body");
-  }
-}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,7 +55,7 @@ export async function GET(request: Request) {
     /** v4 PERF-15 — 인스턴스 메모리 캐시 (세대 동기화 후 조회, 미스 시 single-flight 1회) */
     await syncStorePublicReadCachesWithSharedGeneration();
     const body = await loadStoreTaxonomyPublicWithCache(async () => {
-      /** S24 — 메뉴 연결 대상 데이터 유무(상품권·이벤트)를 업종 조회와 병렬로. 실패 = 값 없음(보임) + 캐시 안 함. */
+      /** S24 — 메뉴 연결 대상 데이터 유무(상품권·이벤트)를 업종 조회와 병렬로. 실패 = 값 없음(보임) + 10초 캐시(D16). */
       const linkAvailabilityPromise = loadDeliveryMenuLinkAvailability(sb).catch((e: unknown) => {
         console.error("[GET /api/stores/taxonomy] delivery menu link availability", e);
         return { availability: {} as DeliveryMenuLinkAvailability, failed: true };
@@ -106,12 +102,12 @@ export async function GET(request: Request) {
           subtopic_count: loaded.subtopics.length,
         },
       };
-      /** 정책 조회 실패 본문은 캐시하지 않고 이번 응답에만 쓴다 (숨김 업종 노출 고착 방지) */
-      if (scopePolicyFailed || menusFailed || linkAvailability.failed) throw new TaxonomyUncacheableBody(out);
+      /**
+       * 부분 실패 본문(정책·메뉴·메뉴 가용성)은 10초만 캐시 — 실패가 이어질 때 요청마다 재조회하지 않고,
+       * 숨김 업종 노출 등 고착은 10초 안에 풀린다 (디픽 감사 D16). 성공 본문은 60초.
+       */
+      if (scopePolicyFailed || menusFailed || linkAvailability.failed) return new StoreTaxonomyDegradedBody(out);
       return out;
-    }).catch((e: unknown) => {
-      if (e instanceof TaxonomyUncacheableBody) return e.body;
-      throw e;
     });
     return NextResponse.json(body, { headers: jsonHeaders });
   } catch (e) {

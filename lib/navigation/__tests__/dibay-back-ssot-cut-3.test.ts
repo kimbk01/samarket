@@ -185,16 +185,16 @@ describe("dibay-back-ssot-cut-3", () => {
     }
   });
 
-  it("C10 success order destination semantic fallback → /orders", () => {
+  it("C10 success order destination semantic fallback → 정본 주문 목록 (D17)", () => {
     const ctx = commitOrderCommittedNavigationEntry({
       orderId: "ord-1",
       storeSlug: "store-a",
     });
-    expect(ctx.originHref).toBe("/orders");
-    expect(ctx.semanticParentHref).toBe("/orders");
+    expect(ctx.originHref).toBe("/mypage/store-orders");
+    expect(ctx.semanticParentHref).toBe("/mypage/store-orders");
   });
 
-  it("C11 direct order destination fallback → /orders", () => {
+  it("C11 direct order destination fallback → 정본 주문 목록 (D17: 옛 /orders redirect 거치지 않음)", () => {
     const r = resolveDibayBackTarget({
       currentPathname: "/orders",
       currentSearch: "?expand=orphan",
@@ -203,7 +203,7 @@ describe("dibay-back-ssot-cut-3", () => {
     });
     expect(r.action).toBe("HISTORY");
     if (r.action === "HISTORY") {
-      expect(r.fallbackHref).toBe("/orders");
+      expect(r.fallbackHref).toBe("/mypage/store-orders");
     }
   });
 
@@ -218,7 +218,7 @@ describe("dibay-back-ssot-cut-3", () => {
     });
     expect(r.action).toBe("HISTORY");
     if (r.action === "HISTORY") {
-      expect(r.fallbackHref).toBe("/orders");
+      expect(r.fallbackHref).toBe("/mypage/store-orders");
     }
   });
 
@@ -239,7 +239,7 @@ describe("dibay-back-ssot-cut-3", () => {
       entryContext: orders,
     });
     if (r.action === "REPLACE" || r.action === "PUSH") {
-      expect(r.targetHref).toBe("/orders");
+      expect(r.targetHref).toBe("/mypage/store-orders");
     }
   });
 

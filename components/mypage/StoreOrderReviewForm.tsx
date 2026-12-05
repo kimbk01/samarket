@@ -46,6 +46,7 @@ import {
   readFunctionUploadJson,
 } from "@/lib/media/client-image-upload-prepare";
 import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
+import { noteAppReviewMoment } from "@/lib/app-review/note-app-review-moment";
 
 /** S33 주문 정보 로딩 — 별 5 + 메뉴 행 2 + 사진 칸 1 + 입력 박스 */
 function StoreOrderReviewSkeleton() {
@@ -281,6 +282,8 @@ export function StoreOrderReviewForm({
       invalidateMeStoreOrderClientCaches(orderId);
       invalidateStoreReviewsPublicClientCaches();
       dispatchWrittenReviewUpdated();
+      /** 앱 스토어 리뷰 요청 — 좋은 순간(매장 리뷰 저장 성공 · 별점 무관 — Apple 「filtered feedback」 금지) */
+      noteAppReviewMoment("store_review");
       if (onSubmittedSuccess) {
         onSubmittedSuccess();
         return;

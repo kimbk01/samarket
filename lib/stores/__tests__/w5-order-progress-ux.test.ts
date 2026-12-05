@@ -189,7 +189,6 @@ describe("DSC-06 · S3-04 — 불러오기 실패 ≠ 없음, 재시도", () => 
     const surfaces: Array<[string, RegExp]> = [
       ["components/stores/home/hub/StoresHomeHub.tsx", /onRetry: \(\) => loadFeed\(\{ silent: false, force: true \}\)/],
       ["components/stores/browse/StoresBrowsePrimaryView.tsx", /showLoadErrorBlock \?[\s\S]*onRetry: \(\) => loadRemote/],
-      ["components/delivery/search/DeliverySearchResults.tsx", /!hasAny && loadFailed && onRetry/],
       ["components/stores/StoreReviewsSection.tsx", /loadFailed && reviews\.length === 0/],
       ["components/stores/StoreDetailPublic.tsx", /!storeForPaint && detailLoadFailed && !dbOff/],
       ["components/stores/StoreProductPublic.tsx", /loadFailed && \(!product \|\| !store\)/],

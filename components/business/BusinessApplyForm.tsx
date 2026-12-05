@@ -17,6 +17,7 @@ import {
 import {
   BUSINESS_APPLY_SUBMIT_BLOCKED_FIX_KEY,
   BUSINESS_APPLY_SUBMIT_BLOCKED_MESSAGE_KEY,
+  resolveBusinessApplyNeedsPledge,
   resolveBusinessApplySubmitBlockedReason,
   type BusinessApplySubmitBlockedReason,
 } from "@/lib/business/business-apply-submit-gate";
@@ -64,6 +65,8 @@ export type BusinessApplyInitial = {
   location: StoreApplyLocation | null;
   /** 관리자 보완 요청 사유 */
   revisionNote: string;
+  /** `stores.store_kind` — 샘플·시험 매장은 업종을 바꿔도 서약 없음 (D9). 없음 = 실매장 */
+  storeKind?: string | null;
 };
 
 export interface BusinessApplyFormValues {
@@ -283,7 +286,7 @@ export function BusinessApplyForm({
     mode === "revise" &&
     (values.categoryPrimarySlug !== (initial?.categoryPrimarySlug ?? "") ||
       values.categorySubSlug !== (initial?.categorySubSlug ?? ""));
-  const needsPledge = mode === "apply" || taxonomyChanged;
+  const needsPledge = resolveBusinessApplyNeedsPledge({ mode, taxonomyChanged, storeKind: initial?.storeKind });
   const [partner, setPartner] = useState<BusinessApplyPartnerState>({
     required: false,
     input: null,

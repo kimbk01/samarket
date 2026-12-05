@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Cloud, CloudFog, CloudLightning, CloudRain, Sun, type LucideIcon } from "lucide-react";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { fetchExchangeRatesViaApp, type ExchangeRates } from "@/lib/exchange/fetchExchangeRates";
 import { untilLaunchDestinationSettled } from "@/lib/startup/launch-push-destination-pending";
@@ -303,6 +304,8 @@ export function HomeInfoStrip({
   const pct = rate ? krwChangePercent(rate.KRW, rate.prevKRW) : null;
   const showWeather = !weatherFailed;
   const rateFailed = rateStatus === "fail" && !rate;
+  /** 환율 실패 칸 — 연결이 돌아오거나 앱이 다시 보이면 1번 다시 받는다 (최종 감사 2026-12-06 결함 4 · 「다시 시도」와 같은 함수) */
+  useRetryOnReconnect("home-info-rate", rateFailed, loadRate);
   /** 상태 띠가 문제를 보이는 동안 환율 실패 칸은 숨긴다 — 띠가 걷히면 실패 칸·「다시 시도」 그대로 */
   const showRate = !(rateFailed && networkTroubled);
   const kind = weather ? weatherKindFromWmo(weather.code) : null;

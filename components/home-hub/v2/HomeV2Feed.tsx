@@ -122,7 +122,11 @@ function HomeV2MarketAndPosts({ layout, rot, refreshSeq }: { layout: HomeLayoutC
       {allFailed ? (
         <section className="hv2-sec" data-home-v2-load-failure>
           <div className="hv2-pad">
-            <LoadFailureState onRetry={() => Promise.all([trades.retry(), posts.retry()])} testId="home-load-failure" />
+            <LoadFailureState
+              onRetry={() => Promise.all([trades.retry(), posts.retry()])}
+              testId="home-load-failure"
+              autoRetryOnReconnect={false}
+            />
           </div>
         </section>
       ) : null}

@@ -70,12 +70,21 @@ export function canonicalHubHref(
     refresh?: boolean;
   }
 ): string {
-  /** 디픽 S6(2026-12-05) — 주문 탭은 허브가 아니라 정본 `/mypage/store-orders`(목록·상세)로 바로 보낸다 */
+  /**
+   * 디픽 S6(2026-12-05) — 주문 탭은 허브가 아니라 정본 `/mypage/store-orders`(목록·상세)로 바로 보낸다.
+   * D17(2026-12-06) — 돌아갈 곳(`from`)·새로고침(`refresh`) 쿼리는 버리지 않고 그대로 붙인다.
+   */
   if (tab === "orders") {
-    return buyerStoreOrdersRedirectForLegacyQuery({
+    const base = buyerStoreOrdersRedirectForLegacyQuery({
       expand: opts?.expand ?? null,
       orderFilter: opts?.orderFilter?.trim() ? parseStoreOrdersHubFilter(opts.orderFilter) : null,
     });
+    const extra = new URLSearchParams();
+    if (opts?.from?.trim()) extra.set("from", opts.from.trim());
+    if (opts?.refresh) extra.set("refresh", "1");
+    const extraQs = extra.toString();
+    if (!extraQs) return base;
+    return `${base}${base.includes("?") ? "&" : "?"}${extraQs}`;
   }
   const p = new URLSearchParams();
   p.set("tab", tab);

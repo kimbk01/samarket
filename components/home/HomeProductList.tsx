@@ -1269,6 +1269,7 @@ export function HomeProductList({
         <div className={rootClass}>
           <TradeListErrorState
             onRetry={showLocationHydrateError ? retryLocationHydrate : retryListAwaitable}
+            autoRetryOnReconnect={false}
           />
         </div>
       </>

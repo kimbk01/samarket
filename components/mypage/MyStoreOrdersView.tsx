@@ -46,7 +46,7 @@ import {
 } from "@/lib/delivery/customer/buyer-store-order-routes";
 import { MyListPager } from "@/components/mypage/ds/MyListPager";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
-import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { LoadFailureState, LOAD_FAILURE_RECONNECT_ONLY } from "@/components/net/LoadFailureState";
 import { useMypageTabParam } from "@/lib/mypage/use-mypage-tab-param";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
 import { invalidateMypageSummary } from "@/lib/mypage/mypage-home-summary-client";
@@ -817,12 +817,18 @@ export function MyStoreOrdersView({
           isMypageScreen ? (
             <MyStateView
               kind="error"
-              error={{ message: t(errorKey), detail: storeOrdersLoadFailureDetail(errorKey, t), onRetry: () => load() }}
+              error={{
+                message: t(errorKey),
+                detail: storeOrdersLoadFailureDetail(errorKey, t),
+                onRetry: () => load(),
+                autoRetryTriggers: LOAD_FAILURE_RECONNECT_ONLY,
+              }}
             />
           ) : (
             <LoadFailureState
               onRetry={() => load()}
               detail={storeOrdersLoadFailureDetail(errorKey, t)}
+              autoRetryTriggers={LOAD_FAILURE_RECONNECT_ONLY}
               testId="store-orders-load-failure"
             />
           )

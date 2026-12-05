@@ -178,3 +178,13 @@ describe("F-09 500 응답 고정 오류 코드", () => {
     expect(spy).toHaveBeenCalled();
   });
 });
+
+describe("디픽 D20 — 판정 기준 도시용 meta.origin_lgu_id", () => {
+  it("저장 주소 회원 응답에 배달 주소 LGU 를 실어 보냄 (캐시 히트에도 같음)", async () => {
+    h.origin = member("user-d20");
+    const first = await call("ko");
+    expect((first.json.meta as Record<string, unknown>).origin_lgu_id).toBe("lgu-1");
+    const second = await call("ko");
+    expect((second.json.meta as Record<string, unknown>).origin_lgu_id).toBe("lgu-1");
+  });
+});

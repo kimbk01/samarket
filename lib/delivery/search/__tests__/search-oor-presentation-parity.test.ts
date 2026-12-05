@@ -34,9 +34,9 @@ describe("CUT11 home search result OOR parity", () => {
     ).toBe("배달 가능 지역 아님");
   });
 
-  it("DeliverySearchResults renders OOR via CUT9 format helper (no client haversine)", () => {
+  it("GlobalSearchView delivery section renders OOR via CUT9 format helper (no client haversine)", () => {
     const src = readFileSync(
-      join(root, "components/delivery/search/DeliverySearchResults.tsx"),
+      join(root, "components/search/global/GlobalSearchView.tsx"),
       "utf8"
     );
     expect(src).toMatch(/formatStoreCardOutOfRangeLabel/);

@@ -14,3 +14,17 @@ export function pickOwnerStoreCashBalanceMinor(
   const v = businessCash?.byStoreId?.[id];
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
+
+/**
+ * 고른 매장 잔액 「조회 실패」 판정 — 배너·팝업 신청 화면 공용 (디픽 재감사 2026-12-06 D12).
+ * 목록 조회 자체 실패, 또는 고른 매장 잔액이 null 이면 실패(0 으로 바꾸지 않음 · P0-1) → 신청 버튼을 끈다.
+ */
+export function isOwnerStoreCashBalanceFailed(input: {
+  loadFailed: boolean;
+  byStoreId: OwnerStoreCashByStoreId | null | undefined;
+  storeId: string | null | undefined;
+}): boolean {
+  if (input.loadFailed) return true;
+  const hasStore = Boolean(String(input.storeId ?? "").trim());
+  return hasStore && input.byStoreId != null && pickOwnerStoreCashBalanceMinor({ byStoreId: input.byStoreId }, input.storeId) == null;
+}

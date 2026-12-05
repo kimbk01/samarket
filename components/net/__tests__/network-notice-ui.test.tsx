@@ -9,6 +9,8 @@ vi.mock("@/components/i18n/AppLanguageProvider", () => {
 });
 const noteNotice = vi.fn();
 vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryNetworkNotice: (...a: unknown[]) => noteNotice(...a) }));
+// 표준 실패 화면의 자동 다시 읽기 등록(결함 4)은 load-failure-auto-retry.test 가 본다 — 여기서는 조정자를 비운다
+vi.mock("@/lib/app-resume/app-resume-coordinator.client", () => ({ registerAppResumeTask: () => () => {} }));
 
 import { NetworkStatusBar, NETWORK_STATUS_BAR_RESTORED_MS } from "@/components/net/NetworkStatusBar";
 import { LoadFailureState, resolveLoadFailureCopy } from "@/components/net/LoadFailureState";
@@ -142,7 +144,8 @@ describe("재감사 결함 5 — 하단 탭 없는 화면도 띠는 안전 영�
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
     const base = css.slice(css.indexOf(".network-status-bar {"), css.indexOf("}", css.indexOf(".network-status-bar {")));
-    expect(base).toContain("bottom: var(--safe-bottom, 0px);");
+    // 기기 안전 영역 값 그대로 — 탭 없는 화면은 띠가 뜨는 동안 `--safe-bottom` 에 띠 높이를 더하므로(결함 2) 그 값을 쓰면 띠도 같이 올라간다
+    expect(base).toContain("bottom: var(--safe-bottom-device, 0px);");
     expect(base).toContain("left: 0;");
     expect(base).not.toContain("--safe-top");
     expect(base).not.toContain("translateX");
@@ -160,12 +163,26 @@ describe("실기 FAIL 2026-12-05 22:24 — 옆 메뉴 화면도 띠 높이만큼
   });
 });
 
-describe("재감사 2026-12-05 — 하단 탭 없는 화면 토스트는 띠 위로 · 구조 확인", () => {
-  it("띠가 있을 때 탭 없는 화면 토스트 위치에 띠 높이 32px 을 더한다", async () => {
+describe("최종 감사 2026-12-06 결함 2 — 하단 탭 없는 화면: 띠가 뜨는 동안 안전 영역 값에 띠 높이 · 구조 확인", () => {
+  it("탭 없는 화면·키보드 닫힘에서만 --safe-bottom 에 32px 을 더하고, 키보드 열림이면 띠를 숨긴다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
+    const head = 'html[data-network-notice]:not([data-shell-bottom-nav]):not([data-kb-open="true"]) {';
+    const at = css.indexOf(head);
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(at, css.indexOf("}", at))).toContain(
+      "--safe-bottom: calc(var(--safe-bottom-device, 0px) + 32px);"
+    );
+    const kb = 'html[data-network-notice]:not([data-shell-bottom-nav])[data-kb-open="true"] .network-status-bar {';
+    const kat = css.indexOf(kb);
+    expect(kat).toBeGreaterThan(-1);
+    expect(css.slice(kat, css.indexOf("}", kat))).toContain("visibility: hidden;");
+  });
+  it("토스트는 --safe-bottom 하나만 — 띠 높이를 두 번 더하지 않는다", async () => {
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(`${process.cwd()}/app/dibay-overlay.css`, "utf8");
-    const at = css.indexOf("html[data-network-notice]:not([data-shell-bottom-nav]) .dibay-toast-stack");
-    expect(at).toBeGreaterThan(-1);
-    expect(css.slice(at, css.indexOf("}", at))).toContain("calc(var(--safe-bottom) + 1rem + 32px)");
+    expect(css).not.toContain("html[data-network-notice]:not([data-shell-bottom-nav]) .dibay-toast-stack");
+    const at = css.indexOf("html:not([data-shell-bottom-nav]) .dibay-toast-stack {");
+    expect(css.slice(at, css.indexOf("}", at))).toContain("bottom: calc(var(--safe-bottom) + 1rem);");
   });
 });

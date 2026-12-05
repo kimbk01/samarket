@@ -10,7 +10,8 @@ vi.mock("@/lib/stores/try-supabase-stores", () => ({
   tryGetSupabaseForStores: () => ({ from: fromSpy }),
 }));
 vi.mock("@/lib/stores/load-store-search-top-banners", () => ({
-  loadStoresSearchTopBannerSlide: async () => null,
+  loadStoresSearchTopBannerCandidates: async () => [],
+  pickStoresSearchTopBannerSlide: () => null,
 }));
 
 import { searchDeliveryDomain } from "@/lib/delivery/search/search-delivery";

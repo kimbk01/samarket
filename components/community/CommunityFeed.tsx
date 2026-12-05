@@ -2229,6 +2229,7 @@ export function CommunityFeed({
            */
           <LoadFailureState
             onRetry={feedLoadFailed === "forbidden" ? undefined : retryFirstPageAfterNetworkFailure}
+            autoRetryOnReconnect={false}
             reason={feedLoadFailed === "forbidden" ? "forbidden" : "auto"}
             compact={feedFailureSurface === "compact"}
             testId="community-feed-load-failure"

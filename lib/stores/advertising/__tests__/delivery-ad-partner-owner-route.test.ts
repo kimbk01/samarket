@@ -11,6 +11,9 @@ let approvalStatus: string;
 let config: Row | null;
 let membershipRows: Row[];
 let withdrawResult: Row;
+/** D6 — delivery_ad_canonical_bc_fundings 행 */
+let fundingRows: Row[];
+let fromTables: string[];
 const rpcCalls: Array<{ name: string; args: Row }> = [];
 
 function makeSb() {
@@ -21,9 +24,11 @@ function makeSb() {
       return { data: null, error: { message: "no rpc" } };
     },
     from(table: string) {
+      fromTables.push(table);
       const filters: Array<[string, unknown]> = [];
+      const source = () => (table === "delivery_ad_canonical_bc_fundings" ? fundingRows : membershipRows);
       const rows = () =>
-        membershipRows.filter((r) => filters.every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));
+        source().filter((r) => filters.every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));
       const b: Record<string, unknown> = {};
       for (const k of ["select", "order", "limit", "gte", "neq", "is", "gt"]) b[k] = () => b;
       b.eq = (k: string, v: unknown) => {
@@ -91,6 +96,8 @@ beforeEach(() => {
   membershipRows = [];
   withdrawResult = { ok: true, membership: { ...pendingRow, status: "ENDED" }, refund: true, amount_minor: 12000 };
   rpcCalls.length = 0;
+  fundingRows = [];
+  fromTables = [];
 });
 
 describe("P7 GET 가입 버튼 숨김 이유", () => {
@@ -142,5 +149,30 @@ describe("P5 가입 대기 신청 취소 (withdraw)", () => {
     const res = await POST(postReq({ op: "withdraw", storeId: "s1", membershipId: "m1" }));
     expect(res.status).toBe(400);
     expect(((await res.json()) as Row).error).toBe("illegal_transition");
+  });
+});
+
+describe("D6 신청 취소 확인창 — 결제 확보 여부·금액", () => {
+  it("가입 대기 + 펀딩 SECURED → withdrawRefund { fundingSecured: true, feeMinor }", async () => {
+    membershipRows = [pendingRow];
+    fundingRows = [{ product_kind: "partner", application_id: "m1", status: "SECURED", amount_minor: 15000 }];
+    const json = (await (await GET(getReq())).json()) as Row;
+    expect(json.withdrawRefund).toEqual({ fundingSecured: true, feeMinor: 15000 });
+  });
+  it("가입 대기 + 펀딩 없음(옛 행)·REFUNDED → fundingSecured false", async () => {
+    membershipRows = [pendingRow];
+    expect(((await (await GET(getReq())).json()) as Row).withdrawRefund).toEqual({ fundingSecured: false, feeMinor: null });
+    fundingRows = [{ product_kind: "partner", application_id: "m1", status: "REFUNDED", amount_minor: 15000 }];
+    expect(((await (await GET(getReq())).json()) as Row).withdrawRefund).toEqual({ fundingSecured: false, feeMinor: null });
+  });
+  it("가입 대기가 아니면 펀딩 조회 0회 · withdrawRefund null", async () => {
+    membershipRows = [{ ...pendingRow, status: "ACTIVE", period_start: "2026-12-01T00:00:00Z", period_end: "2099-01-01T00:00:00Z" }];
+    const json = (await (await GET(getReq())).json()) as Row;
+    expect(json.withdrawRefund).toBeNull();
+    expect(fromTables).not.toContain("delivery_ad_canonical_bc_fundings");
+  });
+  it("성공 응답에 실제 환불액 amountMinor", async () => {
+    const res = await POST(postReq({ op: "withdraw", storeId: "s1", membershipId: "m1" }));
+    expect(((await res.json()) as Row).amountMinor).toBe(12000);
   });
 });

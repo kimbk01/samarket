@@ -25,6 +25,7 @@ import {
   parsePartnerFeeResult,
   pickStorePartnerTermsForLocale,
   resolveLaunchFreeUntilForApproval,
+  resolvePartnerStoreKind,
   shouldCreateLaunchFreePolicy,
   STORE_LAUNCH_FREE_POLICY_MEMO,
   STORE_PARTNER_AGREEMENT_SELECT,
@@ -423,8 +424,7 @@ export async function upsertStoreLaunchFreePolicy(
 export async function loadStoreKindForPartnerGate(sb: AnySb, storeId: string): Promise<string> {
   const { data, error } = await sb.from("stores").select("store_kind").eq("id", storeId).maybeSingle();
   if (error || !data) return "real";
-  const k = String((data as { store_kind?: unknown }).store_kind ?? "").trim();
-  return k || "real";
+  return resolvePartnerStoreKind((data as { store_kind?: unknown }).store_kind);
 }
 
 export type ApprovePartnerGateMeta = {

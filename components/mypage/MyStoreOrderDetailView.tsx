@@ -78,7 +78,7 @@ import { DibayBottomSheet } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { MobileConfirmBottomSheet } from "@/components/ui/MobileConfirmBottomSheet";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
-import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { LoadFailureState, LOAD_FAILURE_RECONNECT_ONLY } from "@/components/net/LoadFailureState";
 import {
   MyStickyCta,
   type MyStickyCtaAction,
@@ -536,7 +536,12 @@ export function MyStoreOrderDetailView({ ordersHub = false }: { ordersHub?: bool
             })}
           </p>
           {state.failed ? (
-            <LoadFailureState compact onRetry={() => load()} testId="store-order-detail-load-failure" />
+            <LoadFailureState
+              compact
+              onRetry={() => load()}
+              autoRetryTriggers={LOAD_FAILURE_RECONNECT_ONLY}
+              testId="store-order-detail-load-failure"
+            />
           ) : (
             <p className="mt-4 sam-text-helper text-sam-muted">{t("mypage_comp_order_loading_detail")}</p>
           )}
