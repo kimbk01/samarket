@@ -107,7 +107,11 @@ async function hasSellableGiftInScope(
     .order("max_issuance", { ascending: true, nullsFirst: true })
     .limit(DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT);
   if (error) throw new Error(`gift_scope_availability: ${error.message}`);
-  return ((data ?? []) as Record<string, unknown>[]).some((row) =>
+  const rows = (data ?? []) as Record<string, unknown>[];
+  // 재감사(2026-12-06): 상한 있는 상품 50개가 모두 다 팔렸어도 51번째 이후가 남았을 수 있다 —
+  // 꽉 찬 결과면 「모름」으로 보고 숨기지 않는다(조회 실패와 같은 원칙: 모르면 보임).
+  if (rows.length >= DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT) return true;
+  return rows.some((row) =>
     isGiftProductCustomerCatalogEligible(
       {
         active: row.active === true,

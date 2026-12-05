@@ -232,20 +232,3 @@ export function pickStoresSearchTopBannerSlide(
     return null;
   }
 }
-
-/**
- * Resolve at most one SEARCH_TOP banner when organic store results exist.
- * Does not modify organic ranking / ids. (후보 조회 + 고르기 — 결과 매장이 없으면 DB 조회 0)
- */
-export async function loadStoresSearchTopBannerSlide(
-  sb: SupabaseClient,
-  input: {
-    organicStoreIds: readonly string[];
-    query: string;
-    nowMs?: number;
-  }
-): Promise<SearchTopBannerSlide | null> {
-  if (!input.organicStoreIds.length) return null;
-  const candidates = await loadStoresSearchTopBannerCandidates(sb, input);
-  return pickStoresSearchTopBannerSlide(candidates, input);
-}

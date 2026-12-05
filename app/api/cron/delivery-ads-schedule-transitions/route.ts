@@ -79,8 +79,10 @@ async function runSchedulePromoterJob(req: Request) {
     // P4 (2026-12-05) — 기간 만료 종료 알림. D10 (2026-12-06): 이번 실행에서 만료된 멤버십이 없으면(0) 조회하지 않는다 —
     // 할 일 없는 실행은 tick 1회로 끝. 만료 단계 실패(null)면 놓치지 않게 조회한다. 6시간 창이라 이전 실행의 미발송분도 함께 잡힌다.
     // (사장님 가입 함수 안에서 끝난 행은 바로 새 가입 대기가 생기므로 D8 규칙상 알림 대상이 아니다.) 실패는 로그만 — cron 결과 불변.
+    // 재감사(2026-12-06): 보내기가 일시 실패하면 다음 실행은 만료 0건이라 영구 누락 — 할 일 없는 실행도 30분에 1번(5분 주기 중 1회)은 다시 조회한다.
+    const partnerNoticeRetrySlot = new Date().getUTCMinutes() % 30 < 5;
     const partnerNotice =
-      partnerEnded === 0
+      partnerEnded === 0 && !partnerNoticeRetrySlot
         ? { ok: true as const, notified: 0 }
         : await notifyExpiredPartnerMemberships(sb, {
             sinceIso: new Date(Date.now() - PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toISOString(),

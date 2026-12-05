@@ -27,3 +27,12 @@ export function buildDeliverySearchHrefWithKeyword(currentHref: string, keyword:
   else url.searchParams.delete(DELIVERY_SEARCH_KEYWORD_PARAM);
   return `${url.pathname}${url.search}${url.hash}`;
 }
+
+/**
+ * 옛 배달 검색 주소(`/delivery/search`·`/stores/search`) → 통합 검색 배달 구역 (검색어 유지). 재감사 2026-12-06 — 두 이동 화면이 같은 함수.
+ */
+export function buildLegacyDeliverySearchRedirectHref(rawQ: string | string[] | undefined): string {
+  const raw = Array.isArray(rawQ) ? rawQ[0] : rawQ;
+  const q = normalizeDeliverySearchKeyword(raw ?? "");
+  return q ? `/search?domain=delivery&q=${encodeURIComponent(q)}` : "/search?domain=delivery";
+}

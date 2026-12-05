@@ -105,6 +105,20 @@ describe("D20 판정 줄 기준 도시", () => {
     expect(html).toContain("admin_stores_home_hidden_no_data");
     expect(html).toContain("admin_stores_home_judge_basis_city(Makati City)");
   });
+  it("꺼짐·일정 등 다른 숨김 사유 줄에도 기준 도시 표시 (재감사 2026-12-06)", () => {
+    const off = diagnoseHomeShelfCustomerHidden({
+      unavailable: false,
+      enabled: false,
+      scheduleOk: true,
+      candidateCount: 3,
+      allocatedCount: 3,
+    });
+    const html = renderToStaticMarkup(
+      <AdminHomeShelfRowStatus homeFeedStatus="ready" candidateCount={3} renderedCount={0} diag={off} basisCity="Makati City" />
+    );
+    expect(html).toContain("admin_stores_home_hidden_disabled");
+    expect(html).toContain("admin_stores_home_judge_basis_city(Makati City)");
+  });
   it("도시를 모르면 「내 계정 배달 주소」 기준으로 표시", () => {
     const html = renderToStaticMarkup(
       <AdminHomeShelfRowStatus homeFeedStatus="ready" candidateCount={0} renderedCount={0} diag={hidden} />

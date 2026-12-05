@@ -3,6 +3,7 @@
  * 시험: 어드민 노출 위치 표(read model 함수 결과)와 미리보기 계약이 지금 그리는 곳(통합 검색 배달 구역)을 가리킨다.
  */
 import { describe, expect, it } from "vitest";
+import "@/lib/i18n/admin-catalog";
 import { listDeliveryPlacementMapRows } from "@/lib/admin/placement-map-read-model";
 import { DELIVERY_AD_PLACEMENT_PREVIEW_CONTRACT } from "@/lib/stores/advertising/delivery-ad-placement-preview";
 

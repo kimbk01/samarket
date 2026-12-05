@@ -64,6 +64,12 @@ describe("D1 검색 상단 배너 — 어댑터", () => {
     expect(r.ok && r.searchTopBanner?.exposureToken).toBe("tok-1");
   });
 
+  it("배너 매장이 화면 목록에 없으면(화면 거르기에서 빠짐) null — 재감사 2026-12-06", async () => {
+    mockFetch({ ok: true, stores: [STORE], menus: [], searchTopBanner: { ...BANNER, storeId: "s-other" } });
+    const r = await searchDeliveryForGlobal("chicken", new AbortController().signal);
+    expect(r.ok && r.searchTopBanner).toBeNull();
+  });
+
   it("배너가 없거나 형식이 틀리면 null", async () => {
     mockFetch({ ok: true, stores: [STORE], menus: [] });
     const a = await searchDeliveryForGlobal("chicken", new AbortController().signal);

@@ -35,7 +35,7 @@ import {
   diagnoseHomeShelfCustomerHidden,
 } from "@/lib/stores/product/stores-home-data-source";
 import { resolvePopularityWindowDays } from "@/lib/stores/store-discovery-popular-store";
-import { getPlatformPhLguDisplayNameById } from "@/lib/geo/ph-lgu/platform-ph-lgu";
+import { getTradeNationalLguDisplayNameById } from "@/lib/trade/location/national/lgu-display-by-id";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import type { StoresHomeShelfResolvedConfig } from "@/lib/stores/product/stores-home-shelf-product-resolve";
 import {
@@ -276,7 +276,7 @@ export function AdminStoresHomeShelvesEditor({
         }
         setHomeFeedStores(json.stores);
         setHomeFeedPolicyMeta(json.meta?.compositionPolicy ?? null);
-        setHomeFeedBasisCity(getPlatformPhLguDisplayNameById(json.meta?.origin_lgu_id ?? null));
+        setHomeFeedBasisCity(getTradeNationalLguDisplayNameById(json.meta?.origin_lgu_id ?? null));
         setHomeFeedInsertions(json.meta?.homeInsertions);
         const overlay =
           json.meta?.popularityOverlay ?? json.meta?.compositionPolicy?.popularityOverlay;
@@ -1050,9 +1050,12 @@ export function AdminHomeShelfRowStatus({
           {basis}
         </>
       ) : (
-        `${t("admin_stores_cand")} ${candidateCount} · ${
-          diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
-        }`
+        <>
+          {`${t("admin_stores_cand")} ${candidateCount} · ${
+            diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
+          }`}
+          {basis}
+        </>
       )}
     </p>
   );

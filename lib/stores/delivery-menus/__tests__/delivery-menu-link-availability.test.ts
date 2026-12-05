@@ -111,14 +111,17 @@ describe("loadDeliveryMenuLinkAvailability", () => {
     expect(r.availability).toMatchObject({ gift_mall: true, gift_platform: true, gift_store: true });
   });
 
-  it("D16 — 발급 상한 다 찬 상품만 있으면 없음, 상한 없는 상품이 있으면 있음 (상품권몰 판정과 같음)", async () => {
+  it("D16 — 발급 상한 다 찬 상품만(50개 미만) 있으면 없음, 50개 이상이면 모름=보임, 상한 없는 상품이 있으면 있음 (상품권몰 판정과 같음)", async () => {
     const full: GiftRow[] = Array.from({ length: DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT + 10 }, () => ({
       gift_scope: "STORE" as const,
       active: true,
       max_issuance: 5,
       issued_count: 5,
     }));
-    expect((await loadDeliveryMenuLinkAvailability(fakeSb(full).sb)).availability.gift_store).toBe(false);
+    // 꽉 찬 결과(50행)에서 못 찾으면 51번째 이후를 모른다 → 숨기지 않음 (재감사 2026-12-06)
+    expect((await loadDeliveryMenuLinkAvailability(fakeSb(full).sb)).availability.gift_store).toBe(true);
+    const fewSoldOut = full.slice(0, 3);
+    expect((await loadDeliveryMenuLinkAvailability(fakeSb(fewSoldOut).sb)).availability.gift_store).toBe(false);
     const withOpen = [...full, { gift_scope: "STORE" as const, active: true, max_issuance: null }];
     expect((await loadDeliveryMenuLinkAvailability(fakeSb(withOpen).sb)).availability.gift_store).toBe(true);
   });

@@ -2,7 +2,7 @@
  * 2026-11-19 예약 작업 1번 — 할 일 없는 실행은 `delivery_ads_cron_tick` 1번으로 끝난다.
  * 광고 후보가 있으면(schedule_due) 기존 순서 그대로(승격 → 정리 3개).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
 const audit = vi.fn(async (..._a: unknown[]) => undefined);
@@ -47,6 +47,13 @@ beforeEach(() => {
   partner.mockClear();
   couponEnd.mockClear();
   notifyExpired.mockClear();
+  // 재시도 칸(매 30분 중 첫 5분) 밖 시각으로 고정 — 칸 시험만 따로 옮긴다.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-06T03:12:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("광고 일정 전환 — 할 일 확인 1번", () => {
@@ -163,6 +170,13 @@ describe("D10 만료 알림 — 만료가 생긴 실행에서만 조회", () => 
     await GET(req());
     expect(notifyExpired).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("할 일 없는 실행이어도 30분 재시도 칸(분 30~34)이면 알림 조회 1회 — 일시 실패 영구 누락 방지", async () => {
+    vi.setSystemTime(new Date("2026-12-06T03:31:00Z"));
+    rpc.mockResolvedValue(tick(0));
+    await GET(req());
+    expect(notifyExpired).toHaveBeenCalledTimes(1);
   });
 
   it("tick 에서 만료 2건 → 알림 1회 (6시간 창)", async () => {

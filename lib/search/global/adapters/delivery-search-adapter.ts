@@ -52,15 +52,18 @@ export async function searchDeliveryForGlobal(
       searchTopBanner?: unknown;
     };
     if (json.ok === false) return { ok: false };
+    const stores = (Array.isArray(json.stores) ? json.stores : []).filter(
+      (store) => matchDeliveryStoreGlobalSearch(store, keyword).matched
+    );
+    const banner = parseSearchTopBanner(json.searchTopBanner);
     return {
       ok: true,
-      stores: (Array.isArray(json.stores) ? json.stores : []).filter(
-        (store) => matchDeliveryStoreGlobalSearch(store, keyword).matched
-      ),
+      stores,
       menus: (Array.isArray(json.menus) ? json.menus : []).filter(
         (menu) => matchDeliveryMenuGlobalSearch(menu, keyword).matched
       ),
-      searchTopBanner: parseSearchTopBanner(json.searchTopBanner),
+      // 재감사(2026-12-06): 서버는 화면 거르기 전 매장 중에서 배너를 고른다 — 화면 목록에 없는 매장 배너는 그리지 않는다.
+      searchTopBanner: banner && stores.some((store) => store.id === banner.storeId) ? banner : null,
     };
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
