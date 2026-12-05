@@ -34,6 +34,7 @@ vi.mock("@/components/notifications/Tier1NotificationAnchor", () => ({
 import { RegionBar } from "@/components/layout/RegionBar";
 import { MainTier1ExtrasProvider } from "@/contexts/MainTier1ExtrasContext";
 import { CommunityPostAccessScreen } from "@/components/community/share/CommunityPostAccessScreen";
+import AppError from "@/app/(main)/error";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -112,5 +113,35 @@ describe("라운지 글 기본 머리줄 — 제목은 화면 읽기 전용", ()
       expect(right.querySelector("[data-dibay-header-share-pending]")).toBeNull();
       expect(right.querySelector('[data-testid="bell"]')?.getAttribute("data-surface")).toBe("bottom_nav_community");
     }
+  });
+
+  it("라운지 글 주소에서 오류 화면이 뜨면 제목을 보이게·공유 그림 없이 (다른 주소 오류 화면은 그대로)", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const path of ["/philife/9efdc0d9-1a7a-44d3-b78b-66025208d9f3", "/community/posts/9efdc0d9-1a7a-44d3-b78b-66025208d9f3"]) {
+      nav.pathname = path;
+      act(() =>
+        root.render(
+          <MainTier1ExtrasProvider>
+            <RegionBar />
+            <AppError error={new Error("x")} reset={() => {}} />
+          </MainTier1ExtrasProvider>
+        )
+      );
+      const box = host.querySelector('[data-testid="title"]') as HTMLElement;
+      expect(box.querySelector(".sr-only")).toBeNull();
+      expect(box.textContent).toBe("tier1_community");
+      expect(host.querySelector("[data-dibay-header-share-pending]")).toBeNull();
+      act(() => root.render(null));
+    }
+    nav.pathname = "/post/9efdc0d9-1a7a-44d3-b78b-66025208d9f3";
+    act(() =>
+      root.render(
+        <MainTier1ExtrasProvider>
+          <RegionBar />
+          <AppError error={new Error("x")} reset={() => {}} />
+        </MainTier1ExtrasProvider>
+      )
+    );
+    expect((host.querySelector('[data-testid="title"]') as HTMLElement).textContent).toBe("tier1_trade");
   });
 });

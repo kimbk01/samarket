@@ -2,6 +2,8 @@
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useLayoutEffect, useMemo } from "react";
+import { usePathname } from "next/navigation";
+import { resolveMainTier1Subpage } from "@/lib/layout/resolve-main-tier1";
 import { Tier1NotificationAnchor } from "@/components/notifications/Tier1NotificationAnchor";
 import { useSetMainTier1ExtrasOptional } from "@/contexts/MainTier1ExtrasContext";
 import {
@@ -102,6 +104,16 @@ export function CommunityPostUnavailableHeader() {
     return () => setMainTier1Extras(null);
   }, [setMainTier1Extras]);
   return null;
+}
+
+/**
+ * 앱 셸 오류 화면(`app/(main)/error.tsx`)용 — 라운지 글 주소에서 글을 못 받아 오류 화면이 뜨면
+ * 기본 머리줄의 숨긴 제목·공유 대기 그림이 남지 않게 `CommunityPostUnavailableHeader` 를 그린다. 다른 주소는 아무것도 안 그림.
+ */
+export function CommunityPostUnavailableHeaderOnPostPath() {
+  const pathname = usePathname() ?? "";
+  const isPostPath = resolveMainTier1Subpage(pathname.split("?")[0] ?? "")?.trailingKind === "community-post";
+  return isPostPath ? <CommunityPostUnavailableHeader /> : null;
 }
 
 /** 상세 1단 — ‹(정확한 출처) · 제목은 화면 읽기만 · 오른쪽 `CommunityPostDetailHeaderTrailing` */
