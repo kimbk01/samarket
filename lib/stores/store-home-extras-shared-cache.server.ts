@@ -30,7 +30,7 @@ import { resolveHomeFeedProductFetchCap } from "@/lib/stores/store-home-feed-pro
  * 키·내용에 회원·주소·좌표가 없다 → 요청마다 후보 매장 id 로 골라 쓴다(지금 직접 읽은 결과와 같게).
  *
  * - 지우기: 기존 매장 공용 태그(`store-public-read-caches` — 상품·쿠폰·매장 쓰기 26곳) + `store-home-extras:all`
- *   (이벤트 캠페인 저장·데이터 초기화). 빠지면 `store-home-shared-cache-writers.test.ts` 실패.
+ *   (이벤트 캠페인 저장·데이터 초기화). 빠지면 `lib/stores/__tests__/store-home-shared-cache.test.ts` 실패.
  * - 60초 자연 만료(인기 통계·주문 수는 7·30일 기간 집계라 1분 차이는 의미가 같다).
  * - 읽기 오류는 캐시하지 않는다 → `undefined` → 호출부가 지금처럼 후보 id 로 직접 읽는다.
  */

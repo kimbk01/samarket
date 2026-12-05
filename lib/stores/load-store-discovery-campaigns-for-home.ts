@@ -147,16 +147,25 @@ export async function loadNotEndedStoreDiscoveryCampaignRows(
   sb: SupabaseClient,
   nowMs: number = Date.now()
 ): Promise<StoreDiscoveryCampaignAuthorityRow[]> {
-  const { data, error } = await sb
-    .from(STORE_DISCOVERY_CAMPAIGN_TABLE)
-    .select("id, store_id, campaign_type, title, body_copy, start_at, end_at, is_active")
-    .eq("is_active", true)
-    .gt("end_at", new Date(nowMs).toISOString());
-  if (error) throw new Error(error.message || "store_discovery_campaign_rows_failed");
+  /** 한 응답 상한(1000행)을 넘을 수 있어 나눠 읽는다 — 다 못 읽으면 던져 일부만 캐시하지 않는다(재감사 2026-12-06) */
+  const PAGE = 1000;
   const out: StoreDiscoveryCampaignAuthorityRow[] = [];
-  for (const raw of data ?? []) {
-    const row = parseDbRow(raw as DbRow);
-    if (row) out.push(row);
+  for (let page = 0; page < 100; page += 1) {
+    const from = page * PAGE;
+    const { data, error } = await sb
+      .from(STORE_DISCOVERY_CAMPAIGN_TABLE)
+      .select("id, store_id, campaign_type, title, body_copy, start_at, end_at, is_active")
+      .eq("is_active", true)
+      .gt("end_at", new Date(nowMs).toISOString())
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message || "store_discovery_campaign_rows_failed");
+    const rows = (data ?? []) as DbRow[];
+    for (const raw of rows) {
+      const row = parseDbRow(raw);
+      if (row) out.push(row);
+    }
+    if (rows.length < PAGE) return out;
   }
-  return out;
+  throw new Error("store_discovery_campaign_rows_too_many");
 }

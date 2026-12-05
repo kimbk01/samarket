@@ -238,8 +238,6 @@ async function loadCampaignRowForUpdate(
 
   const mapped = mapDbRow(data as Record<string, unknown>);
   if (!mapped) return { ok: false, error: "db_error" };
-  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 이벤트 캠페인 공유 캐시 지움 */
-  invalidateStoreHomeExtrasSharedCache();
   return { ok: true, row: mapped };
 }
 
