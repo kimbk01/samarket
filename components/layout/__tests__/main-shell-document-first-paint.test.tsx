@@ -101,7 +101,7 @@ describe("C 단계 — 셸 서버 HTML", () => {
     expect(related).toContain("(hydrated ? getAppSettings() : DEFAULT_APP_SETTINGS).defaultCurrency");
     expect(related).not.toMatch(/=\s*getAppSettings\(\);/);
     const gallery = readFileSync(join(root, "components/product/detail/ProductImageGallery.tsx"), "utf8");
-    expect(gallery).toContain("if (el && el.complete && el.naturalWidth > 0) {");
+    expect(gallery).toContain("if (el && el.complete && el.naturalWidth > 0) markLoadedWhenDecoded(i, el);");
     // 화면 대표 제목 h1 — 일반 마켓 글·일자리 글 모두 (구조 확인)
     expect(view).toMatch(/<h1 data-ui5-slot="title"/);
     expect(readFileSync(join(root, "components/jobs/JobDetailHeader.tsx"), "utf8")).toMatch(/<h1\s+data-ui5-slot="title"/);

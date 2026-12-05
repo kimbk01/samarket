@@ -11,9 +11,12 @@ import { TradeNoPhotoPlaceholder } from "@/components/trade/media/TradeNoPhotoPl
  * 사진 틀 — 기기마다 같은 비율 (Owner 2026-12-05 「테블릿 맥 윈도우의 크기 부분이 비율로 명확히 보여야」).
  * 이전(높이 = 화면 폭·70vh·520px 중 작은 값, 폭 100%)은 휴대폰 1:1 · 태블릿 세로 1.45:1 · 가로 1.94:1 · 맥 1440 2.74:1 로 띠처럼 납작해졌다.
  * 휴대폰(<768) 1:1·화면 끝까지. 태블릿·맥·윈도우(≥768) 4:3, 폭은 화면 폭·720px·화면 높이 70% 중 작은 값 → 틀이 첫 화면을 다 덮지 않고 가운데 정렬.
+ * 틀 바탕 = 불러오는 중 반짝임과 같은 색. 페이지가 뜬 직후 사진 넘김 칸이 그려지기 전 잠깐 틀 바탕이 드러나는데,
+ * 검정이면 사진 칸이 까맣게 비어 보인다(운영 2026-12-05 카메라 글 실측 1.5초 이상).
+ * 흐린 바탕은 150% 로 키운다 — blur(40px) 는 가장자리 약 80px 이 옅어져 틀 바탕색이 비친다(110% 는 위아래 끝이 밝게 바랬다). 150% 면 옅은 띠가 칸 밖.
  */
 const GALLERY_FRAME_CLASS =
-  "relative mx-auto flex aspect-square w-full items-center justify-center overflow-hidden bg-black md:aspect-[4/3] md:w-[min(100%,720px,calc(70vh*4/3))]";
+  "relative mx-auto flex aspect-square w-full items-center justify-center overflow-hidden bg-sam-surface-muted md:aspect-[4/3] md:w-[min(100%,720px,calc(70vh*4/3))]";
 
 /** 화살표 — 손가락 화면(휴대폰)은 넘김으로 충분, 마우스 화면에서만 보임 (결함 4) */
 const GALLERY_ARROW_CLASS =
@@ -44,6 +47,15 @@ export function ProductImageGallery({ images, title }: ProductImageGalleryProps)
   /** 슬라이드별 상태: 0 변형본 · 1 원본 재시도 · 2 실패 */
   const [attempt, setAttempt] = useState<Record<number, 0 | 1 | 2>>({});
   const [loadedIdx, setLoadedIdx] = useState<Record<number, true>>({});
+  /** 받아진 사진도 해독 전에는 안 그려진다(decoding="async") — 해독 뒤 「불러옴」(반짝임 → 검정 받침·사진) */
+  const markLoadedWhenDecoded = useCallback((i: number, el: HTMLImageElement) => {
+    const mark = () => setLoadedIdx((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
+    if (typeof el.decode !== "function") {
+      mark();
+      return;
+    }
+    el.decode().then(mark, mark);
+  }, []);
 
   /** 마지막으로 맞춘 틀 폭 — 폭이 막 바뀐 순간의 스크롤은 옛 위치라 번호 계산에 쓰지 않는다(아래 다시 맞추기가 처리) */
   const frameWidthRef = useRef(0);
@@ -121,7 +133,7 @@ export function ProductImageGallery({ images, title }: ProductImageGalleryProps)
                     alt=""
                     aria-hidden
                     data-trade-detail-gallery-backdrop=""
-                    className="pointer-events-none absolute inset-0 !h-full !w-full max-w-none scale-110 object-cover blur-2xl brightness-50"
+                    className="pointer-events-none absolute inset-0 !h-full !w-full max-w-none scale-150 object-cover blur-2xl brightness-50"
                     draggable={false}
                     loading={i === 0 ? "eager" : "lazy"}
                     fetchPriority={i === 0 ? "high" : "auto"}
@@ -143,12 +155,10 @@ export function ProductImageGallery({ images, title }: ProductImageGalleryProps)
                       fetchPriority={i === 0 ? "high" : "auto"}
                       decoding="async"
                       ref={(el) => {
-                        /** 서버 HTML 사진이 hydration 전에 다 불러와져 onLoad 를 놓친 경우(검색 감사 S3) — 바로 「불러옴」 */
-                        if (el && el.complete && el.naturalWidth > 0) {
-                          setLoadedIdx((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
-                        }
+                        /** 서버 HTML 사진이 hydration 전에 다 불러와져 onLoad 를 놓친 경우(검색 감사 S3) — 그려질 준비가 되면 「불러옴」 */
+                        if (el && el.complete && el.naturalWidth > 0) markLoadedWhenDecoded(i, el);
                       }}
-                      onLoad={() => setLoadedIdx((prev) => (prev[i] ? prev : { ...prev, [i]: true }))}
+                      onLoad={(e) => markLoadedWhenDecoded(i, e.currentTarget)}
                       onError={() =>
                         setAttempt((prev) => ({
                           ...prev,
