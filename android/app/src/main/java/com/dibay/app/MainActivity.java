@@ -1390,6 +1390,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(DibayDeviceClassPlugin.class);
     registerPlugin(DibayAppOrientationPlugin.class);
     registerPlugin(DibayPlayInAppUpdatePlugin.class);
+    registerPlugin(DibayInAppReviewPlugin.class);
     registerPlugin(LaunchEpochPlugin.class);
     registerPlugin(DibayNativeIntro.NativeIntroPlugin.class);
     registerPlugin(DibaySystemBackPlugin.class);

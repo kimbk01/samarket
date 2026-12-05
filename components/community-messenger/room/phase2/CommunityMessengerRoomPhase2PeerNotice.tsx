@@ -20,6 +20,7 @@ import type { PeerRelationLabel } from "@/lib/community-messenger/peer-relation-
 import { showMessengerSnackbar } from "@/lib/community-messenger/stores/messenger-snackbar-store";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayConfirm } from "@/components/ui/dibay-overlay";
+import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
 
 const MESSENGER_CHATS_HREF = "/community-messenger?section=chats";
 
@@ -236,6 +237,8 @@ export function CommunityMessengerRoomPhase2PeerNotice() {
           return;
         }
         const name = peerLabel || t("cm_peer_notice_peer_fallback");
+        /** 앱 스토어 리뷰 요청 — 좋은 순간(친구 요청 수락 성공) */
+        if (action === "accept") noteAppReviewMoment("friend_accept");
         showMessengerSnackbar(
           action === "accept"
             ? t("cm_friend_request_you_accepted", { name })

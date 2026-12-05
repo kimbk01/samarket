@@ -177,6 +177,8 @@ export const MEMBER_WRITE_REGISTRY: readonly MemberWriteEntry[] = [
   W("POST", "/api/me/store-orders", "new"),
   W("POST", "/api/me/store-phone-verification/send", "split"), // 결정 4 2026-11-27: 새 입점 신청(store_apply·storeId 없음)만 가입 필요
   W("POST", "/api/me/store-phone-verification/verify", "manage"),
+  /** 앱 스토어 리뷰 요청 선점(계정당 1번) — 설정 기록이라 관리 */
+  W("POST", "/api/me/app-review/claim", "manage"),
   W("POST", "/api/me/store-reviews", "new"),
   W("POST", "/api/me/store-reviews/upload-image", "new"),
   W("POST", "/api/me/stores", "new"),

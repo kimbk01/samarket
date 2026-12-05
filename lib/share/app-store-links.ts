@@ -37,3 +37,11 @@ export function resolveDeviceStoreUrl(userAgent: string, maxTouchPoints = 0): st
 
 /** 앱 공유 착지 페이지 (공개 · 비로그인 열람) */
 export const DIBAY_APP_LANDING_PATH = "/download" as const;
+
+/**
+ * 「dibaY 평가하기」(앱 설정) — 스토어 리뷰 쓰기 화면.
+ * iOS 는 App Store 공식 쓰기 링크(`action=write-review`), Android 는 Play 스토어 앱 페이지(리뷰 칸 포함).
+ * 설계 `docs/audit/app-store-review-prompt-design-2026-12-05.md` §4-6.
+ */
+export const DIBAY_IOS_APP_STORE_WRITE_REVIEW_URL = `${DIBAY_IOS_APP_STORE_REDIRECT_URL}?action=write-review` as const;
+export const DIBAY_ANDROID_PLAY_STORE_REVIEW_URL = DIBAY_ANDROID_PLAY_STORE_URL;

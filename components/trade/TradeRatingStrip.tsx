@@ -13,6 +13,7 @@ import { DibayBottomSheet } from "@/components/ui/dibay-overlay";
 import { allowedTagKeys, type TradeRatingRole, type TradeRatingType } from "@/lib/trade/trade-rating-client";
 import { tradeReviewTagLabel } from "@/lib/trade/trade-review-tags";
 import { Sam } from "@/lib/ui/sam-component-classes";
+import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
 
 type PublicRating = {
   id: string;
@@ -97,6 +98,8 @@ export function TradeRatingStrip({ productChatId, counterpartLabel }: { productC
         return;
       }
       setSheet(null);
+      /** 앱 스토어 리뷰 요청 — 좋은 순간(실제 거래 후기 보내기 성공만) */
+      if (tradeHappened === "yes") noteAppReviewMoment("trade_rating");
       await load();
     } catch {
       setError(t("trade_rating_error_generic"));

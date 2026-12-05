@@ -9,6 +9,7 @@ import {
   type ContactsDiscoveryPolicy,
   type ContactsMemberRow,
 } from "@/lib/community-messenger/contacts/contacts-contract";
+import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
 
 export type ContactsApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number; body?: Record<string, unknown> };
 
@@ -135,7 +136,12 @@ export async function acceptIncomingFriendRequestFromContacts(requesterId: strin
       body: JSON.stringify({ requesterId, action: "accept" }),
     });
     const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    return res.ok && body.ok === true ? { ok: true } : { ok: false, error: String(body.error ?? "network_error") };
+    if (res.ok && body.ok === true) {
+      /** 앱 스토어 리뷰 요청 — 좋은 순간(친구 요청 수락 성공) */
+      noteAppReviewMoment("friend_accept");
+      return { ok: true };
+    }
+    return { ok: false, error: String(body.error ?? "network_error") };
   } catch {
     return { ok: false, error: "network_error" };
   }
