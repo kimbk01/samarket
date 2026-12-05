@@ -66,6 +66,7 @@ import type { PostWithMeta } from "@/lib/posts/schema";
 import type { DeliverySearchMenu, DeliverySearchStore } from "@/components/delivery/search/DeliverySearchResults";
 import { DeliverySearchTopBanner } from "@/components/delivery/search/DeliverySearchTopBanner";
 import type { SearchTopBannerSlide } from "@/lib/stores/load-store-search-top-banners";
+import { useGlobalSearchDeliveryRecruiting } from "@/lib/search/global/global-search-delivery-recruiting";
 import { APP_MAIN_COLUMN_CLASS } from "@/lib/ui/app-content-layout";
 import { resolveBodyBottomNavClearanceClass } from "@/lib/layout/main-bottom-nav-hub-clearance";
 import { useBottomNavOccupiesClearance } from "@/lib/layout/bottom-nav-scroll-chrome-context";
@@ -247,6 +248,8 @@ export function GlobalSearchView() {
   const [deliveryMenus, setDeliveryMenus] = useState<DeliverySearchMenu[]>([]);
   /** 디픽 재감사 2026-12-06 D1 — 검색 상단 광고 배너 (배달 구역 첫 매장 위) */
   const [deliveryBanner, setDeliveryBanner] = useState<SearchTopBannerSlide | null>(null);
+  /** D18 — 매장 모집 중이면 배달 구역은 결과 대신 안내 한 줄 */
+  const deliveryRecruiting = useGlobalSearchDeliveryRecruiting();
   const [chatHits, setChatHits] = useState<GlobalSearchChatHit[]>([]);
 
   const activeQuery = trimGlobalSearchQuery(keyword);
@@ -707,6 +710,14 @@ export function GlobalSearchView() {
       // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
       if (deliveryStatus === "error") return null;
       if (deliveryStores.length === 0 && deliveryMenus.length === 0) return null;
+      if (deliveryRecruiting) {
+        return (
+          <section key="delivery" data-global-search-section="delivery-recruiting" className="space-y-2">
+            <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t("global_search_section_delivery_store")}</h2>
+            <p className="sam-text-body text-sam-muted">{t("delivery_recruiting_ribbon")}</p>
+          </section>
+        );
+      }
       return (
         <div key="delivery" className="space-y-6">
           {deliveryStores.length > 0 ? (
