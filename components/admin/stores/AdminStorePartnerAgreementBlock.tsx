@@ -24,7 +24,7 @@ type PartnerDetail = {
   agreements: StorePartnerAgreementRow[];
   documents: Record<string, StorePartnerTermsDocument>;
   override: { freeUntil: string; reason: string; updatedAt: string } | null;
-  launchPolicy: { id: string; endsAt: string | null; isActive: boolean } | null;
+  launchPolicy: { id: string; endsAt: string | null; isActive: boolean; source?: "promise" | "store" } | null;
 };
 
 /** 승인 확인창 안내에 쓰는 요약 (패널이 받는다) */
@@ -182,7 +182,9 @@ export function AdminStorePartnerAgreementBlock({
                     {latest.documentVersion} · {formatAdminManilaDateTime(latest.agreedAt)} ·{" "}
                     {latest.source === "reconsent"
                       ? t("admin_partner_source_reconsent")
-                      : t("admin_partner_source_application")}
+                      : latest.source === "revision"
+                        ? t("admin_partner_source_revision")
+                        : t("admin_partner_source_application")}
                   </span>
                   {!detail.agreedCurrentVersion ? (
                     <AdminToneBadge tone="warning">{t("admin_partner_needs_reconsent_badge")}</AdminToneBadge>
@@ -192,7 +194,18 @@ export function AdminStorePartnerAgreementBlock({
             />
             <ReviewRow label={t("admin_partner_row_signed_free")} value={latest.freeUntil ?? t("admin_partner_none")} />
             <ReviewRow label={t("admin_partner_row_category")} value={signedCategory} />
-            <ReviewRow label={t("admin_partner_row_fee")} value={pct ? `${pct}%` : "—"} />
+            <ReviewRow
+              label={t("admin_partner_row_fee")}
+              value={
+                pct
+                  ? `${pct}%${
+                      latest.fixedFeePhpAfter != null && latest.fixedFeePhpAfter > 0
+                        ? ` ${t("partner_fee_fixed_line", { amount: String(latest.fixedFeePhpAfter) })}`
+                        : ""
+                    }`
+                  : "—"
+              }
+            />
             {latestDoc ? (
               <div className="py-1">
                 <AdminActionButton
@@ -236,7 +249,12 @@ export function AdminStorePartnerAgreementBlock({
           label={t("admin_partner_policy_current")}
           value={
             detail.launchPolicy
-              ? t("admin_partner_policy_until", { date: manilaDateBeforeEnd(detail.launchPolicy.endsAt) })
+              ? t(
+                  detail.launchPolicy.source === "promise"
+                    ? "admin_partner_free_promise_until"
+                    : "admin_partner_free_store_until",
+                  { date: manilaDateBeforeEnd(detail.launchPolicy.endsAt) }
+                )
               : t("admin_partner_none")
           }
         />

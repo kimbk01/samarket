@@ -44,12 +44,19 @@ import {
   useIosAppDigitalPurchaseBlocked,
 } from "@/lib/apple-iap/use-ios-digital-purchase-blocked";
 import { ownerAdDraftSaveErrorCode, ownerAdErrorKey } from "@/lib/stores/advertising/owner-ad-error-copy";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
+import {
+  pickOwnerStoreCashBalanceMinor,
+  type OwnerStoreCashByStoreId,
+} from "@/lib/stores/advertising/owner-store-cash-balance";
 
 type EligibleStore = {
   id: string;
   storeName: string;
   profileImageUrl: string | null;
   eligible: boolean;
+  /** `/api/me/delivery-ads` — 샘플 매장이면 미리보기 「샘플 광고」 */
+  isSampleStore?: boolean;
   categoryLabel: string | null;
   categorySlug?: string | null;
   topicLabel?: string | null;
@@ -161,9 +168,14 @@ export function OwnerStoreSponsoredCreateView() {
   const [noSellablePackages, setNoSellablePackages] = useState(false);
   const [acceptingApplications, setAcceptingApplications] = useState(true);
   const [commercialLoading, setCommercialLoading] = useState(false);
-  const [cashBalanceMinor, setCashBalanceMinor] = useState<number | null>(null);
+  /** 디픽 감사 A9 — 매장별 잔액, 고른 매장 잔액만 (합계 아님) */
+  const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
   /** R-80: 잔액 조회 실패 — 0(「캐시 부족」)이 아니라 「잔액을 불러오지 못했어요 · 다시 시도」 · 신청 버튼 끔 */
-  const [cashBalanceFailed, setCashBalanceFailed] = useState(false);
+  const [cashLoadFailed, setCashBalanceFailed] = useState(false);
+  const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, storeId);
+  /** 고른 매장 잔액 조회 실패도 「조회 실패」 (0 으로 바꾸지 않음 · P0-1) */
+  const cashBalanceFailed =
+    cashLoadFailed || (Boolean(storeId) && cashByStoreId != null && cashBalanceMinor == null);
   const [balanceAttempt, setBalanceAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
@@ -187,16 +199,16 @@ export function OwnerStoreSponsoredCreateView() {
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           stores?: EligibleStore[];
-          businessCash?: { balanceMinor?: number };
+          businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
         };
         if (cancelled) return;
         const list = (json.stores ?? []).filter((s) => s.eligible);
         setStores(list);
-        if (res.ok && typeof json.businessCash?.balanceMinor === "number") {
-          setCashBalanceMinor(json.businessCash.balanceMinor);
+        if (res.ok && json.businessCash?.byStoreId) {
+          setCashByStoreId(json.businessCash.byStoreId);
           setCashBalanceFailed(false);
         } else {
-          setCashBalanceMinor(null);
+          setCashByStoreId(null);
           setCashBalanceFailed(true);
         }
         if (preloadStoreId && list.some((s) => s.id === preloadStoreId)) {
@@ -206,7 +218,7 @@ export function OwnerStoreSponsoredCreateView() {
         }
       } catch {
         if (!cancelled) {
-          setCashBalanceMinor(null);
+          setCashByStoreId(null);
           setCashBalanceFailed(true);
         }
       } finally {
@@ -766,7 +778,7 @@ export function OwnerStoreSponsoredCreateView() {
                   }
                   selected={placementChoice}
                   onSelect={onSelectPlacementChoice}
-                  adTagLabel={safeT("owner_ads_customer_ad_tag")}
+                  adTagLabel={t(deliveryAdTagLabelKey(selectedStore?.isSampleStore))}
                 />
               </OwnerStoreAdminDashSection>
 

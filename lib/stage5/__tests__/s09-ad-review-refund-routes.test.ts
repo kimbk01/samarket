@@ -87,7 +87,7 @@ describe("S09 L1 — 파트너 반려(환불) 라우트: business 권한키 필�
 });
 
 describe("S09 L1 — 파트너 동시 결정 (ADS-03): 두 번째 결정은 거부, 감사·환불 1회", () => {
-  it("첫 reject 성공(감사 1) → 두 번째 reject 는 DB illegal_transition → 400, 추가 감사 0", async () => {
+  it("첫 reject 성공(감사 1) → 두 번째 reject 는 DB illegal_transition → 409 status_changed(P17), 추가 감사 0", async () => {
     adminRejectPartnerMembership
       .mockResolvedValueOnce({
         ok: true,
@@ -99,8 +99,8 @@ describe("S09 L1 — 파트너 동시 결정 (ADS-03): 두 번째 결정은 거�
     expect(first.status).toBe(200);
     expect(((await first.json()) as { refundIdempotent?: boolean }).refundIdempotent).toBe(false);
     const second = await partnerReject();
-    expect(second.status).toBe(400);
-    expect(((await second.json()) as { error?: string }).error).toBe("illegal_transition");
+    expect(second.status).toBe(409);
+    expect(((await second.json()) as { error?: string }).error).toBe("status_changed");
     expect(appendAdminRouteAudit).toHaveBeenCalledTimes(1);
     expect(adminRejectPartnerMembership.mock.calls[0][1]).toMatchObject({
       membershipId: "m1",

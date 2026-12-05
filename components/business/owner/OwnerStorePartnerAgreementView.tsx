@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -7,6 +8,9 @@ import { useOwnerAdminUrlSearchParams } from "@/lib/business/use-owner-admin-url
 import { OwnerStoreAdminDashSection } from "@/components/business/owner/OwnerStoreAdminDashSection";
 import { OWNER_STORE_STACK_Y_CLASS } from "@/lib/business/owner-store-stack";
 import { OwnerCta } from "@/lib/business/owner-cta-classes";
+import { OwnerRoutes } from "@/lib/business/owner-routes";
+import { readOwnerActiveStoreIdFromSession } from "@/lib/delivery/owner/resolve-owner-active-store";
+import { OWNER_PARTNER_CONSENT_CARD_KEYS } from "@/components/business/owner/OwnerPartnerAgreementHubCard";
 import { DibayBottomSheet } from "@/components/ui/dibay-overlay";
 import { ConsentLegalDocSheet } from "@/components/legal/ConsentLegalDocSheet";
 import { StorePartnerPledgeFields } from "@/components/stores/partner/StorePartnerPledgeFields";
@@ -33,7 +37,16 @@ export function OwnerStorePartnerAgreementView() {
   const { t, language } = useI18n();
   const locale = language === "en" ? "en" : "ko";
   const searchParams = useOwnerAdminUrlSearchParams();
-  const storeId = searchParams.get("storeId")?.trim() ?? "";
+  const queryStoreId = searchParams.get("storeId")?.trim() ?? "";
+  // P14① — 주소에 매장이 없으면 지금 고른 매장(세션)으로 보충, 그래도 없으면 빈 상태 안내
+  const [sessionStoreId, setSessionStoreId] = useState<string | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  useEffect(() => {
+    if (queryStoreId) return;
+    setSessionStoreId(readOwnerActiveStoreIdFromSession());
+    setSessionChecked(true);
+  }, [queryStoreId]);
+  const storeId = queryStoreId || sessionStoreId || "";
   const [data, setData] = useState<OwnerPartnerAgreementResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -47,7 +60,7 @@ export function OwnerStorePartnerAgreementView() {
 
   useEffect(() => {
     if (!storeId) {
-      setLoading(false);
+      if (queryStoreId || sessionChecked) setLoading(false);
       return;
     }
     let cancelled = false;
@@ -62,7 +75,7 @@ export function OwnerStorePartnerAgreementView() {
     return () => {
       cancelled = true;
     };
-  }, [storeId, locale, reloadKey]);
+  }, [storeId, locale, reloadKey, queryStoreId, sessionChecked]);
 
   const categoryLabel = useMemo(() => {
     const tax = data?.taxonomy;
@@ -103,7 +116,9 @@ export function OwnerStorePartnerAgreementView() {
             ? t("partner_err_version_mismatch")
             : json?.error === "partner_agreement_required"
               ? t("partner_err_required")
-              : t("owner_partner_save_failed")
+              : json?.error === "partner_agreement_not_real_store"
+                ? t("owner_partner_not_real_store")
+                : t("owner_partner_save_failed")
         );
         if (json?.error === "partner_terms_version_mismatch") setReloadKey((n) => n + 1);
         return;
@@ -122,6 +137,16 @@ export function OwnerStorePartnerAgreementView() {
   if (loading) {
     return <DibayPendingSpinner layout="block" />;
   }
+  if (!storeId) {
+    return (
+      <div className={OWNER_STORE_STACK_Y_CLASS} data-owner-partner-no-store="1">
+        <p className="sam-text-body text-sam-muted">{t("owner_partner_no_store")}</p>
+        <Link href={OwnerRoutes.hub()} className={`inline-flex ${OwnerCta.secondary}`}>
+          {t("owner_partner_go_hub_btn")}
+        </Link>
+      </div>
+    );
+  }
   if (failed || !data) {
     return (
       <div className={OWNER_STORE_STACK_Y_CLASS}>
@@ -137,6 +162,9 @@ export function OwnerStorePartnerAgreementView() {
 
   const agreements = data.agreements ?? [];
   const documents = data.documents ?? {};
+  const partnerEligible = data.partnerEligible !== false;
+  const consentNeed = partnerEligible ? data.consentNeed ?? null : null;
+  const consentKeys = consentNeed ? OWNER_PARTNER_CONSENT_CARD_KEYS[consentNeed] : null;
 
   return (
     <div className={OWNER_STORE_STACK_Y_CLASS} data-owner-partner-agreement="1">
@@ -146,15 +174,19 @@ export function OwnerStorePartnerAgreementView() {
         </p>
       ) : null}
 
-      {data.needsReconsent && terms ? (
+      {!partnerEligible ? (
+        <p className="sam-text-body text-sam-muted" data-owner-partner-not-real="1">
+          {t("owner_partner_not_real_store")}
+        </p>
+      ) : null}
+
+      {consentKeys && terms ? (
         <div
           className="rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft p-4"
-          data-owner-partner-reconsent="1"
+          data-owner-partner-reconsent={consentNeed ?? "1"}
         >
-          <h2 className="sam-text-body-lg font-semibold text-sam-fg">{t("owner_partner_reconsent_card_title")}</h2>
-          <p className="mt-1 sam-text-body text-sam-fg">
-            {t("owner_partner_reconsent_card_body", { version: terms.version })}
-          </p>
+          <h2 className="sam-text-body-lg font-semibold text-sam-fg">{t(consentKeys.title)}</h2>
+          <p className="mt-1 sam-text-body text-sam-fg">{t(consentKeys.body, { version: terms.version })}</p>
           <p className="mt-1 sam-text-helper text-sam-muted">{t("owner_partner_reconsent_note")}</p>
           <button
             type="button"
@@ -169,7 +201,7 @@ export function OwnerStorePartnerAgreementView() {
         </div>
       ) : null}
 
-      {!terms ? (
+      {partnerEligible && !terms ? (
         <p className="sam-text-body text-sam-muted">{t("owner_partner_terms_not_published")}</p>
       ) : null}
 
@@ -190,7 +222,9 @@ export function OwnerStorePartnerAgreementView() {
                     <span className="rounded-full bg-sam-surface-muted px-2 py-0.5 sam-text-xxs text-sam-muted">
                       {a.source === "reconsent"
                         ? t("owner_partner_source_reconsent")
-                        : t("owner_partner_source_application")}
+                        : a.source === "revision"
+                          ? t("owner_partner_source_revision")
+                          : t("owner_partner_source_application")}
                     </span>
                   </div>
                   <p className="sam-text-body-secondary text-sam-muted">
@@ -202,6 +236,9 @@ export function OwnerStorePartnerAgreementView() {
                       : t("owner_partner_row_no_free")}
                     {" · "}
                     {pct ? t("owner_partner_row_fee_after", { percent: pct }) : t("owner_partner_row_fee_unknown")}
+                    {a.fixedFeePhpAfter != null && a.fixedFeePhpAfter > 0
+                      ? ` ${t("partner_fee_fixed_line", { amount: String(a.fixedFeePhpAfter) })}`
+                      : ""}
                   </p>
                   {doc ? (
                     <button
@@ -219,7 +256,7 @@ export function OwnerStorePartnerAgreementView() {
         )}
       </OwnerStoreAdminDashSection>
 
-      {current && terms ? (
+      {partnerEligible && current && terms ? (
         <DibayBottomSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}

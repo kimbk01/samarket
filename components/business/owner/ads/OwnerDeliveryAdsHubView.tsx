@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { OWNER_STORE_STACK_Y_CLASS } from "@/lib/business/owner-store-stack";
 import { DELIVERY_AD_OWNER_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
 import { PLATFORM_POPUP_OWNER_ROUTES } from "@/lib/platform-popup/platform-popup-owner-routes";
@@ -23,9 +24,12 @@ import { DeliveryAdOwnerStatusBadge } from "@/components/stores/advertising/Deli
 import { DeliveryAdOwnerProductSelectCard } from "@/components/stores/advertising/DeliveryAdOwnerProductSelectCard";
 import type { OwnerAdsSummaryBucket } from "@/lib/stores/advertising/owner-store-sponsored-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { OwnerDeliveryAdCashChargeSheet } from "@/components/business/owner/ads/OwnerDeliveryAdCashChargeSheet";
 import { OwnerPlatformPopupRequestsCard } from "@/components/business/owner/ads/OwnerPlatformPopupRequestsCard";
 import { resolveOwnerActiveStoreIdFromOwnedList } from "@/lib/delivery/owner/resolve-owner-active-store";
+import {
+  pickOwnerStoreCashBalanceMinor,
+  type OwnerStoreCashByStoreId,
+} from "@/lib/stores/advertising/owner-store-cash-balance";
 
 type HubStore = {
   id: string;
@@ -94,7 +98,7 @@ const ENDED_HUB_CAMPAIGN_STATUSES = new Set<HubCampaign["lifecycleStatus"]>([
 ]);
 
 export function OwnerDeliveryAdsHubView() {
-  const { t, safeT } = useI18n();
+  const { t, safeT, language } = useI18n();
   const searchParams = useSearchParams();
   const routeStoreId = searchParams.get("storeId")?.trim() ?? "";
   const [loaded, setLoaded] = useState(false);
@@ -111,8 +115,8 @@ export function OwnerDeliveryAdsHubView() {
     draft: 0,
   });
   const [productSelectOpen, setProductSelectOpen] = useState(false);
-  const [cashBalanceMinor, setCashBalanceMinor] = useState<number | null>(null);
-  const [cashChargeOpen, setCashChargeOpen] = useState(false);
+  /** 디픽 감사 A9 — 매장별 잔액 (고른 매장 잔액만 보여 줌) */
+  const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
   const [unreadByCampaignId, setUnreadByCampaignId] = useState<Record<string, number>>({});
   const [ownerDisplayName, setOwnerDisplayName] = useState<string | null>(null);
   const [draftDeleteTarget, setDraftDeleteTarget] = useState<HubCampaign | null>(null);
@@ -132,7 +136,7 @@ export function OwnerDeliveryAdsHubView() {
         campaigns?: HubCampaign[];
         stores?: HubStore[];
         summary?: HubSummary;
-        businessCash?: { balanceMinor?: number | null };
+        businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
         unreadByCampaignId?: Record<string, number>;
         eligibleStoreCount?: number;
       };
@@ -157,9 +161,7 @@ export function OwnerDeliveryAdsHubView() {
       }
       setUnreadByCampaignId(json.unreadByCampaignId ?? {});
       // P0-1 — 조회 실패(null)는 0 이 아니라 「—」
-      setCashBalanceMinor(
-        typeof json.businessCash?.balanceMinor === "number" ? json.businessCash.balanceMinor : null
-      );
+      setCashByStoreId(json.businessCash?.byStoreId ?? null);
     } catch {
       setError("network");
     } finally {
@@ -262,6 +264,9 @@ export function OwnerDeliveryAdsHubView() {
     [stores, routeStoreId]
   );
 
+  const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, activeStoreId);
+  const activeStoreName = stores.find((s) => s.id === activeStoreId)?.storeName ?? "";
+
   const greetingText = ownerDisplayName
     ? t("owner_ads_hub_greeting", { name: ownerDisplayName })
     : t("owner_ads_hub_greeting_fallback");
@@ -296,9 +301,16 @@ export function OwnerDeliveryAdsHubView() {
               },
             ]}
             footer={
-              <p className="text-[12px] text-sam-muted">
-                {safeT("owner_ads_business_cash_ad_only")}
-              </p>
+              <>
+                {stores.length > 1 && activeStoreName ? (
+                  <p className="text-[12px] text-sam-muted" data-owner-ads-cash-store-scope="1">
+                    {t("owner_ads_cash_store_scope", { store: activeStoreName })}
+                  </p>
+                ) : null}
+                <p className="text-[12px] text-sam-muted">
+                  {safeT("owner_ads_business_cash_ad_only")}
+                </p>
+              </>
             }
           />
         </div>
@@ -325,7 +337,7 @@ export function OwnerDeliveryAdsHubView() {
                       </p>
                     </div>
                     <Link
-                      href={withStoreId(`${DELIVERY_AD_OWNER_ROUTES.detail(c.id)}?focus=operations`, activeStoreId || null)}
+                      href={withStoreId(`${DELIVERY_AD_OWNER_ROUTES.detail(c.id)}?focus=operations`, c.storeId)}
                       className="shrink-0 text-[12px] font-semibold text-sam-primary"
                       data-owner-ads-hub-todo-cta={c.id}
                     >
@@ -426,7 +438,7 @@ export function OwnerDeliveryAdsHubView() {
                               {cardTitle}
                             </p>
                             <p className="mt-1 text-[12px] text-sam-meta">
-                              {c.startAt.slice(0, 10)} ~ {c.endAt.slice(0, 10)}
+                              {formatPhtDisplayDateTime(c.startAt, language === "en" ? "en" : "ko")} ~ {formatPhtDisplayDateTime(c.endAt, language === "en" ? "en" : "ko")}
                             </p>
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-1">
@@ -499,7 +511,7 @@ export function OwnerDeliveryAdsHubView() {
                                   {storeLabel} · {productLabel}
                                 </p>
                                 <p className="mt-1 text-[11px] text-sam-meta">
-                                  {c.startAt.slice(0, 10)} ~ {c.endAt.slice(0, 10)}
+                                  {formatPhtDisplayDateTime(c.startAt, language === "en" ? "en" : "ko")} ~ {formatPhtDisplayDateTime(c.endAt, language === "en" ? "en" : "ko")}
                                 </p>
                               </div>
                               <DeliveryAdOwnerStatusBadge status={c.lifecycleStatus} />
@@ -554,12 +566,6 @@ export function OwnerDeliveryAdsHubView() {
           <OwnerPlatformPopupRequestsCard storeId={activeStoreId || null} />
         </>
       )}
-
-      <OwnerDeliveryAdCashChargeSheet
-        open={cashChargeOpen}
-        onClose={() => setCashChargeOpen(false)}
-        storeId={activeStoreId || null}
-      />
 
       <DibayBottomSheet
         open={productSelectOpen}

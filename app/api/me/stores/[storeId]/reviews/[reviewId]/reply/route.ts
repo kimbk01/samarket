@@ -5,7 +5,7 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { appendUserNotification } from "@/lib/notifications/append-user-notification";
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
-import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/navigate-to-buyer-store-order-detail";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 import { invalidateBuyerStoreOrdersListSnapshot } from "@/lib/delivery/customer/buyer-store-orders-list-snapshot-cache";
 import { invalidateStoreOrderDetailSnapshot } from "@/lib/stores/store-order-detail-snapshot-cache";
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
@@ -147,7 +147,7 @@ export async function PATCH(
         title: notifySafeT(language, "notify_store_review_owner_reply_title"),
         body: notifySafeT(language, "notify_store_review_owner_reply_body", { vars: { reply: excerpt } }),
         // Buyer-facing CTA: the reviewed order card (owner review console is owner-only).
-        link_url: orderId ? buyerStoreOrderDetailPath(orderId) : "/orders",
+        link_url: orderId ? buyerStoreOrderDetailPath(orderId) : BUYER_STORE_ORDERS_LIST_PATH,
         domain: "store",
         ref_id: rid,
         sender_id: userId,

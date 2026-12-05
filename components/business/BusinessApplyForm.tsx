@@ -278,7 +278,12 @@ export function BusinessApplyForm({
   const phoneVerifiedNow = Boolean(values.phoneVerification);
   const hasStorePhone = phoneVerifiedNow || (mode === "revise" && Boolean(initial?.phone));
 
-  /* ── 서약 (신청 때만 · 보완은 운영 홈 카드) ── */
+  /* ── 서약 (신청 때 · 보완 제출에서 업종을 바꾼 때 — P3, 2026-12-05) ── */
+  const taxonomyChanged =
+    mode === "revise" &&
+    (values.categoryPrimarySlug !== (initial?.categoryPrimarySlug ?? "") ||
+      values.categorySubSlug !== (initial?.categorySubSlug ?? ""));
+  const needsPledge = mode === "apply" || taxonomyChanged;
   const [partner, setPartner] = useState<BusinessApplyPartnerState>({
     required: false,
     input: null,
@@ -295,8 +300,8 @@ export function BusinessApplyForm({
     categorySubSlug: values.categorySubSlug,
     hasStorePhone,
     hasLocation: Boolean(values.location),
-    partnerLoading: mode === "apply" && partner.loading === true,
-    partnerPledgePending: mode === "apply" && partnerPledgePending,
+    partnerLoading: needsPledge && partner.loading === true,
+    partnerPledgePending: needsPledge && partnerPledgePending,
   });
   const submitDisabled = disabled || blocked != null || nameChecking;
 
@@ -325,7 +330,7 @@ export function BusinessApplyForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (submitDisabled) return;
-    onSubmit({ ...values, partnerAgreement: mode === "apply" && partner.required ? partner.input : null });
+    onSubmit({ ...values, partnerAgreement: needsPledge && partner.required ? partner.input : null });
   };
 
   return (
@@ -658,7 +663,7 @@ export function BusinessApplyForm({
           </div>
         </OwnerStoreAdminDashSection>
 
-        {mode === "apply" ? (
+        {needsPledge ? (
           <div ref={reg("partner")}>
             <BusinessApplyPartnerSection
               categoryPrimarySlug={values.categoryPrimarySlug}

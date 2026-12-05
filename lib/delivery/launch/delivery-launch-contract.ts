@@ -275,7 +275,6 @@ export type DeliveryLaunchCouponTexts = {
   rateLabel: string;
   give: string;
   em: string;
-  chip: string;
 };
 
 export function deliveryLaunchCouponTexts(lang: string): DeliveryLaunchCouponTexts {
@@ -288,8 +287,28 @@ export function deliveryLaunchCouponTexts(lang: string): DeliveryLaunchCouponTex
     rateLabel: m.delivery_recruiting_coupon_rate_label,
     give: m.delivery_recruiting_coupon_give,
     em: m.delivery_recruiting_coupon_give_em,
-    chip: m.delivery_recruiting_coupon_chip,
   };
+}
+
+/**
+ * S21 (2026-12-05) — 모집 주 버튼 칩 글자는 매장 상태별 (칩은 무료 기간이면 모든 상태에 유지 · Owner 2026-11-29).
+ * 매장 없음 「쿠폰 받기」 · 심사 중(보완·반려 포함) 「승인되면 무료」 · 승인 「무료 적용 중」 (오픈 무료 약속은 승인 매장만 적용).
+ */
+export type DeliveryLaunchCouponChipKey =
+  | "delivery_recruiting_coupon_chip"
+  | "delivery_recruiting_coupon_chip_pending"
+  | "delivery_recruiting_coupon_chip_approved";
+
+export function deliveryLaunchCouponChipKey(gateKind: "empty" | "pending" | "approved"): DeliveryLaunchCouponChipKey {
+  if (gateKind === "approved") return "delivery_recruiting_coupon_chip_approved";
+  if (gateKind === "pending") return "delivery_recruiting_coupon_chip_pending";
+  return "delivery_recruiting_coupon_chip";
+}
+
+/** 어드민 미리보기처럼 `t` 없이 언어를 직접 고르는 곳 */
+export function deliveryLaunchCouponChipLabel(gateKind: "empty" | "pending" | "approved", lang: string): string {
+  const m = lang === "en" ? storeCommerceUiMessages.en : storeCommerceUiMessages.ko;
+  return m[deliveryLaunchCouponChipKey(gateKind)];
 }
 
 /** `give` 문장을 강조 앞·강조·뒤로 나눈다 (`{em}` 이 없으면 강조 없이 문장 전체) */

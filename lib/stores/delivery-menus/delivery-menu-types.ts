@@ -56,6 +56,45 @@ export function deliveryMenuLinkHref(target: DeliveryMenuLinkTarget): string {
   }
 }
 
+/**
+ * S24 (2026-12-05) — 연결 대상의 데이터 유무 (대상별 true=있음, false=없음, 값 없음=조회 실패 → 보임).
+ * 데이터에 따라 비는 대상만 판정한다: 상품권몰(전체·DIBAY·매장)·이벤트.
+ * 개인 화면(선물함·받은/보낸 선물·쿠폰함·포인트·회원 혜택)은 빈 함도 정상 화면이라 항상 보인다.
+ */
+export type DeliveryMenuLinkAvailability = Partial<Record<DeliveryMenuLinkTarget, boolean>>;
+
+export const DELIVERY_MENU_DATA_DEPENDENT_LINK_TARGETS = [
+  "gift_mall",
+  "gift_platform",
+  "gift_store",
+  "events",
+] as const satisfies readonly DeliveryMenuLinkTarget[];
+
+/** 대상 데이터가 비어 고객 메뉴에서 빠지는가 — 조회 실패(값 없음)는 보임(복구 스위치) */
+export function isDeliveryMenuLinkTargetEmpty(
+  target: DeliveryMenuLinkTarget,
+  availability: DeliveryMenuLinkAvailability | null | undefined
+): boolean {
+  if (!availability) return false;
+  if (!(DELIVERY_MENU_DATA_DEPENDENT_LINK_TARGETS as readonly string[]).includes(target)) return false;
+  return availability[target] === false;
+}
+
+/** 어드민 「앱에 안 나옴(데이터 없음)」 이유 문구 키 */
+export function deliveryMenuLinkEmptyReasonKey(target: DeliveryMenuLinkTarget): MessageKey {
+  return target === "events" ? "admin_stores_delivery_menu_hidden_no_event" : "admin_stores_delivery_menu_hidden_no_gift";
+}
+
+/** 응답 JSON 에서 가용성 읽기 — 형식이 틀리면 null (= 모두 보임) */
+export function readDeliveryMenuLinkAvailability(raw: unknown): DeliveryMenuLinkAvailability | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: DeliveryMenuLinkAvailability = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (isDeliveryMenuLinkTarget(k) && typeof v === "boolean") out[k] = v;
+  }
+  return out;
+}
+
 export const DELIVERY_MENU_LINK_TARGET_LABEL_KO: Record<DeliveryMenuLinkTarget, string> = {
   gift_mall: "상품권몰",
   gift_platform: "상품권몰 · DIBAY 상품권",
@@ -85,6 +124,8 @@ export const DELIVERY_MENU_LINK_TARGET_LABEL_KEYS: Record<DeliveryMenuLinkTarget
 
 export type DeliveryMenuFeatureCard = {
   title: string;
+  /** S5 — 영어 제목 (없으면 영어 화면은 1단 메뉴 영어 이름) */
+  titleEn: string | null;
   imageUrl: string | null;
   /** `#RRGGBB` — 없으면 DIBAY 금색 */
   bg: string | null;
@@ -97,6 +138,8 @@ export type DeliveryMenuShortcut = {
   name: string;
   imageUrl: string | null;
   caption: string | null;
+  /** S5 — 영어 (없으면 영어 화면은 숨김) */
+  captionEn: string | null;
 };
 
 /** GET /api/stores/taxonomy `deliveryMenus` 항목 — 활성·기간 안 · 보이는 메뉴만 */
@@ -121,6 +164,8 @@ export type DeliveryMenuPublic = {
   pickupOnly: boolean;
   /** 1단: 상단 탭 위 작은 빨간 글씨 */
   badgeText: string | null;
+  /** S5 — 영어 배지 (없으면 영어 화면은 숨김) */
+  badgeTextEn: string | null;
   /** 1단: 대표 카드 */
   feature: DeliveryMenuFeatureCard | null;
   /** 2단 매장 목록 메뉴: 고객에게 보이는 매장 수 (픽업 탭은 픽업 가능 매장만) */
@@ -145,8 +190,10 @@ export type DeliveryMenuAdminRow = {
   link_target: DeliveryMenuLinkTarget | null;
   pickup_only: boolean;
   badge_text: string | null;
+  badge_text_en: string | null;
   show_feature: boolean;
   feature_title: string | null;
+  feature_title_en: string | null;
   feature_image_url: string | null;
   feature_bg: string | null;
   feature_link_target: DeliveryMenuLinkTarget | null;
@@ -161,6 +208,7 @@ export type DeliveryMenuAdminShortcut = {
   store_id: string;
   sort_order: number;
   caption: string | null;
+  caption_en: string | null;
 };
 
 export type DeliveryMenuAdminDefault = {

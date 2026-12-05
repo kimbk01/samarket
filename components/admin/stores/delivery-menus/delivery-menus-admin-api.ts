@@ -96,7 +96,7 @@ export function saveDeliveryMenuStores(id: string, storeIds: string[]): Promise<
 
 export function saveDeliveryMenuShortcuts(
   rootId: string,
-  shortcuts: { store_id: string; caption: string | null }[]
+  shortcuts: { store_id: string; caption: string | null; caption_en: string | null }[]
 ): Promise<DeliveryMenusApiResult> {
   return call(DELIVERY_MENUS_ADMIN_API, json("PATCH", { root_id: rootId, shortcuts }), () => undefined);
 }
@@ -152,6 +152,8 @@ export function deliveryMenuAdminErrorText(code: string, ko: boolean): string {
     bad_parent: "admin_stores_delivery_menus_err_bad_parent",
     bad_move_target: "admin_stores_delivery_menus_err_bad_move_target",
     name_required: "admin_stores_delivery_menus_err_name_required",
+    /** S5 — 한국어 문구를 넣으면 영어도 필수 */
+    english_text_required: "admin_stores_delivery_menu_err_english_required",
     forbidden: "admin_stores_delivery_menus_err_forbidden",
     network_error: "admin_stores_delivery_menus_err_network_error",
     /** 감사 T-16 — 메뉴 단계가 너무 깊음 (DB delivery_menu_depth_exceeded) */

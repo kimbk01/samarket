@@ -7,16 +7,9 @@ import "@/app/store-order-list-tokens.css";
 import { DibayActionSheet } from "@/components/ui/dibay-overlay";
 import { MobileConfirmBottomSheet } from "@/components/ui/MobileConfirmBottomSheet";
 import Link from "next/link";
-import { ChevronDown, MoreHorizontal, Store } from "lucide-react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { MoreHorizontal, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  MyStoreOrderExpandPanel,
-  type BuyerStoreOrderExpandListSeed,
-} from "@/components/mypage/MyStoreOrderExpandPanel";
-import { BuyerStoreOrderCompletedReviewBlock } from "@/components/mypage/BuyerStoreOrderCompletedReviewBlock";
-import { BuyerStoreOrderChatSlidePanel } from "@/components/mypage/BuyerStoreOrderChatSlidePanel";
-import { BuyerStoreOrderReviewSlidePanel } from "@/components/mypage/BuyerStoreOrderReviewSlidePanel";
 import { isStoreOrderBuyerHideAllowedStatus } from "@/lib/stores/store-order-process-model";
 import { CommerceCartHubHeaderRight } from "@/components/layout/CommerceCartHubHeaderRight";
 import { useSetMainTier1ExtrasOptional } from "@/contexts/MainTier1ExtrasContext";
@@ -29,8 +22,6 @@ import { buyerOrderStatusLabel } from "@/lib/stores/buyer-order-status-labels";
 import { isStoreOrderChatDisabledForBuyer } from "@/lib/stores/order-status-transitions";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
-import { resolveBodyBottomNavClearanceClass } from "@/lib/layout/main-bottom-nav-hub-clearance";
-import { useBottomNavOccupiesClearance } from "@/lib/layout/bottom-nav-scroll-chrome-context";
 import type { CompletedOrderReorderPayload } from "@/lib/stores/apply-completed-order-to-commerce-cart";
 import { StoreOrderReorderAgainButton } from "@/components/mypage/StoreOrderReorderAgainButton";
 import type { BuyerStoreOrderReviewSummary } from "@/lib/stores/buyer-store-order-review-meta";
@@ -44,19 +35,15 @@ import {
   deleteMeStoreOrder,
   fetchMeStoreOrdersListDeduped,
   patchMeStoreOrder,
-  warmMeStoreOrderExpandDetail,
 } from "@/lib/stores/store-delivery-api-client";
 import { useSupabaseBuyerStoreOrdersRealtime } from "@/hooks/useSupabaseBuyerStoreOrdersRealtime";
 import { formatStoreOrderCheckoutEtaSummary } from "@/lib/stores/format-store-order-checkout-display";
 import { formatAppDateTime } from "@/lib/i18n/locale-for-app-language";
 import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
 import {
-  canonicalHubHref,
-} from "@/lib/delivery/customer/commerce-hub-nav";
-import {
-  filterOrdersByHubFilter,
-  type StoreOrdersHubFilter,
-} from "@/lib/delivery/customer/store-orders-hub-filter";
+  BUYER_STORE_ORDERS_LIST_PATH,
+  buyerStoreOrderDetailPath,
+} from "@/lib/delivery/customer/buyer-store-order-routes";
 import { MyListPager } from "@/components/mypage/ds/MyListPager";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
@@ -76,7 +63,6 @@ import {
 import { OverlayScopeProvider } from "@/components/ui/dibay-overlay/overlay-scope";
 
 /** 주문 내역 시트·다이얼로그(body 포털)도 목록과 같은 스코프 — `data-delivery-scope`·`data-store-orders-surface` */
-const ORDERS_HUB_SCOPE = { "data-delivery-scope": "orders", "data-store-orders-surface": "delivery-hub" } as const;
 const ORDERS_MYPAGE_SCOPE = { "data-delivery-scope": "orders", "data-store-orders-surface": "mypage" } as const;
 
 type ItemRow = {
@@ -121,7 +107,6 @@ type OrderRow = {
 
 function resolveBuyerStoreOrderChatHref(args: {
   order: OrderRow;
-  ordersHubPaths: boolean;
   returnHref: string;
 }): string {
   const contextPaymentAmount = buyerPaidAmountPhp(args.order);
@@ -206,24 +191,6 @@ function FeedActionRow({ children }: { children: React.ReactNode }) {
   );
 }
 
-function toExpandListSeed(o: OrderRow): BuyerStoreOrderExpandListSeed {
-  return {
-    id: o.id,
-    order_no: o.order_no,
-    store_id: o.store_id,
-    store_name: o.store_name,
-    store_slug: o.store_slug,
-    total_amount: o.total_amount,
-    payment_amount: o.payment_amount,
-    payment_status: o.payment_status,
-    order_status: o.order_status,
-    fulfillment_type: o.fulfillment_type,
-    buyer_note: o.buyer_note,
-    created_at: o.created_at,
-    items: o.items,
-  };
-}
-
 function reorderPayloadFromListOrder(o: OrderRow): CompletedOrderReorderPayload | null {
   if (o.order_status !== "completed") return null;
   const slug = String(o.store_slug ?? "").trim();
@@ -258,16 +225,6 @@ function MyStoreOrderCard({
   allowDelete,
   onDelete,
   deleteBusy,
-  cardVariant = "default",
-  expandMode = false,
-  expanded = false,
-  onToggleExpand,
-  onOpenChat,
-  onOpenReview,
-  ordersListHref = "/orders",
-  onExpandPanelMutated,
-  onPrefetchExpand,
-  onNotify,
 }: {
   order: OrderRow;
   detailHref: string;
@@ -280,21 +237,6 @@ function MyStoreOrderCard({
   allowDelete?: boolean;
   onDelete?: (id: string) => void;
   deleteBusy?: boolean;
-  cardVariant?: "default" | "deliveryHub";
-  /** `/orders` 허브 — 카드 내 펼침 상세 */
-  expandMode?: boolean;
-  expanded?: boolean;
-  onToggleExpand?: () => void;
-  /** `/orders` 허브 — 슬라이드 채팅 (펼침 접고 우→좌 패널) */
-  onOpenChat?: () => void;
-  /** `/orders` 허브 — 슬라이드 리뷰 작성 */
-  onOpenReview?: () => void;
-  ordersListHref?: string;
-  onExpandPanelMutated?: () => void;
-  /** 펼침 전 상세·이벤트 선로드 */
-  onPrefetchExpand?: () => void;
-  /** 펼침 패널 결과 알림 — 목록 `notify` 와 같은 경로 (FLW-07) */
-  onNotify?: (message: string, tone: "success" | "error") => void;
 }) {
   const { t, safeT, language } = useI18n();
   const router = useRouter();
@@ -302,9 +244,6 @@ function MyStoreOrderCard({
   const onChatPointerEnter = useCallback(() => {
     router.prefetch(chatHref);
   }, [chatHref, router]);
-  const onExpandPointerEnter = useCallback(() => {
-    onPrefetchExpand?.();
-  }, [onPrefetchExpand]);
   const canCancelHere = o.order_status === "pending";
   const delivery = isDeliveryFulfillment(o.fulfillment_type);
 
@@ -332,18 +271,9 @@ function MyStoreOrderCard({
     </div>
   );
 
-  const reviewHref = `/orders/store/${encodeURIComponent(o.id)}/review`;
-  const storeReviewsHref = o.store_slug?.trim()
-    ? `/stores/${encodeURIComponent(o.store_slug.trim())}/reviews`
-    : null;
-
   return (
     <article
-      className={
-        cardVariant === "deliveryHub"
-          ? "relative overflow-hidden rounded-ui-rect border border-[color:var(--sol-card-border)] bg-[color:var(--sol-card-bg)] shadow-none"
-          : "relative overflow-hidden rounded-ui-rect border border-sam-border-soft bg-sam-surface shadow-[var(--sam-shadow-card)]"
-      }
+      className="relative overflow-hidden rounded-ui-rect border border-sam-border-soft bg-sam-surface shadow-[var(--sam-shadow-card)]"
     >
       <div className="px-3 pb-2 pt-3 sm:px-4">
         <div className="flex gap-2.5">
@@ -460,22 +390,9 @@ function MyStoreOrderCard({
             ) : null}
 
             <div className={`mt-3 border-t ${FB_DIVIDER} pt-3`}>
-              {expandMode && onToggleExpand ? (
-                <button
-                  type="button"
-                  onClick={onToggleExpand}
-                  onPointerEnter={onExpandPointerEnter}
-                  onFocus={onExpandPointerEnter}
-                  className="block w-full rounded-ui-rect text-left transition-colors hover:bg-[color:var(--sol-row-hover)]"
-                  aria-expanded={expanded}
-                >
-                  {summaryInner}
-                </button>
-              ) : (
-                <Link href={detailHref} className="block rounded-ui-rect transition-colors hover:bg-[color:var(--sol-row-hover)]">
-                  {summaryInner}
-                </Link>
-              )}
+              <Link href={detailHref} className="block rounded-ui-rect transition-colors hover:bg-[color:var(--sol-row-hover)]">
+                {summaryInner}
+              </Link>
               {delivery
                 ? (() => {
                     const line = formatStoreOrderCheckoutEtaSummary({
@@ -505,30 +422,6 @@ function MyStoreOrderCard({
         </div>
       </div>
 
-      {expandMode && o.order_status === "completed" ? (
-        <div className="px-3 pb-2 sm:px-4">
-          <BuyerStoreOrderCompletedReviewBlock
-            variant="list"
-            listHref={ordersListHref}
-            reviewHref={reviewHref}
-            storeReviewsHref={storeReviewsHref}
-            review={o.review ?? null}
-            canSubmitReview={!!o.can_submit_review}
-            reviewStatus={
-              o.review || o.has_review
-                ? "completed"
-                : o.can_submit_review
-                  ? "pending"
-                  : (o.review_status ?? "unavailable")
-            }
-            chatHref={chatHref}
-            orderChatDisabled={chatDisabled}
-            hideNavigationActions
-            onWriteReview={onOpenReview}
-          />
-        </div>
-      ) : null}
-
       {o.order_status === "completed" && reorderPayload ? (
         <FeedActionRow>
           <StoreOrderReorderAgainButton
@@ -539,38 +432,15 @@ function MyStoreOrderCard({
       ) : null}
 
       <FeedActionRow>
-        {expandMode && onToggleExpand ? (
-          <button
-            type="button"
-            onClick={onToggleExpand}
-            onPointerEnter={onExpandPointerEnter}
-            onFocus={onExpandPointerEnter}
-            className={`${actionCell} flex-col gap-0.5 py-2`}
-            aria-expanded={expanded}
-          >
-            <span>{t("store_order_view_detail_btn")}</span>
-            <ChevronDown
-              className={`h-4 w-4 text-signature transition-transform duration-200 ${
-                expanded ? "rotate-180" : ""
-              }`}
-              aria-hidden
-            />
-          </button>
-        ) : (
-          <Link href={detailHref} className={actionCell}>
-            {t("store_owner_view_detail")}
-          </Link>
-        )}
+        <Link href={detailHref} className={actionCell}>
+          {t("store_owner_view_detail")}
+        </Link>
         {chatDisabled ? (
           <span
             className={`flex min-h-[44px] min-w-0 flex-1 cursor-not-allowed items-center justify-center px-1 text-center sam-text-body-secondary font-medium text-[color:var(--sol-disabled)] sm:text-sm`}
           >
             {t("store_messenger_order_chat_label")}
           </span>
-        ) : expandMode && onOpenChat ? (
-          <Link href={chatHref} className={actionCellSignature} data-order-chat-expand-link="1">
-            {t("store_messenger_order_chat_label")}
-          </Link>
         ) : (
           <Link
             href={chatHref}
@@ -583,18 +453,7 @@ function MyStoreOrderCard({
         )}
       </FeedActionRow>
 
-      {expandMode && expanded ? (
-        <MyStoreOrderExpandPanel
-          orderId={o.id}
-          listSeed={toExpandListSeed(o)}
-          onOrderMutated={onExpandPanelMutated}
-          onRequestCancel={onCancelPending ? () => onCancelPending(o.id) : undefined}
-          cancelBusy={cancelBusy}
-          onNotify={onNotify}
-        />
-      ) : null}
-
-      {canCancelHere && onCancelPending && !(expandMode && expanded) ? (
+      {canCancelHere && onCancelPending ? (
         <button
           type="button"
           disabled={cancelBusy}
@@ -657,41 +516,19 @@ export function StoreOrdersListSkeleton({ showTabs }: { showTabs: boolean }) {
 export function MyStoreOrdersView({
   embedded = false,
   suppressTier1Sync = false,
-  variant = "default",
-  initialExpandOrderId = null,
-  hubOrderFilter = "all",
 }: {
   embedded?: boolean;
   suppressTier1Sync?: boolean;
-  /** `/orders` 배달 허브 — 오너 주문 UI 톤, 상태 탭·채팅 중복 없음 */
-  variant?: "default" | "deliveryHub";
-  /** `/orders?expand=` 딥링크 — 해당 주문 카드 자동 펼침 */
-  initialExpandOrderId?: string | null;
-  /** Hub orders tab status filter from URL `orderFilter` */
-  hubOrderFilter?: StoreOrdersHubFilter;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const setMainTier1Extras = useSetMainTier1ExtrasOptional();
-  const isDeliveryHub = variant === "deliveryHub";
-  /** `/orders` 는 탭 숨김 — 탭 여백 대신 safe 1회; 탭이 보이는 경로는 셸/허브 계약 (H-02) */
-  const pathname = usePathname();
-  const navOccupiesClearance = useBottomNavOccupiesClearance();
-  const deliveryHubBodyBottomClass = resolveBodyBottomNavClearanceClass(pathname, navOccupiesClearance);
-  const ordersHubPaths = embedded || isDeliveryHub;
-  /** 내정보 단독 화면(`/mypage/store-orders`) — `?tab=`·공통 상태 부품·내정보 토스트 적용 */
-  const isMypageScreen = !ordersHubPaths;
-  const ordersListHref = ordersHubPaths ? canonicalHubHref("orders") : "/mypage/store-orders";
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(
-    initialExpandOrderId?.trim() || null
-  );
-  const expandScrollRef = useRef<string | null>(null);
-  const [chatOrderId, setChatOrderId] = useState<string | null>(null);
-  const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
+  /** 내정보 단독 화면(`/mypage/store-orders`) — `?tab=`·공통 상태 부품·내정보 토스트 적용.
+   * 배달 허브 변형(`/orders` 카드 펼침·`orderFilter`)은 디픽 S6(2026-12-05)에서 삭제 — 옛 주소는 서버 redirect 로 이 화면에 온다. */
+  const isMypageScreen = !embedded;
+  const ordersListHref = BUYER_STORE_ORDERS_LIST_PATH;
   /**
    * 탭 `?tab=` (S30 · §1.4) — 내정보 단독 화면만 URL 에 쓴다. 임베드(레거시 내정보 탭)는 부모의 `?tab=` 를
-   * 덮지 않도록 로컬 상태, 배달 허브는 `orderFilter` 쿼리를 쓰므로 탭 미사용.
+   * 덮지 않도록 로컬 상태.
    */
   const [urlTab, setUrlTab] = useMypageTabParam<MemberOrderTab>({
     values: MEMBER_ORDER_TAB_VALUES,
@@ -729,7 +566,7 @@ export function MyStoreOrdersView({
     if (isMypageScreen && state.kind === "ok") writeMypageListPageCache(MYPAGE_STORE_ORDERS_CACHE_KEY, state);
   }, [isMypageScreen, state]);
 
-  /** 결과 알림 — 내정보 화면은 공통 토스트, 배달 허브·임베드는 기존 인라인 토스트 */
+  /** 결과 알림 — 내정보 화면은 공통 토스트, 임베드는 기존 인라인 토스트 */
   const notify = useCallback(
     (message: string, tone: "success" | "error") => {
       if (isMypageScreen) {
@@ -853,100 +690,8 @@ export function MyStoreOrdersView({
   });
 
 
-  useEffect(() => {
-    if (!isDeliveryHub) return;
-    const fromUrl = searchParams?.get("expand")?.trim() || null;
-    setExpandedOrderId((prev) => (prev === fromUrl ? prev : fromUrl));
-  }, [searchParams, isDeliveryHub]);
-
-  useEffect(() => {
-    if (!isDeliveryHub || !expandedOrderId) return;
-    const fromUrl = searchParams?.get("expand")?.trim() ?? "";
-    if (fromUrl !== expandedOrderId) return;
-    if (expandScrollRef.current === expandedOrderId) return;
-    expandScrollRef.current = expandedOrderId;
-    requestAnimationFrame(() => {
-      document.getElementById(`order-card-${expandedOrderId}`)?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    });
-  }, [expandedOrderId, isDeliveryHub, searchParams]);
-
-  useEffect(() => {
-    if (!isDeliveryHub) return;
-    const warmId = expandedOrderId?.trim() || initialExpandOrderId?.trim() || "";
-    if (warmId) warmMeStoreOrderExpandDetail(warmId);
-  }, [expandedOrderId, initialExpandOrderId, isDeliveryHub]);
-
-  const prefetchExpandDetail = useCallback((orderId: string) => {
-    warmMeStoreOrderExpandDetail(orderId);
-  }, []);
-
-  const toggleExpandOrder = useCallback(
-    (orderId: string) => {
-      if (!isDeliveryHub) return;
-      setChatOrderId(null);
-      setReviewOrderId(null);
-      setExpandedOrderId((prev) => {
-        const next = prev === orderId ? null : orderId;
-        if (next) warmMeStoreOrderExpandDetail(next);
-        const url = next
-          ? canonicalHubHref("orders", { expand: next, orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null })
-          : canonicalHubHref("orders", { orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null });
-        router.replace(url, { scroll: false });
-        return next;
-      });
-    },
-    [isDeliveryHub, router]
-  );
-
-  const openChatOrder = useCallback(
-    (orderId: string) => {
-      if (!isDeliveryHub) return;
-      setExpandedOrderId(null);
-      setReviewOrderId(null);
-      router.replace(canonicalHubHref("orders", { orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null }), {
-        scroll: false,
-      });
-      setChatOrderId(orderId);
-    },
-    [isDeliveryHub, router]
-  );
-
-  const closeChatOrder = useCallback(() => {
-    setChatOrderId(null);
-  }, []);
-
-  const openReviewOrder = useCallback(
-    (orderId: string) => {
-      if (!isDeliveryHub) return;
-      setExpandedOrderId(null);
-      setChatOrderId(null);
-      router.replace(canonicalHubHref("orders", { orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null }), {
-        scroll: false,
-      });
-      setReviewOrderId(orderId);
-    },
-    [isDeliveryHub, router]
-  );
-
-  const closeReviewOrder = useCallback(() => {
-    setReviewOrderId(null);
-  }, []);
-
-  const chatOrder = useMemo(() => {
-    if (!chatOrderId || state.kind !== "ok") return null;
-    return state.orders.find((row) => row.id === chatOrderId) ?? null;
-  }, [chatOrderId, state]);
-
-  const reviewOrder = useMemo(() => {
-    if (!reviewOrderId || state.kind !== "ok") return null;
-    return state.orders.find((row) => row.id === reviewOrderId) ?? null;
-  }, [reviewOrderId, state]);
-
   useLayoutEffect(() => {
-    if (ordersHubPaths) return;
+    if (embedded) return;
     if (suppressTier1Sync) return;
     if (!setMainTier1Extras) return;
     setMainTier1Extras({
@@ -955,7 +700,7 @@ export function MyStoreOrdersView({
       },
     });
     return () => setMainTier1Extras(null);
-  }, [ordersHubPaths, setMainTier1Extras, suppressTier1Sync]);
+  }, [embedded, setMainTier1Extras, suppressTier1Sync]);
 
   const allSorted = useMemo(() => {
     if (state.kind !== "ok") return [];
@@ -965,13 +710,7 @@ export function MyStoreOrdersView({
   }, [state]);
 
   const counts = useMemo(() => serverTabCounts ?? tabCounts(allSorted), [serverTabCounts, allSorted]);
-  const filtered = useMemo(
-    () => {
-      const base = isDeliveryHub ? allSorted : filterByTab(allSorted, tab);
-      return isDeliveryHub ? filterOrdersByHubFilter(base, hubOrderFilter) : base;
-    },
-    [allSorted, isDeliveryHub, tab, hubOrderFilter]
-  );
+  const filtered = useMemo(() => filterByTab(allSorted, tab), [allSorted, tab]);
 
   /** 결제 전 주문 취소 — 확인 시트(danger) 에서 확인한 뒤에만 호출 */
   const runCancelPending = useCallback(
@@ -1023,30 +762,21 @@ export function MyStoreOrdersView({
   /** 행 ⋯ — 액션 시트 [목록에서 숨기기] → 확인 시트 */
   const openOrderActions = useCallback((orderId: string) => setActionSheetOrderId(orderId), []);
 
-  const showTabs = !isDeliveryHub;
+  const showTabs = true;
   const errorKey = state.kind === "error" ? resolveStoreOrdersLoadErrorKey(state.message) : null;
 
   return (
-    <OverlayScopeProvider attrs={isDeliveryHub ? ORDERS_HUB_SCOPE : ORDERS_MYPAGE_SCOPE}>
+    <OverlayScopeProvider attrs={ORDERS_MYPAGE_SCOPE}>
     <div
-      data-store-orders-surface={isDeliveryHub ? "delivery-hub" : "mypage"}
+      data-store-orders-surface="mypage"
       data-delivery-scope="orders"
-      className={
-        isDeliveryHub
-          ? // C5: 배달 허브 고유 배경 — 토큰 `--sol-page-bg` (기존 값과 같은 값)
-            `min-h-0 min-w-0 flex-1 bg-[color:var(--sol-page-bg)] ${deliveryHubBodyBottomClass}`
-          : embedded
-            ? "min-w-0 pb-1"
-            : "w-full min-h-0 bg-sam-app"
-      }
+      className={embedded ? "min-w-0 pb-1" : "w-full min-h-0 bg-sam-app"}
     >
       <div
         className={
-          isDeliveryHub
-            ? "mx-auto w-full min-w-0 max-w-none px-3 py-3 sm:px-4"
-            : embedded
-              ? "mx-auto w-full min-w-0 max-w-none px-0 pt-0"
-              : "min-w-0 w-full min-h-0 flex flex-col gap-1"
+          embedded
+            ? "mx-auto w-full min-w-0 max-w-none px-0 pt-0"
+            : "min-w-0 w-full min-h-0 flex flex-col gap-1"
         }
       >
         {toast ? (
@@ -1130,11 +860,7 @@ export function MyStoreOrdersView({
                 />
               ) : (
                 <div
-                  className={
-                    isDeliveryHub
-                      ? "rounded-ui-rect border border-[color:var(--sol-card-border)] bg-[color:var(--sol-card-bg)] p-6 text-center text-[14px] leading-[1.35] text-[color:var(--sol-empty-fg)]"
-                      : `rounded-ui-rect bg-[color:var(--sol-box-bg)] px-4 py-8 text-center text-sm ${FB_MUTED} shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.06]`
-                  }
+                  className={`rounded-ui-rect bg-[color:var(--sol-box-bg)] px-4 py-8 text-center text-sm ${FB_MUTED} shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.06]`}
                 >
                   <p className={FB_BODY}>{t("mypage_comp_orders_list_empty")}</p>
                   <Link
@@ -1150,55 +876,23 @@ export function MyStoreOrdersView({
                 {t("mypage_oa_tab_empty")}
               </p>
             ) : (
-              <ul className={isDeliveryHub || embedded ? "space-y-2.5" : "min-w-0 space-y-3"}>
+              <ul className={embedded ? "space-y-2.5" : "min-w-0 space-y-3"}>
                 {filtered.map((o) => (
-                  <li key={o.id} id={isDeliveryHub ? `order-card-${o.id}` : undefined}>
+                  <li key={o.id}>
                     <MyStoreOrderCard
                       order={o}
-                      detailHref={
-                        ordersHubPaths
-                          ? canonicalHubHref("orders", { expand: o.id, orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null })
-                          : `/mypage/store-orders/${encodeURIComponent(o.id)}`
-                      }
+                      detailHref={buyerStoreOrderDetailPath(o.id)}
                       chatHref={resolveBuyerStoreOrderChatHref({
                         order: o,
-                        ordersHubPaths,
-                        returnHref:
-                          isDeliveryHub && expandedOrderId === o.id
-                            ? canonicalHubHref("orders", {
-                                expand: o.id,
-                                orderFilter: hubOrderFilter !== "all" ? hubOrderFilter : null,
-                              })
-                            : ordersListHref,
+                        returnHref: ordersListHref,
                       })}
                       chatDisabled={isStoreOrderChatDisabledForBuyer(o.order_status)}
                       orderChatUnread={Math.max(0, Number(o.order_chat_unread_count) || 0)}
                       onCancelPending={requestCancelPending}
                       cancelBusy={cancelBusyId === o.id}
-                      allowDelete={!ordersHubPaths}
+                      allowDelete={!embedded}
                       onDelete={openOrderActions}
                       deleteBusy={deleteBusyId === o.id}
-                      cardVariant={isDeliveryHub ? "deliveryHub" : "default"}
-                      expandMode={isDeliveryHub}
-                      expanded={
-                        isDeliveryHub &&
-                        expandedOrderId === o.id &&
-                        chatOrderId !== o.id &&
-                        reviewOrderId !== o.id
-                      }
-                      onToggleExpand={
-                        isDeliveryHub ? () => toggleExpandOrder(o.id) : undefined
-                      }
-                      onOpenChat={isDeliveryHub ? () => openChatOrder(o.id) : undefined}
-                      onOpenReview={
-                        isDeliveryHub && !!o.can_submit_review ?
-                          () => openReviewOrder(o.id)
-                        : undefined
-                      }
-                      ordersListHref={ordersListHref}
-                      onExpandPanelMutated={() => void load({ silent: true })}
-                      onPrefetchExpand={() => prefetchExpandDetail(o.id)}
-                      onNotify={notify}
                     />
                   </li>
                 ))}
@@ -1267,21 +961,6 @@ export function MyStoreOrdersView({
           else void runCancelPending(c.orderId);
         }}
       />
-      {isDeliveryHub && chatOrderId && chatOrder ?
-        <BuyerStoreOrderChatSlidePanel
-          orderId={chatOrderId}
-          order={chatOrder}
-          onClose={closeChatOrder}
-        />
-      : null}
-      {isDeliveryHub && reviewOrderId ?
-        <BuyerStoreOrderReviewSlidePanel
-          orderId={reviewOrderId}
-          storeName={reviewOrder?.store_name}
-          onClose={closeReviewOrder}
-          onSubmitted={() => void load({ silent: true })}
-        />
-      : null}
     </div>
     </OverlayScopeProvider>
   );

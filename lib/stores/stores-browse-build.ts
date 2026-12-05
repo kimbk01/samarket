@@ -2,7 +2,7 @@ import { haversineKm } from "@/lib/geo/haversine-km";
 import { devLogRoutesSkipped } from "@/lib/geo/google-routes-client";
 import type { BrowseStoreListItem } from "@/lib/stores/browse-api-types";
 import {
-  resolveStoreDiscoveryBrowseDisplayStatus,
+  resolveStoreDisplayStatus,
   resolveStoreDiscoveryEligibility,
 } from "@/lib/stores/store-discovery-eligibility";
 import {
@@ -573,7 +573,7 @@ function resolveBrowseStoreRowStatus(
   row: StoreBrowseRow,
   distanceOutOfRange = false
 ): BrowseStoreListItem["status"] {
-  return resolveStoreDiscoveryBrowseDisplayStatus({
+  return resolveStoreDisplayStatus({
     business_hours_json: row.business_hours_json,
     is_open: row.is_open,
     point_commerce_blocked: row.point_commerce_blocked,

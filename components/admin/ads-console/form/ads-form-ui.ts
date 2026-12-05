@@ -76,6 +76,7 @@ export const ADS_FORM_PROBLEM_LABEL: Readonly<Record<AdsFormProblem, MessageKey>
   surfaces_required: "ads_v4_b_p_surfaces_required",
   seconds_range: "ads_v4_b_p_seconds_range",
   color_invalid: "ads_v4_b_p_color_invalid",
+  store_required: "ads_v4_b_p_store_required",
 };
 
 /** 팝업·당김 화면 고르기 (전체 = 앱 홈·정보공유·마켓·DIPICK·내정보 · 사장님 화면·어드민은 따로) */

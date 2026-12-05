@@ -18,7 +18,11 @@ import {
   STORES_SEARCH_TOP_SLOT_POLICY,
 } from "@/lib/stores/advertising/banner-search-top-exposure";
 import { loadDeliveryAdFundingStatusByCampaignIds } from "@/lib/stores/advertising/load-delivery-ad-campaign-funding-status";
-import { isDeliveryBannerEventBlocked, loadUnpromotableBannerEventIds } from "@/lib/stores/advertising/delivery-banner-serving";
+import {
+  deliveryBannerClickDestination,
+  isDeliveryBannerEventBlocked,
+  loadUnpromotableBannerEventIds,
+} from "@/lib/stores/advertising/delivery-banner-serving";
 
 const BANNER_JUNCTION = "delivery_banner_campaign_inventories";
 const INVENTORY_TABLE = "delivery_ad_inventories";
@@ -34,6 +38,8 @@ export type SearchTopBannerSlide = {
   aspectRatioWidth: number;
   aspectRatioHeight: number;
   exposureToken: string;
+  /** 샘플 매장이면 「샘플 광고」 — 로더는 false, 검색 응답에서 결과 매장 행으로 채움 (디픽 감사 A4) */
+  isSampleStore: boolean;
 };
 
 function isLifecycle(v: unknown): v is DeliveryAdLifecycleStatus {
@@ -178,8 +184,7 @@ export async function loadStoresSearchTopBannerSlide(
       productKind: "banner",
       storeId: picked.storeId,
       surface: "STORES_SEARCH_TOP",
-      destinationType: "store_detail",
-      destinationId: picked.storeId,
+      ...deliveryBannerClickDestination(picked.storeId, picked.ctaHref),
       creativeId: null,
       inventoryId: null,
       placementIndex: 0,
@@ -198,6 +203,7 @@ export async function loadStoresSearchTopBannerSlide(
       aspectRatioWidth: inv.aspectRatioWidth,
       aspectRatioHeight: inv.aspectRatioHeight,
       exposureToken: token,
+      isSampleStore: false,
     };
   } catch (e) {
     console.error("[loadStoresSearchTopBannerSlide]", e instanceof Error ? e.message : e);

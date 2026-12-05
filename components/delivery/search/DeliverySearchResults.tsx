@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { DeliveryAdBanner } from "@/components/stores/advertising/DeliveryAdBanner";
 import { inventoryViewFromKey } from "@/lib/stores/advertising/delivery-ad-banner-contract";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import type { SearchTopBannerSlide } from "@/lib/stores/load-store-search-top-banners";
 import { formatStoreCardOutOfRangeLabel } from "@/lib/stores/presentation/resolve-store-list-card-badges";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
@@ -72,10 +73,10 @@ export function DeliverySearchResults({
   onClickStore: (slug: string) => void;
   onClickMenu: (menu: DeliverySearchMenu) => void;
 }) {
-  const { t, safeT } = useI18n();
+  const { t } = useI18n();
   const hasAny = (stores?.length ?? 0) + (menus?.length ?? 0) > 0;
   const banner = searchTopBanner ?? null;
-  const adLabel = safeT("store_insertion_sponsored");
+  const adLabel = t(deliveryAdTagLabelKey(banner?.isSampleStore));
 
   if (loading && !hasAny) {
     return (

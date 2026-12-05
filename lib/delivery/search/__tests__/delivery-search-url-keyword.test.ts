@@ -31,12 +31,4 @@ describe("DSC-08 delivery search keyword ↔ ?q=", () => {
       "/stores/search?ref=home"
     );
   });
-
-  it("DeliverySearchPage seeds keyword state from useSearchParams and writes it back", () => {
-    const src = readFileSync("components/delivery/search/DeliverySearchPage.tsx", "utf8");
-    expect(src).toContain("const urlQ = readDeliverySearchKeywordFromParams(searchParams);");
-    expect(src).toContain("const [q, setQ] = useState(urlQ);");
-    expect(src).toContain("const [debouncedQ, setDebouncedQ] = useState(urlQ);");
-    expect(src).toContain("buildDeliverySearchHrefWithKeyword(window.location.href, debouncedQ)");
-  });
 });

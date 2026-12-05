@@ -20,8 +20,8 @@ import {
 } from "@/lib/stores/product/stores-home-shelf-product-config";
 import {
   coercePresentationForDataSource,
+  allowedDataSourcesForShelf,
   presentationsAllowedForDataSource,
-  STORES_HOME_DATA_SOURCE_IDS,
   type StoresHomeDataSourceId,
 } from "@/lib/stores/product/stores-home-data-source";
 import {
@@ -175,36 +175,45 @@ export function AdminHomeShelfTabFields({
   if (tab === "data") {
     const days = resolvePopularityWindowDays(shelf.productConfig.popularityWindowDays);
     const meta = buildStorePopularityWindowMeta(days, popularityUntilIso ? new Date(popularityUntilIso) : new Date());
+    const dataSourceOptions = allowedDataSourcesForShelf(shelf.shelfId, shelf.composerSlot);
     return (
       <div className="space-y-3">
         <p className="rounded-ui-rect bg-sam-warning-soft px-3 py-2 text-[12px] text-sam-warning">
           {t("admin_stores_home_shelves_ranking_lock")}
         </p>
         <Field k="dataSource">
-          <label className="block text-[12px] font-medium text-sam-muted">
-            {t("admin_stores_data_source")}
-            <select
-              className={INPUT_CLASS}
-              value={shelf.dataSource}
-              onChange={(e) => {
-                const dataSource = e.target.value as StoresHomeDataSourceId;
-                onUpdate({
-                  dataSource,
-                  presentation: coercePresentationForDataSource(dataSource, shelf.presentation),
-                  productConfig: { ...shelf.productConfig, dataSource },
-                });
-              }}
-            >
-              {STORES_HOME_DATA_SOURCE_IDS
-                /** H-09 — `rest_stores`(나머지 매장)는 「더 많은 매장」 슬롯에서만 앱이 처리. */
-                .filter((option) => option !== "rest_stores" || isRest)
-                .map((option) => (
+          {dataSourceOptions.length <= 1 ? (
+            /** S1 — 제목이 뜻을 가진 선반은 원천 하나뿐: 읽기 전용 + 도움말. */
+            <div className="block text-[12px] font-medium text-sam-muted">
+              {t("admin_stores_data_source")}
+              <p className="mt-1 w-full rounded-ui-rect border border-sam-border bg-sam-surface-muted px-3 py-2 text-[13px] text-sam-fg">
+                {t(`admin_stores_home_ds_${shelf.dataSource}`)}
+              </p>
+              <p className="mt-1 text-[12px] font-normal text-sam-muted">{t("admin_stores_home_ds_locked_hint")}</p>
+            </div>
+          ) : (
+            <label className="block text-[12px] font-medium text-sam-muted">
+              {t("admin_stores_data_source")}
+              <select
+                className={INPUT_CLASS}
+                value={shelf.dataSource}
+                onChange={(e) => {
+                  const dataSource = e.target.value as StoresHomeDataSourceId;
+                  onUpdate({
+                    dataSource,
+                    presentation: coercePresentationForDataSource(dataSource, shelf.presentation),
+                    productConfig: { ...shelf.productConfig, dataSource },
+                  });
+                }}
+              >
+                {dataSourceOptions.map((option) => (
                   <option key={option} value={option}>
                     {t(`admin_stores_home_ds_${option}`)}
                   </option>
                 ))}
-            </select>
-          </label>
+              </select>
+            </label>
+          )}
         </Field>
         <Field k="popularityWindowDays">
           {shelf.dataSource !== "popular_menu" ? (

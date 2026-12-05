@@ -30,6 +30,11 @@ export function readGlobalSearchEntryDomain(): GlobalSearchEntryDomain | null {
   }
 }
 
+/** 주소 `?domain=` 이 있으면 그 값이 먼저 (옛 `/stores/search` → `/search?domain=delivery` 이동 · 디픽 재감사 2026-12-05), 없으면 세션 기억 */
+export function resolveGlobalSearchEntryDomain(urlDomain: string | null | undefined): GlobalSearchEntryDomain | null {
+  return parseGlobalSearchEntryDomain(urlDomain) ?? readGlobalSearchEntryDomain();
+}
+
 export function writeGlobalSearchEntryDomain(domain: GlobalSearchEntryDomain): void {
   if (typeof window === "undefined") return;
   try {

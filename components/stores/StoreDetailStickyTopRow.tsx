@@ -21,12 +21,14 @@ import {
   navigateToDeliveryStoreCart,
 } from "@/lib/navigation/navigate-to-delivery-store-cart";
 import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
+import { storeDisplayStatusLabelKey, storeDisplayStatusToneClass, type StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 
 const iconBtnClass =
   `${DELIVERY_CONSUMER_HEADER_ICON_BTN_CLASS} disabled:pointer-events-none disabled:opacity-40`;
 
 export type StoreStickyOrderChrome = {
-  isOpenForOrder: boolean;
+  /** S23 — 목록·상세와 같은 4가지 표시 상태 */
+  displayStatus: StoreDisplayStatus;
   deliveryAvailable: boolean;
   pickupAvailable: boolean;
   fulfillmentMode: StoreFulfillmentPref;
@@ -262,10 +264,11 @@ export function StoreDetailStickyTopRow({
         <div className="flex w-full min-w-0 items-center gap-2 border-t border-sam-border/80 pt-1">
           <span
             className={`shrink-0 rounded-full px-2 py-0.5 sam-text-xxs font-bold ${
-              orderChrome.isOpenForOrder ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"
+              storeDisplayStatusToneClass(orderChrome.displayStatus)
             }`}
+            data-store-sticky-display-status={orderChrome.displayStatus}
           >
-            {orderChrome.isOpenForOrder ? t("store_order_accepting") : t("store_preparing_short")}
+            {t(storeDisplayStatusLabelKey(orderChrome.displayStatus))}
           </span>
           <span
             className={`shrink-0 rounded-full px-2 py-0.5 sam-text-xxs font-bold ${

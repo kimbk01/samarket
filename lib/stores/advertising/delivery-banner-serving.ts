@@ -14,12 +14,38 @@ import {
   isPlatformEventPromotable,
 } from "@/lib/platform-events/availability";
 
-export function deliveryBannerClickDestination(storeId: string | null | undefined): {
+/**
+ * 매장 연결 배너의 CTA 종류 — `resolveOwnerBannerCtaHref` 의 역함수 (디픽 감사 2026-12-05 A11).
+ * `#menu` → store_menu · `?tab=promo` → store_promotion · 그 외 store_detail.
+ */
+export function deliveryBannerCtaTypeFromHref(
+  ctaHref: string | null | undefined
+): "store_detail" | "store_menu" | "store_promotion" {
+  const href = String(ctaHref ?? "").trim();
+  if (/#menu(?:$|[?&])/.test(href)) return "store_menu";
+  const q = href.indexOf("?");
+  if (q >= 0) {
+    const query = href.slice(q + 1).split("#")[0] ?? "";
+    if (new URLSearchParams(query).get("tab") === "promo") return "store_promotion";
+  }
+  return "store_detail";
+}
+
+/**
+ * 클릭 목적지 — 매장 있으면 CTA 주소로 종류 판정(목적지 id = 매장 id), 매장 없으면 internal_path.
+ * 예전(디픽 감사 A11): 매장 있으면 CTA 종류와 상관없이 항상 store_detail.
+ */
+export function deliveryBannerClickDestination(
+  storeId: string | null | undefined,
+  ctaHref?: string | null
+): {
   destinationType: DeliveryAdEventDestinationType;
   destinationId: string;
 } {
   const id = String(storeId ?? "").trim();
-  return id ? { destinationType: "store_detail", destinationId: id } : { destinationType: "internal_path", destinationId: "" };
+  return id
+    ? { destinationType: deliveryBannerCtaTypeFromHref(ctaHref), destinationId: id }
+    : { destinationType: "internal_path", destinationId: "" };
 }
 
 const EVENT_HREF_RE = /^\/events\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;

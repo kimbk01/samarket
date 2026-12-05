@@ -193,19 +193,9 @@ describe("UI-19·UI-21 — i18n 키 ko/en", () => {
 
   it("검색 화면 한국어 하드코딩 제거", () => {
     expect(src("components/delivery/search/DeliverySearchResults.tsx")).not.toContain("· 결과 {");
-    const recent = src("components/delivery/search/RecentSearchChips.tsx");
-    expect(recent).not.toContain("전체 삭제");
-    expect(recent).not.toContain("가 없습니다");
-    expect(recent).not.toContain("} 삭제`");
-    const page = src("components/delivery/search/DeliverySearchPage.tsx");
-    expect(page).not.toMatch(/"(치킨|피자|한식|무료배달)"/);
-    expect(page).toContain("FALLBACK_RECOMMENDED_KEYS");
   });
 
   it("aria 리터럴 제거", () => {
-    expect(src("components/stores/home/hub/StoresHomeSubCategoryPanel.tsx")).not.toContain(
-      'aria-label="store sub categories"'
-    );
     const hero = src("components/stores/home/hub/StoresHomeHeroBanner.tsx");
     expect(hero).not.toContain('aria-label="Banner slides"');
     expect(hero).not.toContain("aria-label={`Slide ${i + 1}`}");

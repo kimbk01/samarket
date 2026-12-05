@@ -99,6 +99,7 @@ import {
   storeOrdersLoadFailureDetail,
 } from "@/lib/mypage/my-store-orders-ui";
 import { useStoreOrderReorderAgain } from "@/components/mypage/StoreOrderReorderAgainButton";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type ItemRow = {
   id: string;
@@ -254,7 +255,7 @@ export function MyStoreOrderDetailView({ ordersHub = false }: { ordersHub?: bool
   const router = useRouter();
   const setMainTier1Extras = useSetMainTier1ExtrasOptional();
   const orderId = typeof params?.orderId === "string" ? params.orderId : "";
-  const listHref = ordersHub ? "/orders" : "/mypage/store-orders";
+  const listHref = BUYER_STORE_ORDERS_LIST_PATH;
   const orderBase = ordersHub
     ? `/orders/store/${encodeURIComponent(orderId)}`
     : `/mypage/store-orders/${encodeURIComponent(orderId)}`;

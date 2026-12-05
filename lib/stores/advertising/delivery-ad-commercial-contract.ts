@@ -111,6 +111,22 @@ export const DELIVERY_AD_PARTNER_DISCOUNT_ELIGIBLE_STATUSES = [
 
 export const DELIVERY_AD_PARTNER_PERIOD_DAYS_DEFAULT = 30 as const;
 
+/**
+ * 광고 할인 자격 — 단일 판정 (P6, 2026-12-05). 상태 ∈ ACTIVE·CANCEL_PENDING, 기간 안
+ * (시작 없거나 ≤ 지금, 끝 있고 > 지금). 끝 = 지금이면 만료 — 만료 cron·`isPartnerMembershipPeriodExpired` 와 같은 경계.
+ */
+export function partnerMembershipDiscountEligible(
+  row: { status: string | null | undefined; periodStart: string | null | undefined; periodEnd: string | null | undefined },
+  nowMs: number = Date.now()
+): boolean {
+  if (!(DELIVERY_AD_PARTNER_DISCOUNT_ELIGIBLE_STATUSES as readonly string[]).includes(String(row.status ?? ""))) return false;
+  const end = row.periodEnd ? Date.parse(row.periodEnd) : NaN;
+  if (!Number.isFinite(end) || end <= nowMs) return false;
+  const start = row.periodStart ? Date.parse(row.periodStart) : NaN;
+  if (Number.isFinite(start) && start > nowMs) return false;
+  return true;
+}
+
 /** Partner monthly fee — canonical Cash secure before PENDING_REVIEW. */
 export const DELIVERY_AD_PARTNER_PAYMENT = {
   status: "BUSINESS_CASH_SECURE_REQUIRED",

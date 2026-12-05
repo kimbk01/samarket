@@ -15,7 +15,8 @@ import {
 
 /**
  * 매장 입점·수수료 서약 — 조건 줄 + 체크 2개 (입점 신청서 · 사장님 재동의 시트 공용).
- * 조건 값(무료 종료일·요율)은 서버가 계산한 `offer` 그대로 보여 준다 — 화면에서 계산하지 않는다.
+ * 조건 값(무료 종료일·요율·고정 수수료)은 서버가 계산한 `offer` 그대로 보여 준다 — 화면에서 계산하지 않는다.
+ * 기본 정책(scope default)이면 「기본 수수료」, 고정 수수료가 있으면 줄 하나 추가 (P9).
  */
 export function StorePartnerPledgeFields({
   offer,
@@ -52,10 +53,17 @@ export function StorePartnerPledgeFields({
         <li>
           {!percent
             ? t("partner_fee_unknown")
-            : offer.freePromoActive
-              ? t("partner_fee_after_free_line", { category, percent })
-              : t("partner_fee_line", { category, percent })}
+            : offer.feeScope === "default"
+              ? offer.freePromoActive
+                ? t("partner_fee_default_after_free_line", { percent })
+                : t("partner_fee_default_line", { percent })
+              : offer.freePromoActive
+                ? t("partner_fee_after_free_line", { category, percent })
+                : t("partner_fee_line", { category, percent })}
         </li>
+        {offer.fixedFeePhpAfter != null && offer.fixedFeePhpAfter > 0 ? (
+          <li>{t("partner_fee_fixed_line", { amount: String(offer.fixedFeePhpAfter) })}</li>
+        ) : null}
         {terms ? (
           <li className="sam-text-helper text-sam-muted">{t("partner_terms_version", { version: terms.version })}</li>
         ) : null}

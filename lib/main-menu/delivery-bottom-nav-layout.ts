@@ -1,11 +1,7 @@
-import { DIBAY_SERVICE_BRAND } from "@/lib/brand/dibay-service-brand";
-import {
-  BOTTOM_NAV_ITEMS,
-  type BottomNavItemConfig,
-} from "@/lib/main-menu/bottom-nav-config";
-import { mainBottomNavMessengerTabHref } from "@/lib/community-messenger/messenger-entry-origin";
-import { resolveDeliveryOrderHistoryHref } from "@/lib/delivery/customer/delivery-order-history-nav";
-import type { MessageKey } from "@/lib/i18n/messages";
+/*
+ * 디픽 S3(2026-12-05): 옛 배달 하단 5탭 조립(`composeDeliveryBottomNavDisplayTabs`)·`DELIVERY_DOMAIN_SWITCHER_ITEMS` 는
+ * 시험 외 호출처 0 → 삭제. 경로 판정 함수만 남는다.
+ */
 import type { MainBottomNavSecondaryRailKind } from "@/lib/main-menu/main-bottom-nav-split-layout";
 
 /** 배달 셸 하단 5탭 — 주문내역 · 장바구니 · 배달홈(허브) · 주문채팅 · 내정보 */
@@ -81,50 +77,6 @@ export function isDeliveryConsumerBottomNavSurface(pathname: string | null | und
   return false;
 }
 
-/** @deprecated — `composeDeliveryDomainSwitcherSlots` (6슬롯·운영센터) 사용 */
-export const DELIVERY_DOMAIN_SWITCHER_ITEMS: readonly BottomNavItemConfig[] = BOTTOM_NAV_ITEMS;
-
 export function isDeliveryBottomNavRail(kind: MainBottomNavSecondaryRailKind): boolean {
   return kind === "stores";
-}
-
-export function composeDeliveryBottomNavDisplayTabs(ownerStoreId?: string | null): BottomNavItemConfig[] {
-  return [
-    {
-      id: "delivery-orders",
-      href: resolveDeliveryOrderHistoryHref(ownerStoreId),
-      label: "Order history",
-      labelKey: "nav_bottom_order_history" as MessageKey,
-      icon: "orders",
-    },
-    {
-      id: "delivery-cart",
-      href: "/stores/cart",
-      label: "Cart",
-      labelKey: "nav_bottom_cart" as MessageKey,
-      icon: "cart",
-    },
-    {
-      id: "delivery-home-hub",
-      href: "/stores",
-      /** DIPICK 안 「홈」 = DIPICK 서비스 홈 — 앱 HOME(`nav.home`)과 다른 키·아이콘 (Owner 2026-11-13) */
-      label: DIBAY_SERVICE_BRAND.DIPICK,
-      labelKey: "nav_bottom_dipick_home" as MessageKey,
-      icon: "stores",
-    },
-    {
-      id: "delivery-order-chat",
-      href: mainBottomNavMessengerTabHref("delivery"),
-      label: "Order chat",
-      labelKey: "nav_bottom_order_chat" as MessageKey,
-      icon: "chat",
-    },
-    {
-      id: "delivery-my",
-      href: "/mypage",
-      label: DIBAY_SERVICE_BRAND.MY,
-      labelKey: "nav.my",
-      icon: "my",
-    },
-  ];
 }

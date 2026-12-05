@@ -1,6 +1,6 @@
 /**
  * U3 — CTA-01: buyer store-order notifications deep-link to the order card
- * (`buyerStoreOrderDetailPath` → `/orders?expand={id}`), not the order list.
+ * (`buyerStoreOrderDetailPath` → `/mypage/store-orders/{id}` · 디픽 S6 정본), not the order list.
  * CTA-04: review owner-reply notification links the buyer's reviewed order, never `/stores/owner/*`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ function makeSb() {
 }
 
 const base = { buyerUserId: "buyer-1", orderId: " order-abc ", orderNo: "SO1", storeId: "store-1" };
-const EXPECTED = "/orders?expand=order-abc";
+const EXPECTED = "/mypage/store-orders/order-abc";
 
 describe("CTA-01 buyer order notifications link to the order card", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -73,12 +73,12 @@ describe("CTA-01 buyer order notifications link to the order card", () => {
 });
 
 describe("CTA-04 review owner-reply links the buyer's order", () => {
-  it("uses buyerStoreOrderDetailPath(order_id) with /orders fallback, never owner console", () => {
+  it("uses buyerStoreOrderDetailPath(order_id) with order list fallback, never owner console", () => {
     const src = readFileSync(
       join(process.cwd(), "app/api/me/stores/[storeId]/reviews/[reviewId]/reply/route.ts"),
       "utf8"
     );
-    expect(src).toContain('link_url: orderId ? buyerStoreOrderDetailPath(orderId) : "/orders"');
+    expect(src).toContain("link_url: orderId ? buyerStoreOrderDetailPath(orderId) : BUYER_STORE_ORDERS_LIST_PATH");
     expect(src).not.toContain("link_url: `/stores/owner/reviews`");
   });
 });

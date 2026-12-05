@@ -30,6 +30,7 @@ import { Sam } from "@/lib/ui/sam-component-classes";
 import { placementMapFocusHref } from "@/lib/admin/placement-map-read-model";
 import { resolveHomeShelfShowAllHrefForShelf } from "@/lib/stores/product/stores-home-shelf-product-config";
 import {
+  coercePresentationForDataSource,
   countHomeDataSourceCandidates,
   diagnoseHomeShelfCustomerHidden,
 } from "@/lib/stores/product/stores-home-data-source";
@@ -158,6 +159,8 @@ export function AdminStoresHomeShelvesEditor({
   const saveErrText = (code: string) =>
     code === "stale_revision"
       ? t("admin_stores_home_shelves_stale_revision")
+      : code === "data_source_not_supported_for_shelf"
+        ? `${t("admin_stores_home_shelves_save_fail")} ${t("admin_stores_home_save_err_data_source")}`
       : code === "save_fail"
         ? t("admin_stores_home_shelves_save_fail")
         : `${t("admin_stores_home_shelves_save_fail")} ${adminOperatorErrorMessage(code, ko)}`;
@@ -415,7 +418,7 @@ export function AdminStoresHomeShelvesEditor({
               titleEn: source.titleEn,
               subtitleKo: source.subtitleKo,
               subtitleEn: source.subtitleEn,
-              presentation: source.presentation,
+              presentation: coercePresentationForDataSource(row.dataSource, source.presentation),
               couponIntegration: source.couponIntegration,
               /** HS-03 — 광고 연동은 대상 선반 자신의 값 유지 (일반 선반은 항상 끔). */
               adIntegration: row.adIntegration,
@@ -430,9 +433,10 @@ export function AdminStoresHomeShelvesEditor({
                 showAllRouteKey: source.productConfig.showAllRouteKey,
                 imageSource: source.productConfig.imageSource,
                 operatorMemo: source.productConfig.operatorMemo,
-                dataSource: source.productConfig.dataSource ?? source.dataSource,
+                /** S1 — 원천은 대상 선반 자기 값 유지 (선반마다 허용 원천이 하나). */
+                dataSource: row.dataSource,
               },
-              dataSource: source.dataSource,
+              dataSource: row.dataSource,
             }
           : row
       )
@@ -610,25 +614,6 @@ export function AdminStoresHomeShelvesEditor({
                   const typeLine = `${t(`admin_stores_home_ds_${row.dataSource}`)} · ${presentationShort(row.presentation, ko)}`;
                   const { candidateCount, renderedCount, diag } = rowStats(row);
                   const restLocked = isHomeRestShelf(row);
-                  const visibleOnApp =
-                    diag.customerVisible ||
-                    diag.hiddenReason === "empty_candidate" ||
-                    diag.hiddenReason === "empty_allocated";
-                  // T-11: 홈 피드를 불러오는 중·실패면 후보 수를 모른다 — 「후보 0」 으로 보이지 않게
-                  const statusLine =
-                    homeFeedStatus === "loading"
-                      ? t("admin_dfb_home_shelf_candidates_loading")
-                      : homeFeedStatus === "error"
-                        ? t("admin_dfb_home_shelf_candidates_unknown")
-                        : visibleOnApp
-                    ? `${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} ${t("admin_dfb_home_shelf_visible_yes")} · ${
-                        t("admin_stores_shown")
-                      } ${renderedCount ?? "-"}${
-                        renderedCount === 0 ? t("admin_stores_title_empty_state") : ""
-                      }`
-                    : `${t("admin_stores_cand")} ${candidateCount} · ${
-                        diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
-                      }`;
                   return (
                     <li key={row.shelfId} className="relative">
                       <div
@@ -662,7 +647,12 @@ export function AdminStoresHomeShelvesEditor({
                             ) : null}
                           </p>
                           <p className="truncate text-[12px] text-sam-muted">{typeLine}</p>
-                          <p className="truncate text-[12px] text-sam-muted">{statusLine}</p>
+                          <AdminHomeShelfRowStatus
+                            homeFeedStatus={homeFeedStatus}
+                            candidateCount={candidateCount}
+                            renderedCount={renderedCount}
+                            diag={diag}
+                          />
                         </div>
                         {/* 터치 기기용 순서 바꾸기 — 끌기는 마우스·펜용 (설계 2026-11-28 W3) */}
                         {!restLocked ? (
@@ -999,5 +989,49 @@ export function AdminStoresHomeShelvesEditor({
         </div>
       </DibayDialog>
     </>
+  );
+}
+
+/**
+ * 선반 목록 행 셋째 줄 — 앱 노출 상태.
+ * S2 (2026-12-05) — 빈 선반은 앱에서 숨김 → 빨간 「앱에 안 나옴(데이터 없음)」 + 후보 수 (H-01 대체).
+ */
+export function AdminHomeShelfRowStatus({
+  homeFeedStatus,
+  candidateCount,
+  renderedCount,
+  diag,
+}: {
+  homeFeedStatus: "loading" | "ready" | "error";
+  candidateCount: number;
+  renderedCount: number | null;
+  diag: ReturnType<typeof diagnoseHomeShelfCustomerHidden>;
+}) {
+  const { t } = useI18n();
+  const emptyHidden = diag.hiddenReason === "empty_candidate" || diag.hiddenReason === "empty_allocated";
+  return (
+    <p className="truncate text-[12px] text-sam-muted">
+      {/* T-11: 홈 피드를 불러오는 중·실패면 후보 수를 모른다 — 「후보 0」 으로 보이지 않게 */}
+      {homeFeedStatus === "loading" ? (
+        t("admin_dfb_home_shelf_candidates_loading")
+      ) : homeFeedStatus === "error" ? (
+        t("admin_dfb_home_shelf_candidates_unknown")
+      ) : diag.customerVisible ? (
+        `${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} ${t(
+          "admin_dfb_home_shelf_visible_yes"
+        )} · ${t("admin_stores_shown")} ${renderedCount ?? "-"}`
+      ) : emptyHidden ? (
+        <>
+          {`${t("admin_stores_cand")} ${candidateCount} · `}
+          <span className="font-semibold text-sam-danger" data-home-shelf-hidden-no-data="1">
+            {t("admin_stores_home_hidden_no_data")}
+          </span>
+        </>
+      ) : (
+        `${t("admin_stores_cand")} ${candidateCount} · ${
+          diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
+        }`
+      )}
+    </p>
   );
 }

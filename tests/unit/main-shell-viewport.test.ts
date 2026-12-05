@@ -101,7 +101,7 @@ describe("orders hub store review tier1", () => {
     const f = resolveMainTier1Subpage(`/orders/store/${orderId}/review`);
     expect(f?.titleText).toBe("tier1_review_write");
     expect(f?.subtitle).toBe("tier1_review_write_subtitle");
-    expect(f?.backHref).toBe(`/orders?expand=${encodeURIComponent(orderId)}`);
+    expect(f?.backHref).toBe(`/mypage/store-orders/${encodeURIComponent(orderId)}`);
     expect(f?.showHubQuickActions).toBe(false);
   });
 });

@@ -13,7 +13,8 @@ import {
 } from "@/lib/delivery/load-delivery-serviceability-runtime";
 import { DELIVERY_SERVICE_AREA_AUTHORITY } from "@/lib/delivery/service-area/authority";
 import { resolveListDistanceOutOfRange } from "@/lib/delivery/delivery-list-oor-policy";
-import { resolveStoreDiscoveryHomeDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
+import { resolveStoreDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
+import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 import { loadStoreCompletedOrderCount30dMapWithStatus } from "@/lib/stores/store-discovery-popular-store";
 import {
   getPlatformPhLguCentroid,
@@ -34,7 +35,7 @@ export type AdminHomeStorePreviewRow = {
   categorySlug: string | null;
   categoryName: string | null;
   /** 배달 탭과 같은 표시 상태 (영업시간 기준) */
-  status: "open" | "preparing" | "closed";
+  status: StoreDisplayStatus;
   isSample: boolean;
   distanceKm: number | null;
   /** 홈에 보일 수 있는 메뉴 수 (`isHomeStoreMenuVisible`) */
@@ -66,7 +67,7 @@ type Row = Record<string, unknown> & {
  * GET ?lguId=<도시 LGU id> — 그 도시를 대표 배달 주소로 둔 회원에게 홈 매장 칸 후보가 되는 매장.
  *  - 후보 = 배달 탭 홈 피드와 같은 후보(`loadHomeDiscoveryCandidateRows`: 승인·공개) 중 배달 켬
  *  - 배달 지역 = 배달 탭과 같은 판정(`evaluateStoreDeliveryServiceability`) · 회원 좌표 = 도시 중심점, 회원 LGU = lguId
- *  - 상태 = 배달 탭과 같은 표시 상태(`resolveStoreDiscoveryHomeDisplayStatus`)
+ *  - 상태 = 배달 탭과 같은 표시 상태(`resolveStoreDisplayStatus`, 4가지)
  *  - 정렬 = 영업 중 먼저 → 가까운 거리 (배달 탭의 같은 동네·주문 수 보정은 넣지 않은 근사)
  * GET ?q=검색어 — 도시 찾기. 둘 다 없으면 운영 매장이 있는 도시 목록.
  * 조회 = 관리자 전원 (홈 구성 조회와 같음).
@@ -152,7 +153,7 @@ export async function GET(req: Request) {
     inArea.push({
       ...r,
       distanceKm: svc.distanceKm,
-      status: resolveStoreDiscoveryHomeDisplayStatus({
+      status: resolveStoreDisplayStatus({
         business_hours_json: r.business_hours_json,
         is_open: r.is_open ?? null,
         point_commerce_blocked: r.point_commerce_blocked ?? null,

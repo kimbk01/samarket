@@ -45,6 +45,7 @@ import {
   prepareImageFileForFunctionUpload,
   readFunctionUploadJson,
 } from "@/lib/media/client-image-upload-prepare";
+import { BUYER_STORE_ORDERS_LIST_PATH, buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 /** S33 주문 정보 로딩 — 별 5 + 메뉴 행 2 + 사진 칸 1 + 입력 박스 */
 function StoreOrderReviewSkeleton() {
@@ -105,14 +106,9 @@ export function StoreOrderReviewForm({
   const orderId =
     (typeof orderIdProp === "string" ? orderIdProp.trim() : "") ||
     (typeof params?.orderId === "string" ? params.orderId : "");
-  const detailHref = orderId
-    ? ordersHub
-      ? `/orders?expand=${encodeURIComponent(orderId)}`
-      : `/mypage/store-orders/${encodeURIComponent(orderId)}`
-    : ordersHub
-      ? "/orders"
-      : "/mypage/store-orders";
-  const listHref = ordersHub ? "/orders" : "/mypage/store-orders";
+  /** S6 — 주문 상세·목록 정본은 내정보 주소 하나 (`buyer-store-order-routes`) */
+  const detailHref = orderId ? buyerStoreOrderDetailPath(orderId) : BUYER_STORE_ORDERS_LIST_PATH;
+  const listHref = BUYER_STORE_ORDERS_LIST_PATH;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);

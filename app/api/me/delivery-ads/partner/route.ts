@@ -12,7 +12,8 @@ import {
   ownerApplyPartnerMembership,
   isPartnerMembershipPeriodExpired,
   ownerRequestPartnerMembershipCancel,
-  partnerMembershipEffectiveStatusLabel,
+  ownerWithdrawPartnerMembership,
+  resolvePartnerApplyBlockedReason,
 } from "@/lib/stores/advertising/delivery-ad-partner-membership-writer";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
 import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
@@ -50,7 +51,12 @@ export async function GET(req: NextRequest) {
   ]);
 
   const membership = open ?? latest;
-  const lang = "ko" as const;
+  // P7 — 가입 버튼 숨김 이유 (POST 와 같은 순서). P8 — 상태 문구는 화면 카탈로그(서버 한국어 고정 문구 없음)
+  const applyBlockedReason = resolvePartnerApplyBlockedReason({
+    approvalStatus: gate.store.approval_status,
+    config,
+    open: Boolean(open),
+  });
   // ADS-05 — read-time derivation: an ACTIVE row past period_end is shown as expired and does not block re-apply.
   const periodExpired = membership ? isPartnerMembershipPeriodExpired(membership) : false;
 
@@ -75,7 +81,6 @@ export async function GET(req: NextRequest) {
       ? {
           id: membership.id,
           status: membership.status,
-          statusLabel: partnerMembershipEffectiveStatusLabel(membership, lang),
           periodExpired,
           periodStart: membership.periodStart,
           periodEnd: membership.periodEnd,
@@ -89,20 +94,19 @@ export async function GET(req: NextRequest) {
           cancelRequestedAt: membership.cancelRequestedAt,
         }
       : null,
-    canApply:
-      Boolean(config?.enabled) &&
-      Boolean(config?.acceptingNewMembers) &&
-      config?.monthlyFeeMinor != null &&
-      /** R-58: 가입 DB 함수와 같은 조건(회비 0 이하 = fee_not_configured) */
-      config.monthlyFeeMinor > 0 &&
-      !open,
+    /** R-58·P7: 가입 DB 함수와 같은 조건 + 매장 승인 상태 */
+    canApply: applyBlockedReason === null,
+    applyBlockedReason,
     canRequestCancel: membership?.status === "ACTIVE" && !periodExpired,
+    /** P5 — 가입 대기 중 신청 취소(이용료 Cash 환불) */
+    canWithdraw: membership?.status === "PENDING_REVIEW",
   });
 }
 
 /**
- * POST — apply | cancel_request
+ * POST — apply | cancel_request | withdraw
  * Body: { op, storeId, membershipId? }
+ * withdraw = 가입 대기 취소 + 환불 (P5) — 구매가 아니라 iOS 구매 차단·광고 제재 차단을 적용하지 않는다.
  */
 export async function POST(req: NextRequest) {
   const userId = await getRouteUserId();
@@ -187,6 +191,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
     }
     return NextResponse.json({ ok: true, membership: result.membership });
+  }
+
+  if (op === "withdraw") {
+    const membershipId = String(body.membershipId ?? "").trim();
+    if (!membershipId) {
+      return NextResponse.json({ ok: false, error: "missing_membership_id" }, { status: 400 });
+    }
+    const result = await ownerWithdrawPartnerMembership(sb, { storeId, membershipId, actorUserId: userId });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    return NextResponse.json({
+      ok: true,
+      membership: result.membership,
+      refunded: result.refunded,
+      amountMinor: result.amountMinor,
+    });
   }
 
   return NextResponse.json({ ok: false, error: "unknown_op" }, { status: 400 });

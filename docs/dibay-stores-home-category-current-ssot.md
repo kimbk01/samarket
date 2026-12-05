@@ -52,7 +52,7 @@ Columns: `enabled`, `display_title_*`, `ad_enabled`, `coupon_enabled`, `max_inse
 | Delivery CMS rail | right menu | `lib/admin/delivery-cms-nav.ts` |
 
 Menu path: `/admin` → 배달 → HOME 관리 / 카테고리 관리.  
-`/admin/stores-composition-policy` → `permanentRedirect` to HOME shelves (`app/admin/stores-composition-policy/page.tsx`).
+(2026-12-05 정정) `/admin/stores-composition-policy` 페이지는 main 에 없다 — 삭제된 라우트(redirect 아님). HOME 선반은 `/admin/delivery-screens` 홈 화면·`/admin/stores-home-shelves`.
 
 ---
 
@@ -65,8 +65,8 @@ Menu path: `/admin` → 배달 → HOME 관리 / 카테고리 관리.
 | HOME RESOLVER | `stores-home-shelf-product-resolve.ts` + `stores-composition-home-feed-meta.ts` → `meta.compositionPolicy.shelfProduct` | Hub reads `shelfProduct` |
 | HOME PRESENTATION | Hub dispatch `StoresHomeCompositionSlotSection.renderFoodEntryCard` + `StoresHomePrimaryStoreRowListSection`; defaults from **catalog only** | map mirrors catalog (`catalogPresentation`) |
 | HOME IMAGE (store slots) | `resolveHomeShelfStoreImage` | slot1 / slot6 pass `imageSource` |
-| HOME IMAGE (food slots) | `resolveHomeShelfFoodEntryImage` | wired; `store_profile`/`brand_logo` still collapse to product/featured on food entries |
-| HOME SHOW-ALL | `resolveHomeShelfShowAllHref` → `StoresHomeSectionShell` | enabled + routeKey ≠ `none` |
+| HOME IMAGE (food slots) | `resolveHomeShelfFoodEntryImage` | wired; 매장 프로필 우선 (`stores-home-shelf-image-resolve.ts:32-38`, 2026-12-05 정정 — 「상품으로 붕괴」 아님). 어드민 선택지에 「브랜드 로고」 없음(HS-04), 저장값 `brand_logo` 는 매장 프로필로 표시 |
+| HOME SHOW-ALL | `resolveHomeShelfShowAllHrefForShelf` → `StoresHomeSectionShell` | 2026-12-05 S12: 모든 선반 끔(`showAllRouteKeysForDataSource` = 빈 목록 · H-15) |
 | HOME COUPON/AD BENEFIT | `resolveHomeShelfCardBenefit` → card `benefit` props | food_horizontal / high_rating / store_* / brand / timesale bind badge/line/sponsored |
 
 **Composer data (ranking/IDs):** `stores-home-composer.ts` — unchanged by CMS entityType.
@@ -100,16 +100,26 @@ Owner: `lib/stores/product/stores-home-shelf-product-catalog.ts`
 | shelfId | composerSlot | entity | default presentation |
 |---------|--------------|--------|----------------------|
 | order_now | slot0Food | product | food_horizontal |
-| main_stores | slot1Stores | store | timesale_vertical |
-| popular | slot2Food | store | store_horizontal |
-| delivery_fee_discount | slot3Food | store | timesale_vertical |
+| main_stores | slot1Stores | store | timesale_vertical (unavailable — CUT2 제거) |
+| popular_menu | slot2Food | store | store_horizontal |
+| delivery_fee_benefit | slot3Food | store | timesale_vertical |
 | high_rating | slot4Food | store | store_horizontal |
-| fast_arrival | slot6NearbyStores | store | timesale_vertical |
+| fast_arrival | slot6NearbyStores | store | timesale_vertical (unavailable — CUT2 보류) |
 | new_store | newStoreFood | store | store_teaser_horizontal |
-| promo_campaign | campaignFood | brand | brand_circular |
+| editorial_promo | campaignFood | brand | brand_circular |
 | recommended | slot5Food | store | editorial_grid |
 | rest_stores | slot6RestStores | store | timesale_vertical |
 | praise_reviews / queue_popular / timesale_countdown | — | — | unavailable |
+
+구 별칭(`popular`·`promo_campaign`·`delivery_fee_discount`)은 DB 행 읽기 별칭만 (`STORES_HOME_SHELF_ID_LEGACY_ALIASES`).
+
+### 12-1. 선반 원천 잠금 · 빈 선반 숨김 · 전체 보기 끔 (2026-12-05 · Owner 「진행」)
+
+| 규칙 | 내용 | 단일 위치 |
+|---|---|---|
+| 원천 잠금 (S1) | 선반마다 허용 원천 = 자기 shelfId 와 같은 원천 하나. 표에 없는 선반 = 슬롯 기본 원천. 저장값이 표 밖이면 HOME RESOLVER 가 허용 첫 값으로 바꿔 씀, 어드민 저장 400 `data_source_not_supported_for_shelf`, 어드민 「데이터 원천」 칸은 읽기 전용 | `allowedDataSourcesForShelf` · `mergeShelf` |
+| 빈 선반 숨김 (S2) | 켜진 선반이라도 그릴 매장 0곳이면 고객 화면에서 빠짐. 어드민 목록 「앱에 안 나옴(데이터 없음)」 (10-29 H-01 대체, 충돌 C-2 승인) | `homeShelfRenderableCount` · `resolveOrderedVisibleHomeCompositionSlots` |
+| 전체 보기 끔 (S12) | 업종 무관 목록 화면이 없어 모든 선반 전체 보기 없음 (H-15) | `showAllRouteKeysForDataSource` |
 
 ---
 
@@ -120,7 +130,7 @@ Owner: `lib/stores/product/stores-home-shelf-product-catalog.ts`
 | `StoresHomeInsertionRails.tsx` | **DELETED** |
 | `StoreBrowseInsertionRowCards.tsx` | **DELETED** |
 | `AdminStoresCompositionPolicyPage.tsx` | **DELETED** |
-| `/admin/stores-composition-policy` page | redirect only |
+| `/admin/stores-composition-policy` page | **DELETED** (main 에 라우트 없음 — 2026-12-05 정정) |
 | HOME PUT on composition-policy API | rejected (`use_stores_home_shelves`) |
 | Planner slot names `future_ad_insertion` / `future_coupon_insertion` | internal planner ids only — not customer text cards |
 
@@ -146,7 +156,7 @@ Owner: `lib/stores/product/stores-home-shelf-product-catalog.ts`
 | StoreBrowseCategoryRowCard integrated benefit | KEEP |
 | Stale insertion rails / orphan composition Admin page | DELETED |
 | Dual HOME write | REJECT on API |
-| Food-path `store_profile`/`brand_logo` true logo authority | OPEN (collapses to product) — not claimed CLOSED for food image brand/profile |
+| Food-path image | 매장 프로필 우선 (`stores-home-shelf-image-resolve.ts:32-38`) — 2026-12-05 정정 |
 
 ---
 

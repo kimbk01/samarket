@@ -35,6 +35,7 @@ export function DeliveryAdOwnerPreviewWorkspace({
   store,
   storeLoadError,
   presentationMode = "default",
+  isSampleStore,
 }: {
   productKind: DeliveryAdProductKey;
   selectedInventoryKey: string;
@@ -45,6 +46,8 @@ export function DeliveryAdOwnerPreviewWorkspace({
   store?: StoreHomeFeedItem | null;
   storeLoadError?: boolean;
   presentationMode?: "default" | "owner_product";
+  /** 샘플 매장이면 「샘플 광고」 (디픽 감사 A3) */
+  isSampleStore?: boolean | null;
 }) {
   const { t } = useI18n();
   const ownerProduct = presentationMode === "owner_product";
@@ -79,6 +82,7 @@ export function DeliveryAdOwnerPreviewWorkspace({
         bannerCreative={bannerCreative ?? null}
         ctaLabel={ctaLabel ?? null}
         ctaDestinationLabel={ctaDestinationLabel ?? null}
+        isSampleStore={isSampleStore ?? null}
       />
     </DeliveryAdOwnerPhoneFrame>
   );

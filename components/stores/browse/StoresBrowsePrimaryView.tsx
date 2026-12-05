@@ -187,10 +187,9 @@ export function StoresBrowsePrimaryView({
   const [browseInsertionRows, setBrowseInsertionRows] = useState<StoresBrowseInsertionMetaRow[] | null>(
     null
   );
+  /** 업종 표시 제목은 taxonomy 경로(P-02 `applyBrowseScopeDisplayTitles`)로 탭·칩에 적용 — 여기 두 번 받던 상태는 디픽 S4(2026-12-05) 삭제 */
   const [browseScopePolicy, setBrowseScopePolicy] = useState<{
     enabled: boolean;
-    displayTitleKo: string | null;
-    displayTitleEn: string | null;
     cardType: "store" | "product" | "mixed";
     defaultSort?: StoreBrowseSortId;
   } | null>(null);
@@ -596,8 +595,6 @@ export function StoresBrowsePrimaryView({
             };
             browseScopePolicy?: {
               enabled?: boolean;
-              displayTitleKo?: string | null;
-              displayTitleEn?: string | null;
               cardType?: "store" | "product" | "mixed";
               defaultSort?: StoreBrowseSortId;
             };
@@ -632,8 +629,6 @@ export function StoresBrowsePrimaryView({
           scopePol
             ? {
                 enabled: scopePol.enabled !== false,
-                displayTitleKo: scopePol.displayTitleKo ?? null,
-                displayTitleEn: scopePol.displayTitleEn ?? null,
                 cardType: scopePol.cardType ?? "store",
                 defaultSort: "default",
               }

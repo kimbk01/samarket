@@ -12,7 +12,8 @@ import {
 } from "@/lib/stores/store-detail-ui";
 import { APP_TIER1_BAR_INNER_ALIGNED_CLASS } from "@/lib/ui/app-content-layout";
 import { formatStoreLocationLine } from "@/lib/stores/store-location-label";
-import { resolveStoreFrontCommerceState } from "@/lib/stores/store-auto-hours";
+import { resolveStoreDisplayStatus } from "@/lib/stores/store-discovery-eligibility";
+import type { StoreDisplayStatus } from "@/lib/stores/store-display-status-label";
 import {
   readStoreFulfillmentPref,
   writeStoreFulfillmentPref,
@@ -179,11 +180,15 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
 
   const locationSubtitle = store ? formatStoreLocationLine(store) : null;
 
-  const commerceState = store
-    ? resolveStoreFrontCommerceState(store.business_hours_json, store.is_open ?? null)
-    : null;
   void openTick;
-  const isOpenForOrder = commerceState?.isOpenForCommerce ?? true;
+  /** S23 — 상단 줄 상태 알약도 목록·상세와 같은 4가지 */
+  const displayStatus: StoreDisplayStatus = store
+    ? resolveStoreDisplayStatus({
+        business_hours_json: store.business_hours_json,
+        is_open: store.is_open ?? null,
+        delivery_available: store.delivery_available ?? null,
+      })
+    : "open";
   const deliveryAvailable = store?.delivery_available === true;
   const pickupAvailable = store?.pickup_available !== false;
 
@@ -201,7 +206,7 @@ export function StoreSlugStickyBar({ slug }: { slug: string }) {
   const orderChrome =
     isStoreMenuRoot && store
       ? {
-          isOpenForOrder,
+          displayStatus,
           deliveryAvailable,
           pickupAvailable,
           fulfillmentMode,

@@ -61,7 +61,7 @@ describe("실기 결함 수정", () => {
   });
 
   it("관련 줄 = 매장명 먼저", () => {
-    for (const f of ["components/mypage/MyStoreOrderDetailView.tsx", "components/mypage/MyStoreOrderExpandPanel.tsx"]) {
+    for (const f of ["components/mypage/MyStoreOrderDetailView.tsx"]) {
       expect(read(f), f).toContain("[order.store_name, order.order_no]");
     }
   });

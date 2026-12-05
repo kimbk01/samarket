@@ -22,6 +22,7 @@ import {
   type DeliveryAdBannerCreativeView,
 } from "@/lib/stores/advertising/delivery-ad-banner-contract";
 import type { DeliveryAdInventoryKey } from "@/lib/stores/advertising/delivery-ad-inventory";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import type { DeliveryAdProductKey } from "@/lib/stores/advertising/delivery-ad-product-registry";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -48,6 +49,8 @@ export type DeliveryAdPlacementPreviewProps = {
   className?: string;
   /** UI-1 — Owner application step 3: hide technical preview chrome. */
   presentationMode?: "default" | "owner_product";
+  /** 샘플 매장이면 「샘플 광고」 — 없으면 `store.isSampleStore` (디픽 감사 A3) */
+  isSampleStore?: boolean | null;
 };
 
 function OrganicMarker({ label }: { label: string }) {
@@ -85,6 +88,7 @@ export function DeliveryAdPlacementPreview(props: DeliveryAdPlacementPreviewProp
   } = props;
 
   const ownerProduct = presentationMode === "owner_product";
+  const adTagLabel = t(deliveryAdTagLabelKey(props.isSampleStore ?? store?.isSampleStore));
 
   const tokenGate = assertPlacementPreviewNoExposureToken(renderContext, null);
   if (!tokenGate.ok) {
@@ -215,7 +219,7 @@ export function DeliveryAdPlacementPreview(props: DeliveryAdPlacementPreviewProp
                       store={store}
                       locale={locale}
                       benefit={{
-                        imageBadgeLabel: t("store_insertion_sponsored"),
+                        imageBadgeLabel: adTagLabel,
                         imageBadgeClassName: "bg-[#FF8A00]/90 text-white",
                         benefitLine: null,
                         sponsored: true,
@@ -233,7 +237,7 @@ export function DeliveryAdPlacementPreview(props: DeliveryAdPlacementPreviewProp
                       campaignBenefit={{
                         kind: "paid_ad",
                         sponsored: true,
-                        promoLine: t("store_insertion_sponsored"),
+                        promoLine: adTagLabel,
                       }}
                     />
                   </ul>
@@ -261,7 +265,7 @@ export function DeliveryAdPlacementPreview(props: DeliveryAdPlacementPreviewProp
                     href: String(destinationHref ?? "").trim(),
                     ctaLabel: ctaLabel ?? null,
                   }}
-                  adLabel={t("store_insertion_sponsored")}
+                  adLabel={adTagLabel}
                   renderContext={renderContext}
                   campaignId={null}
                   exposureToken={null}

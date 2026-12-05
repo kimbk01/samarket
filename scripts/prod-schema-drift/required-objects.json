@@ -1833,19 +1833,6 @@
       "inventory_id",
       "priority"
     ],
-    "delivery_bottom_nav_items": [
-      "color",
-      "created_at",
-      "href",
-      "icon_key",
-      "id",
-      "is_active",
-      "is_center",
-      "label",
-      "requires_store_id",
-      "sort_order",
-      "updated_at"
-    ],
     "delivery_coverage_policy_state": [
       "active_policy_version",
       "building_policy_version",

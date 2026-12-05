@@ -15,7 +15,10 @@ import { DELIVERY_AD_OWNER_ROUTES } from "@/lib/stores/advertising/delivery-ad-r
 import { loadMemberPromotionProducts } from "@/lib/points/member-promotion-products-server";
 import { listActiveFeedAdProductsOrThrow } from "@/lib/ads/feed-ad-products";
 import { loadDeliveryAdCommercialCatalog } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
-import { calculateDeliveryAdCommercialQuote } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
+import {
+  calculateDeliveryAdCommercialQuote,
+  DELIVERY_AD_PARTNER_PERIOD_DAYS_DEFAULT,
+} from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { isOwnerSellableDeliveryAdPlacement } from "@/lib/stores/advertising/delivery-ad-owner-sellable";
 import {
   evaluateDeliveryHomeNotRecruiting,
@@ -191,7 +194,7 @@ export async function loadAdPricingGuide(sb: SupabaseClient): Promise<AdPricingG
           feeMinor: cfg.monthlyFeeMinor,
           discountPercent: cfg.advertisingDiscountPercent,
           /** C-DB SA-09: 파트너 기간은 DB 가 30일 고정 (`admin_partner_membership_decide`) */
-          days: 30,
+          days: DELIVERY_AD_PARTNER_PERIOD_DAYS_DEFAULT,
           applyHref: DELIVERY_AD_OWNER_ROUTES.partner,
         }
       : null;

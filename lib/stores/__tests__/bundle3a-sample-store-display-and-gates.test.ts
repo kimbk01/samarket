@@ -3,9 +3,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  resolveStoreDiscoveryBrowseDisplayStatus,
+  resolveStoreDisplayStatus,
   resolveStoreDiscoveryEligibility,
-  resolveStoreDiscoveryHomeDisplayStatus,
   type StoreDiscoveryEligibilityInput,
 } from "@/lib/stores/store-discovery-eligibility";
 import { flattenStoreListSalesPermission } from "@/lib/stores/store-list-sales-permission";
@@ -47,13 +46,11 @@ describe("S-02 — 샘플 ≠ 영업 종료 (목록 상태·정렬)", () => {
     });
     expect(sample.orderable).toBe(false);
     expect(sample.browseDisplayStatus).toBe("open");
-    expect(sample.homeDisplayStatus).toBe("open");
     expect(sample.rank).toBe(real.rank);
   });
   it("샘플 영업 외 시간 → closed (영업시간 그대로)", () => {
     const input = { ...closedManually, sales_allowed: false, is_sample_store: true, delivery_available: true };
-    expect(resolveStoreDiscoveryBrowseDisplayStatus(input)).toBe("closed");
-    expect(resolveStoreDiscoveryHomeDisplayStatus(input)).toBe("closed");
+    expect(resolveStoreDisplayStatus(input)).toBe("closed");
     expect(resolveStoreDiscoveryEligibility(input).orderable).toBe(false);
   });
   it("실매장 판매 중지(샘플 아님) → 기존대로 closed · 최하위(rank 5) — 불변", () => {
@@ -67,7 +64,6 @@ describe("S-02 — 샘플 ≠ 영업 종료 (목록 상태·정렬)", () => {
     expect(e.rank).toBe(5);
     expect(e.orderable).toBe(false);
     expect(e.browseDisplayStatus).toBe("closed");
-    expect(e.homeDisplayStatus).toBe("closed");
   });
   it("is_sample_store 생략(구 경로) → 기존 동작", () => {
     const e = resolveStoreDiscoveryEligibility({ ...openAllDay, sales_allowed: false, delivery_available: true });

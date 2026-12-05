@@ -158,7 +158,8 @@ export function AdsConsoleEditPanel({
       loaded.formKind,
       values,
       "draft",
-      changes.map((c) => c.field)
+      changes.map((c) => c.field),
+      loaded.preset
     );
     setProblems(found);
     if (found.length) return;

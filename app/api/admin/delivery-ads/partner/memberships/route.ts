@@ -20,6 +20,7 @@ import {
 } from "@/lib/stores/advertising/delivery-ad-partner-membership-writer";
 import { formatDeliveryAdPhpMinor } from "@/lib/stores/advertising/delivery-ad-commercial-labels";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { notifyPartnerMembershipDecision } from "@/lib/stores/advertising/delivery-ad-partner-membership-notify.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,6 +102,17 @@ export async function GET(req: NextRequest) {
   });
 }
 
+/**
+ * P17 (2026-12-05) — 그 사이 상태가 바뀐 결정(illegal_transition)은 409 status_changed
+ * (매장 승인 PATCH 와 같은 규칙 · 어드민 공용 문구 「다른 관리자가 먼저 상태를 바꿨습니다」).
+ */
+function decisionFailedResponse(error: string) {
+  if (error === "illegal_transition") {
+    return NextResponse.json({ ok: false, error: "status_changed" }, { status: 409 });
+  }
+  return NextResponse.json({ ok: false, error }, { status: 400 });
+}
+
 type PostBody = {
   op?: string;
   membershipId?: string;
@@ -140,7 +152,7 @@ export async function POST(req: NextRequest) {
       periodDays: body.periodDays,
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -148,6 +160,14 @@ export async function POST(req: NextRequest) {
       targetId: membershipId,
       action: "delivery_ad_partner_membership.approve",
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null, periodDays: body.periodDays ?? null },
+    });
+    // P4 — 사장님 알림 (실패해도 결정 유지)
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_approve",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
     });
     return NextResponse.json({
       ok: true,
@@ -163,7 +183,7 @@ export async function POST(req: NextRequest) {
       reason: String(body.reason ?? "admin_partner_reject"),
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -171,6 +191,13 @@ export async function POST(req: NextRequest) {
       targetId: membershipId,
       action: "delivery_ad_partner_membership.reject",
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null, refundIdempotent: result.refundIdempotent },
+    });
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_reject",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
     });
     return NextResponse.json({
       ok: true,
@@ -186,7 +213,7 @@ export async function POST(req: NextRequest) {
       reason: String(body.reason ?? `admin_partner_${op}`),
     });
     if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      return decisionFailedResponse(result.error);
     }
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -194,6 +221,13 @@ export async function POST(req: NextRequest) {
       targetId: membershipId,
       action: `delivery_ad_partner_membership.${op}`,
       after: { storeId: result.membership.storeId, status: result.membership.status, reason: body.reason ?? null },
+    });
+    await notifyPartnerMembershipDecision(sb, {
+      action: "partner_membership_end",
+      membershipId: result.membership.id,
+      storeId: result.membership.storeId,
+      reason: body.reason ?? null,
+      adminActorId: admin.userId,
     });
     return NextResponse.json({ ok: true, membership: result.membership });
   }

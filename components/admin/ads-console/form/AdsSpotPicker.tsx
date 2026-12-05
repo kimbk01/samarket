@@ -73,7 +73,8 @@ export function AdsSpotPicker({
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {placementSpotsOfDomain(d).map((spot) => {
               const preset = adsFormSpotPreset(spot.key);
-              const operatorOk = Boolean(preset) && spot.posters.includes("operator") && !spot.notSold;
+              /** notSold = 「매장이 살 수 없음」 — 운영 등록 금지가 아님 (디픽 감사 A5 · 검색 상단) */
+              const operatorOk = Boolean(preset) && spot.posters.includes("operator");
               return (
                 <div key={spot.key} className="space-y-1">
                   <AdminActionButton

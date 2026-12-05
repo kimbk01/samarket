@@ -118,7 +118,9 @@ function StoresHomeTimesaleRowCardInner({
       ? { label: t("store_open_now"), className: "bg-sam-success-soft text-sam-success" }
       : store.status === "preparing"
         ? { label: t("store_preparing"), className: "bg-sam-warning-soft text-sam-warning" }
-        : { label: t("store_closed_now"), className: "bg-sam-surface-muted text-sam-muted" };
+        : store.status === "resting"
+          ? { label: t("store_resting_now"), className: "bg-sam-warning-soft text-sam-warning" }
+          : { label: t("store_closed_now"), className: "bg-sam-surface-muted text-sam-muted" };
 
   const badgeLabels = resolveStoreListCardBadges({
     statusLabel: statusBadge.label,

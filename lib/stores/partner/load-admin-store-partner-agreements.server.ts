@@ -197,23 +197,21 @@ export async function loadAdminStorePartnerAgreementList(
     const fu = normalizeFreeUntil(r.free_until);
     if (fu) overrideByStore.set(String(r.store_id ?? ""), fu);
   }
-  const policyByStore = new Map<string, { endsAt: string | null; createdAt: string }>();
+  const policyByStore = new Map<string, { endsAt: string | null; createdAt: string; source: "promise" | "store" }>();
   for (const raw of (polRes.error ? [] : polRes.data) ?? []) {
     const r = raw as Record<string, unknown>;
     const sid = String(r.store_id ?? "");
     const createdAt = String(r.created_at ?? "");
     const prev = policyByStore.get(sid);
     if (!prev || prev.createdAt < createdAt) {
-      policyByStore.set(sid, { endsAt: typeof r.ends_at === "string" ? r.ends_at : null, createdAt });
+      policyByStore.set(sid, { endsAt: typeof r.ends_at === "string" ? r.ends_at : null, createdAt, source: "store" });
     }
   }
-  // 2026-11-30 부터 오픈 기념 무료 = 감면 규칙 — 0% 정책 행이 없는 매장은 감면 규칙이 덮는 끝을 보여 준다
+  // 2026-11-30 부터 오픈 기념 무료 = 감면 규칙 — 0% 정책 행이 없는 매장은 감면 규칙이 덮는 끝을 보여 준다.
+  // 승인 전 매장도 승인 기준으로 넘겨 「승인하면 받을 무료」를 구한다 — 승인 여부는 모델이 구분 (P12, 2026-12-05)
   const coverage = await loadLaunchFreeReliefCoverage(
     sb as SupabaseClient,
-    stores.map((st) => {
-      const a = String(st.approval_status ?? "").trim();
-      return { id: String(st.id ?? ""), approved: a === "approved" || a === "suspended" };
-    })
+    stores.map((st) => ({ id: String(st.id ?? ""), approved: true }))
   );
   // 실제 무료 끝 = 예전 0% 정책 행(지난 것 제외, 끝 없음 = 계속)과 감면 규칙 중 더 늦은 쪽 — 상세와 같은 규칙
   const nowMs = Date.now();
@@ -225,7 +223,7 @@ export async function loadAdminStorePartnerAgreementList(
     for (const [sid, c] of coverage.byStore) {
       const prev = policyByStore.get(sid);
       if (!prev || (prev.endsAt != null && Date.parse(c.endsAt) > Date.parse(prev.endsAt))) {
-        policyByStore.set(sid, { endsAt: c.endsAt, createdAt: prev?.createdAt ?? "" });
+        policyByStore.set(sid, { endsAt: c.endsAt, createdAt: prev?.createdAt ?? "", source: c.source });
       }
     }
   }

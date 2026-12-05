@@ -79,7 +79,7 @@ export type GuestSurfaceView = "public" | "intro_panel";
  * 계정 자체 화면 — 비회원에게 보여 줄 데이터가 없어 소개 패널만 (page 최상단에서 비회원이면 회원 화면 부품을 그리지 않는다).
  * 앱 안에서 누르는 입구(알림 종·주문 내역 아이콘)가 로그인 전체 화면으로 가지 않게 한다.
  */
-export const GUEST_INTRO_PANEL_EXACT_PATHS = ["/notifications", "/orders/activity"] as const;
+export const GUEST_INTRO_PANEL_EXACT_PATHS = ["/notifications", "/orders/activity", "/mypage/store-orders"] as const;
 
 /** 비회원 소개 패널 경로 */
 export function isGuestIntroPanelPath(pathname: string): boolean {

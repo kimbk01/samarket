@@ -12,7 +12,6 @@ const PALETTE = /\b(?:text|bg|border|ring|divide)-(?:red|amber|blue|sky|emerald|
 describe("S30·S31 하드코딩 색 제거 — 토큰만 (X19·C5)", () => {
   const files = [
     "components/mypage/MyStoreOrdersView.tsx",
-    "components/mypage/MyStoreOrderExpandPanel.tsx",
     "components/mypage/MyStoreOrderDetailView.tsx",
   ];
   it.each(files)("%s: hex 0 · 팔레트 0", (rel) => {
@@ -56,7 +55,8 @@ describe("S30·S31 하드코딩 색 제거 — 토큰만 (X19·C5)", () => {
     // 다크 모드 없음 — 기기 다크여도 라이트 값 그대로
     expect(hub).not.toContain("prefers-color-scheme");
     const view = src("components/mypage/MyStoreOrdersView.tsx");
-    expect(view).toContain('data-store-orders-surface={isDeliveryHub ? "delivery-hub" : "mypage"}');
+    // 디픽 S6(2026-12-05) — 배달 허브 변형 삭제, 목록은 내정보 표면 하나
+    expect(view).toContain('data-store-orders-surface="mypage"');
     expect(view).toContain('import "@/app/store-order-list-tokens.css"');
   });
 });
@@ -64,7 +64,6 @@ describe("S30·S31 하드코딩 색 제거 — 토큰만 (X19·C5)", () => {
 describe("S30·S31·S34 오류 코드 노출 금지", () => {
   it.each([
     "components/mypage/MyStoreOrdersView.tsx",
-    "components/mypage/MyStoreOrderExpandPanel.tsx",
     "components/mypage/MyStoreOrderDetailView.tsx",
     "components/mypage/MyStoreInquiriesView.tsx",
   ])("%s", (rel) => {

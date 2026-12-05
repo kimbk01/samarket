@@ -607,6 +607,14 @@ export async function searchDeliveryDomain(input: {
       organicStoreIds: mergedStores.map((s) => s.id),
       query: keyword,
     });
+    if (searchTopBanner) {
+      /** 디픽 감사 A4 — 광고 매장은 반드시 검색 결과 매장 중 하나(search_relevance) → 결과 행으로 샘플 판정 (추가 조회 0) */
+      const bannerStoreId = searchTopBanner.storeId;
+      searchTopBanner = {
+        ...searchTopBanner,
+        isSampleStore: mergedStores.find((s) => s.id === bannerStoreId)?.isSampleStore === true,
+      };
+    }
   } catch (e) {
     console.error("[delivery-search] searchTopBanner", e instanceof Error ? e.message : e);
     searchTopBanner = null;

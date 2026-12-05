@@ -1321,6 +1321,13 @@ export function AdminStoresCategoryPolicyEditor({
           </div>
         </div>
 
+        {/* 디픽 S11(2026-12-05) — 어느 설정이 어디에 쓰이는지: 메뉴가 켜지면 고객 상단 탭·아이콘은 배달 메뉴, 이 화면은 업종 목록만 */}
+        <p
+          className="rounded-ui-rect border border-sam-border bg-sam-surface-muted px-3 py-2 text-[12px] text-sam-fg"
+          data-admin-category-policy-scope-note="1"
+        >
+          {translateBy(ko ? "ko" : "en", "admin_stores_category_policy_scope_note")}
+        </p>
         <p
           className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[12px] text-sam-warning"
           data-admin-category-ads-boundary="1"

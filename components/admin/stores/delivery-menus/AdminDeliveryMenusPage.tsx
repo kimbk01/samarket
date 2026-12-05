@@ -25,7 +25,12 @@ import { computeDeliveryMenuStoreIds } from "@/lib/stores/delivery-menus/deliver
 import {
   DELIVERY_MENU_LINK_TARGET_LABEL_KEYS,
   DELIVERY_MENU_LINK_TARGETS,
+  deliveryMenuLinkEmptyReasonKey,
+  isDeliveryMenuLinkTarget,
+  isDeliveryMenuLinkTargetEmpty,
+  readDeliveryMenuLinkAvailability,
   type DeliveryMenuAdminRow,
+  type DeliveryMenuLinkAvailability,
 } from "@/lib/stores/delivery-menus/delivery-menu-types";
 import { MIRROR_GOLD } from "@/lib/design/delivery-browse-chrome";
 import {
@@ -74,6 +79,33 @@ function moveInList<T extends { id: string }>(list: T[], id: string, delta: -1 |
   return next;
 }
 
+/** S24 — 연결 대상 데이터가 없어 앱에서 빠지면 이유 문구 키, 아니면 null */
+function linkHiddenReasonKey(target: string | null | undefined, availability: DeliveryMenuLinkAvailability | null) {
+  if (!target || !isDeliveryMenuLinkTarget(target)) return null;
+  return isDeliveryMenuLinkTargetEmpty(target, availability) ? deliveryMenuLinkEmptyReasonKey(target) : null;
+}
+
+/** S24 — 「누르면」 줄 끝 빨간 표시 「앱에 안 나옴(데이터 없음)」 + 이유 한 줄 */
+export function DeliveryMenuLinkHiddenMark({
+  ko,
+  target,
+  availability,
+}: {
+  ko: boolean;
+  target: string | null | undefined;
+  availability: DeliveryMenuLinkAvailability | null;
+}) {
+  const reasonKey = linkHiddenReasonKey(target, availability);
+  if (!reasonKey) return null;
+  const lang = ko ? "ko" : "en";
+  return (
+    <span className="flex flex-col" data-admin-delivery-menu-hidden-no-data="1">
+      <span className="text-[12px] font-semibold text-sam-danger">{translateBy(lang, "admin_stores_delivery_menu_hidden_no_data")}</span>
+      <span className="text-[12px] text-sam-danger">{translateBy(lang, reasonKey)}</span>
+    </span>
+  );
+}
+
 export function AdminDeliveryMenusPage() {
   const { t, language } = useI18n();
   const ko = language === "ko";
@@ -84,6 +116,24 @@ export function AdminDeliveryMenusPage() {
   const canWrite = useAdminRouteAction("/admin/delivery-menus").allowed;
   const [screen, setScreen] = useState<DeliveryMenuPreviewScreen>({ kind: "home", rootId: null });
   const [pick, setPick] = useState<Pick | null>(null);
+  /** S24 — 고객 메뉴와 같은 판정(공개 taxonomy 응답, 서버 메모리 캐시). 못 읽으면 null = 표시 없음. */
+  const [linkAvailability, setLinkAvailability] = useState<DeliveryMenuLinkAvailability | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/stores/taxonomy", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: unknown) => {
+        if (cancelled || !json || typeof json !== "object") return;
+        setLinkAvailability(
+          readDeliveryMenuLinkAvailability((json as { deliveryMenuLinkAvailability?: unknown }).deliveryMenuLinkAvailability)
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const reload = useCallback(async () => {
     const r = await fetchDeliveryMenusAdmin();
@@ -189,12 +239,18 @@ export function AdminDeliveryMenusPage() {
           badgeText: m.badge_text,
           feature:
             m.parent_id == null && m.show_feature && (m.feature_title ?? "").trim()
-              ? { title: m.feature_title ?? "", imageUrl: m.feature_image_url, bg: m.feature_bg }
+              ? {
+                  title: m.feature_title ?? "",
+                  imageUrl: m.feature_image_url,
+                  bg: m.feature_bg,
+                  hiddenReasonKey: linkHiddenReasonKey(m.feature_link_target, linkAvailability),
+                }
               : null,
           storeCount: count,
+          hiddenReasonKey: m.parent_id != null ? linkHiddenReasonKey(m.link_target, linkAvailability) : null,
         };
       }),
-    [menus, computed, storeById]
+    [menus, computed, storeById, linkAvailability]
   );
 
   const toPreviewStore = useCallback(
@@ -379,6 +435,7 @@ export function AdminDeliveryMenusPage() {
                     ko={ko}
                     busy={busy || !canWrite}
                     root={root}
+                    linkAvailability={linkAvailability}
                     onSave={(patch) => run(() => updateDeliveryMenu(root.id, patch))}
                     onUpload={(file) => run(() => uploadDeliveryMenuImage("menu_feature", root.id, file))}
                     onDeleteImage={() => run(() => deleteDeliveryMenuImage("menu_feature", root.id))}
@@ -392,6 +449,7 @@ export function AdminDeliveryMenusPage() {
               ko={ko}
               busy={busy || !canWrite}
               menu={pickedMenu}
+              linkAvailability={linkAvailability}
               roots={roots}
               siblings={childrenOf(pickedMenu.parent_id ?? "")}
               allMenus={menus}
@@ -457,7 +515,7 @@ export function AdminDeliveryMenusPage() {
               initial={[...data.shortcuts]
                 .filter((s) => s.root_menu_id === pick.rootId)
                 .sort((a, b) => a.sort_order - b.sort_order)
-                .map((s) => ({ store_id: s.store_id, caption: s.caption }))}
+                .map((s) => ({ store_id: s.store_id, caption: s.caption, caption_en: s.caption_en }))}
               stores={visibleStores}
               onSave={(list) => run(() => saveDeliveryMenuShortcuts(pick.rootId, list))}
             />
@@ -571,6 +629,7 @@ function RootEditor({
   const [nameKo, setNameKo] = useState(root.name_ko);
   const [nameEn, setNameEn] = useState(root.name_en ?? "");
   const [badge, setBadge] = useState(root.badge_text ?? "");
+  const [badgeEn, setBadgeEn] = useState(root.badge_text_en ?? "");
   const [moveTo, setMoveTo] = useState("");
   const idx = roots.findIndex((r) => r.id === root.id);
   const moveOptions = allMenus.filter((m) => m.parent_id != null && m.parent_id !== root.id && !m.link_target);
@@ -609,7 +668,9 @@ function RootEditor({
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_tab_badge")}</span>
         <input className={`${INPUT} max-w-[160px]`} value={badge} maxLength={16} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_e_g_deal")} onChange={(e) => setBadge(e.target.value)} />
-        <AdminActionButton size="sm" disabled={busy} onClick={() => onSave({ badge_text: badge || null })}>
+        {/* S5 — 영어 문구 (한국어를 넣으면 필수, 서버 400 english_text_required) */}
+        <input className={`${INPUT} max-w-[160px]`} value={badgeEn} maxLength={16} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")} onChange={(e) => setBadgeEn(e.target.value)} />
+        <AdminActionButton size="sm" disabled={busy} onClick={() => onSave({ badge_text: badge || null, badge_text_en: badgeEn || null })}>
           {adminCta("save", ko)}
         </AdminActionButton>
       </div>
@@ -640,15 +701,18 @@ function FeatureEditor({
   onSave,
   onUpload,
   onDeleteImage,
+  linkAvailability,
 }: {
   ko: boolean;
   busy: boolean;
   root: DeliveryMenuAdminRow;
+  linkAvailability: DeliveryMenuLinkAvailability | null;
   onSave: (patch: Record<string, unknown>) => void;
   onUpload: (file: File) => void;
   onDeleteImage: () => void;
 }) {
   const [title, setTitle] = useState(root.feature_title ?? "");
+  const [titleEn, setTitleEn] = useState(root.feature_title_en ?? "");
   const [bg, setBg] = useState(root.feature_bg ?? MIRROR_GOLD);
   const [link, setLink] = useState(root.feature_link_target ?? "");
   return (
@@ -662,6 +726,7 @@ function FeatureEditor({
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_text_3")}</span>
         <input className={`${INPUT} max-w-sm`} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+        <input className={`${INPUT} max-w-sm`} value={titleEn} maxLength={60} placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")} onChange={(e) => setTitleEn(e.target.value)} />
       </div>
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_accent")}</span>
@@ -678,11 +743,14 @@ function FeatureEditor({
             </option>
           ))}
         </select>
+        <DeliveryMenuLinkHiddenMark ko={ko} target={root.feature_link_target} availability={linkAvailability} />
       </div>
       <AdminActionButton
         variant="primary"
         disabled={busy}
-        onClick={() => onSave({ feature_title: title || null, feature_bg: bg || null, feature_link_target: link || null })}
+        onClick={() =>
+          onSave({ feature_title: title || null, feature_title_en: titleEn || null, feature_bg: bg || null, feature_link_target: link || null })
+        }
       >
         {adminCta("save", ko)}
       </AdminActionButton>
@@ -713,6 +781,7 @@ function MenuEditor({
   ko,
   busy,
   menu,
+  linkAvailability,
   roots,
   siblings,
   allMenus,
@@ -727,6 +796,7 @@ function MenuEditor({
   ko: boolean;
   busy: boolean;
   menu: DeliveryMenuAdminRow;
+  linkAvailability: DeliveryMenuLinkAvailability | null;
   roots: DeliveryMenuAdminRow[];
   siblings: DeliveryMenuAdminRow[];
   allMenus: DeliveryMenuAdminRow[];
@@ -793,6 +863,7 @@ function MenuEditor({
             </option>
           ))}
         </select>
+        <DeliveryMenuLinkHiddenMark ko={ko} target={menu.link_target} availability={linkAvailability} />
       </div>
       <div className={ROW}>
         <span className={LABEL}>{translateBy(ko ? "ko" : "en", "admin_stores_show_on_home")}</span>
@@ -1014,9 +1085,9 @@ function ShortcutsEditor({
   ko: boolean;
   busy: boolean;
   rootName: string;
-  initial: { store_id: string; caption: string | null }[];
+  initial: { store_id: string; caption: string | null; caption_en: string | null }[];
   stores: DeliveryMenuAdminStore[];
-  onSave: (list: { store_id: string; caption: string | null }[]) => void;
+  onSave: (list: { store_id: string; caption: string | null; caption_en: string | null }[]) => void;
 }) {
   const [list, setList] = useState(initial);
   const byId = new Map(stores.map((s) => [s.id, s]));
@@ -1034,6 +1105,13 @@ function ShortcutsEditor({
               placeholder={translateBy(ko ? "ko" : "en", "admin_stores_caption")}
               onChange={(e) => setList((p) => p.map((x, j) => (j === i ? { ...x, caption: e.target.value || null } : x)))}
             />
+            <input
+              className={`${INPUT} max-w-[140px]`}
+              value={row.caption_en ?? ""}
+              maxLength={16}
+              placeholder={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_text_en")}
+              onChange={(e) => setList((p) => p.map((x, j) => (j === i ? { ...x, caption_en: e.target.value || null } : x)))}
+            />
             <AdminActionButton size="sm" variant="quiet" disabled={i === 0} onClick={() => setList((p) => moveInList(p.map((x) => ({ ...x, id: x.store_id })), row.store_id, -1) ?? p)}>
               ↑
             </AdminActionButton>
@@ -1046,9 +1124,9 @@ function ShortcutsEditor({
           </li>
         ))}
       </ul>
-      <StorePicker ko={ko} stores={stores} exclude={new Set(list.map((x) => x.store_id))} onPick={(id) => setList((p) => [...p, { store_id: id, caption: null }])} />
+      <StorePicker ko={ko} stores={stores} exclude={new Set(list.map((x) => x.store_id))} onPick={(id) => setList((p) => [...p, { store_id: id, caption: null, caption_en: null }])} />
       <p className={HINT}>{translateBy(ko ? "ko" : "en", "admin_stores_logo_is_automatic_empty_hides_row")}</p>
-      <AdminActionButton variant="primary" disabled={busy} onClick={() => onSave(list.map(({ store_id, caption }) => ({ store_id, caption })))}>
+      <AdminActionButton variant="primary" disabled={busy} onClick={() => onSave(list.map(({ store_id, caption, caption_en }) => ({ store_id, caption, caption_en })))}>
         {adminCta("save", ko)}
       </AdminActionButton>
     </div>

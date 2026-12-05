@@ -25,6 +25,7 @@ function readFeature(v: unknown): DeliveryMenuFeatureCard | null {
   const bg = readString(f.bg);
   return {
     title,
+    titleEn: readString(f.titleEn) || null,
     imageUrl: readString(f.imageUrl) || null,
     bg: /^#[0-9a-fA-F]{6}$/.test(bg) ? bg : null,
     linkTarget: isDeliveryMenuLinkTarget(f.linkTarget) ? f.linkTarget : null,
@@ -46,6 +47,7 @@ function readShortcuts(v: unknown): DeliveryMenuShortcut[] {
       name,
       imageUrl: readString(s.imageUrl) || null,
       caption: readString(s.caption) || null,
+      captionEn: readString(s.captionEn) || null,
     });
   }
   return out;
@@ -76,6 +78,7 @@ export function readDeliveryMenusFromTaxonomyJson(json: unknown): DeliveryMenuPu
       linkTarget: isDeliveryMenuLinkTarget(m.linkTarget) ? m.linkTarget : null,
       pickupOnly: m.pickupOnly === true,
       badgeText: readString(m.badgeText) || null,
+      badgeTextEn: readString(m.badgeTextEn) || null,
       feature: readFeature(m.feature),
       storeCount: Math.max(0, Number(m.storeCount ?? 0) || 0),
       shortcuts: readShortcuts(m.shortcuts),
@@ -155,4 +158,33 @@ export function resolveDeliveryMenuItemHref(rootSlug: string, item: DeliveryMenu
 export function resolveDeliveryMenuLabel(item: Pick<DeliveryMenuPublic, "nameKo" | "nameEn">, language: string): string {
   if (language !== "ko" && item.nameEn?.trim()) return item.nameEn.trim();
   return item.nameKo;
+}
+
+/**
+ * S5 (2026-12-05) — 메뉴판 문구 언어. 영어 화면에 한국어를 내보내지 않는다 (i18n SSOT §3-3).
+ * 배지·바로가기 문구: 영어가 없으면 숨김(null). 대표 카드 제목: 영어가 없으면 1단 메뉴 영어 이름.
+ */
+export function resolveDeliveryMenuBadgeText(
+  root: Pick<DeliveryMenuPublic, "badgeText" | "badgeTextEn">,
+  language: string
+): string | null {
+  if (language === "ko") return root.badgeText;
+  return root.badgeTextEn?.trim() || null;
+}
+
+export function resolveDeliveryMenuFeatureTitle(
+  root: Pick<DeliveryMenuPublic, "nameKo" | "nameEn">,
+  feature: Pick<DeliveryMenuFeatureCard, "title" | "titleEn">,
+  language: string
+): string {
+  if (language === "ko") return feature.title;
+  return feature.titleEn?.trim() || resolveDeliveryMenuLabel(root, language);
+}
+
+export function resolveDeliveryMenuShortcutCaption(
+  shortcut: Pick<DeliveryMenuShortcut, "caption" | "captionEn">,
+  language: string
+): string | null {
+  if (language === "ko") return shortcut.caption;
+  return shortcut.captionEn?.trim() || null;
 }

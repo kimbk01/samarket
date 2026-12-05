@@ -21,6 +21,7 @@ import { StoreOrderMessengerDeepLink } from "@/components/stores/StoreOrderMesse
 import { buildMessengerContextInputFromStoreOrderSnapshot } from "@/lib/community-messenger/store-order-messenger-context";
 import { fetchMeStoreOrderDetailDeduped } from "@/lib/stores/store-delivery-api-client";
 import { StoreProductThumbnail } from "@/components/stores/common/StoreProductThumbnail";
+import { buyerStoreOrderDetailPath } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 type ItemRow = {
   id: string;
@@ -322,7 +323,7 @@ export function StoreCommerceOrderDetailClient({
       </section>
 
       <Link
-        href={`/orders?expand=${encodeURIComponent(order.id)}`}
+        href={buyerStoreOrderDetailPath(order.id)}
         className="mt-4 block text-center text-sm text-signature underline"
       >
         {t("store_manage_in_my_orders")}

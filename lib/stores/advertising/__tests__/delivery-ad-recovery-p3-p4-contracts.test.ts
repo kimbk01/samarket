@@ -45,7 +45,8 @@ describe("Delivery Ads Recovery P3–P4 Admin/Customer contracts", () => {
     const partner = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
     expect(partner).toContain("data-admin-partner-filters");
     expect(partner).toContain("<AdminChipButton selected={selected}");
-    expect(partner).toContain("Partner 월 회비 자동 결제");
+    // P5 (2026-12-05): 「월 회비 자동 결제 미구현」 → 실제 동작(가입 때 1회·30일·자동 연장 없음) 안내
+    expect(partner).toContain("Partner 이용료는 가입 신청 때 Cash 에서 한 번 받고 30일 뒤 끝납니다");
     expect(partner).not.toMatch(/className="text-signature underline"/);
   });
 

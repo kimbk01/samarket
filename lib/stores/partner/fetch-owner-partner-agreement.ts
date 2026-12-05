@@ -1,4 +1,6 @@
 import type {
+  PartnerConsentNeed,
+  StorePartnerAgreementSource,
   StorePartnerTermsDocument,
   StorePartnerTermsOffer,
 } from "@/lib/stores/partner/store-partner-agreement-contract";
@@ -9,10 +11,11 @@ export type OwnerPartnerAgreementItem = {
   id: string;
   version: string;
   locale: "ko" | "en";
-  source: "application" | "reconsent";
+  source: StorePartnerAgreementSource;
   agreedAt: string;
   freeUntil: string | null;
   feePercentAfter: number | null;
+  fixedFeePhpAfter?: number | null;
   documentId: string;
 };
 
@@ -25,6 +28,10 @@ export type OwnerPartnerAgreementResponse = {
   documents?: Record<string, StorePartnerTermsDocument>;
   taxonomy?: { category: OwnerPartnerTaxonomyName | null; topic: OwnerPartnerTaxonomyName | null };
   current?: StorePartnerTermsOffer;
+  /** 동의 필요 이유 (null = 필요 없음 · 샘플·시험 매장 포함) — P2·P3 */
+  consentNeed?: PartnerConsentNeed | null;
+  /** 실매장만 true — false 면 입점 계약 대상 아님 안내 (P2) */
+  partnerEligible?: boolean;
   needsReconsent?: boolean;
 };
 

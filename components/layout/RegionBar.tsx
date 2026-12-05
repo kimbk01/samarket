@@ -106,9 +106,6 @@ export function RegionBar({
   if (isStoresBrowseHeaderPath(pathNoQuery)) {
     return <StoresBrowseHeaderChrome />;
   }
-  if (pathNoQuery === "/stores/search" || pathNoQuery.startsWith("/stores/search/")) {
-    return <StoresHomeHeaderChrome />;
-  }
 
   const base = tier1Subpage;
   if (base == null) {

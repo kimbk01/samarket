@@ -13,6 +13,7 @@ import {
   adsFormEditableFields,
   adsFormFieldsFor,
   adsFormKindOfConsoleKind,
+  adsFormLinkTypesFor,
   adsFormOrderNumber,
   adsFormProblems,
   adsFormSpotFromLegacySlug,
@@ -65,7 +66,7 @@ function filled(kind: Parameters<typeof initialAdsFormValues>[0], patch: Partial
 }
 
 describe("자리 → 폼 칸 (6-5 표)", () => {
-  it("C 자리 목록의 운영 등록 자리는 모두 폼이 있고, 상위노출·매장 홍보·검색 상단은 없다", () => {
+  it("C 자리 목록의 운영 등록 자리는 모두 폼이 있고, 상위노출·매장 홍보는 없다 (검색 상단 = 디픽 감사 A5 운영 등록)", () => {
     const withForm = PLACEMENT_SPOTS.filter((s) => adsFormSpotPreset(s.key)).map((s) => s.key);
     expect(withForm).toEqual([
       "community_feed_all",
@@ -75,6 +76,7 @@ describe("자리 → 폼 칸 (6-5 표)", () => {
       "dipick_home_hero",
       "dipick_home_middle",
       "dipick_category_top",
+      "dipick_search_top",
       "app_popup",
       "app_ptr",
       "app_intro",
@@ -444,5 +446,29 @@ describe("기존 API 본문 (값 옮기기만)", () => {
     expect(isOwnStoragePublicUrl("https://abc.supabase.co/storage/v1/object/public/a/b.png", base)).toBe(true);
     expect(isOwnStoragePublicUrl("https://evil.com/storage/v1/object/public/a.png", base)).toBe(false);
     expect(isOwnStoragePublicUrl("https://abc.supabase.co/storage/v1/object/sign/a.png", base)).toBe(false);
+  });
+});
+
+describe("디픽 감사 2026-12-05 A5 — 검색 상단 운영 배너 (매장 연결 필수)", () => {
+  const preset = adsFormSpotPreset("dipick_search_top");
+  it("자리 프리셋이 있고 연결 종류는 매장만", () => {
+    expect(preset).toEqual({ formKind: "delivery_banner", inventoryKey: "STORES_SEARCH_TOP" });
+    expect(adsFormLinkTypesFor("delivery_banner", preset)).toEqual(["store"]);
+    expect(adsFormLinkTypesFor("delivery_banner", adsFormSpotPreset("dipick_home_hero"))).toEqual(["store", "internal_page"]);
+    expect(initialAdsFormValues("delivery_banner", preset).link.type).toBe("store");
+  });
+  it("매장 없는 값 → store_required, 매장 고르면 없음", () => {
+    const fields = adsFormFieldsFor("delivery_banner", preset);
+    const v = initialAdsFormValues("delivery_banner", preset);
+    v.link = { type: "internal_page", value: "/stores" };
+    expect(adsFormProblems("delivery_banner", v, "draft", fields, preset)).toContain("store_required");
+    v.link = { type: "store", value: "shop", storeId: "s-1", storeName: "Shop" };
+    expect(adsFormProblems("delivery_banner", v, "draft", fields, preset)).not.toContain("store_required");
+    /** 다른 DIPICK 자리는 그대로 */
+    const hero = adsFormSpotPreset("dipick_home_hero");
+    const v2 = initialAdsFormValues("delivery_banner", hero);
+    expect(adsFormProblems("delivery_banner", v2, "draft", adsFormFieldsFor("delivery_banner", hero), hero)).not.toContain(
+      "store_required"
+    );
   });
 });

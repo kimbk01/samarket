@@ -157,8 +157,15 @@ const PATCH_TEXT_KEYS: Record<string, number> = {
   name_ko: 60,
   name_en: 60,
   badge_text: 16,
+  badge_text_en: 16,
   feature_title: 60,
+  feature_title_en: 60,
 };
+/** S5 — 한국어 문구를 넣으면 영어 문구도 함께 (영어 화면에 한국어가 섞이지 않게). */
+const PATCH_TEXT_EN_PAIRS: readonly (readonly [string, string])[] = [
+  ["badge_text", "badge_text_en"],
+  ["feature_title", "feature_title_en"],
+];
 const PATCH_BOOL_KEYS = new Set(["is_active", "show_on_home", "show_in_page_tab", "pickup_only", "show_feature"]);
 
 /**
@@ -166,7 +173,7 @@ const PATCH_BOOL_KEYS = new Set(["is_active", "show_on_home", "show_in_page_tab"
  * - { id, patch } — 이름·표시·연결 화면·대표 카드·배지·기간·상단 탭 이동(parent_id)
  * - { order: [{ id, sort_order }] } / { home_order: [{ id, home_sort_order }] }
  * - { id, store_ids } — 2단 메뉴 매장 지정 통째 교체(순서 포함). 노출 매장의 마지막 메뉴 빼기는 거부(store_ids 응답)
- * - { root_id, shortcuts: [{ store_id, caption }] } — 매장 바로가기 줄 통째 교체
+ * - { root_id, shortcuts: [{ store_id, caption, caption_en }] } — 매장 바로가기 줄 통째 교체 (caption 이 있으면 caption_en 필수)
  * - { defaults: [{ category_id, topic_id, menu_id }] } — 업종 기본 메뉴 (S1)
  */
 export async function PATCH(req: Request) {
@@ -234,10 +241,14 @@ export async function PATCH(req: Request) {
         root_menu_id: rootId,
         store_id: cleanText(s?.store_id, 64) ?? "",
         caption: cleanText(s?.caption, 16),
+        caption_en: cleanText(s?.caption_en, 16),
         sort_order: i + 1,
       }))
       .filter((s) => s.store_id && !seen.has(s.store_id) && seen.add(s.store_id))
       .slice(0, 30);
+    if (rows.some((r) => r.caption && !r.caption_en)) {
+      return NextResponse.json({ ok: false, error: "english_text_required" }, { status: 400 });
+    }
     const del = await sb.from("delivery_menu_shortcuts").delete().eq("root_menu_id", rootId);
     if (del.error) return dbErrorResponse("PATCH shortcuts delete", del.error);
     if (rows.length) {
@@ -321,6 +332,11 @@ export async function PATCH(req: Request) {
   }
   if ("name_ko" in patch && !patch.name_ko) {
     return NextResponse.json({ ok: false, error: "name_required" }, { status: 400 });
+  }
+  for (const [koKey, enKey] of PATCH_TEXT_EN_PAIRS) {
+    if (patch[koKey] && !patch[enKey]) {
+      return NextResponse.json({ ok: false, error: "english_text_required" }, { status: 400 });
+    }
   }
   for (const k of PATCH_BOOL_KEYS) {
     if (k in raw) patch[k] = raw[k] === true;

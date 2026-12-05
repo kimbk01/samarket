@@ -26,7 +26,7 @@ import { createGlobalSearchCoordinator, trimGlobalSearchQuery } from "@/lib/sear
 import { isSearchableGlobalQuery } from "@/lib/search/global/semantics/is-searchable-query";
 import {
   orderGlobalSearchDomains,
-  readGlobalSearchEntryDomain,
+  resolveGlobalSearchEntryDomain,
   type GlobalSearchEntryDomain,
 } from "@/lib/search/global/semantics/entry-domain";
 import {
@@ -219,7 +219,8 @@ export function GlobalSearchView() {
   const { scope } = useTradeMarketplaceLocationHydrate();
   const { propsForCategoryId: tradeCompositionFor } = useTradeListCompositionMap();
   const locGate = useMemo(() => marketplaceLocationFetchGate(scope), [scope]);
-  const entryDomain = useMemo(() => readGlobalSearchEntryDomain(), []);
+  const domainFromUrl = searchParams.get("domain");
+  const entryDomain = useMemo(() => resolveGlobalSearchEntryDomain(domainFromUrl), [domainFromUrl]);
   const domainOrder = useMemo(() => orderGlobalSearchDomains(entryDomain), [entryDomain]);
   const coordinatorRef = useRef(createGlobalSearchCoordinator());
   /** 채팅 검색 결과 문구 언어 — 검색 콜백 의존성을 늘리지 않으려고 ref 로 넘긴다(언어 재감사 2026-11-27) */
