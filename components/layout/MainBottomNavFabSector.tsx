@@ -331,7 +331,8 @@ export function MainBottomNavFabSector() {
                           className="main-bottom-nav-fab-sector__icon-box relative"
                           style={deliveryFabIconBoxStyle(item.id)}
                         >
-                          <MainBottomNavTabIcon tab={iconTab} className="main-bottom-nav-fab-sector__glyph" />
+                          {/* 어두운 칸 위 크림색 단색 — 서비스 아이콘도 같은 글자색 선(두 색 진초록은 칸 배경에 묻힘) */}
+                          <MainBottomNavTabIcon tab={iconTab} className="main-bottom-nav-fab-sector__glyph" variant="line" />
                           {showCartBadge ? (
                             <span className={FAB_PANEL_COUNT_BADGE_CLASS} aria-hidden>
                               {formatFabCartCountBadge(cartCount)}

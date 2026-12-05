@@ -119,9 +119,9 @@ const LINE_LUCIDE: Partial<Record<HomeTileKey, LucideIcon>> = {
 };
 
 export function HomeServiceIconLine({ tile, className }: { tile: HomeTileKey; className?: string }) {
-  if (tile === "philife") return <ServiceBrandIcon brand="FEED" className={className} />;
-  if (tile === "moim") return <ServiceBrandIcon brand="CREW" className={className} />;
-  if (tile === "stores") return <ServiceBrandIcon brand="DIPICK" className={className} />;
+  if (tile === "philife") return <ServiceBrandIcon brand="FEED" className={className} variant="line" />;
+  if (tile === "moim") return <ServiceBrandIcon brand="CREW" className={className} variant="line" />;
+  if (tile === "stores") return <ServiceBrandIcon brand="DIPICK" className={className} variant="line" />;
   if (tile === "rate_calc") return <LineRate className={className} />;
   const L = LINE_LUCIDE[tile] ?? LayoutGrid;
   return <L className={className} strokeWidth={1.9} aria-hidden />;

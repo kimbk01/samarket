@@ -15,18 +15,23 @@ type ServiceBrandIconProps = {
   size?: number;
   /**
    * 기본 `fill` = 색(시안 선택 모양) · `outline` = 하단 탭 비선택 회색 선(시안 svgIcon off) ·
-   * `mono` = 흰 선(홈 히어로 배경) · `onGreen` = 진초록 칸 위(초록 → 흰색, 노랑 유지 · 시안 chat2).
+   * `mono` = 흰 선(홈 히어로 배경) · `onGreen` = 진초록 칸 위(초록 → 흰색, 노랑 유지 · 시안 chat2) ·
+   * `line` = 글자색(currentColor) 단색 선 — 둘레가 단색 선 아이콘인 자리(배달 메뉴 버튼 어두운 칸·태블릿 홈 칸).
    */
   variant?: ServiceBrandIconVariant;
 };
 
-export type ServiceBrandIconVariant = "fill" | "outline" | "mono" | "onGreen";
+export type ServiceBrandIconVariant = "fill" | "outline" | "mono" | "onGreen" | "line";
 
 function partStyle(part: DibayServiceBrandIconPart, variant: ServiceBrandIconVariant): React.CSSProperties {
   const C = DIBAY_SERVICE_BRAND_ICON_COLORS;
   /** 인라인 style — 하단 바 CSS(`.app-bottom-nav-icon-svg path { stroke-width }`)가 그림 값을 덮지 않게 */
-  if (variant === "mono") {
-    return { fill: "none", stroke: C.W, strokeWidth: Math.max(part.sw, DIBAY_SERVICE_BRAND_ICON_OUTLINE_MIN_STROKE) };
+  if (variant === "mono" || variant === "line") {
+    return {
+      fill: "none",
+      stroke: variant === "mono" ? C.W : "currentColor",
+      strokeWidth: Math.max(part.sw, DIBAY_SERVICE_BRAND_ICON_OUTLINE_MIN_STROKE),
+    };
   }
   if (variant === "onGreen") {
     const fillWhite = part.fill === "G" || part.fill === "L" || part.fill === "W";

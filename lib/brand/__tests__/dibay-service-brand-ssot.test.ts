@@ -173,7 +173,8 @@ describe("하단 탭 선택 상태 (텔레그램형 바·토큰 + 계약 v2 채�
 
   it("계약 v2 — 선택 = 색 · 비선택 = 회색 선(시안 v14 svgIcon on/off) · 바뀌는 순간 애니메이션 없음", () => {
     const icon = read("components/main-menu/MainBottomNavTabIcon.tsx");
-    expect(icon).toContain('variant={selected === false ? "outline" : "fill"}');
+    expect(icon).toContain('variant={variant ?? (selected === false ? "outline" : "fill")}');
+    expect(read("components/layout/MainBottomNavFabSector.tsx")).toContain('className="main-bottom-nav-fab-sector__glyph" variant="line"');
     expect(read("components/layout/BottomNav.tsx")).toContain("selected={isActive}");
     const brand = read("lib/brand/dibay-service-brand.ts");
     expect(brand).toContain('DIBAY_SERVICE_BRAND_ICON_OUTLINE_STROKE = "#7A847C"');
