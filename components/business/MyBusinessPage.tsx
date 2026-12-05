@@ -381,7 +381,7 @@ export function MyBusinessPage({
         {appliedBanner}
         {progressCard}
         {announcementCard}
-        {phase === "rejected" ? null : <OwnerPartnerAgreementHubCard storeId={row.id} />}
+        {phase === "rejected" ? null : <OwnerPartnerAgreementHubCard storeId={row.id} storeKind={row.store_kind} />}
         <button type="button" onClick={() => void loadRemote()} className="min-h-[44px] text-[14px] font-medium text-sam-primary underline">
           {t("store_owner_refresh")}
         </button>
@@ -394,7 +394,7 @@ export function MyBusinessPage({
       {appliedBanner}
       {phase === "live" ? null : <div className="mb-3">{progressCard}</div>}
       {/* 입점 계약 새 버전 미동의일 때만 카드 1개 (안내만 · 2026-11-10) */}
-      <OwnerPartnerAgreementHubCard storeId={row.id} />
+      <OwnerPartnerAgreementHubCard storeId={row.id} storeKind={row.store_kind} />
       <BusinessAdminDashboard
         row={row}
         profile={profile}

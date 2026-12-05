@@ -21,10 +21,14 @@ export type PartnerMembershipNoticeAction =
 /** DB 만료 함수가 남기는 감사 사유 (`delivery_ad_partner_membership_expire_due_internal`) */
 export const PARTNER_PERIOD_EXPIRED_AUDIT_REASON = "system_partner_period_expired" as const;
 /**
- * 만료 알림은 최근 30분 안의 감사 행만 본다 — cron 5분 간격 + 몇 번 실패해도 잡히는 겹침 여유.
- * (48시간 창은 만료 1건마다 5분마다 매장·언어·알림 조회가 이틀 동안 반복돼 요청 예산에 맞지 않았다.)
+ * 만료 알림은 최근 6시간 안의 감사 행만 본다 (D7 · 2026-12-06) — 30분 창은 cron 이 30분 넘게 멈추면 알림이 영구 누락됐다.
+ * 이미 보낸 알림은 dedupe 조회로 매장·언어 조회 전에 건너뛰고, cron 은 만료가 생긴 실행에서만 부른다(D10) —
+ * (48시간 창 + 매 실행 호출은 만료 1건마다 5분마다 매장·언어·알림 조회가 이틀 동안 반복돼 요청 예산에 맞지 않았다.)
  */
-export const PARTNER_EXPIRED_NOTICE_LOOKBACK_MS = 30 * 60 * 1000;
+export const PARTNER_EXPIRED_NOTICE_LOOKBACK_MS = 6 * 60 * 60 * 1000;
+
+/** D8 — 이 상태의 멤버십이 매장에 있으면 「다시 신청해 주세요」 만료 알림을 보내지 않는다 (ACTIVE 는 기간이 남은 것만) */
+const PARTNER_REAPPLIED_STATUSES = ["PENDING_REVIEW", "ACTIVE"] as const;
 
 /** `safeNotifyOwnerStoreDecision` 과 같은 중복 방지 키 (`admin_store_decision:<storeId>:<action>:<membershipId>`) */
 export function partnerMembershipNoticeDedupeKey(
@@ -125,9 +129,32 @@ export async function notifyExpiredPartnerMemberships(
     ((sent ?? []) as Array<{ dedupe_key?: unknown }>).map((r) => String(r.dedupe_key ?? ""))
   );
 
+  const unsent = targets.filter((t) => !sentKeys.has(t.key));
+  if (unsent.length === 0) return { ok: true, notified: 0 };
+
+  // D8 — 그 사이 다시 가입 신청(가입 대기)했거나 이용 중인 매장은 건너뛴다. 대상 매장 전체를 1회 조회.
+  const storeIds = [...new Set(unsent.map((t) => t.storeId))];
+  const { data: openRows, error: oErr } = await sb
+    .from(DELIVERY_AD_PARTNER_MEMBERSHIP_TABLE)
+    .select("store_id, status, period_end")
+    .in("store_id", storeIds)
+    .in("status", [...PARTNER_REAPPLIED_STATUSES]);
+  if (oErr) return { ok: false, error: "open_membership_read_failed" };
+  const nowMs = Date.now();
+  const reappliedStores = new Set(
+    ((openRows ?? []) as Array<{ store_id?: unknown; status?: unknown; period_end?: unknown }>)
+      .filter((r) => {
+        if (r.status === "PENDING_REVIEW") return true;
+        if (r.status !== "ACTIVE") return false;
+        const end = r.period_end == null ? NaN : Date.parse(String(r.period_end));
+        return !Number.isFinite(end) || end > nowMs;
+      })
+      .map((r) => String(r.store_id ?? ""))
+  );
+
   let notified = 0;
-  for (const { membershipId, storeId, key } of targets) {
-    if (sentKeys.has(key)) continue;
+  for (const { membershipId, storeId } of unsent) {
+    if (reappliedStores.has(storeId)) continue;
     const ok = await notifyPartnerMembershipDecision(sb, {
       action: "partner_membership_expire",
       membershipId,

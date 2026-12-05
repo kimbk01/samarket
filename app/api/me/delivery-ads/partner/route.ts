@@ -9,6 +9,7 @@ import {
   loadDeliveryAdPartnerConfig,
   loadLatestPartnerMembershipForStore,
   loadOpenPartnerMembershipForStore,
+  loadPartnerMembershipWithdrawRefund,
   ownerApplyPartnerMembership,
   isPartnerMembershipPeriodExpired,
   ownerRequestPartnerMembershipCancel,
@@ -59,6 +60,9 @@ export async function GET(req: NextRequest) {
   });
   // ADS-05 — read-time derivation: an ACTIVE row past period_end is shown as expired and does not block re-apply.
   const periodExpired = membership ? isPartnerMembershipPeriodExpired(membership) : false;
+  const canWithdraw = membership?.status === "PENDING_REVIEW";
+  // D6 — 신청 취소 확인창: 결제(Cash 펀딩) 확보 여부·금액. 가입 대기일 때만 1회 읽는다.
+  const withdrawRefund = canWithdraw && membership ? await loadPartnerMembershipWithdrawRefund(sb, membership.id) : null;
 
   return NextResponse.json({
     ok: true,
@@ -99,7 +103,9 @@ export async function GET(req: NextRequest) {
     applyBlockedReason,
     canRequestCancel: membership?.status === "ACTIVE" && !periodExpired,
     /** P5 — 가입 대기 중 신청 취소(이용료 Cash 환불) */
-    canWithdraw: membership?.status === "PENDING_REVIEW",
+    canWithdraw,
+    /** D6 — 신청 취소 시 돌려줄 이용료 (null = 가입 대기 아님·읽기 실패). fundingSecured false = 돌려줄 이용료 없음 */
+    withdrawRefund,
   });
 }
 

@@ -178,7 +178,7 @@ describe("재감사 수정 (2026-11-10 · Owner 「전부 수정」)", () => {
 describe("P3 보완 제출 + 업종 변경 시 서약 칸 (구조 확인 · 2026-12-05)", () => {
   it("revise 에서 업종이 바뀌면 서약 칸·제출 막힘·본문이 신청서와 같은 경로", () => {
     const src = read("components/business/BusinessApplyForm.tsx");
-    expect(src).toMatch(/const needsPledge = mode === "apply" \|\| taxonomyChanged;/);
+    expect(src).toMatch(/const needsPledge = resolveBusinessApplyNeedsPledge\(\{ mode, taxonomyChanged, storeKind: initial\?\.storeKind \}\);/);
     expect(src).toMatch(/partnerPledgePending: needsPledge && partnerPledgePending/);
     expect(src).toMatch(/partnerAgreement: needsPledge && partner\.required \? partner\.input : null/);
     expect(src).toMatch(/\{needsPledge \? \(\s*<div ref=\{reg\("partner"\)\}>/);
