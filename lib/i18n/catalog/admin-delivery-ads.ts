@@ -108,10 +108,10 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_first_party_preview: "고객 화면 미리보기",
     admin_delivery_ads_partner_memberships_title: "Partner 멤버십",
     admin_delivery_ads_partner_memberships_desc:
-      "가입 대기 · 이용 중 · 해지 예정 · 종료 (월 회비 결제는 미구현)",
+      "가입 대기 · 이용 중 · 해지 예정 · 종료 (승인일부터 30일 · 자동 연장 없음)",
     admin_delivery_ads_partner_manage_desc: "광고 Partner 요금과 가입 매장을 관리합니다.",
     admin_delivery_ads_partner_payment_note:
-      "Partner 월 회비 자동 결제는 아직 사용할 수 없습니다.",
+      "Partner 이용료는 가입 신청 때 Cash 에서 한 번 받고 30일 뒤 끝납니다. 자동으로 연장되지 않습니다.",
     admin_delivery_ads_partner_filter_open: "진행 중",
     admin_delivery_ads_partner_filter_pending: "가입 대기",
     admin_delivery_ads_partner_filter_active: "이용 중",
@@ -250,10 +250,10 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_first_party_preview: "Customer preview",
     admin_delivery_ads_partner_memberships_title: "Partner memberships",
     admin_delivery_ads_partner_memberships_desc:
-      "Pending · active · cancel pending · ended (monthly fee payment not implemented)",
+      "Pending · active · cancel pending · ended (30 days from approval · no auto-renewal)",
     admin_delivery_ads_partner_manage_desc: "Manage Partner fees and enrolled stores.",
     admin_delivery_ads_partner_payment_note:
-      "Partner monthly fee auto-payment is not available yet.",
+      "The Partner fee is taken from Cash once at application and ends after 30 days. It doesn't renew automatically.",
     admin_delivery_ads_partner_filter_open: "Open",
     admin_delivery_ads_partner_filter_pending: "Pending",
     admin_delivery_ads_partner_filter_active: "Active",
