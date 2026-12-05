@@ -18,6 +18,7 @@
 --   정책 8개 모두 감싼 표기 외 글자 동일.
 -- 되돌림: 바꾸기 전 정의는 archive.data_backups label advisor_lints_20261206 (public 정책 389개, 이 8개 포함).
 --   또는 아래 식에서 ( SELECT auth.uid() AS uid) → auth.uid() 로 바꿔 ALTER POLICY.
+-- 운영 적용: 2026-12-06 03:28 PHT (진행 중 통화 0건 확인 후) · 적용 뒤 미감쌈 0/8 · 성능 경고 WARN 0.
 
 DO $call_initplan$
 DECLARE
