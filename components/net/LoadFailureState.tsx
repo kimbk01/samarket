@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { NetworkNoticeIcon, type NetworkNoticeTone } from "@/components/net/network-status-icons";
 import {
   getNetworkHealthServerState,
@@ -114,10 +115,7 @@ export function LoadFailureState({
         className="mt-4 inline-flex h-10 min-w-[8.5rem] items-center justify-center rounded-ui-rect bg-sam-primary px-5 text-[14px] font-bold text-sam-on-primary active:bg-sam-primary-hover disabled:opacity-90"
       >
         {retrying ? (
-          <span
-            aria-hidden
-            className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none"
-          />
+          <DibaySpinner size="sm" tone="current" decorative />
         ) : (
           t("common_retry")
         )}
