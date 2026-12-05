@@ -288,16 +288,23 @@ export async function loadLaunchFreeReliefCoverage(
   if (stores.length === 0) return { ok: true, byStore, promiseError: null };
   // 매장 전용 무료 규칙은 진행 중인 것만 (보통 몇 개) — 매장 id 목록을 주소에 싣지 않고 접두어로 한 번에 읽어 고른다
   // (목록 최대 500곳이면 `.in(reason, …)` 주소가 30KB 가까이 된다 — 마무리 감사)
+  // 매장 1곳(사장님 재동의 화면 `resolveStoreOfferFreeUntil`)은 그 매장 규칙만 읽는다 (D5 — `ensureStoreLaunchFreeRelief` 와 같은 방식).
   const wanted = new Set(stores.map((s) => s.id));
-  const { data, error } = await sb
+  const base = sb
     .from("store_fee_reliefs")
     .select("id, reason, ends_at")
     .eq("scope", "store")
-    .eq("relief_kind", "free")
-    .like("reason", `${STORE_LAUNCH_FREE_REASON_PREFIX}%`)
-    .is("cancelled_at", null)
-    .gt("ends_at", now.toISOString())
-    .limit(5000);
+    .eq("relief_kind", "free");
+  const { data, error } = await (stores.length === 1
+    ? base
+        .eq("reason", STORE_LAUNCH_FREE_REASON_PREFIX + stores[0]!.id)
+        .is("cancelled_at", null)
+        .gt("ends_at", now.toISOString())
+    : base
+        .like("reason", `${STORE_LAUNCH_FREE_REASON_PREFIX}%`)
+        .is("cancelled_at", null)
+        .gt("ends_at", now.toISOString())
+        .limit(5000));
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : dbErrorCode("load_failed", "[fee-relief.server]", error) };
   for (const r of (data ?? []) as Array<{ id: string; reason: string; ends_at: string }>) {
     const sid = String(r.reason).slice(STORE_LAUNCH_FREE_REASON_PREFIX.length);
