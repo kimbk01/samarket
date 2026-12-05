@@ -99,6 +99,15 @@ describe("구조 확인 — 사진 칸 (결함 1~4 · 틀 비율)", () => {
     expect(gallery).toContain("data-trade-detail-gallery-backdrop");
     expect(gallery).not.toContain("bg-sam-surface-muted\">");
   });
+  it("틀 바탕은 불러오는 중 색(검정 아님) — 사진 칸이 그려지기 전 까맣게 비어 보이지 않음 (운영 2026-12-05)", () => {
+    expect(gallery).toContain("overflow-hidden bg-sam-surface-muted md:aspect-[4/3]");
+    expect(gallery).not.toContain("overflow-hidden bg-black md:aspect-[4/3]");
+    expect(gallery).toContain("el.decode().then(mark, mark)");
+  });
+  it("흐린 바탕 150% — blur(40px) 가장자리 옅은 띠가 칸 밖이라 틀 바탕색이 비치지 않음", () => {
+    expect(gallery).toContain("max-w-none scale-150 object-cover blur-2xl brightness-50");
+    expect(gallery).not.toContain("scale-110 object-cover blur-2xl");
+  });
   it("넘기기 = 점 + n / N, 화살표는 마우스 화면에서만", () => {
     expect(gallery).toContain("data-trade-detail-gallery-dots");
     expect(gallery).toContain("data-trade-detail-gallery-counter");
