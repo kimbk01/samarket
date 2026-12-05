@@ -12,6 +12,7 @@
 import type { CanonicalAddressDraft } from "@/lib/addresses/canonical-address-draft";
 import { loadGoogleMaps } from "@/lib/map/load-google-maps";
 import { fetchPlaceDetailsAsLegacyPlaceResult, PLACE_FIELDS_POI_FULL } from "@/lib/map/places-new-api";
+import type { PlacesSearchSession } from "@/lib/map/places-search-session";
 import { normalizeKrSido, resolveKrSigunguCode } from "@/lib/addresses/kr/kr-sigungu";
 import data from "@/data/kr-sigungu/kr-sigungu.json";
 
@@ -132,8 +133,14 @@ async function reverseGeocodeKr(lat: number, lng: number): Promise<google.maps.G
 }
 
 /** 검색 결과(장소 id) → 한국 주소 초안 (한국어 상세) */
-export async function resolveKrDraftFromPlaceId(placeId: string): Promise<CanonicalAddressDraft | null> {
-  const place = await fetchPlaceDetailsAsLegacyPlaceResult(placeId, PLACE_FIELDS_POI_FULL, KR_LOCALE);
+export async function resolveKrDraftFromPlaceId(
+  placeId: string,
+  /** 자동완성 검색 묶음 — 상세 1번을 같은 묶음으로 (설계 §7 · G1) */
+  opts?: { session?: PlacesSearchSession },
+): Promise<CanonicalAddressDraft | null> {
+  const place = await fetchPlaceDetailsAsLegacyPlaceResult(placeId, PLACE_FIELDS_POI_FULL, KR_LOCALE, {
+    session: opts?.session,
+  });
   const loc = place?.geometry?.location;
   if (!place || !loc) return null;
   const parsed = parseKrGoogleAddress(place.address_components ?? [], place.formatted_address);

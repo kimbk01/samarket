@@ -30,8 +30,9 @@ export function readCachedMeAddressList(): UserAddressDTO[] | null {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed) || parsed.length === 0) return null;
-    if (!isRow(parsed[0])) return null;
+    if (!Array.isArray(parsed)) return null;
+    /** 빈 목록도 기억한다 — 마지막 주소를 지운 뒤 목록을 다시 받지 않는다 (주소 단일 정의 3단계 O5) */
+    if (parsed.length > 0 && !isRow(parsed[0])) return null;
     return parsed as UserAddressDTO[];
   } catch {
     return null;
@@ -39,7 +40,7 @@ export function readCachedMeAddressList(): UserAddressDTO[] | null {
 }
 
 export function writeCachedMeAddressList(rows: UserAddressDTO[]): void {
-  if (typeof window === "undefined" || !Array.isArray(rows) || rows.length === 0) return;
+  if (typeof window === "undefined" || !Array.isArray(rows)) return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify(rows));
     sessionStorage.setItem(META_KEY, String(Date.now()));

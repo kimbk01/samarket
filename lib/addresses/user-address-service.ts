@@ -20,6 +20,7 @@ import {
 import { validatePlacesAddressPayload } from "@/lib/addresses/address-api-validation";
 import {
   resolveUserAddressWritePayloadForShop,
+  shopAddressLocationChangedVsStored,
   shouldApplyShopSnapshotToUpdatePatch,
   shopResolvedToAddressPatch,
 } from "@/lib/addresses/resolve-user-address-shop-write";
@@ -75,21 +76,18 @@ async function persistMasterAddressLocation(
       if (upErr) console.error("[persistMasterAddressLocation]", upErr.message);
     }
   }
-  // 표시가 남은 행만 끈다 — 다른 행 updated_at(목록 정렬)을 건드리지 않게
-  const { data: flagged, error: flagSelErr } = await sb
+  /**
+   * 표시가 남은 행만 끈다 — 다른 행 updated_at(목록 정렬)을 건드리지 않게.
+   * O3 (주소 감사 2026-12-06 §8): 예전에는 회원의 모든 행(삭제 행 포함)을 읽은 뒤 한 줄씩 UPDATE 했다 → 조건부 UPDATE 한 문장.
+   * 삭제 행은 삭제 때 표시를 이미 끈다(`deleteUserAddress`) — 활성 행만 대상.
+   */
+  const { error: flagErr } = await sb
     .from("user_addresses")
-    .select("id,is_default_life,is_default_trade,is_default_delivery")
-    .eq("user_id", userId);
-  if (flagSelErr || !Array.isArray(flagged)) return;
-  for (const r of flagged as Record<string, unknown>[]) {
-    if (r.is_default_life !== true && r.is_default_trade !== true && r.is_default_delivery !== true) continue;
-    const { error: flagErr } = await sb
-      .from("user_addresses")
-      .update({ is_default_life: false, is_default_trade: false, is_default_delivery: false })
-      .eq("id", String(r.id ?? ""))
-      .eq("user_id", userId);
-    if (flagErr) console.error("[persistMasterAddressLocation:legacy_flags]", flagErr.message);
-  }
+    .update({ is_default_life: false, is_default_trade: false, is_default_delivery: false })
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .or("is_default_life.eq.true,is_default_trade.eq.true,is_default_delivery.eq.true");
+  if (flagErr) console.error("[persistMasterAddressLocation:legacy_flags]", flagErr.message);
 }
 
 function sortAddressList(rows: UserAddressDTO[]): UserAddressDTO[] {
@@ -183,7 +181,7 @@ async function repairStoreLinkedMasterWhenGeneralAddressExists(
   const master = list.find((x) => x.isDefaultMaster);
   if (!master) return false;
   if (!isLinkedSamarketStoreAddressRow(master)) return false;
-  if (!(await userHasNonStoreLinkedAddress(sb, userId))) return false;
+  /** 목록(활성 행 전체)으로 판정 — 같은 사실을 DB 에 다시 묻지 않는다 */
   const nonStore = list.filter((a) => !isLinkedSamarketStoreAddressRow(a));
   if (nonStore.length === 0) return false;
   const ordered = [...nonStore].sort((a, b) => {
@@ -220,13 +218,28 @@ export async function listUserAddresses(
   );
 }
 
-/** POST-WRITE invariant: store-linked row must not remain master when a general address exists. Not GET repair. */
+/**
+ * POST-WRITE invariant: store-linked row must not remain master when a general address exists. Not GET repair.
+ * 반환 = 쓰기 뒤 최종 목록 — 쓰기 함수는 이 목록 하나로 응답한다(O4: 같은 행 다시 읽기 없음 · O5: 화면이 이 목록으로 기본값을 채움).
+ * 대표를 고친 드문 경우만 목록을 한 번 더 읽는다(대표·위치 칸이 바뀌었으므로).
+ */
 async function repairStoreLinkedMasterAfterWrite(
   sb: SupabaseClient<any>,
   userId: string,
-): Promise<void> {
+): Promise<UserAddressDTO[]> {
   const list = await listUserAddresses(sb, userId);
-  await repairStoreLinkedMasterWhenGeneralAddressExists(sb, userId, list);
+  const repaired = await repairStoreLinkedMasterWhenGeneralAddressExists(sb, userId, list);
+  return repaired ? await listUserAddresses(sb, userId) : list;
+}
+
+/** 쓰기 결과 — 저장된 행 + 쓰기 뒤 활성 목록(정렬·위치값 = GET 목록과 같은 SSOT) */
+export type UserAddressWriteResult = {
+  address: UserAddressDTO;
+  addresses: UserAddressDTO[];
+};
+
+function pickWrittenRow(list: UserAddressDTO[], id: string, fallback: UserAddressDTO): UserAddressDTO {
+  return list.find((x) => x.id === id) ?? fallback;
 }
 
 /**
@@ -263,7 +276,11 @@ export async function getUserAddressDefaults(
   sb: SupabaseClient<any>,
   userId: string
 ): Promise<UserAddressDefaultsDTO> {
-  const list = await listUserAddresses(sb, userId);
+  return userAddressDefaultsFromList(await listUserAddresses(sb, userId));
+}
+
+/** 목록 → 기본값(추가 조회 없음) — GET 기본값·쓰기 응답이 같은 계산을 쓴다 */
+export function userAddressDefaultsFromList(list: UserAddressDTO[]): UserAddressDefaultsDTO {
   return {
     master: list.find((x) => x.isDefaultMaster) ?? null,
     life: list.find((x) => x.isDefaultLife) ?? null,
@@ -430,15 +447,10 @@ export async function setUserAddressAsDefault(
     await setUserAddressMasterAtomic(sb, userId, id);
     await persistMasterAddressLocation(sb, userId, id);
   }
-  await repairStoreLinkedMasterAfterWrite(sb, userId);
-  const { data: again, error: eAgain } = await sb
-    .from("user_addresses")
-    .select(SEL)
-    .eq("id", id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (eAgain || !again) throwUserAddressWriteError(eAgain, "address_set_master_failed");
-  return rowToUserAddressDTO(again as Record<string, unknown>);
+  const list = await repairStoreLinkedMasterAfterWrite(sb, userId);
+  const done = list.find((x) => x.id === id);
+  if (!done) throw new Error("address_set_master_failed");
+  return done;
 }
 
 export type { CheckoutDeliveryPayload } from "@/lib/addresses/user-address-format";
@@ -467,6 +479,16 @@ export async function createUserAddress(
   p: UserAddressWritePayload,
   opts?: { clientRequestId?: string | null },
 ): Promise<UserAddressDTO> {
+  return (await createUserAddressWithList(sb, userId, p, opts)).address;
+}
+
+/** 새 주소 저장 + 쓰기 뒤 목록 (POST `/api/me/addresses` 응답 = 저장 행 + 목록) */
+export async function createUserAddressWithList(
+  sb: SupabaseClient<any>,
+  userId: string,
+  p: UserAddressWritePayload,
+  opts?: { clientRequestId?: string | null },
+): Promise<UserAddressWriteResult> {
   if (!p.useForLife && !p.useForTrade && !p.useForDelivery) {
     throw new Error("use_case_required");
   }
@@ -479,10 +501,13 @@ export async function createUserAddress(
       const replayInput: UserAddressWritePayload = String(p.nickname ?? "").trim().startsWith(LOCATION_ONLY_PENDING_NICKNAME_PREFIX)
         ? { ...p, nickname: encodeLocationOnlyAddressNickname(replay.id) }
         : p;
-      await updateUserAddress(sb, userId, replay.id, replayInput);
-      await ensureSomeoneDefaultIfFirst(sb, userId, replay.id, replayInput);
-      const { data: done } = await sb.from("user_addresses").select(SEL).eq("id", replay.id).single();
-      return done ? rowToUserAddressDTO(done as Record<string, unknown>) : replay;
+      const updated = await updateUserAddressWithList(sb, userId, replay.id, replayInput);
+      if (updated.address.isDefaultMaster || replayInput.isDefaultMaster) return updated;
+      if (await userHasActiveMasterForWrite(sb, userId, "address_create_failed")) return updated;
+      await setUserAddressMasterAtomic(sb, userId, replay.id);
+      await persistMasterAddressLocation(sb, userId, replay.id);
+      const addresses = await repairStoreLinkedMasterAfterWrite(sb, userId);
+      return { address: pickWrittenRow(addresses, replay.id, updated.address), addresses };
     }
   }
   const resolved = await resolveUserAddressWritePayloadForShop(sb, userId, p);
@@ -528,15 +553,18 @@ export async function createUserAddress(
       )
         ? await findUserAddressByClientRequestId(sb, userId, clientRequestId)
         : null;
-    if (raced) return raced;
+    if (raced) {
+      const addresses = await listUserAddresses(sb, userId);
+      return { address: pickWrittenRow(addresses, raced.id, raced), addresses };
+    }
     throwUserAddressWriteError(error, "address_create_failed");
   }
   const dto = rowToUserAddressDTO(data as Record<string, unknown>);
   await applyDefaultFlagsOnCreate(sb, userId, dto.id, pWithNick);
   await ensureSomeoneDefaultIfFirst(sb, userId, dto.id, pWithNick);
-  await repairStoreLinkedMasterAfterWrite(sb, userId);
-  const { data: again } = await sb.from("user_addresses").select(SEL).eq("id", dto.id).single();
-  return rowToUserAddressDTO((again ?? data) as Record<string, unknown>);
+  /** O4: 목록 1번만 — 같은 행 다시 읽기 없음(목록에 그 행이 들어 있다) */
+  const addresses = await repairStoreLinkedMasterAfterWrite(sb, userId);
+  return { address: pickWrittenRow(addresses, dto.id, dto), addresses };
 }
 
 export async function updateUserAddress(
@@ -545,6 +573,16 @@ export async function updateUserAddress(
   id: string,
   p: Partial<UserAddressWritePayload>
 ): Promise<UserAddressDTO> {
+  return (await updateUserAddressWithList(sb, userId, id, p)).address;
+}
+
+/** 주소 수정 + 쓰기 뒤 목록 (PATCH `/api/me/addresses/[id]` 응답 = 저장 행 + 목록) */
+export async function updateUserAddressWithList(
+  sb: SupabaseClient<any>,
+  userId: string,
+  id: string,
+  p: Partial<UserAddressWritePayload>
+): Promise<UserAddressWriteResult> {
   const { data: ex, error: e0 } = await sb
     .from("user_addresses")
     .select(SEL)
@@ -556,7 +594,10 @@ export async function updateUserAddress(
   const dto = rowToUserAddressDTO(ex as Record<string, unknown>);
   const base = userAddressDtoToWritePayload(dto);
   const mergedFull: UserAddressWritePayload = { ...base, ...p };
-  const resolved = await resolveUserAddressWritePayloadForShop(sb, userId, mergedFull, id);
+  /** O2: 매장 행은 이번 수정이 장소·좌표·도로를 실제로 바꿀 때만 다시 쓴다(합친 행에 장소가 있다는 이유로 쓰지 않음) */
+  const resolved = await resolveUserAddressWritePayloadForShop(sb, userId, mergedFull, id, {
+    syncStore: shopAddressLocationChangedVsStored(p, dto),
+  });
 
   if (p.isDefaultMaster === true) {
     await assertStoreAddressNotForcedAsMasterWhenGeneralExists(sb, userId, resolved);
@@ -662,10 +703,11 @@ export async function updateUserAddress(
     await setUserAddressMasterAtomic(sb, userId, id);
     await persistMasterAddressLocation(sb, userId, id);
   }
-  await repairStoreLinkedMasterAfterWrite(sb, userId);
-  const { data, error: e2 } = await sb.from("user_addresses").select(SEL).eq("id", id).single();
-  if (e2 || !data) throw new Error("address_not_found");
-  return rowToUserAddressDTO(data as Record<string, unknown>);
+  /** O4: 목록 1번만 — 같은 행 다시 읽기 없음 */
+  const addresses = await repairStoreLinkedMasterAfterWrite(sb, userId);
+  const written = addresses.find((x) => x.id === id);
+  if (!written) throw new Error("address_not_found");
+  return { address: written, addresses };
 }
 
 export async function deleteUserAddress(
@@ -673,6 +715,19 @@ export async function deleteUserAddress(
   userId: string,
   id: string
 ): Promise<void> {
+  await deleteUserAddressWithList(sb, userId, id);
+}
+
+/**
+ * 주소 삭제 + 삭제 뒤 목록 (DELETE `/api/me/addresses/[id]` 응답 = 목록).
+ * 대표를 지우면 남은 주소 하나를 대표로 — O12: 일반 주소가 있으면 매장 연결 주소를 대표로 올리지 않는다
+ * (예전: 가장 최근 행이 매장이면 대표로 올렸다가 수리 단계가 바로 내림 = 대표 지정 2번).
+ */
+export async function deleteUserAddressWithList(
+  sb: SupabaseClient<any>,
+  userId: string,
+  id: string
+): Promise<{ addresses: UserAddressDTO[] }> {
   const { data: cur, error: e0 } = await sb
     .from("user_addresses")
     .select("id,is_default_master,is_default_life,is_default_trade,is_default_delivery")
@@ -697,26 +752,33 @@ export async function deleteUserAddress(
     .eq("user_id", userId);
   if (error) throwUserAddressWriteError(error, "address_delete_failed");
 
-  const { data: rest, error: eRest } = await sb
-    .from("user_addresses")
-    .select(SEL)
-    .eq("user_id", userId)
-    .eq("is_active", true)
-    .order("updated_at", { ascending: false })
-    .limit(1);
-  if (eRest) throwUserAddressWriteError(eRest, "address_delete_failed");
-  const next = rest?.[0] as Record<string, unknown> | undefined;
-  if (!next) {
-    await repairStoreLinkedMasterAfterWrite(sb, userId);
-    return;
-  }
-
+  /** 남은 활성 목록 1번 — 승계 대상 고르기와 응답 목록을 같은 조회로 */
+  const rest = await listUserAddresses(sb, userId);
   const wasMaster = !!(cur as Record<string, unknown>).is_default_master;
-  const nid = String(next.id);
-
-  if (wasMaster) {
-    await setUserAddressMasterAtomic(sb, userId, nid);
-    await persistMasterAddressLocation(sb, userId, nid);
+  if (!wasMaster || rest.length === 0) {
+    const repaired = await repairStoreLinkedMasterWhenGeneralAddressExists(sb, userId, rest);
+    return { addresses: repaired ? await listUserAddresses(sb, userId) : rest };
   }
-  await repairStoreLinkedMasterAfterWrite(sb, userId);
+  /** 승계 순서: 일반 주소 중 가장 최근 수정 → (일반 주소가 없을 때만) 매장 연결 주소 중 가장 최근 수정 */
+  const byRecent = [...rest].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  );
+  const next = byRecent.find((a) => !isLinkedSamarketStoreAddressRow(a)) ?? byRecent[0]!;
+  await setUserAddressMasterAtomic(sb, userId, next.id);
+  await persistMasterAddressLocation(sb, userId, next.id);
+  /**
+   * 응답 목록은 방금 읽은 목록에 대표 변경만 반영 — 다시 읽지 않는다.
+   * 위치값은 조회 SSOT(`withDerivedAddressLocation`)가 이미 계산한 값이라 `persistMasterAddressLocation` 이 쓴 값과 같다.
+   */
+  return {
+    addresses: sortAddressList(
+      rest.map((a) => ({
+        ...a,
+        isDefaultMaster: a.id === next.id,
+        isDefaultLife: false,
+        isDefaultTrade: false,
+        isDefaultDelivery: false,
+      })),
+    ),
+  };
 }

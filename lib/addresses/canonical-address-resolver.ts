@@ -5,6 +5,7 @@ import {
 import { stripCountryFromAddressDisplayLine } from "@/lib/addresses/user-address-format";
 import type { CanonicalAddressDraft, CanonicalPreferredPlace } from "@/lib/addresses/canonical-address-draft";
 import { loadGoogleMaps } from "@/lib/map/load-google-maps";
+import type { PlacesSearchSession } from "@/lib/map/places-search-session";
 import { isSuitableEstablishmentDisplayName } from "@/lib/map/ph-friendly-address";
 import {
   PLACE_FIELDS_POI_FULL,
@@ -184,16 +185,25 @@ export async function resolveCanonicalAddressFromPlaceId(
   placeId: string,
   pin?: google.maps.LatLngLiteral | null,
   /** 검색 나라 — 한국이면 한국어 상세 + 한국 해석 (한국 주소 지원 2026-11-10) */
-  opts?: { country?: "PH" | "KR" },
+  opts?: {
+    country?: "PH" | "KR";
+    /** 자동완성 검색 묶음 — 고른 결과의 상세 1번을 같은 묶음으로 부르고 묶음을 닫는다 (설계 §7 · G1) */
+    session?: PlacesSearchSession;
+  },
 ): Promise<CanonicalAddressDraft | null> {
   const pid = placeId.trim();
-  if (!pid) return null;
+  if (!pid) {
+    opts?.session?.end();
+    return null;
+  }
   if (opts?.country === "KR") {
     const { resolveKrDraftFromPlaceId } = await import("@/lib/addresses/kr/kr-google-address");
-    return resolveKrDraftFromPlaceId(pid);
+    return resolveKrDraftFromPlaceId(pid, { session: opts.session });
   }
   await loadGoogleMaps();
-  const place = await fetchPlaceDetailsAsLegacyPlaceResult(pid, PLACE_FIELDS_POI_FULL);
+  const place = await fetchPlaceDetailsAsLegacyPlaceResult(pid, PLACE_FIELDS_POI_FULL, undefined, {
+    session: opts?.session,
+  });
   if (!place) return null;
   const draft = buildCanonicalDraftFromPlaceResult(place, pin);
   if (!draft) return null;
@@ -209,6 +219,8 @@ export async function resolveCanonicalAddressFromLatLng(
   latitude: number,
   longitude: number,
   _preferred?: CanonicalPreferredPlace | null,
+  /** 핀이 다시 움직이면 끊는다 — 끊긴 해석은 null (설계 §7 · G2) */
+  opts?: { signal?: AbortSignal },
 ): Promise<CanonicalAddressDraft | null> {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   /** 한국 좌표 분기는 `resolveCurrentPinCanonicalAddress` 안에 한 곳 (감사 2026-11-10 중복 제거) */
@@ -216,7 +228,7 @@ export async function resolveCanonicalAddressFromLatLng(
     const { resolveCurrentPinCanonicalAddress } = await import(
       "@/lib/addresses/resolve-current-pin-canonical-address"
     );
-    return await resolveCurrentPinCanonicalAddress(latitude, longitude);
+    return await resolveCurrentPinCanonicalAddress(latitude, longitude, { signal: opts?.signal });
   } catch {
     return null;
   }

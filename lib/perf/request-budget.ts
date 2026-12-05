@@ -208,6 +208,20 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/inbox": 4.5,
   "/api/me/address-defaults": 1.1,
   /**
+   * 2026-12-06 주소 단일 정의 3단계 O11 — 주소 쓰기 경로 신규 등록(코드 계산값, 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만).
+   * 로그인 확인은 토큰 직접 확인(0, 만료 때만 +1). 계산 내역은 `docs/request-budget-ssot.md` §4-11.
+   * 목록 GET = 목록 1. 사용 표시 = UPDATE 1.
+   * 추가 POST = 같은 요청 확인 1 + 이름 중복 1 + 넣기 1 + 대표 있음 확인 1 + 목록 1 = 5 · 첫 주소(대표 지정) +대표 함수 1 + 위치 읽기 1 + 위치 쓰기 0~1 + 표시 정리 1 = 8~9.
+   * 수정 PATCH = 행 1 + 이름 중복 0~1 + 쓰기 1 + 목록 1 = 3~4 · 대표 지정 +대표 함수 1 + 위치 읽기 1 + 위치 쓰기 0~1 + 표시 정리 1 = 7~8.
+   * 삭제 DELETE = 행 1 + 끄기 1 + 목록 1 = 3 · 대표 삭제(승계) +대표 함수 1 + 위치 읽기 1 + 위치 쓰기 0~1 + 표시 정리 1 = 6~7.
+   * (매장 연결 주소는 +중복 확인 1 + 매장 읽기 1, 매장 위치를 실제로 바꿀 때만 매장 쓰기·노출 재계산 — 운영 1건)
+   */
+  "/api/me/addresses@get": 1.1,
+  "/api/me/addresses@post": 9.0,
+  "/api/me/addresses/[id]@patch": 8.0,
+  "/api/me/addresses/[id]@delete": 7.0,
+  "/api/me/addresses/[id]/mark-used": 1.1,
+  /**
    * 2026-11-27 최종 설계 단계 1: 설정 1키 공유 캐시(저장 시 즉시 만료·안전망 1시간) → 요청당 거의 0.
    * 코드 계산값 0.5(캐시 만료 직후·새 배포 첫 요청 여유) — 7일 뒤 Vercel 값으로 내리기만.
    */

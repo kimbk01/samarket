@@ -10,6 +10,7 @@ vi.mock("@/lib/addresses/resolve-user-address-shop-write", () => ({
   resolveUserAddressWritePayloadForShop: async (_sb: unknown, _uid: string, p: unknown) => p,
   shouldApplyShopSnapshotToUpdatePatch: () => false,
   shopResolvedToAddressPatch: () => ({}),
+  shopAddressLocationChangedVsStored: () => false,
 }));
 
 import {
@@ -42,7 +43,13 @@ function fakeSupabase(rows: Row[], opts?: { updateError?: DbError; rpcResult?: R
     let op: "select" | "update" | "insert" = "select";
     let patch: Row = {};
     const filters: [string, unknown][] = [];
-    const match = () => rows.filter((r) => filters.every(([k, v]) => r[k] === v));
+    const orConds: string[][][] = [];
+    const match = () =>
+      rows.filter(
+        (r) =>
+          filters.every(([k, v]) => r[k] === v) &&
+          orConds.every((conds) => conds.some(([col, , val]) => String(r[col!]) === val)),
+      );
     const run = () => {
       if (op === "insert") {
         inserts.push(patch);
@@ -77,6 +84,11 @@ function fakeSupabase(rows: Row[], opts?: { updateError?: DbError; rpcResult?: R
       },
       eq: (k: string, v: unknown) => {
         filters.push([k, v]);
+        return q;
+      },
+      /** 표시 정리 조건(`a.eq.true,b.eq.true`) — 맞는 행만 남긴다 */
+      or: (expr: string) => {
+        orConds.push(expr.split(",").map((c) => c.split(".")));
         return q;
       },
       order: () => q,

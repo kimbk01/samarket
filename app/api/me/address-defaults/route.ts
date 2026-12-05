@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getRouteUserId } from "@/lib/auth/get-route-user-id";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
-import { getUserAddressDefaults } from "@/lib/addresses/user-address-service";
+import { listUserAddresses } from "@/lib/addresses/user-address-service";
+import { addressDefaultsSnapshotFromAddressList } from "@/lib/addresses/address-defaults-snapshot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,17 +19,11 @@ export async function GET() {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
   try {
-    const defaults = await getUserAddressDefaults(sb, userId);
+    // 주소는 있으나 대표 없음(「대표 지정 필요」) 판정 — 같은 목록에서 계산, 추가 요청 0 (계산은 저장 응답·첫 화면 사본과 같은 함수)
+    const snapshot = addressDefaultsSnapshotFromAddressList(await listUserAddresses(sb, userId));
     return NextResponse.json({
       ok: true,
-      defaults: {
-        master: defaults.master,
-        life: null,
-        trade: null,
-        delivery: null,
-        // 주소는 있으나 대표 없음(「대표 지정 필요」) 판정 — 같은 목록에서 계산, 추가 요청 0
-        activeCount: defaults.activeCount ?? null,
-      },
+      defaults: snapshot.defaults,
       neighborhoodFromLife: null,
     });
   } catch (e) {

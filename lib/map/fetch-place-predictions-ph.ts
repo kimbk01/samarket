@@ -3,6 +3,7 @@ import {
   GOOGLE_MAPS_ADDRESS_LANGUAGE,
   GOOGLE_MAPS_ADDRESS_REGION,
 } from "@/lib/map/google-maps-address-locale";
+import type { PlacesSearchSession } from "@/lib/map/places-search-session";
 
 export type PlacePredictionRow = {
   placeId: string;
@@ -67,13 +68,48 @@ export function placeSearchLocale(country: PlaceSearchCountry): { country: strin
     : { country: "ph", language: GOOGLE_MAPS_ADDRESS_LANGUAGE, region: GOOGLE_MAPS_ADDRESS_REGION };
 }
 
+/**
+ * 같은 나라·같은 검색어 요청이 **진행 중**이면 그 요청을 같이 기다린다(동시 중복 호출 0).
+ * 끝난 결과는 기억하지 않는다 — 구글 약관상 장소 id 말고는 결과를 보관하지 않는다 (설계 §7 정정 2026-12-06).
+ */
+const predictionsInFlight = new Map<string, Promise<PlacePredictionsResult>>();
+/** 묶음별 구분 번호 — 다른 묶음의 진행 중 요청에 합류해 내 토큰 없이 끝나지 않게 */
+const sessionFlightIds = new WeakMap<PlacesSearchSession, number>();
+let nextSessionFlightId = 1;
+function sessionFlightId(session: PlacesSearchSession | undefined): number {
+  if (!session) return 0;
+  let id = sessionFlightIds.get(session);
+  if (id == null) {
+    id = nextSessionFlightId++;
+    sessionFlightIds.set(session, id);
+  }
+  return id;
+}
+
 export async function fetchPlacePredictionsPhResult(
   input: string,
-  opts?: { country?: PlaceSearchCountry },
+  opts?: {
+    country?: PlaceSearchCountry;
+    /** 검색 묶음 — 같은 검색의 자동완성·상세 조회를 한 토큰으로 (G1). 없으면 토큰 없이 단독 요청 */
+    session?: PlacesSearchSession;
+  },
 ): Promise<PlacePredictionsResult> {
   const locale = placeSearchLocale(opts?.country ?? "PH");
   const q = input.trim();
   if (q.length < 2) return { ok: true, rows: [] };
+  const flightKey = `${locale.country}|${q}|${sessionFlightId(opts?.session)}`;
+  const pending = predictionsInFlight.get(flightKey);
+  if (pending) return pending;
+  const run = fetchPredictionsOnce(q, locale, opts?.session).finally(() => predictionsInFlight.delete(flightKey));
+  predictionsInFlight.set(flightKey, run);
+  return run;
+}
+
+async function fetchPredictionsOnce(
+  q: string,
+  locale: { country: string; language: string; region: string },
+  session: PlacesSearchSession | undefined,
+): Promise<PlacePredictionsResult> {
 
   try {
     await loadGoogleMaps();
@@ -86,6 +122,7 @@ export async function fetchPlacePredictionsPhResult(
   }
 
   const service = new AutocompleteServiceCtor();
+  const sessionToken = session?.tokenForAutocomplete();
 
   return new Promise((resolve) => {
     service.getPlacePredictions(
@@ -94,6 +131,7 @@ export async function fetchPlacePredictionsPhResult(
         componentRestrictions: { country: locale.country },
         language: locale.language,
         region: locale.region,
+        ...(sessionToken ? { sessionToken } : {}),
       },
       (predictions, status) => {
         const kind = classifyPlacePredictionsStatus(
@@ -108,7 +146,8 @@ export async function fetchPlacePredictionsPhResult(
           resolve({ ok: true, rows: [] });
           return;
         }
-        resolve({ ok: true, rows: mapPredictions(predictions) });
+        const rows = mapPredictions(predictions);
+        resolve({ ok: true, rows });
       },
     );
   });
@@ -118,7 +157,10 @@ export async function fetchPlacePredictionsPhResult(
  * 필리핀 우선 — Places Autocomplete 예측(제목·부제 구조화 포함).
  * 기존 소비자(거래 약속 장소·관리자·지도 검색) 호환: 오류도 빈 배열(동작 불변). 내정보 주소 검색은 `…Result` 사용.
  */
-export async function fetchPlacePredictionsPh(input: string): Promise<PlacePredictionRow[]> {
-  const r = await fetchPlacePredictionsPhResult(input);
+export async function fetchPlacePredictionsPh(
+  input: string,
+  opts?: { session?: PlacesSearchSession },
+): Promise<PlacePredictionRow[]> {
+  const r = await fetchPlacePredictionsPhResult(input, opts);
   return r.ok ? r.rows : [];
 }

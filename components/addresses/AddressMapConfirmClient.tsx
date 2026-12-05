@@ -62,6 +62,15 @@ function AddressMapConfirmInner() {
   const [locating, setLocating] = useState(false);
   const [recenterTo, setRecenterTo] = useState<{ lat: number; lng: number; seq: number } | null>(null);
   const seqRef = useRef(0);
+  /** 핀을 다시 옮기면 지난 해석을 끊는다 — 남은 구글 호출 안 함 (설계 §7 · G2) */
+  const pinAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      pinAbortRef.current?.abort();
+    },
+    [],
+  );
 
   useEffect(() => {
     const p = readAddressPlatformV2Draft();
@@ -78,6 +87,9 @@ function AddressMapConfirmInner() {
   const onCenterSettled = useCallback(
     (lat: number, lng: number) => {
       const seq = ++seqRef.current;
+      pinAbortRef.current?.abort();
+      const abort = new AbortController();
+      pinAbortRef.current = abort;
       setResolving(true);
       setErr(null);
       setDraft((prev) =>
@@ -97,7 +109,7 @@ function AddressMapConfirmInner() {
       void (async () => {
         try {
           /** 현재 핀 해석 SSOT 1곳 — 한국 좌표 분기 포함 (중복 분기 제거 · 감사 2026-11-10) */
-          const next = await resolveCurrentPinCanonicalAddress(lat, lng);
+          const next = await resolveCurrentPinCanonicalAddress(lat, lng, { signal: abort.signal });
           if (seq !== seqRef.current) return;
           if (next) {
             setDraft(next);

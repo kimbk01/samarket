@@ -28,6 +28,7 @@ import { OwnerAddressBookSnapshotCard } from "@/components/business/OwnerAddress
 import { StorePhoneVerifySheet, type StorePhoneVerified } from "@/components/business/apply/StorePhoneVerifySheet";
 import { FORM_INTERACTIVE_PRESS_CLASS } from "@/lib/ui/form-keyboard-viewport-contract";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
+import { shouldSkipAddressListReloadFromEvent } from "@/lib/addresses/user-addresses-sync";
 import { BodyPortal } from "@/components/layout/BodyPortal";
 import { StoreAddressLocationSection } from "@/components/stores/StoreAddressLocationSection";
 import { splitStoreDescriptionAndKakao } from "@/lib/stores/split-store-description-kakao";
@@ -600,7 +601,18 @@ export function OwnerStoreBasicInfoForm({
     const onVisibility = () => {
       if (document.visibilityState === "visible") void load({ force: true });
     };
-    const onAddressUpdated = () => void load({ force: true });
+    /** O5: 같은 탭에서 방금 저장했다면 목록 캐시가 저장 응답으로 채워져 있다 — 그 목록을 쓰고 다시 받지 않는다 */
+    const onAddressUpdated = () => {
+      const fresh = shouldSkipAddressListReloadFromEvent() ? readCachedMeAddressList() : null;
+      if (fresh) {
+        addressLoadSeqRef.current += 1;
+        setAddressBookListError(null);
+        applyRows(fresh);
+        setAddressReady(true);
+        return;
+      }
+      void load({ force: true });
+    };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressUpdated);

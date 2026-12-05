@@ -390,26 +390,53 @@ async function reverseGeocodePin(pin: { lat: number; lng: number }): Promise<goo
   return resp.results ?? [];
 }
 
+/** 핀이 다시 움직여 지난 해석을 버렸을 때 던지는 예외 이름 */
+export const CURRENT_PIN_RESOLVE_ABORTED = "AbortError";
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    const err = new Error("current_pin_resolve_aborted");
+    err.name = CURRENT_PIN_RESOLVE_ABORTED;
+    throw err;
+  }
+}
+
+export function isCurrentPinResolveAborted(e: unknown): boolean {
+  return e instanceof Error && e.name === CURRENT_PIN_RESOLVE_ABORTED;
+}
+
+/** 근처 장소 중 상세로 확인할 최대 개수 — 동시에 부른다 */
+const CURRENT_PIN_DETAILS_MAX = 3;
+
 /**
  * Sole current-pin identity resolver for MEMBER address pin surfaces.
  * Callers must ignore prior search identity after pin move.
+ *
+ * 구글 호출 (설계 §7 · G2): 역지오코딩 1 + 근처 검색 1 + 상위 장소 상세 최대 3(동시).
+ * `signal` 이 끊기면(핀이 다시 움직임) 다음 구글 호출을 하지 않고 `AbortError` 를 던진다 — 지난 결과는 쓰지 않는다.
  */
 export async function resolveCurrentPinCanonicalAddress(
   lat: number,
   lng: number,
+  opts?: { signal?: AbortSignal },
 ): Promise<CanonicalAddressDraft> {
+  const signal = opts?.signal;
+  throwIfAborted(signal);
   /**
    * 한국 좌표 = 한국 해석(한글 도로명·법정동 시/군/구) — 현재 핀 해석 SSOT 안에서 한 번만 분기한다
    * (감사 2026-11-10: 지도 확인 화면·공용 해석에 같은 분기가 따로 있었음). 못 찾으면 예외 → 화면이 「주소 확인 실패」.
    */
   if (isKoreaLatLng(lat, lng)) {
     const { resolveKrPinDraft } = await import("@/lib/addresses/kr/kr-google-address");
+    throwIfAborted(signal);
     const kr = await resolveKrPinDraft(lat, lng);
+    throwIfAborted(signal);
     if (!kr) throw new Error("kr_pin_unresolved");
     return kr;
   }
   const pin = { lat, lng };
   const geocodeResults = await reverseGeocodePin(pin);
+  throwIfAborted(signal);
   const base = buildDraftFromGeocoderShell(geocodeResults, lat, lng);
 
   const geocoderCandidates = geocodeResults
@@ -419,28 +446,33 @@ export async function resolveCurrentPinCanonicalAddress(
   let placeCandidates: CurrentPinIdentityCandidate[] = [];
   try {
     const nearby = await searchNearbyAsLegacyPlaceResults(pin, NEARBY_SEARCH_RADIUS_M);
+    throwIfAborted(signal);
     placeCandidates = nearby
       .map((p) => candidateFromPlaceResult(p, pin, "places_nearby"))
       .filter((c): c is CurrentPinIdentityCandidate => Boolean(c));
 
-    // Enrich top nearby candidates with Details when place_id exists (identity confirmation).
+    // Enrich top nearby candidates with Details when place_id exists (identity confirmation) — in parallel.
     const topForDetails = [...placeCandidates]
       .filter((c) => c.placeId && (c.identityKind === "establishment" || c.identityKind === "premise"))
       .sort((a, b) => (a.distanceMeters ?? 9999) - (b.distanceMeters ?? 9999))
-      .slice(0, 3);
+      .slice(0, CURRENT_PIN_DETAILS_MAX);
 
-    for (const c of topForDetails) {
-      if (!c.placeId) continue;
-      try {
-        const details = await fetchPlaceDetailsAsLegacyPlaceResult(c.placeId, PLACE_FIELDS_POI_FULL);
-        if (!details) continue;
-        const detailed = candidateFromPlaceResult(details, pin, "places_details");
-        if (detailed) placeCandidates.push(detailed);
-      } catch {
-        // Details failure must not block current-pin resolution.
-      }
-    }
-  } catch {
+    const detailed = await Promise.all(
+      topForDetails.map(async (c) => {
+        if (!c.placeId) return null;
+        try {
+          const details = await fetchPlaceDetailsAsLegacyPlaceResult(c.placeId, PLACE_FIELDS_POI_FULL);
+          return details ? candidateFromPlaceResult(details, pin, "places_details") : null;
+        } catch {
+          // Details failure must not block current-pin resolution.
+          return null;
+        }
+      }),
+    );
+    throwIfAborted(signal);
+    for (const d of detailed) if (d) placeCandidates.push(d);
+  } catch (e) {
+    if (isCurrentPinResolveAborted(e)) throw e;
     // Nearby failure → continue with geocoder premise / street fallback.
   }
 

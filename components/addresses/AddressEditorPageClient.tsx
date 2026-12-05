@@ -134,6 +134,8 @@ function AddressEditorPageInner() {
 
   useEffect(() => {
     let cancelled = false;
+    /** 화면을 떠나거나 다시 읽으면 진행 중인 핀 해석을 끊는다 (설계 §7 · G2) */
+    const pinAbort = new AbortController();
     const incomingHandoff = !idFromUrl && !mapBootstrapUrl ? readAddressPlatformV2Draft() : null;
     const incomingDraft = incomingHandoff && !incomingHandoff.addressId ? incomingHandoff.draft : null;
     if (incomingDraft) {
@@ -168,10 +170,12 @@ function AddressEditorPageInner() {
         const pick = consumeMapAddressPick();
         const ctx = consumeMapAddressPickContext();
         if (pick) {
+          /** 핀이 권위 — 지도에서 확인한 해석과 같은 함수(장소 id 는 선호값). 화면을 떠나면 끊는다 (재감사 2026-12-06 중간 1) */
           const fromPick = await resolveCanonicalAddressFromLatLng(
             pick.latitude,
             pick.longitude,
             pick.placeId ? { placeId: pick.placeId, placeName: null } : null,
+            { signal: pinAbort.signal },
           );
           if (cancelled) return;
           setPlatformDraft(fromPick);
@@ -223,6 +227,7 @@ function AddressEditorPageInner() {
 
     return () => {
       cancelled = true;
+      pinAbort.abort();
     };
   }, [idFromUrl, mapBootstrapUrl, returnTo, router, t, reloadKey]);
 

@@ -2,7 +2,7 @@
 
 import { Tier1TitleAreaButton } from "@/components/layout/Tier1TitleAreaButton";
 
-import { TRADE_MARKETPLACE_HYDRATE_RETRY_DELAYS_MS } from "@/lib/trade/location/use-trade-marketplace-location-hydrate";
+import { subscribeAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -78,9 +78,6 @@ export function buildTradeHeaderLocationHintParts(input: {
   return { place, suffix: input.allLabel };
 }
 
-/** 나의 지역 일시 실패 시 유한 재시도 — hydrate 정책과 같은 간격(단일 정의). */
-const MY_REGION_RETRY_DELAYS_MS = TRADE_MARKETPLACE_HYDRATE_RETRY_DELAYS_MS;
-
 /** `icon-only` — 거래 상단 탭 줄(시안 v2): 📍 아이콘만, 위치 이름은 시트 안에서 본다 */
 /** `title` — 1단 제목 뒤 「· 동네 ⌄」 (Owner 「3판대로 구현」 2026-11-12, 시안 N3) — 시트·지역 상태는 그대로 */
 export type TradeHeaderLocationPinPlacement = "icon-cluster" | "beside-title" | "below-title" | "icon-only" | "title";
@@ -142,50 +139,40 @@ export function TradeHeaderLocationPinButton({
     };
   }, [committedScope]);
 
-  const myRegionRetryTimerRef = useRef<number | null>(null);
   const myRegionGenRef = useRef(0);
+  /** 마지막 시도가 일시 실패였는가 — 그때만 주소 기본값이 새로 채워지면(다른 곳의 재시도 성공) 다시 읽는다 */
+  const myRegionFailedRef = useRef(false);
 
   /**
-   * 일시 실패(네트워크·5xx)는 「대표주소 없음」으로 지우지 않고 마지막 값을 유지한 채
-   * 유한 재시도(1s·2s·4s). 대표주소 없음·LGU 미해결만 null.
+   * 일시 실패(네트워크·5xx)는 「대표주소 없음」으로 지우지 않고 마지막 값을 유지한다.
+   * O6 (주소 감사 2026-12-06 §8): 이 버튼이 따로 1·2·4초 재시도를 돌지 않는다 — 재시도 주인은 마켓 동네 확인
+   * (`useTradeMarketplaceLocationHydrate`) 하나. 그쪽(또는 다른 화면)이 주소 기본값을 받아 캐시가 채워지면 아래 구독이 다시 읽는다.
    */
   const loadMyRegion = useCallback(async () => {
     const gen = ++myRegionGenRef.current;
-    if (myRegionRetryTimerRef.current != null) {
-      window.clearTimeout(myRegionRetryTimerRef.current);
-      myRegionRetryTimerRef.current = null;
-    }
-    for (let attempt = 0; ; attempt += 1) {
-      const result = await loadTradeBrowseMyRegion();
-      if (gen !== myRegionGenRef.current) return;
-      if (result.status === "ready") {
-        setMyRegion(result.region);
-        return;
-      }
-      if (result.status === "missing") {
-        setMyRegion(null);
-        return;
-      }
-      const delay = MY_REGION_RETRY_DELAYS_MS[attempt];
-      if (delay == null) return;
-      await new Promise<void>((resolve) => {
-        myRegionRetryTimerRef.current = window.setTimeout(() => {
-          myRegionRetryTimerRef.current = null;
-          resolve();
-        }, delay);
-      });
-      if (gen !== myRegionGenRef.current) return;
-    }
+    const result = await loadTradeBrowseMyRegion();
+    if (gen !== myRegionGenRef.current) return;
+    myRegionFailedRef.current = result.status === "error";
+    if (result.status === "ready") setMyRegion(result.region);
+    else if (result.status === "missing") setMyRegion(null);
   }, []);
 
   useEffect(() => {
     void loadMyRegion();
+    const unsubscribe = subscribeAddressDefaultsSnapshot(() => {
+      if (myRegionFailedRef.current) void loadMyRegion();
+    });
+    /** 시 이름 찾기(예전 주소)가 실패하면 기본값 캐시는 안 바뀐다 — 연결이 돌아오거나 화면이 다시 보일 때 1번 다시 읽는다 (재감사 2026-12-06) */
+    const retryIfFailed = () => {
+      if (myRegionFailedRef.current && document.visibilityState === "visible") void loadMyRegion();
+    };
+    window.addEventListener("online", retryIfFailed);
+    document.addEventListener("visibilitychange", retryIfFailed);
     return () => {
+      window.removeEventListener("online", retryIfFailed);
+      document.removeEventListener("visibilitychange", retryIfFailed);
+      unsubscribe();
       myRegionGenRef.current += 1;
-      if (myRegionRetryTimerRef.current != null) {
-        window.clearTimeout(myRegionRetryTimerRef.current);
-        myRegionRetryTimerRef.current = null;
-      }
     };
   }, [loadMyRegion]);
 

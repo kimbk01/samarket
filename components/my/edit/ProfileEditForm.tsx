@@ -20,7 +20,12 @@ import { PhoneVerificationBox } from "@/components/mypage/profile/PhoneVerificat
 import { refreshClientMemberAccountAfterMutation } from "@/lib/auth/sync-member-account-client";
 import { consumeMapAddressPick } from "@/lib/map/map-address-pick-storage";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
-import { fetchMeAddressesListSingleFlight, invalidateMeAddressesListClientCache } from "@/lib/addresses/address-list-client-cache";
+import {
+  fetchMeAddressesListSingleFlight,
+  invalidateMeAddressesListClientCache,
+  readCachedMeAddressList,
+} from "@/lib/addresses/address-list-client-cache";
+import { shouldSkipAddressListReloadFromEvent } from "@/lib/addresses/user-addresses-sync";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
 import {
   fetchMandatoryAddressGateDeduped,
@@ -162,7 +167,15 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
     }
   }, [setupMode]);
 
-  const load = useCallback(async (opts?: { freshProfile?: boolean; freshAddresses?: boolean }) => {
+  /**
+   * 반환 = 이번에 읽은 프로필(주소 반영)·주소 목록 — 저장 뒤 확인이 같은 값을 다시 읽지 않게(O9 · 주소 감사 2026-12-06 §8).
+   * `addressRows` — 방금 저장 응답으로 채운 목록(주소 변경 이벤트 직후) → 목록 요청 없음.
+   */
+  const load = useCallback(async (opts?: {
+    freshProfile?: boolean;
+    freshAddresses?: boolean;
+    addressRows?: UserAddressDTO[];
+  }): Promise<{ profile: ProfileRow; addressesOk: boolean; addressRows: UserAddressDTO[] } | null> => {
     setLoading((prev) => (prev ? prev : true));
     setAddressListErr((prev) => (prev ? false : prev));
     if (opts?.freshProfile) {
@@ -173,7 +186,10 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
     }
     const pick = consumeMapAddressPick();
 
-    const addressesPromise = fetchMeAddressesListSingleFlight()
+    const addressesPromise = (opts?.addressRows
+      ? Promise.resolve({ ok: true as const, status: 200, rows: opts.addressRows, error: null })
+      : fetchMeAddressesListSingleFlight()
+    )
       .then((result) => {
         if (result.ok) return { ok: true as const, rows: result.rows };
         return { ok: false as const, rows: [] as UserAddressDTO[] };
@@ -195,7 +211,7 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
     if (!data) {
       setProfile(null);
       setLoading(false);
-      return;
+      return null;
     }
 
     if (!addrPack.ok) setAddressListErr(true);
@@ -259,6 +275,8 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
     );
     setLoading(false);
     void refreshSetupGate();
+    /** 확인용 프로필은 DB 원본(주소 칸 합치기 전) — 예전 확인 조회와 같은 값 */
+    return { profile: data, addressesOk: addrPack.ok, addressRows: addrPack.rows };
   }, [pathname, refreshSetupGate]);
 
   useEffect(() => {
@@ -274,7 +292,9 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
 
   useEffect(() => {
     const onUpdated = () => {
-      void load({ freshAddresses: true });
+      /** 같은 탭에서 방금 저장했다면 목록 캐시가 저장 응답으로 채워져 있다 — 다시 받지 않는다(O5) */
+      const fresh = shouldSkipAddressListReloadFromEvent() ? readCachedMeAddressList() : null;
+      void load(fresh ? { addressRows: fresh } : { freshAddresses: true });
     };
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onUpdated);
     return () => window.removeEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onUpdated);
@@ -466,14 +486,12 @@ export function ProfileEditForm({ backHref = "/mypage" }: { backHref?: string })
         text: warn ? t("profile_edit_saved_with_warn", { warn }) : t("profile_edit_saved"),
       });
       setBaselineSnapshot(currentSnapshot);
-      await load();
+      /** O9: 저장 뒤 프로필·주소 목록은 이 한 번만 읽는다(예전: 다시 불러오기 + 확인용으로 목록·프로필을 한 번 더) */
+      const reloaded = await load();
       void refreshProfileLocation();
 
-      const [freshProfile, freshAddrPack] = await Promise.all([
-        fetchMeProfileFresh("profile_edit_form_verify"),
-        fetchMeAddressesListSingleFlight().catch(() => ({ ok: false as const, rows: [] as UserAddressDTO[] })),
-      ]);
-      const freshRows = freshAddrPack.ok ? freshAddrPack.rows : addressList ?? [];
+      const freshProfile = reloaded?.profile ?? null;
+      const freshRows = reloaded?.addressesOk ? reloaded.addressRows : addressList ?? [];
       const completeAfterSave = computeProfileEditFieldComplete({
         profile: freshProfile ?? profile!,
         displayName: trimmedName,

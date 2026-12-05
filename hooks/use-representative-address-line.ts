@@ -35,6 +35,8 @@ export function useRepresentativeAddressLine(): RepresentativeAddressLineState {
   const pathname = usePathname();
   const lastLineRef = useRef<string | null>(null);
   const requestGenerationRef = useRef(0);
+  /** 이번 화면에서 서버(또는 신선한 캐시) 답을 받았는가 — 대표 주소 없음도 답이다 */
+  const answeredRef = useRef(false);
   const [state, setState] = useState<RepresentativeAddressLineState>(() => {
     if (!canLoadRepresentativeAddress()) return { status: "ready", line: null };
     const snap = peekFreshAddressDefaultsSnapshot();
@@ -60,6 +62,7 @@ export function useRepresentativeAddressLine(): RepresentativeAddressLineState {
         reason: opts?.force === true ? "force_addresses_updated" : "pathname_silent_refresh",
       });
       if (requestGeneration !== requestGenerationRef.current) return;
+      if (snapshot?.ok) answeredRef.current = true;
       if (snapshot == null) {
         if (!silent) setState({ status: "ready", line: null });
         return;
@@ -85,14 +88,19 @@ export function useRepresentativeAddressLine(): RepresentativeAddressLineState {
 
   useEffect(() => {
     /** 주소 관리 저장 직후 — 로딩 `…` 없이 갱신(깜빡임 방지) */
-    const onAddressesUpdated = () => void load({ silent: true, force: true });
+    /** O5: 저장 뒤엔 기본값 캐시가 저장 응답으로 채워져 있다 — 강제 재요청하지 않고 캐시를 읽는다(비워졌으면 1번 받음) */
+    const onAddressesUpdated = () => void load({ silent: true });
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
     return () => window.removeEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);
   }, [load]);
 
+  /**
+   * O9 (주소 감사 2026-12-06 §8): 앱 시작 신호 재시도는 아직 서버 답을 한 번도 못 받았을 때만 — 대표 주소가 없는 회원은
+   * 「표시 줄 없음」이 정상 답이라 신호마다 강제 재요청하던 것을 막는다. 강제가 아니라 캐시가 있으면 캐시를 읽는다.
+   */
   useAddressDefaultsBootRetry(
-    () => void load({ silent: true, force: true }),
-    () => !lastLineRef.current?.trim()
+    () => void load({ silent: true }),
+    () => !answeredRef.current
   );
 
   useEffect(() => {

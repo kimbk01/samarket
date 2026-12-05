@@ -1,8 +1,14 @@
-import type { AddressDefaultsSnapshot } from "@/lib/addresses/address-defaults-snapshot";
-import { getUserAddressDefaults } from "@/lib/addresses/user-address-service";
+import {
+  addressDefaultsSnapshotFromAddressList,
+  type AddressDefaultsSnapshot,
+} from "@/lib/addresses/address-defaults-snapshot";
+import { listUserAddresses } from "@/lib/addresses/user-address-service";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 
-/** RSC·서버 — `/api/me/address-defaults` 와 동일 스냅샷(마이페이지 첫 페인트용). */
+/**
+ * RSC·서버 — `/api/me/address-defaults` 와 동일 스냅샷(마이페이지 첫 페인트용).
+ * O12 (주소 감사 2026-12-06): 주소 개수(`activeCount`)까지 같은 계산으로 — 빠지면 「대표 지정 필요」 판정이 20초 동안 틀렸다.
+ */
 export async function loadAddressDefaultsSnapshotServer(
   userId: string
 ): Promise<AddressDefaultsSnapshot | null> {
@@ -11,18 +17,7 @@ export async function loadAddressDefaultsSnapshotServer(
   const sb = tryGetSupabaseForStores();
   if (!sb) return null;
   try {
-    const defaults = await getUserAddressDefaults(sb, uid);
-    return {
-      ok: true,
-      status: 200,
-      defaults: {
-        master: defaults.master,
-        life: null,
-        trade: null,
-        delivery: null,
-      },
-      neighborhoodFromLife: null,
-    };
+    return addressDefaultsSnapshotFromAddressList(await listUserAddresses(sb, uid));
   } catch {
     return null;
   }

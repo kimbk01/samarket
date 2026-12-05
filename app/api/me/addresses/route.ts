@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tagSupabaseCallRequest } from "@/lib/perf/supabase-call-counter";
 import { getRouteUserId } from "@/lib/auth/get-route-user-id";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import type { UserAddressWritePayload } from "@/lib/addresses/user-address-types";
-import { createUserAddress, listUserAddresses } from "@/lib/addresses/user-address-service";
+import { createUserAddressWithList, listUserAddresses } from "@/lib/addresses/user-address-service";
 import { normalizeOptionalPhMobileDb } from "@/lib/utils/ph-mobile";
 import { parseUserAddressWritePayload } from "@/lib/addresses/address-api-validation";
 import { toPublicUserAddressApiError } from "@/lib/addresses/user-address-api-error-i18n";
@@ -23,6 +24,8 @@ function normalizeAddressApiErrorMessage(error: unknown, fallback: string): stri
 }
 
 export async function GET() {
+  /** 요청 예산 `/api/me/addresses@get` (O11) */
+  tagSupabaseCallRequest("get");
   const userId = await getRouteUserId();
   if (!userId) {
     return NextResponse.json({ ok: false, error: "login_required" }, { status: 401 });
@@ -41,6 +44,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  /** 요청 예산 `/api/me/addresses@post` (O11) */
+  tagSupabaseCallRequest("post");
   const userId = await getRouteUserId();
   if (!userId) {
     return NextResponse.json({ ok: false, error: "login_required" }, { status: 401 });
@@ -69,10 +74,11 @@ export async function POST(req: NextRequest) {
   }
   const payload: UserAddressWritePayload = { ...p, phoneNumber: ph.value };
   try {
-    const row = await createUserAddress(sb, userId, payload, {
+    const { address, addresses } = await createUserAddressWithList(sb, userId, payload, {
       clientRequestId: (body as { clientRequestId?: unknown }).clientRequestId as string | null | undefined,
     });
-    return NextResponse.json({ ok: true, address: row });
+    /** O5: 쓰기 뒤 목록을 함께 — 화면이 목록·기본값을 다시 요청하지 않고 이 목록으로 채운다 */
+    return NextResponse.json({ ok: true, address, addresses });
   } catch (e) {
     const msg = normalizeAddressApiErrorMessage(e, "address_create_failed");
     return NextResponse.json({ ok: false, error: msg }, { status: 400 });
