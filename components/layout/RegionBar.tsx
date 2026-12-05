@@ -151,6 +151,8 @@ export function RegionBar({
   const centerNode: ReactNode =
     centerFromExtras != null && typeof centerFromExtras !== "string" ? (
       centerFromExtras
+    ) : stringTitle && centerFromExtras == null && !titleTextFromExtras && base.titleVisuallyHidden ? (
+      <span className="sr-only">{stringTitle}</span>
     ) : stringTitle ? (
       stringTitle
     ) : (

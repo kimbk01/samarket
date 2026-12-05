@@ -33,6 +33,12 @@ export type ResolvedMainTier1Subpage = {
   preferHistoryBack: boolean;
   ariaLabel: string;
   titleText: string;
+  /**
+   * true면 제목은 화면 읽기에만 두고 머리줄에는 그리지 않는다 — 라운지 글 읽기 머리줄은 주제 글자를 쓰지 않는다
+   * (`CommunityPostDetailHeader` · info-share-read-audit-2026-12-05 §5 R1). 기본 머리줄이 보이는 제목을 그리면
+   * 글이 붙는 순간 제목이 사라져 머리줄이 바뀌어 보였다(실기 2026-12-06 Samsung: 「‹ 정보 공유」 → 「‹」).
+   */
+  titleVisuallyHidden?: boolean;
   subtitle?: string;
   subtitleHref?: string;
   /** false면 `MyHubHeaderActions` 대신 `extras.tier1.rightSlot` 기대 */
@@ -887,6 +893,7 @@ function resolveMainTier1SubpageInner(
         preferHistoryBack: true,
         ariaLabel: "tier1_feed_back",
         titleText: "tier1_community",
+        titleVisuallyHidden: true,
         showHubQuickActions: true,
       };
     }
@@ -905,6 +912,7 @@ function resolveMainTier1SubpageInner(
         preferHistoryBack: true,
         ariaLabel: "tier1_feed_back",
         titleText: "tier1_community",
+        titleVisuallyHidden: true,
         showHubQuickActions: true,
       };
     }
