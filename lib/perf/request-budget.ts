@@ -169,8 +169,15 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * 공감 −1(같은 글 다시 읽기) · 댓글 쓰기 −2(같은 글 다시 읽기 · 포인트 단계 글 읽기) · 댓글 읽기 −1 · 조회 기록 −1.
    * 알림 단계 차단 재확인 생략(받는 사람마다 −1~2)은 알림이 갈 때만 줄어 값에 넣지 않았다. 응답 뒤 알림·푸시 호출 포함 평균. 7일 뒤 운영 값으로 내리기만.
    */
-  "/api/philife/posts/[postId]/like": 24.8,
-  "/api/philife/posts/[postId]/comments@post": 28.2,
+  /**
+   * 2026-12-06 같은 날 2차(Owner 「1·2·3번 구현 승인」 · 회원별 한도 없음) — 요청 안 확인을 DB 함수 1번으로
+   * (`community_post_like_set`·`community_comment_guard`, 마이그레이션 20271206200000). 시험으로 센 요청 안 호출:
+   * 공감 새로 넣기 6 → 2 · 해제 5 → 1 · 이미 공감 4 → 2 → −4(새 공감·해제 기준) · 댓글 쓰기(관문 뒤) 6 → 2
+   * (설정 공유 캐시 −1 · 글·차단·마지막 댓글 3 → 1 · 포인트 profiles 다시 읽기 −1) → −4. 함수 적용 전 DB 에서는 예전 경로라 값이 그대로다 —
+   * DB 적용 뒤 7일 운영 값으로 다시 맞춘다(내리기만).
+   */
+  "/api/philife/posts/[postId]/like": 20.8,
+  "/api/philife/posts/[postId]/comments@post": 24.2,
   "/api/philife/posts/[postId]/comments@get": 4.1,
   "/api/philife/posts/[postId]/view": 2.7,
   /**

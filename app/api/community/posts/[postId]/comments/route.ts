@@ -8,10 +8,14 @@ import { requireProfileFieldsForAction } from "@/lib/profile/require-profile-com
 import { validateActiveSession } from "@/lib/auth/server-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import {
+  COMMUNITY_FEED_OPS_KEY,
   getCommunityCommentMaxLengthCached,
-  getCommunityFeedOps,
   getLatestCommentTimeForUser,
+  mergeCommunityFeedOps,
+  type CommunityFeedOps,
 } from "@/lib/community-feed/community-ops-settings";
+import { readAdminSettingShared } from "@/lib/admin-settings/admin-setting-shared-cache.server";
+import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
 import { guardBannedWords } from "@/lib/community-feed/banned-word-guard.server";
 import { listCommunityPostComments, resolveCommunityPostGateRow } from "@/lib/community-feed/queries";
 import {
@@ -72,6 +76,75 @@ type CommentsPostPostRow = {
   is_question?: boolean | null;
   topic_slug?: string | null;
 };
+
+/** `getCommunityFeedOps` 와 같은 값 — 읽기만 공유 캐시로. 실패·없음은 기본값(기존과 같음) */
+async function readCommunityFeedOpsShared(sb: ReturnType<typeof getSupabaseServer>): Promise<CommunityFeedOps> {
+  try {
+    const { data, error } = await readAdminSettingShared(
+      COMMUNITY_FEED_OPS_KEY,
+      sb as unknown as import("@supabase/supabase-js").SupabaseClient
+    );
+    if (error || !data) return mergeCommunityFeedOps({});
+    const v = data.value_json;
+    return mergeCommunityFeedOps(v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  } catch {
+    return mergeCommunityFeedOps({});
+  }
+}
+
+type CommentGuard = {
+  found: { id: string; row: CommentsPostPostRow } | null;
+  blocked: Set<string>;
+  latestCommentAt: string | null;
+};
+
+/**
+ * DB 함수 `community_comment_guard` 1번 — 글 찾기(`resolveCommunityPostGateRow` 와 같은 조건) · 차단 목록
+ * (`fetchBlockedAuthorIdsForViewerSb` 와 같은 조건, 기억 없이 새로) · 마지막 댓글 시각(`getLatestCommentTimeForUser` 와 같은 정렬).
+ * 함수가 없거나(배포 순서) 오류·이상한 결과면 null → 호출부가 예전 조회를 그대로 한다(읽기만이라 다시 해도 안전).
+ */
+async function loadCommentGuard(
+  sb: ReturnType<typeof getSupabaseServer>,
+  userId: string,
+  rawPostId: string,
+  needLatestComment: boolean
+): Promise<CommentGuard | null> {
+  try {
+    const { data, error } = await sb.rpc("community_comment_guard", {
+      p_user: userId,
+      p_post: rawPostId,
+      p_need_latest_comment: needLatestComment,
+    });
+    if (error) {
+      if (!isMissingRpcError(error)) {
+        console.error("[community-comments POST] guard failed", safeErrorMessage(error, "unexpected"));
+      }
+      return null;
+    }
+    const g = data as {
+      found?: unknown;
+      post?: CommentsPostPostRow | null;
+      blocked_user_ids?: unknown;
+      latest_comment_at?: unknown;
+    } | null;
+    if (!g || typeof g.found !== "boolean") return null;
+    if (!g.found) return { found: null, blocked: new Set(), latestCommentAt: null };
+    const post = g.post;
+    if (!post?.id || !Array.isArray(g.blocked_user_ids)) return null;
+    const blocked = new Set<string>();
+    for (const v of g.blocked_user_ids) {
+      const id = String(v ?? "").trim();
+      if (id) blocked.add(id);
+    }
+    return {
+      found: { id: String(post.id), row: post },
+      blocked,
+      latestCommentAt: typeof g.latest_comment_at === "string" ? g.latest_comment_at : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function commentError(code: string, status: number, params?: Record<string, number | string>) {
   return jsonError(code, { status, code }, params ? { params } : {});
@@ -209,7 +282,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     return commentError(communityAcceptanceErrorCode(accepted.code), 400);
   }
 
-  const ops = await getCommunityFeedOps();
+  /** 운영 설정 — 공유 캐시(관리자 저장 때 즉시 만료 · `admin-setting-shared-cache.server`)로 읽는다. 매 댓글 DB 읽기 제거 */
+  const ops = await readCommunityFeedOpsShared(sb);
   if (content.length > ops.max_comment_length) {
     return commentError("comment_too_long", 400, { max: ops.max_comment_length });
   }
@@ -227,10 +301,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
      * id 확인과 글 판정 칸(+포인트 지급에 쓰는 질문 여부·주제)을 요청 1번으로 (라운지 호출 줄이기 설계 2026-12-06 ①).
      * 예전: id 확인 1번 + 같은 글 다시 읽기 1번 + 포인트 지급 때 같은 글 1번 = 3번.
      */
-    const found = await resolveCommunityPostGateRow<CommentsPostPostRow>(
-      raw,
-      "id, user_id, is_deleted, status, is_hidden, is_question, topic_slug"
-    );
+    /**
+     * 글 찾기 + 차단 목록 + (간격 설정이 있으면) 내 마지막 댓글 시각을 DB 함수 1번으로 (라운지 댓글 호출 줄이기 2026-12-06).
+     * 함수가 없거나 오류면 예전 조회 그대로(아래 판정 순서·응답은 같다).
+     */
+    const guard = await loadCommentGuard(sb, auth.userId, raw, ops.min_comment_interval_sec > 0);
+    const found = guard
+      ? guard.found
+      : await resolveCommunityPostGateRow<CommentsPostPostRow>(
+          raw,
+          "id, user_id, is_deleted, status, is_hidden, is_question, topic_slug"
+        );
     if (!found) return commentError("post_not_found", 404);
     const id = found.id;
     if (process.env.NODE_ENV !== "production") {
@@ -250,7 +331,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     const sbAny = sb;
 
     if (ops.min_comment_interval_sec > 0) {
-      const lastAt = await getLatestCommentTimeForUser(auth.userId);
+      const lastAt = guard ? guard.latestCommentAt : await getLatestCommentTimeForUser(auth.userId);
       if (lastAt) {
         const diffSec = (Date.now() - new Date(lastAt).getTime()) / 1000;
         if (diffSec < ops.min_comment_interval_sec) {
@@ -268,7 +349,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
      * 차단 목록은 기억(5초) 없이 새로 읽는다 — 이 결과로 알림 단계의 같은 두 사람 차단 조회를 건너뛰므로
      * 건너뛰는 조회(기억 없음)와 같은 최신 값이어야 한다 (설계 ④ · 재검토 B2). 읽은 값은 같은 기억에 넣어 둔다.
      */
-    const blocked = await fetchBlockedAuthorIdsForViewerSb(sb, auth.userId);
+    const blocked = guard ? guard.blocked : await fetchBlockedAuthorIdsForViewerSb(sb, auth.userId);
     rememberBlockedAuthorIdsForViewer(auth.userId, blocked);
     if (blocked.has(String(prow.user_id ?? ""))) {
       return commentError("community_comment_blocked_relation", 403);
@@ -355,6 +436,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       content,
       /** 위에서 읽은 글 행 — 포인트 지급이 같은 글을 다시 읽지 않는다 (설계 ①) */
       post: { user_id: prow.user_id ?? null, is_question: prow.is_question ?? null, topic_slug: prow.topic_slug ?? null },
+      /** 요청 첫머리 `validateActiveSession` 이 읽은 같은 profiles 행 — 포인트 단계 profiles 다시 읽기 제거 */
+      author: { nickname: session.profile.nickname ?? null, member_type: session.profile.member_type ?? null },
     });
     return jsonOk({ id: commentId });
   } catch (error) {
