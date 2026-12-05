@@ -61,6 +61,7 @@ import {
   storesHomeShouldRenderLoadError,
 } from "@/lib/stores/stores-home-feed-state-classification";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
+import { LOAD_FAILURE_RECONNECT_ONLY } from "@/components/net/LoadFailureState";
 import { DeliveryViewerGatePanel } from "@/components/delivery/viewer-gate/DeliveryViewerGatePanel";
 import {
   isDeliveryViewerGateBlocked,
@@ -650,6 +651,8 @@ export function StoresHomeHub({
                 error={{
                   message: t("store_browse_list_fetch_failed"),
                   onRetry: () => loadFeed({ silent: false, force: true }),
+                  /** 앱 복귀 다시 읽기는 `useRefetchOnPageShowRestore`(보임 450ms 뒤 조용히)가 한다 — 실패 화면은 연결 복귀만 */
+                  autoRetryTriggers: LOAD_FAILURE_RECONNECT_ONLY,
                 }}
               />
             ) : null}

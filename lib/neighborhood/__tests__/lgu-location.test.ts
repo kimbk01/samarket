@@ -54,7 +54,8 @@ describe("입력 — Google 도/시 칸 (필리핀 구성)", () => {
     } as unknown as google.maps.places.PlaceResult);
     expect(p.province).toBe("Metro Manila");
     expect(p.cityMunicipality).toBe("Quezon City");
-    expect(p.barangay).toBe("Diliman");
+    /** 주소 단일 정의 1단계: 바랑가이는 sublocality_level_2 만 — level_1 「Diliman」은 구역(0단계 실측) */
+    expect(p.barangay ?? null).toBeNull();
   });
 
   it("locality 없으면 도(aal2)를 시/군으로 쓰지 않는다", () => {

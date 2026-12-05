@@ -2,6 +2,7 @@
 
 import { handlePriceChanged } from "@/lib/ads/handle-price-changed";
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -428,18 +429,17 @@ export function TradeAdQuickSheet({
           ) : null}
         </div>
       ) : loadFailed ? (
-        <div role="status" data-trade-ad-load-failed>
-          <p className={OverlayUi.captionDanger}>{t("trade_ad_load_failed")}</p>
-          <button
-            type="button"
-            className="mt-1 min-h-11 rounded-ui-rect border border-sam-border bg-sam-surface px-4 text-[13px] font-semibold text-sam-fg"
-            onClick={() => void load()}
-          >
-            {t("common_retry")}
-          </button>
+        /** 네트워크 오류 안내 단일 정의 — 광고 목록 없이 실패하면 공통 실패 화면(시트 안 = compact) */
+        <div data-trade-ad-load-failed>
+          <LoadFailureState compact onRetry={load} testId="trade-ad-sheet-load-failure" />
         </div>
       ) : !data ? (
         <DibayPendingSpinner layout="inline" />
+      ) : rows.length === 0 && data.bannerLoadFailed && !data.bannerCurrent ? (
+        /** 고를 광고가 하나도 없이 배너 상품만 못 받음 = 내용 없이 실패 → 공통 실패 화면 */
+        <div data-trade-ad-banner-failed>
+          <LoadFailureState compact onRetry={load} testId="trade-ad-sheet-banner-load-failure" />
+        </div>
       ) : rows.length === 0 && data.bannerLoadFailed ? null : rows.length === 0 ? (
         <p className={OverlayUi.bodySecondary}>{t("trade_ad_none")}</p>
       ) : (
@@ -517,7 +517,7 @@ export function TradeAdQuickSheet({
           })}
         </div>
       )}
-      {startedEndAt === null && data?.bannerLoadFailed && !data.bannerCurrent ? (
+      {startedEndAt === null && data?.bannerLoadFailed && !data.bannerCurrent && rows.length > 0 ? (
         <div className="mt-2" role="status" data-trade-ad-banner-failed>
           <p className={OverlayUi.captionDanger}>{t("feed_ad_products_load_failed")}</p>
           <button

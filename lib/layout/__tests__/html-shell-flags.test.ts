@@ -97,4 +97,28 @@ describe("D1 F1 — html·body :has 규칙 대체 셸 속성", () => {
       expect(readFileSync(join(ROOT, f), "utf8"), f).toContain("useHtmlShellFlagsSync(");
     }
   });
+  it("화면 전환 복사본 안의 하단 탭·덮개는 세지 않는다 — 방에 들어간 뒤 「하단 탭 있음」이 남지 않음 (2026-12-07 Samsung 메신저 방 실기 FAIL)", () => {
+    const h = document.documentElement;
+    // 목록 화면: 실제 하단 탭이 있으면 참
+    document.body.innerHTML = `<div class="app-shell"><nav class="app-bottom-nav-shell"></nav></div>`;
+    syncHtmlShellFlagsFromDom(document);
+    expect(h.hasAttribute("data-shell-bottom-nav")).toBe(true);
+    // 방 진입: 실제 하단 탭은 빠지고, 진입 움직임용 목록 복사본(하단 탭·덮개 포함)만 깔린 순간에 판정
+    document.body.innerHTML = `
+      <div class="app-shell"><main></main></div>
+      <div data-cm-page-snapshot="entry"><div class="app-shell" data-cm-snapshot-clone="">
+        <nav class="app-bottom-nav-shell app-bottom-nav-shell--scroll-hidden"></nav>
+        <div class="dibay-overlay-root"></div>
+      </div></div>
+      <div data-main-shell-surface-underlay="/community-messenger"><div class="stores-home-hub"></div></div>`;
+    syncHtmlShellFlagsFromDom(document);
+    expect(h.hasAttribute("data-shell-bottom-nav")).toBe(false);
+    expect(h.hasAttribute("data-shell-bottom-nav-scroll-hidden")).toBe(false);
+    expect(h.hasAttribute("data-shell-overlay-open")).toBe(false);
+    expect(h.hasAttribute("data-shell-stores-home-hub")).toBe(false);
+    // 인라인 스크립트(첫 그림 전)도 같은 판정
+    h.setAttribute("data-shell-bottom-nav", "1");
+    new Function(HTML_SHELL_FLAGS_INLINE_SCRIPT)();
+    expect(h.hasAttribute("data-shell-bottom-nav")).toBe(false);
+  });
 });

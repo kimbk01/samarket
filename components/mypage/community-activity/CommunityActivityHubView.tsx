@@ -8,6 +8,8 @@ import type {
   CommunityReportStatusStage,
 } from "@/lib/mypage/community-activity-types";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openCommunityPost } from "@/lib/community/open-community-post";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bookmark, Heart, MoreVertical } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -77,12 +79,31 @@ function postHref(postId: string, visible: boolean): string | null {
   return `/philife/${encodeURIComponent(postId)}`;
 }
 
-function RowShell({ href, children, trailing }: { href: string | null; children: ReactNode; trailing?: ReactNode }) {
+function RowShell({
+  href,
+  children,
+  trailing,
+  seedTitle,
+}: {
+  href: string | null;
+  children: ReactNode;
+  trailing?: ReactNode;
+  /** 읽기 첫 화면에 쓸 글 제목(이 목록이 가진 값만) */
+  seedTitle?: string | null;
+}) {
+  const router = useRouter();
   const inner = <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>;
   return (
     <div className="flex min-h-[4.5rem] items-start gap-2 px-4 py-3 md:px-5">
       {href ? (
-        <Link href={href} className="flex min-w-0 flex-1 active:bg-sam-pressed-surface">
+        <Link
+          href={href}
+          /** 글 열기 단일 함수 — ‹ 가 내 활동으로(N9)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+          onClick={(e) =>
+            openCommunityPost({ href, router, event: e, seed: seedTitle ? { title: seedTitle } : null })
+          }
+          className="flex min-w-0 flex-1 active:bg-sam-pressed-surface"
+        >
           {inner}
         </Link>
       ) : (
@@ -252,6 +273,7 @@ export function CommunityActivityHubView({
       return (
         <RowShell
           href={postHref(row.postId, visible)}
+          seedTitle={row.postTitle}
           trailing={
             <button
               type="button"
@@ -280,6 +302,7 @@ export function CommunityActivityHubView({
       return (
         <RowShell
           href={postHref(row.postId, visible)}
+          seedTitle={row.title}
           trailing={
             <button
               type="button"

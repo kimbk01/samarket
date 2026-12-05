@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MypageProfileSummary } from "@/components/mypage/home/MypageProfileSummary";
 import { MypageRequiredInfoSummary, useMypageRequiredInfoResult } from "@/components/mypage/home/MypageRequiredInfoSummary";
 import { MypageSessionReloginCard } from "@/components/mypage/home/MypageSessionReloginCard";
@@ -40,7 +40,6 @@ export function MyPageHomeDashboard({
   /** 5xx·네트워크 등 일시 실패 — projection 없으면 오류 카드 + 재시도 */
   loadFailed?: boolean;
 }) {
-  const { t } = useI18n();
   const { setOnProfileUpdated } = useMypageProfileSheets();
   /** 요약 1회 비행(루트 네트워크 계약 K11) — 분류 화면도 같은 스냅샷을 읽는다 */
   const summary = useMypageHomeSummary(!needsRelogin);
@@ -91,21 +90,9 @@ export function MyPageHomeDashboard({
             <MypageSessionReloginCard />
           ) : loadFailed && !projection ? (
             <>
-              <div
-                className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start px-4 py-4`}
-                data-testid="mypage-home-load-failed"
-                role="alert"
-              >
-                <p className="text-[15px] font-semibold text-sam-fg">{t("mypage_home_load_failed")}</p>
-                {onProfileRefresh ? (
-                  <button
-                    type="button"
-                    className="sam-btn sam-btn--secondary sam-btn--sm mt-3"
-                    onClick={onProfileRefresh}
-                  >
-                    {t("common_retry")}
-                  </button>
-                ) : null}
+              {/* 네트워크 오류 안내 단일 정의 — 프로필 없이 실패하면 공통 실패 화면(좁은 카드 = compact) */}
+              <div className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start`} data-testid="mypage-home-load-failed">
+                <LoadFailureState compact onRetry={onProfileRefresh} testId="mypage-home-load-failure" />
               </div>
               {/* 필수 정보 3행은 조회 실패에도 자리를 지키고 「확인 불가」+[다시 시도]로 표시 (real-screen-redesign §11) */}
               <MypageRequiredInfoSummary projection={null} onProfileRefresh={onProfileRefresh} loadFailed />

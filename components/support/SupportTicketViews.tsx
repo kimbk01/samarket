@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { ChevronRight, Check, X } from "lucide-react";
 import { HeaderBackRoundButton } from "@/components/navigation/HeaderBackRoundButton";
 import { SupportCaseRowButton } from "@/components/support/SupportCaseRow";
@@ -139,33 +140,6 @@ export function SupportTicketHeader({
  * 문의 창은 전체 화면이라 「화면에 붙은 버튼 = 4px」 계약을 따른다(떠 있는 시트 12px 아님). 모든 버튼이 이것만 쓴다.
  */
 const SUPPORT_BTN = "w-full !min-h-11 !rounded-ui-rect";
-
-/**
- * 문의 창 「다시 시도」 단일 모양 (최종 점검 U14 · 2026-11-28): 44px · 4px · 테두리 보조 버튼.
- * 진행 중 목록 오류 줄·요금표 실패·상세 실패가 모두 이것만 쓴다.
- */
-const SUPPORT_RETRY_BTN =
-  "touch-manipulation inline-flex min-h-11 shrink-0 items-center justify-center rounded-ui-rect border border-[var(--overlay-border)] bg-[var(--overlay-surface)] px-4 text-[13px] font-semibold text-[var(--overlay-text-primary)] active:bg-[var(--overlay-secondary)]";
-
-function SupportRetryButton({
-  onClick,
-  className = "",
-  disabled = false,
-  ...data
-}: { onClick: () => void; className?: string; disabled?: boolean } & Record<`data-${string}`, string>) {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      className={`${SUPPORT_RETRY_BTN} ${className}`.trim()}
-      disabled={disabled}
-      onClick={onClick}
-      {...data}
-    >
-      {t("common_retry")}
-    </button>
-  );
-}
 
 /** 최종 점검 U14: 문의 창 안 「불러오는 중」 단일 모양 = DIBAY 스피너 */
 function SupportLoading({ dataAttr = "1" }: { dataAttr?: string }) {
@@ -334,6 +308,7 @@ function ActiveTicketList({
   /** 최종 감사 U-14: 불러오기 실패를 숨기지 않는다 — 작은 오류 줄 + 다시 시도 */
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const retryActive = useCallback(() => setAttempt((n) => n + 1), []);
   const [rowsTarget, setRowsTarget] = useState(target);
   if (rowsTarget !== target) {
     setRowsTarget(target);
@@ -372,20 +347,9 @@ function ActiveTicketList({
 
   if (failed && rows.length === 0) {
     return (
-      <div
-        className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-[var(--overlay-border)] bg-[var(--overlay-surface)] pl-4"
-        data-support-ticket-active-error="1"
-        role="alert"
-      >
-        <span className="truncate text-[12px] text-[var(--overlay-text-secondary)]">
-          {t("support_ticket_active_load_failed")}
-        </span>
-        <SupportRetryButton
-          data-support-ticket-active-retry="1"
-          className="my-1 mr-4"
-          disabled={busy}
-          onClick={() => setAttempt((n) => n + 1)}
-        />
+      /** 네트워크 오류 안내 단일 정의 — 내용 없이 실패한 칸은 공통 실패 화면(좁은 칸 = compact) */
+      <div data-support-ticket-active-error="1">
+        <LoadFailureState compact onRetry={retryActive} testId="support-ticket-active-load-failure" />
       </div>
     );
   }
@@ -438,6 +402,11 @@ function SupportAdPricingView({
   const [tab, setTab] = useState<AdPricingGuideTab>(owner ? "store" : "member");
   /** R-28: 실패 화면에서 「다시 시도」 — 공지 화면과 같은 동작 */
   const [attempt, setAttempt] = useState(0);
+  const retryGuide = useCallback(() => {
+    setFailed(false);
+    setGuide(null);
+    setAttempt((n) => n + 1);
+  }, []);
   const hasGuide = guide != null;
   useEffect(() => {
     if (hasGuide) return;
@@ -461,17 +430,8 @@ function SupportAdPricingView({
       <SupportTicketHeader titleId={titleId} title={t("ad_guide_title")} onBack={onBack} onClose={onClose} busy={busy} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
         {failed ? (
-          <div className="py-6 text-center">
-            <p className="text-[13px] text-[var(--overlay-text-secondary)]">{t("ad_guide_load_failed")}</p>
-            <SupportRetryButton
-              data-support-ad-pricing-retry="1"
-              className="mt-3"
-              onClick={() => {
-                setFailed(false);
-                setGuide(null);
-                setAttempt((n) => n + 1);
-              }}
-            />
+          <div data-support-ad-pricing-error="1">
+            <LoadFailureState compact onRetry={retryGuide} testId="support-ad-pricing-load-failure" />
           </div>
         ) : !guide ? (
           <SupportLoading dataAttr="ad_pricing" />
@@ -1365,14 +1325,21 @@ export function SupportTicketDetail({
         {loading ? (
           <SupportLoading />
         ) : error ? (
-          <div className="mx-4 rounded-ui-rect border border-[var(--overlay-border)] bg-[var(--overlay-surface)] p-4 text-[14px] text-[var(--overlay-danger)]">
-            {error === "forbidden" ? t("support_case_unavailable") : supportErrorLabel(safeT, error)}
-            {error !== "forbidden" ? (
-              <div className="mt-3">
-                <SupportRetryButton data-support-ticket-detail-retry="1" disabled={busy} onClick={() => void load()} />
-              </div>
-            ) : null}
-          </div>
+          error === "forbidden" ? (
+            <div className="mx-4 rounded-ui-rect border border-[var(--overlay-border)] bg-[var(--overlay-surface)] p-4 text-[14px] text-[var(--overlay-danger)]">
+              {t("support_case_unavailable")}
+            </div>
+          ) : (
+            /** 서버가 알려 준 이유는 연결이 정상일 때만 설명 줄로(공통 실패 화면 detail) */
+            <div data-support-ticket-detail-error="1">
+              <LoadFailureState
+                compact
+                onRetry={load}
+                detail={supportErrorLabel(safeT, error)}
+                testId="support-ticket-detail-load-failure"
+              />
+            </div>
+          )
         ) : closedView && messages.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 pt-16 text-center" data-support-ticket-closed="1">
             <p className="text-[17px] font-semibold text-[var(--overlay-text-primary)]">{t("support_ticket_closed_title")}</p>

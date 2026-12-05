@@ -3,9 +3,10 @@
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
 import { MYPAGE_BODY_COLUMN_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MySubpageHeader } from "@/components/my/MySubpageHeader";
 import { NotificationInboxCategoryIcon } from "@/components/notifications/NotificationInboxCategoryIcon";
 import { APP_MAIN_TAB_SCROLL_BODY_CLASS } from "@/lib/ui/app-content-layout";
@@ -82,6 +83,10 @@ export default function NotificationDetailPage() {
   const canonicalRedirectedRef = useRef<string | null>(null);
   /** U-C: 불러오기 실패 → 「다시 시도」 */
   const [reloadKey, setReloadKey] = useState(0);
+  const retryLoad = useCallback(() => {
+    setError(null);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -312,19 +317,8 @@ export default function NotificationDetailPage() {
               </button>
             </div>
           ) : error === "load_failed" || error === "network_error" ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm text-sam-muted">{t("common_content_unavailable")}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setReloadKey((k) => k + 1);
-                }}
-                className="flex min-h-11 w-full items-center justify-center rounded-ui-rect border border-sam-border bg-sam-surface px-4 text-[14px] font-semibold text-sam-fg active:bg-sam-pressed-surface"
-              >
-                {t("common_retry")}
-              </button>
-            </div>
+            /** 네트워크 오류 안내 단일 정의 — 알림 내용 없이 실패하면 공통 실패 화면 */
+            <LoadFailureState onRetry={retryLoad} testId="notification-detail-load-failure" />
           ) : error || !row ? (
             <p className="text-sm text-sam-muted">{t("common_content_unavailable")}</p>
           ) : ctaDestination?.kind === "canonical" ? (

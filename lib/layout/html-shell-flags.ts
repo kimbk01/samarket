@@ -48,8 +48,16 @@ export function syncHtmlShellFlagsFromDom(doc: Document): void {
       root.removeAttribute(name);
     }
   };
+  /**
+   * 화면 전환용 복사본(메신저 방 진입·퇴장 `data-cm-page-snapshot` · 탭 전환 밑판 `data-main-shell-surface-underlay`) 안의 요소는 세지 않는다.
+   * 복사본은 잠깐 깔렸다가 이 판정을 다시 부르지 않고 지워진다 — 세면 방에 들어간 뒤에도 「하단 탭 있음」이 남아
+   * 네트워크 띠가 입력칸 위에 떠 마지막 말풍선을 가리고 키보드 때 숨지 않았다(2026-12-07 03:23 PHT Samsung 메신저 방 실기 FAIL).
+   */
+  const live = (list: NodeListOf<Element>) =>
+    Array.from(list).filter((el) => !el.closest("[data-cm-page-snapshot],[data-main-shell-surface-underlay]"));
+  const has = (selector: string) => live(doc.querySelectorAll(selector)).length > 0;
   /** 예전 `html:has(.app-bottom-nav-shell--x)` 와 같게 — 하단 탭이 여러 개면 그중 하나라도 해당하면 참 (D1 R4) */
-  const navs = Array.from(doc.querySelectorAll(".app-bottom-nav-shell"));
+  const navs = live(doc.querySelectorAll(".app-bottom-nav-shell"));
   const nav = navs.length > 0 ? navs[0] : null;
   const navHas = (cls: string) => navs.some((n) => n.classList.contains(cls));
   set("data-shell-bottom-nav", !!nav);
@@ -57,14 +65,11 @@ export function syncHtmlShellFlagsFromDom(doc: Document): void {
   set("data-shell-bottom-nav-delivery", navHas("app-bottom-nav-shell--delivery"));
   set("data-shell-bottom-nav-scroll-hidden", navHas("app-bottom-nav-shell--scroll-hidden"));
   set("data-shell-bottom-nav-keyboard-hidden", navHas("app-bottom-nav-shell--keyboard-hidden"));
-  set(
-    "data-shell-desktop-side-rail",
-    !!doc.querySelector('.app-shell[data-dibay-nav-presentation="DESKTOP_SIDE_RAIL"]')
-  );
-  set("data-shell-stores-home-hub", !!doc.querySelector(".stores-home-hub"));
-  set("data-shell-stores-browse-ptr-hint", !!doc.querySelector("[data-stores-browse-ptr-hint]"));
-  set("data-shell-overlay-open", !!doc.querySelector(".dibay-overlay-root"));
-  set("data-shell-admin-console-v2", !!doc.querySelector('[data-admin-console="v2"]'));
+  set("data-shell-desktop-side-rail", has('.app-shell[data-dibay-nav-presentation="DESKTOP_SIDE_RAIL"]'));
+  set("data-shell-stores-home-hub", has(".stores-home-hub"));
+  set("data-shell-stores-browse-ptr-hint", has("[data-stores-browse-ptr-hint]"));
+  set("data-shell-overlay-open", has(".dibay-overlay-root"));
+  set("data-shell-admin-console-v2", has('[data-admin-console="v2"]'));
 }
 
 /** 셸 서버 HTML 에 넣는 인라인 스크립트 — 하단 탭 마크업 바로 뒤에서 실행(첫 그림 전). */

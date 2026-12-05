@@ -38,7 +38,7 @@ export default function RootError({ error, reset }: ErrorProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sam-app px-4 antialiased">
+    <div data-app-terminal-screen="" className="flex min-h-screen flex-col items-center justify-center bg-sam-app px-4 antialiased">
       <div className="flex flex-col items-center justify-center text-center">
         <p className="sam-text-body font-medium text-sam-fg">{t("app_error_root_title")}</p>
         <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("app_error_subtitle")}</p>

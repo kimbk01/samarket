@@ -4,6 +4,10 @@ import { dibayConfirm } from "@/components/ui/dibay-overlay";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, Plus, Search } from "lucide-react";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
+import { LOAD_FAILURE_RECONNECT_ONLY } from "@/components/net/LoadFailureState";
+import { useNetworkNoticeProblem } from "@/lib/net/use-network-notice-problem";
+import { shouldShowAddressListRefreshNotice } from "@/lib/addresses/address-list-refresh-notice";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
 import { invalidateMypageSummary } from "@/lib/mypage/mypage-home-summary-client";
 import { Sam } from "@/lib/ui/sam-component-classes";
@@ -163,6 +167,16 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
       if (showWait) setListBootstrapping(false);
     }
   }, [t]);
+
+  /**
+   * 목록이 보이는데 다시 받기 실패(CTA-004) — 연결 문제면 하단 상태 띠가 알리므로 상자를 끼우지 않고,
+   * 연결은 정상인데 서버가 실패하면 띠가 없으니 한 줄 안내 + 다시 시도를 보인다(조용히 묻히지 않게 · 최종 감사 2026-12-06 재감사).
+   * 연결이 돌아오면 1번 스스로 다시 받는다.
+   */
+  const listRefreshFailed = list.length > 0 && (loadErr != null || refreshFailed);
+  const networkProblem = useNetworkNoticeProblem();
+  const retryListRefresh = useCallback(() => load({ force: true }), [load]);
+  useRetryOnReconnect("address-list-refresh", listRefreshFailed, retryListRefresh, LOAD_FAILURE_RECONNECT_ONLY);
 
   useEffect(() => {
     void load();
@@ -451,7 +465,7 @@ export function AddressManagementClient({ embedded = false }: { embedded?: boole
           />
         ) : (
           <>
-            {loadErr || refreshFailed ? (
+            {shouldShowAddressListRefreshNotice({ listLength: list.length, refreshFailed: listRefreshFailed, networkProblem }) ? (
               <div className="flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border-soft bg-sam-surface px-3 py-2" role="alert">
                 <p className="min-w-0 flex-1 sam-text-helper text-sam-muted">
                   {loadErr || t("addr_ui_list_refresh_failed")}

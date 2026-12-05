@@ -1172,6 +1172,8 @@ export function useMessengerRoomClientPhase1({
     catchUpNewerMessages,
     reconcileLatestMessages,
     refresh,
+    /** 첫 읽기 실패 화면이 떠 있는 동안 — 앱 복귀 다시 읽기는 실패 화면이 1번 (재감사 낮음 13) */
+    timelineFailureShown: timelineLoadFailed && roomMessages.length === 0,
   });
 
   /**

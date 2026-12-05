@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { DibayToast, type DibayToastTone } from "@/components/ui/dibay-overlay";
 import { useRegisterMainTier1Header } from "@/lib/layout/use-register-main-tier1-header";
 import type { MainTier1Partial } from "@/contexts/MainTier1ExtrasContext";
@@ -155,16 +156,13 @@ export function MoimManageLoading() {
   );
 }
 
-export function MoimManageError({ errorKey, onRetry }: { errorKey: MessageKey; onRetry: () => void }) {
+/**
+ * 내용 없이 불러오기 실패 — 공통 실패 화면(네트워크 오류 안내 단일 정의).
+ * 서버가 알려 준 이유(errorKey)는 연결이 정상일 때만 설명 줄로 보인다(연결 문제면 연결 문구).
+ */
+export function MoimManageError({ errorKey, onRetry }: { errorKey: MessageKey; onRetry: () => unknown }) {
   const { t } = useI18n();
-  return (
-    <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
-      <p className="text-[14px] text-sam-fg">{t(errorKey)}</p>
-      <button type="button" className={`${moimCls.btnSecondary} ${moimCls.btnSm}`} onClick={onRetry}>
-        {t("moim_manage_retry_btn")}
-      </button>
-    </div>
-  );
+  return <LoadFailureState onRetry={onRetry} detail={t(errorKey)} testId="moim-manage-load-failure" />;
 }
 
 /**

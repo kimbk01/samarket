@@ -7,7 +7,8 @@ import { Eye, MessageSquare } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i18n";
 import { communityRegionLabelText } from "@/lib/community/community-display-fallbacks";
-import { philifeAppPaths } from "@/lib/philife/paths";
+import { openCommunityPost } from "@/lib/community/open-community-post";
+import { communityPostSeedFromFeedPost } from "@/lib/community/community-feed-card-model";
 import { homePostCardImageSrc } from "@/lib/home/home-feed-image";
 import { buildPhilifeNeighborhoodFeedClientUrl } from "@/lib/philife/neighborhood-feed-client-url";
 import { fetchNeighborhoodFeedShortTtl } from "@/lib/philife/fetch-neighborhood-feed-short-ttl";
@@ -125,7 +126,14 @@ export function HomePostMagCard({ post }: { post: NeighborhoodFeedPostDTO }) {
   return (
     <button
       type="button"
-      onClick={() => router.push(philifeAppPaths.post(post.id))}
+      onClick={() =>
+        /** 글 열기 단일 함수 — ‹ 가 홈으로(N7)·누른 프레임에 첫 화면 (라운지 목록 카드 SSOT §6 12번) */
+        openCommunityPost({
+          postId: post.id,
+          router,
+          seed: communityPostSeedFromFeedPost(post, { t, language, untitledLabel: t("community_no_title") }),
+        })
+      }
       className={`home-mag-card${img ? "" : " home-mag-card--noimg"}`}
       data-home-feed-post={post.id}
     >

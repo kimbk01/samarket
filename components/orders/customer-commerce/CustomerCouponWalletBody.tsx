@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { StoreCouponCustomerCard } from "@/components/stores/coupon/StoreCouponCustomerCard";
 import { CommerceEmptyState } from "./CommerceEmptyState";
 import { CommerceHubSegmentTabs } from "./CommerceHubSegmentTabs";
@@ -60,7 +61,7 @@ export function CustomerCouponWalletBody({
   couponTab: CouponSubTab;
   refresh?: boolean;
 }) {
-  const { t, safeT } = useI18n();
+  const { safeT } = useI18n();
   const tab = COUPON_TAB_MAP[couponTab];
   const { data, ready, authed, error, reload } = useCommerceHubTabFetch({
     cacheKey: "commerce-hub:coupons",
@@ -105,12 +106,7 @@ export function CustomerCouponWalletBody({
           {safeT("store_coupon_wallet_login")}
         </p>
       ) : error && !data ? (
-        <div className="flex flex-col items-center gap-3 py-10 text-center" data-wallet-error="1">
-          <p className="text-sm text-sam-muted">{t("common_fetch_list_failed")}</p>
-          <button type="button" className="sam-btn sam-btn--secondary sam-btn--sm" onClick={reload}>
-            {t("common_retry")}
-          </button>
-        </div>
+        <LoadFailureState onRetry={reload} testId="coupon-wallet-load-failure" />
       ) : visible.length === 0 ? (
         <CommerceEmptyState
           icon="🎟️"
