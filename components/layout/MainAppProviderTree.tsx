@@ -91,6 +91,12 @@ const IosAppStoreUpdateHostLazy = dynamic(
   { ssr: false }
 );
 
+/** 앱 스토어 리뷰 요청 — 앱을 연 날만 기기에 기록 (설치 앱·리뷰 플러그인 있을 때만, 서버 요청 없음). */
+const AppReviewActiveDayHostLazy = dynamic(
+  () => import("@/components/platform/AppReviewActiveDayHost").then((mod) => mod.AppReviewActiveDayHost),
+  { ssr: false }
+);
+
 /** 앱 업데이트 v3 — 설치 버전 변경·Play 새 버전 알림 때만 서버에 1번 보고 (주기 확인 없음). */
 const AppReleaseReporterLazy = dynamic(
   () => import("@/components/app-updates/AppReleaseReporter").then((mod) => mod.AppReleaseReporter),
@@ -224,6 +230,7 @@ export function MainAppProviderTree({
           <NativeBadgeSyncLazy />
           <AndroidPlayInAppUpdateHostLazy />
           <IosAppStoreUpdateHostLazy />
+          <AppReviewActiveDayHostLazy />
           <AppReleaseReporterLazy />
           <FavoriteProvider>
             <NotificationSurfaceProvider>

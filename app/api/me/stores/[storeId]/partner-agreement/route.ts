@@ -10,12 +10,13 @@ import {
   PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR,
   parseStorePartnerAgreementInput,
   resolvePartnerConsentNeed,
+  resolvePartnerStoreKind,
+  type StorePartnerAgreementRow,
 } from "@/lib/stores/partner/store-partner-agreement-contract";
 import {
   buildStorePartnerOfferForStore,
   listStorePartnerAgreements,
   loadLegalDocumentsByIds,
-  loadStoreKindForPartnerGate,
   loadStoreLaunchFreeOverride,
   recordStorePartnerAgreement,
 } from "@/lib/stores/partner/store-partner-agreement.server";
@@ -64,16 +65,20 @@ async function ownerContext(context: { params: Promise<{ storeId: string }> }): 
   if (!gate.ok) return { ok: false, response: NextResponse.json({ ok: false, error: gate.error }, { status: gate.status }) };
   const { data: tax } = await sb
     .from("stores")
-    .select("store_category_id, store_topic_id, store_categories ( slug, name, name_en ), store_topics ( slug, name, name_en )")
+    .select(
+      "store_category_id, store_topic_id, store_kind, store_categories ( slug, name, name_en ), store_topics ( slug, name, name_en )"
+    )
     .eq("id", sid)
     .maybeSingle();
   const row = (tax ?? {}) as {
     store_category_id?: string | null;
     store_topic_id?: string | null;
+    store_kind?: unknown;
     store_categories?: unknown;
     store_topics?: unknown;
   };
-  const storeKind = await loadStoreKindForPartnerGate(sb, sid);
+  // 업종과 같은 1회 조회로 매장 종류도 읽는다 (D3) — 판정 규칙은 `loadStoreKindForPartnerGate` 와 같음(빈 값·읽기 실패 = real)
+  const storeKind = resolvePartnerStoreKind(row.store_kind);
   return {
     ok: true,
     sb,
@@ -95,9 +100,49 @@ export async function GET(req: NextRequest, context: { params: Promise<{ storeId
   if (!ctx.ok) return ctx.response;
   const locale = normalizePartnerLocale(req.nextUrl.searchParams.get("locale"));
 
-  const list = await listStorePartnerAgreements(ctx.sb, ctx.storeId);
+  const partnerEligible = ctx.storeKind === "real";
+  const agreementJson = (rows: readonly StorePartnerAgreementRow[]) =>
+    rows.map((r) => ({
+      id: r.id,
+      version: r.documentVersion,
+      locale: r.locale,
+      source: r.source,
+      agreedAt: r.agreedAt,
+      freeUntil: r.freeUntil,
+      feePercentAfter: r.feePercentAfter,
+      fixedFeePhpAfter: r.fixedFeePhpAfter,
+      documentId: r.legalDocumentId,
+    }));
+  const noStore = { "Cache-Control": "private, no-store, max-age=0, must-revalidate" };
+
+  // 샘플·시험 매장 (D3) — 입점 계약 대상이 아니므로 조건(약관·무료일·요율) 계산 없이 동의 기록만 돌려준다.
+  if (!partnerEligible) {
+    const list = await listStorePartnerAgreements(ctx.sb, ctx.storeId);
+    if (!list.ok) return internalErrorResponse("load_failed", "[partner-agreement GET] list", "list_failed", 500);
+    const documents = await loadLegalDocumentsByIds(
+      ctx.sb,
+      list.rows.map((r) => r.legalDocumentId)
+    );
+    return NextResponse.json(
+      {
+        ok: true as const,
+        agreements: agreementJson(list.rows),
+        documents,
+        taxonomy: ctx.taxonomy,
+        current: null,
+        consentNeed: null,
+        partnerEligible: false,
+        needsReconsent: false,
+      },
+      { headers: noStore }
+    );
+  }
+
+  const [list, ov] = await Promise.all([
+    listStorePartnerAgreements(ctx.sb, ctx.storeId),
+    loadStoreLaunchFreeOverride(ctx.sb, ctx.storeId),
+  ]);
   if (!list.ok) return internalErrorResponse("load_failed", "[partner-agreement GET] list", "list_failed", 500);
-  const ov = await loadStoreLaunchFreeOverride(ctx.sb, ctx.storeId);
   if (!ov.ok) return internalErrorResponse("load_failed", "[partner-agreement GET] override", "override_failed", 500);
   const offer = await buildStorePartnerOfferForStore(ctx.sb, {
     locale,
@@ -122,25 +167,15 @@ export async function GET(req: NextRequest, context: { params: Promise<{ storeId
   return NextResponse.json(
     {
       ok: true as const,
-      agreements: list.rows.map((r) => ({
-        id: r.id,
-        version: r.documentVersion,
-        locale: r.locale,
-        source: r.source,
-        agreedAt: r.agreedAt,
-        freeUntil: r.freeUntil,
-        feePercentAfter: r.feePercentAfter,
-        fixedFeePhpAfter: r.fixedFeePhpAfter,
-        documentId: r.legalDocumentId,
-      })),
+      agreements: agreementJson(list.rows),
       documents,
       taxonomy: ctx.taxonomy,
       current: offer.offer,
       consentNeed,
-      partnerEligible: ctx.storeKind === "real",
+      partnerEligible: true,
       needsReconsent: consentNeed != null,
     },
-    { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } }
+    { headers: noStore }
   );
 }
 
@@ -162,9 +197,11 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
   }
   const input = parseStorePartnerAgreementInput(body);
 
-  const list = await listStorePartnerAgreements(ctx.sb, ctx.storeId);
+  const [list, ov] = await Promise.all([
+    listStorePartnerAgreements(ctx.sb, ctx.storeId),
+    loadStoreLaunchFreeOverride(ctx.sb, ctx.storeId),
+  ]);
   if (!list.ok) return internalErrorResponse("save_failed", "[partner-agreement POST] list", "list_failed", 500);
-  const ov = await loadStoreLaunchFreeOverride(ctx.sb, ctx.storeId);
   if (!ov.ok) return internalErrorResponse("save_failed", "[partner-agreement POST] override", "override_failed", 500);
   const offer = await buildStorePartnerOfferForStore(ctx.sb, {
     locale: input?.locale ?? "ko",

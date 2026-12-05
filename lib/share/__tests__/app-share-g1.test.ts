@@ -32,12 +32,15 @@ describe("앱 공유 (Owner G-1 2026-11-14)", () => {
     expect(page).toContain('"apple-itunes-app"');
   });
 
-  it("MY 설정에 「공유하기」 행 1개(버전 바로 위) · 연락처 초대도 같은 링크", () => {
+  it("MY 설정에 「공유하기」 행 1개 → 「평가하기」 → 버전 (앱 리뷰 시안 v2 2026-12-05) · 연락처 초대도 같은 링크", () => {
     const settings = MYPAGE_IA_CATEGORIES.find((c) => c.id === "settings")!;
     const rows = settings.groups[0]!.rows;
+    expect(rows.filter((r) => "kind" in r && r.kind === "share-app")).toHaveLength(1);
     const i = rows.findIndex((r) => "kind" in r && r.kind === "share-app");
     expect(i).toBeGreaterThan(-1);
-    const next = rows[i + 1]!;
+    const rate = rows[i + 1]!;
+    expect("kind" in rate ? rate.kind : null).toBe("rate-app");
+    const next = rows[i + 2]!;
     expect("href" in next ? next.href : null).toBe("/mypage/section/settings/version");
     const contacts = read("components/community-messenger/contacts/MessengerContactsScreen.tsx");
     expect(contacts).toContain('buildShareUrl({ kind: "app" })');

@@ -27,7 +27,8 @@ export type OwnerPartnerAgreementResponse = {
   agreements?: OwnerPartnerAgreementItem[];
   documents?: Record<string, StorePartnerTermsDocument>;
   taxonomy?: { category: OwnerPartnerTaxonomyName | null; topic: OwnerPartnerTaxonomyName | null };
-  current?: StorePartnerTermsOffer;
+  /** null = 샘플·시험 매장 (조건 계산 안 함 · D3) */
+  current?: StorePartnerTermsOffer | null;
   /** 동의 필요 이유 (null = 필요 없음 · 샘플·시험 매장 포함) — P2·P3 */
   consentNeed?: PartnerConsentNeed | null;
   /** 실매장만 true — false 면 입점 계약 대상 아님 안내 (P2) */

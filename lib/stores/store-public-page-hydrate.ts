@@ -69,6 +69,18 @@ export function storePublicProductRowsMap(products: unknown): Record<string, Rec
   return out;
 }
 
+/**
+ * 공개 매장 응답 meta 의 판매 승인·샘플 여부 — 상세 요약·상단 줄이 같은 값을 `resolveStoreDisplayStatus` 에 넘긴다 (디픽 감사 D4).
+ */
+export function readStorePublicSalesFlags(
+  meta: { canSell?: unknown; isSampleStore?: unknown } | null | undefined
+): { salesAllowed: boolean | null; isSampleStore: boolean } {
+  return {
+    salesAllowed: typeof meta?.canSell === "boolean" ? meta.canSell : null,
+    isSampleStore: meta?.isSampleStore === true,
+  };
+}
+
 /** API JSON 본문만 — status 는 호출부에서 확인 */
 export function hydrateStorePublicFromApiJson(json: unknown): StorePublicPageHydrated {
   const j = json as {
@@ -123,8 +135,7 @@ export function hydrateStorePublicFromApiJson(json: unknown): StorePublicPageHyd
       productRowsById: storePublicProductRowsMap(rawProducts),
       canSell:
         typeof j.meta?.menuOpen === "boolean" ? j.meta.menuOpen : !!j.meta?.canSell,
-      salesAllowed: typeof j.meta?.canSell === "boolean" ? j.meta.canSell : null,
-      isSampleStore: j.meta?.isSampleStore === true,
+      ...readStorePublicSalesFlags(j.meta),
       dbOff: false,
       favoriteSeed: {
         viewerFavorited: !!j.meta?.viewer_favorited,

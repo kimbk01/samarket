@@ -57,10 +57,16 @@ describe("commerce-hub-nav", () => {
 
   it("디픽 S6 — 주문 탭 주소는 정본 /mypage/store-orders (허브 redirect 를 거치지 않음)", () => {
     expect(hubOverviewHref()).toBe("/mypage/store-orders");
-    expect(hubOverviewHref({ from: "delivery-activity" })).toBe("/mypage/store-orders");
+    expect(hubOverviewHref({ from: "delivery-activity" })).toBe("/mypage/store-orders?from=delivery-activity");
     expect(canonicalHubHref("orders")).toBe("/mypage/store-orders");
     expect(canonicalHubHref("orders", { expand: "abc" })).toBe("/mypage/store-orders/abc");
     expect(canonicalHubHref("orders", { orderFilter: "receiving" })).toBe("/mypage/store-orders?tab=active");
     expect(canonicalHubHref("coupons")).toBe("/orders/activity?tab=coupons");
+  });
+
+  it("D17 — 주문 탭도 from·refresh 쿼리 보존", () => {
+    expect(canonicalHubHref("orders", { from: "stores", refresh: true })).toBe("/mypage/store-orders?from=stores&refresh=1");
+    expect(canonicalHubHref("orders", { orderFilter: "done", from: "cart" })).toBe("/mypage/store-orders?tab=done&from=cart");
+    expect(canonicalHubHref("orders", { expand: "o1", refresh: true })).toBe("/mypage/store-orders/o1?refresh=1");
   });
 });

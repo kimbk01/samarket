@@ -2987,7 +2987,7 @@ export const storeCommerceUiMessages = {
     delivery_recruiting_coupon_rate_label: "Fee",
     delivery_recruiting_coupon_give: "and get a {em}",
     delivery_recruiting_coupon_give_em: "no-fee coupon",
-    store_detail_coupon_row_count: "{count} coupons",
+    store_detail_coupon_row_count: "Coupons: {count}",
     store_detail_coupon_row_claim: "Get",
     store_detail_coupon_sheet_title: "Coupons for you",
     store_detail_coupon_claimed: "Got it",

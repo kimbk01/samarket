@@ -14,7 +14,12 @@ import { renderMypageHomeMenuIcon } from "@/components/mypage/myinfo/myinfo-menu
 import { useDibayShareSheet } from "@/components/share/use-dibay-share-sheet";
 import { APP_PRODUCT_DISPLAY_NAME } from "@/lib/brand/app-display-name";
 import { DIBAY_APP_ICON_512_PATH, dibayBrandAssetUrl } from "@/lib/brand/brand-asset-paths";
-import { DIBAY_APP_LANDING_PATH } from "@/lib/share/app-store-links";
+import {
+  DIBAY_ANDROID_PLAY_STORE_REVIEW_URL,
+  DIBAY_APP_LANDING_PATH,
+  DIBAY_IOS_APP_STORE_WRITE_REVIEW_URL,
+} from "@/lib/share/app-store-links";
+import { resolveAppReviewNativePlatform } from "@/lib/app-review/native-app-review-bridge";
 import { buildShareUrl } from "@/lib/share/share-url";
 import {
   MyInfoCustomerCenterRow,
@@ -84,6 +89,31 @@ function ShareAppIaRow({ first }: { first: boolean }) {
   );
 }
 
+/**
+ * 「dibaY 평가하기」 — 스토어 리뷰 쓰기 화면으로 이동 (Owner 2026-12-05 · 설계 app-store-review-prompt §4-6).
+ * 리뷰 플러그인이 있는 설치 앱에서만 보인다(웹·구 바이너리 숨김). 리뷰 카드를 띄우지 않는다(Google 규정: 버튼 → 스토어 페이지).
+ */
+function RateAppIaRow({ first }: { first: boolean }) {
+  const { t } = useI18n();
+  const [platform, setPlatform] = useState<"android" | "ios" | null>(null);
+  useEffect(() => {
+    setPlatform(resolveAppReviewNativePlatform());
+  }, []);
+  if (!platform) return null;
+  const storeUrl = platform === "ios" ? DIBAY_IOS_APP_STORE_WRITE_REVIEW_URL : DIBAY_ANDROID_PLAY_STORE_REVIEW_URL;
+  return (
+    <MyInfoMenuItem
+      first={first}
+      href={storeUrl}
+      title={t("rate_app_row")}
+      icon={renderMypageHomeMenuIcon("star")}
+      onPress={() => {
+        window.open(storeUrl, "_system");
+      }}
+    />
+  );
+}
+
 function IaRow({
   row,
   index,
@@ -129,6 +159,8 @@ function IaRow({
       return <PcLoginIaRow first={first} />;
     case "share-app":
       return <ShareAppIaRow first={first} />;
+    case "rate-app":
+      return <RateAppIaRow first={first} />;
     default:
       return null;
   }

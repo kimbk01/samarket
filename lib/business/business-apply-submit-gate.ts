@@ -1,5 +1,20 @@
 import type { MessageKey } from "@/lib/i18n/messages";
 import { STORE_APPLY_LIMITS, normalizeStoreApplyName } from "@/lib/stores/store-application-limits";
+import { isPartnerRealStoreKind } from "@/lib/stores/partner/store-partner-agreement-contract";
+
+/**
+ * 신청서에 입점·수수료 서약 칸이 필요한지 — 새 신청은 항상, 보완 제출은 업종을 바꾼 실매장만
+ * (서버 `resubmit/route.ts` 의 `taxonomyChanged && storeKind === "real"` 과 같은 판정 · D9 2026-12-06).
+ * store_kind 빈 값·없음 = 실매장.
+ */
+export function resolveBusinessApplyNeedsPledge(input: {
+  mode: "apply" | "revise";
+  taxonomyChanged: boolean;
+  storeKind: string | null | undefined;
+}): boolean {
+  if (input.mode === "apply") return true;
+  return input.taxonomyChanged && isPartnerRealStoreKind(input.storeKind);
+}
 
 /**
  * 매장 입점 신청 제출 불가 사유 — 화면 순서와 같은 우선순위 (매장 신청 v2 · Owner 2026-11-10).

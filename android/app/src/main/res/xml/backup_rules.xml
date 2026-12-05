@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 이하 자동 백업: 다른 것은 그대로 백업하고, 앱 리뷰 요청 기록만 뺀다
+     (다른 폰으로 복원돼 진행 중 토큰·「띄움」 기록이 옮겨 가지 않게 · 설계 app-store-review-prompt §10-10) -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="dibay_app_review_v3.xml" />
+</full-backup-content>

@@ -41,6 +41,16 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   /** 2026-11-20 고정값 3개 공유 캐시 → 5.0. 2026-11-26 #577 지역 이름 공유 · #592 차단·숨김 1조회 뒤 실측 3.74(Vercel 232/62, 11-25 09~24 UTC) → 4.0 */
   "/api/philife/neighborhood-feed": 4.0,
   "/api/stores/home-feed": 10.5,
+  /**
+   * 2026-12-06 디픽 재감사 D2 — 배달 검색(통합 검색 배달 구역). 배너 후보 조회를 매장·메뉴 검색과 병렬로. 코드 계산: 주소 1 + 검색 3 + 메뉴 부모 매장 1
+   * + 거리 설정 0~1 + 배달 구역 2 + 배너 1(캠페인 0건)~6 = 약 9~14. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/stores/search": 14.0,
+  /**
+   * 2026-12-06 디픽 재감사 D16 — 업종·정책·메뉴판(성공 60초·실패 10초 서버 캐시). 캐시 빈 요청 코드 계산 12~16, 적중 0.
+   * 평균은 캐시 적중률에 달림 — 4.0 으로 두고 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/stores/taxonomy": 4.0,
   "/api/community-messenger/calls/sessions/[sessionId]": 5.0,
   "/api/community-messenger/bootstrap": 12.0,
   "/api/me/notifications/room-read": 16.0,
@@ -109,6 +119,19 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * (마무리 감사). 평균은 두 화면 비율에 달려 4~5 — 최대 경로 5.0 유지, 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
    */
   "/api/me/stores/[storeId]/fee-relief": 5.0,
+  /**
+   * 2026-12-06 디픽 재감사 D3 — 업종·종류 조회 1회로 합침·샘플 매장은 조건 계산 생략. 코드 계산: 실매장 로그인 1 + 세션 1 + 소유 1
+   * + 업종·종류 1 + 동의·수정값 2(병렬) + 약관 1~2 + 무료 규칙 1 + 약속·요율 함수 2 + 문서 0~1 = 10~12, 샘플 매장 5~6. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/me/stores/[storeId]/partner-agreement": 12.0,
+  /**
+   * 2026-12-06 디픽 재감사 D6 — 사장님 Partner 멤버십 화면. 코드 계산: 로그인·세션·소유·설정·열린 멤버십·최근 멤버십 6 + 가입 대기일 때 결제 확보 1 = 최대 7.
+   */
+  "/api/me/delivery-ads/partner": 7.0,
+  /**
+   * 2026-12-06 디픽 재감사 D11 — 사장님 광고 허브. 코드 계산: 세션 1 + 매장·광고 2종·안 읽음 약 3 + 매장별 Cash 잔액 N(병렬). 매장 4곳 기준 8.
+   */
+  "/api/me/delivery-ads": 8.0,
   /**
    * 2026-12-05 디픽 S22 매장 상세 「받을 수 있는 쿠폰」 줄 — 매장 상세 진입당 유휴 시 1회(기기 메모리 60초, 샘플·판매 차단 매장은 안 부름).
    * 코드 계산 2~7: 로그인 0~1 + 활성 캠페인 1 + 회원 문맥 0~2 + 보유 쿠폰 0~1 + 캠페인 상세 0~1 + 매장 그림 1. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.

@@ -47,7 +47,7 @@ const mig = () =>
 const searchDeliverySrc = () =>
   readFileSync(join(root, "lib/delivery/search/search-delivery.ts"), "utf8");
 const searchResultsSrc = () =>
-  readFileSync(join(root, "components/delivery/search/DeliverySearchResults.tsx"), "utf8");
+  readFileSync(join(root, "components/delivery/search/DeliverySearchTopBanner.tsx"), "utf8");
 const ownerBannerWriterSrc = () =>
   readFileSync(join(root, "lib/stores/advertising/owner-banner-writer.ts"), "utf8");
 
@@ -207,7 +207,7 @@ describe("CUT J Search / Detail inventory", () => {
 
   it("J12 organic ranking receives no paid input", () => {
     const src = searchDeliverySrc();
-    expect(src).toMatch(/loadStoresSearchTopBannerSlide/);
+    expect(src).toMatch(/pickStoresSearchTopBannerSlide/);
     expect(src).toMatch(/organicStoreIds:\s*mergedStores\.map/);
     expect(src).not.toMatch(/organic_score\s*\+=/);
     expect(src).not.toMatch(/paid_boost/);

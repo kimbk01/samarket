@@ -40,7 +40,9 @@ export type MypageIaRow =
   /** PC QR 로그인 — 디바이 휴대폰 앱(Android·iOS)에서만 보이는 행 (Owner 2026-11-08) */
   | { kind: "pc-login" }
   /** 「dibaY 공유하기」 — 앱 소개·설치 페이지 링크를 통합 공유 시트로 (Owner G-1 2026-11-14) */
-  | { kind: "share-app" };
+  | { kind: "share-app" }
+  /** 「dibaY 평가하기」 — 스토어 리뷰 쓰기로 이동, 리뷰 플러그인이 있는 앱에서만 (Owner 2026-12-05) */
+  | { kind: "rate-app" };
 
 export type MypageIaGroup = { titleKey: MessageKey | null; rows: MypageIaRow[] };
 
@@ -257,6 +259,7 @@ export const MYPAGE_IA_CATEGORIES: readonly MypageIaCategory[] = [
           { kind: "pc-login" },
           link("/mypage/section/settings/cache", "settings_cache_clear", "trash-2"),
           { kind: "share-app" },
+          { kind: "rate-app" },
           link("/mypage/section/settings/version", "settings_version", "info", {
             valueSource: { kind: "installed-version" },
           }),

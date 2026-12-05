@@ -18,9 +18,11 @@ import {
   isStoreProductDetailConsumerPath,
   isStoreSlugOrderMenuRoot,
 } from "@/lib/stores/store-consumer-route";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 export const DIBAY_DELIVERY_ROOT_FALLBACK = "/stores";
-export const DIBAY_ORDERS_HUB_FALLBACK = "/orders";
+/** D17 — 옛 `/orders` 는 redirect 1번 더 → 정본 주문 목록 */
+export const DIBAY_ORDERS_HUB_FALLBACK = BUYER_STORE_ORDERS_LIST_PATH;
 
 export type ResolveDibayBackTargetInput = {
   currentPathname: string;

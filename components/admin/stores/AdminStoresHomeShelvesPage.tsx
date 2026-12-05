@@ -35,6 +35,7 @@ import {
   diagnoseHomeShelfCustomerHidden,
 } from "@/lib/stores/product/stores-home-data-source";
 import { resolvePopularityWindowDays } from "@/lib/stores/store-discovery-popular-store";
+import { getTradeNationalLguDisplayNameById } from "@/lib/trade/location/national/lgu-display-by-id";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import type { StoresHomeShelfResolvedConfig } from "@/lib/stores/product/stores-home-shelf-product-resolve";
 import {
@@ -181,6 +182,8 @@ export function AdminStoresHomeShelvesEditor({
   const [homeFeedInsertions, setHomeFeedInsertions] = useState<StoresHomeInsertionMeta | undefined>(undefined);
   const [homeFeedStatus, setHomeFeedStatus] = useState<"loading" | "ready" | "error">("loading");
   const [homeFeedError, setHomeFeedError] = useState<string>("");
+  /** D20 — 판정 기준 도시 (home-feed 응답 `meta.origin_lgu_id`, 어드민 계정 배달 주소의 도시) */
+  const [homeFeedBasisCity, setHomeFeedBasisCity] = useState<string | null>(null);
   const [homeFeedReloadTick, setHomeFeedReloadTick] = useState(0);
   const [popularityOverlayCounts, setPopularityOverlayCounts] = useState<
     Record<string, Record<string, number>>
@@ -261,6 +264,7 @@ export function AdminStoresHomeShelvesEditor({
               popularityOverlay?: { untilIso?: string; countsByDays?: Record<string, Record<string, number>> };
             };
             homeInsertions?: StoresHomeInsertionMeta;
+            origin_lgu_id?: string | null;
           };
         };
         if (cancelled) return;
@@ -272,6 +276,7 @@ export function AdminStoresHomeShelvesEditor({
         }
         setHomeFeedStores(json.stores);
         setHomeFeedPolicyMeta(json.meta?.compositionPolicy ?? null);
+        setHomeFeedBasisCity(getTradeNationalLguDisplayNameById(json.meta?.origin_lgu_id ?? null));
         setHomeFeedInsertions(json.meta?.homeInsertions);
         const overlay =
           json.meta?.popularityOverlay ?? json.meta?.compositionPolicy?.popularityOverlay;
@@ -652,6 +657,7 @@ export function AdminStoresHomeShelvesEditor({
                             candidateCount={candidateCount}
                             renderedCount={renderedCount}
                             diag={diag}
+                            basisCity={homeFeedBasisCity}
                           />
                         </div>
                         {/* 터치 기기용 순서 바꾸기 — 끌기는 마우스·펜용 (설계 2026-11-28 W3) */}
@@ -995,20 +1001,32 @@ export function AdminStoresHomeShelvesEditor({
 /**
  * 선반 목록 행 셋째 줄 — 앱 노출 상태.
  * S2 (2026-12-05) — 빈 선반은 앱에서 숨김 → 빨간 「앱에 안 나옴(데이터 없음)」 + 후보 수 (H-01 대체).
+ * D20 (2026-12-06) — 판정은 어드민 계정 배달 주소 기준 → 「기준: <도시>」 를 같은 줄에 (Owner 주소와 다를 수 있음).
  */
 export function AdminHomeShelfRowStatus({
   homeFeedStatus,
   candidateCount,
   renderedCount,
   diag,
+  basisCity = null,
 }: {
   homeFeedStatus: "loading" | "ready" | "error";
   candidateCount: number;
   renderedCount: number | null;
   diag: ReturnType<typeof diagnoseHomeShelfCustomerHidden>;
+  /** 판정 기준 도시 — 모르면 「내 계정 배달 주소」 */
+  basisCity?: string | null;
 }) {
   const { t } = useI18n();
   const emptyHidden = diag.hiddenReason === "empty_candidate" || diag.hiddenReason === "empty_allocated";
+  const basis = (
+    <span data-home-shelf-judge-basis="1">
+      {" · "}
+      {basisCity
+        ? t("admin_stores_home_judge_basis_city", { city: basisCity })
+        : t("admin_stores_home_judge_basis_admin_address")}
+    </span>
+  );
   return (
     <p className="truncate text-[12px] text-sam-muted">
       {/* T-11: 홈 피드를 불러오는 중·실패면 후보 수를 모른다 — 「후보 0」 으로 보이지 않게 */}
@@ -1017,20 +1035,27 @@ export function AdminHomeShelfRowStatus({
       ) : homeFeedStatus === "error" ? (
         t("admin_dfb_home_shelf_candidates_unknown")
       ) : diag.customerVisible ? (
-        `${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} ${t(
-          "admin_dfb_home_shelf_visible_yes"
-        )} · ${t("admin_stores_shown")} ${renderedCount ?? "-"}`
+        <>
+          {`${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} ${t(
+            "admin_dfb_home_shelf_visible_yes"
+          )} · ${t("admin_stores_shown")} ${renderedCount ?? "-"}`}
+          {basis}
+        </>
       ) : emptyHidden ? (
         <>
           {`${t("admin_stores_cand")} ${candidateCount} · `}
           <span className="font-semibold text-sam-danger" data-home-shelf-hidden-no-data="1">
             {t("admin_stores_home_hidden_no_data")}
           </span>
+          {basis}
         </>
       ) : (
-        `${t("admin_stores_cand")} ${candidateCount} · ${
-          diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
-        }`
+        <>
+          {`${t("admin_stores_cand")} ${candidateCount} · ${
+            diag.hiddenReason ? t(`admin_stores_home_hidden_${diag.hiddenReason}`) : ""
+          }`}
+          {basis}
+        </>
       )}
     </p>
   );

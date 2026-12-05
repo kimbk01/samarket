@@ -15,7 +15,8 @@ import {
   peekDeliveryMenuServerCache,
   setDeliveryMenuServerCache,
 } from "@/lib/stores/delivery-menus/delivery-menu-server-cache";
-import { loadGiftMallProducts } from "@/lib/gift-certificate/load-gift-mall-products";
+import { isGiftProductCustomerCatalogEligible } from "@/lib/gift-certificate/gift-product-customer-catalog";
+import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { paginatePlatformEventBoard } from "@/lib/platform-events/board";
 import { listPlatformEventBoardCandidates } from "@/lib/platform-events/load-event";
 import {
@@ -79,11 +80,58 @@ export async function loadDeliveryMenusPublic(
   return buildDeliveryMenusPublic(dataset, stores, input?.nowMs ?? Date.now(), input?.linkAvailability);
 }
 
+/** 범위별 존재 확인에서 판매 상한(발급 수) 검사용으로 읽는 최대 행 수 — 상한 없는 상품이 먼저 온다 */
+export const DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT = 50;
+
 /**
- * S24 (2026-12-05) — 메뉴 연결 대상의 데이터 유무. 병렬 2건:
- * ① 상품권몰 판매 상품(상품권몰 화면과 같은 판정 `loadGiftMallProducts`) → 전체·DIBAY·매장
- * ② 진행 중 이벤트(`/api/platform-events` 와 같은 판정) → 1건 이상.
- * 실패한 쪽은 값을 넣지 않는다(= 보임). `failed` 면 호출처는 결과를 캐시하지 않는다.
+ * D16 — 상품권몰 판매 상품이 그 범위(PLATFORM·STORE)에 1개라도 있는지.
+ * 판정은 상품권몰 목록(`loadGiftMallProducts`)과 같다: SQL 선필터(판매 중·몰 노출·보관 안 됨·판매 기간) +
+ * `isGiftProductCustomerCatalogEligible`(발급 상한). 최신 N개만 보던 방식 대신 범위마다 따로,
+ * 발급 상한 없는 상품을 먼저(`max_issuance` nulls first) 가벼운 칸만 읽는다.
+ */
+async function hasSellableGiftInScope(
+  sb: SupabaseClient,
+  scope: "PLATFORM" | "STORE",
+  nowMs: number
+): Promise<boolean> {
+  const nowIso = new Date(nowMs).toISOString();
+  const { data, error } = await sb
+    .from(GIFT_TABLES.products)
+    .select("active, mall_visible, archived_at, sales_starts_at, sales_ends_at, max_issuance, issued_count")
+    .eq("gift_scope", scope)
+    .eq("active", true)
+    .eq("mall_visible", true)
+    .is("archived_at", null)
+    .lte("sales_starts_at", nowIso)
+    .or(`sales_ends_at.is.null,sales_ends_at.gt.${nowIso}`)
+    .order("max_issuance", { ascending: true, nullsFirst: true })
+    .limit(DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT);
+  if (error) throw new Error(`gift_scope_availability: ${error.message}`);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  // 재감사(2026-12-06): 상한 있는 상품 50개가 모두 다 팔렸어도 51번째 이후가 남았을 수 있다 —
+  // 꽉 찬 결과면 「모름」으로 보고 숨기지 않는다(조회 실패와 같은 원칙: 모르면 보임).
+  if (rows.length >= DELIVERY_MENU_GIFT_SCOPE_PROBE_LIMIT) return true;
+  return rows.some((row) =>
+    isGiftProductCustomerCatalogEligible(
+      {
+        active: row.active === true,
+        mall_visible: row.mall_visible !== false,
+        archived_at: row.archived_at == null ? null : String(row.archived_at),
+        sales_starts_at: row.sales_starts_at == null ? null : String(row.sales_starts_at),
+        sales_ends_at: row.sales_ends_at == null ? null : String(row.sales_ends_at),
+        max_issuance: row.max_issuance == null ? null : Math.trunc(Number(row.max_issuance)),
+        issued_count: Math.trunc(Number(row.issued_count) || 0),
+      },
+      nowMs
+    )
+  );
+}
+
+/**
+ * S24 (2026-12-05) — 메뉴 연결 대상의 데이터 유무. 병렬 3건 (D16 2026-12-06):
+ * ① DIBAY 상품권 존재 ② 매장 상품권 존재 (범위별, 상품권몰 화면과 같은 판정) → 전체 = ①∨②
+ * ③ 진행 중 이벤트(`/api/platform-events` 와 같은 판정) → 1건 이상.
+ * 실패한 쪽은 값을 넣지 않는다(= 보임). `failed` 면 호출처는 결과를 짧게(10초)만 캐시한다.
  */
 export async function loadDeliveryMenuLinkAvailability(
   sb: SupabaseClient,
@@ -91,20 +139,18 @@ export async function loadDeliveryMenuLinkAvailability(
 ): Promise<{ availability: DeliveryMenuLinkAvailability; failed: boolean }> {
   const availability: DeliveryMenuLinkAvailability = {};
   let failed = false;
-  const [gift, events] = await Promise.all([
-    loadGiftMallProducts(sb, { limit: 100 }).catch((e: unknown) => ({
-      ok: false as const,
-      error: e instanceof Error ? e.message : "gift_load_failed",
-    })),
+  const [platformGift, storeGift, events] = await Promise.all([
+    hasSellableGiftInScope(sb, "PLATFORM", nowMs).catch(() => null),
+    hasSellableGiftInScope(sb, "STORE", nowMs).catch(() => null),
     listPlatformEventBoardCandidates("ongoing", nowMs).catch((e: unknown) => ({
       ok: false as const,
       error: e instanceof Error ? e.message : "events_load_failed",
     })),
   ]);
-  if (gift.ok) {
-    availability.gift_mall = gift.products.length > 0;
-    availability.gift_platform = gift.products.some((p) => p.giftScope === "PLATFORM");
-    availability.gift_store = gift.products.some((p) => p.giftScope === "STORE");
+  if (platformGift != null && storeGift != null) {
+    availability.gift_mall = platformGift || storeGift;
+    availability.gift_platform = platformGift;
+    availability.gift_store = storeGift;
   } else {
     failed = true;
   }

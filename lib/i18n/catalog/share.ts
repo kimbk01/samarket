@@ -20,6 +20,8 @@ export const shareMessages = {
     share_no_option: "지금은 공유할 수 없어요",
     /** 앱 공유 (Owner G-1 2026-11-14) — 소개 문구 = PWA 설명(`lib/pwa/dibay-web-app-manifest.ts`) 그대로 */
     share_app_row: `${APP} 공유하기`,
+    /** 앱 설정 「평가하기」 — 스토어 리뷰 쓰기로 이동 (Owner 2026-12-05) */
+    rate_app_row: `${APP} 평가하기`,
     share_app_desc: `필리핀 거주 한국인을 위한 ${BK.MARKET}·${B.LOUNGE}·${B.DIPICK}·${B.LETARING}`,
     share_app_page_title: `${APP} 앱`,
     share_app_cta_install: "앱 설치하기",
@@ -52,6 +54,7 @@ export const shareMessages = {
     share_toast_copy_failed: "Couldn't copy the link",
     share_no_option: "You can't share right now",
     share_app_row: `Share ${APP}`,
+    rate_app_row: `Rate ${APP}`,
     share_app_desc: `${B.MARKET}·${B.LOUNGE}·${B.DIPICK}·${B.LETARING} for Koreans in the Philippines`,
     share_app_page_title: `${APP} app`,
     share_app_cta_install: "Install the app",

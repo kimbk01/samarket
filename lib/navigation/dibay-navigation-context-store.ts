@@ -17,6 +17,7 @@ import {
   buildHrefFromPathAndSearch,
 } from "@/lib/navigation/dibay-entry-context";
 import { buildDeliveryListScrollRouteKey } from "@/lib/dibay/delivery-list-scroll-restore";
+import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
 
 const KEY_PREFIX = "dibay:nav-entry-context:v1:";
 /** CUT 3 — orders hub / expand destination context (not store-slug keyed). */
@@ -219,8 +220,8 @@ export function commitOrderCommittedNavigationEntry(input: {
   const ctx: NavigationEntryContext = {
     version: DIBAY_NAV_ENTRY_CONTEXT_VERSION,
     originSurface: "ORDER",
-    originHref: "/orders",
-    semanticParentHref: "/orders",
+    originHref: BUYER_STORE_ORDERS_LIST_PATH,
+    semanticParentHref: BUYER_STORE_ORDERS_LIST_PATH,
     entityType: "store_order",
     entityId: orderId,
     storeId: input.storeId ?? null,
@@ -248,8 +249,8 @@ export function commitOrdersHubNavigationEntry(input: {
   const ctx: NavigationEntryContext = {
     version: DIBAY_NAV_ENTRY_CONTEXT_VERSION,
     originSurface: "ORDER",
-    originHref: "/orders",
-    semanticParentHref: "/orders",
+    originHref: BUYER_STORE_ORDERS_LIST_PATH,
+    semanticParentHref: BUYER_STORE_ORDERS_LIST_PATH,
     entityType: "store_order",
     entityId: orderId,
     storeId: null,

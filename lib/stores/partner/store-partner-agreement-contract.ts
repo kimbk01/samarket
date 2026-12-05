@@ -238,6 +238,19 @@ export function agreementMatchesTaxonomy(
   return (row.storeCategoryId ?? null) === (str(categoryId) || null) && (row.storeTopicId ?? null) === (str(topicId) || null);
 }
 
+/**
+ * `stores.store_kind` 값 → 입점 계약 판정용 종류. 빈 값·없음 = "real" (서버 `loadStoreKindForPartnerGate`·
+ * 보완 제출 `resubmit` 과 같은 규칙). 화면·서버 공용 (순수 함수).
+ */
+export function resolvePartnerStoreKind(v: unknown): string {
+  return String(v ?? "").trim() || "real";
+}
+
+/** 실매장만 입점 계약·서약 대상 (P2) */
+export function isPartnerRealStoreKind(v: unknown): boolean {
+  return resolvePartnerStoreKind(v) === "real";
+}
+
 /** 사장님 입점 계약 동의가 필요한 이유 — null = 필요 없음 (P2·P3) */
 export type PartnerConsentNeed = "first" | "new_version" | "taxonomy_changed";
 
