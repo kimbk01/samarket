@@ -181,8 +181,9 @@ describe("오류 문구 — 서버 새 오류 코드 (동작)", () => {
     expect(en.support_error_rate_limited).toBe("Please wait a moment and try again.");
     expect(ko.support_error_invalid_transition).toBeTruthy();
     expect(en.support_error_invalid_transition).toBeTruthy();
-    expect(ko.support_ticket_active_load_failed).toBeTruthy();
-    expect(en.support_ticket_active_load_failed).toBeTruthy();
+    // 2026-12-06: 진행 중 문의 실패 줄 → 공통 실패 화면(LoadFailureState) — 전용 문구 키는 지웠다
+    expect((ko as Record<string, unknown>).support_ticket_active_load_failed).toBeUndefined();
+    expect((en as Record<string, unknown>).support_ticket_active_load_failed).toBeUndefined();
   });
 });
 
@@ -387,17 +388,17 @@ describe("U-14 진행 중 문의 불러오기 실패 = 오류 줄 + 다시 시�
     await flush();
     expect(q('[data-support-ticket-active-error="1"]')).not.toBeNull();
     route = (url) => (url.startsWith("/api/support/cases?") ? { ok: true, cases: [caseRow()] } : { ok: false });
-    click(q('[data-support-ticket-active-retry="1"]'));
+    click(q('[data-support-ticket-active-error="1"] button'));
     await flush();
     expect(q('[data-support-ticket-active-error="1"]')).toBeNull();
     expect(q('[data-support-ticket-active-row="c1"]')).not.toBeNull();
   });
 
-  it("(구조 확인) 다시 시도 버튼 44px", () => {
-    // 최종 점검 U14(2026-11-28): 다시 시도 = 한 모양(SupportRetryButton · SUPPORT_RETRY_BTN)
+  it("(구조 확인) 다시 시도 = 공통 실패 화면(LoadFailureState) 하나", () => {
+    // 2026-12-06 네트워크 오류 안내 단일 정의: 문의 창 전용 다시 시도 버튼(SupportRetryButton) → 공통 실패 화면
     const v = src("components/support/SupportTicketViews.tsx");
-    expect(v).toMatch(/<SupportRetryButton\s+data-support-ticket-active-retry="1"/);
-    expect(v).toMatch(/const SUPPORT_RETRY_BTN =\s+"[^"]*min-h-11/);
+    expect(v).toMatch(/<div data-support-ticket-active-error="1">\s*<LoadFailureState compact onRetry=\{retryActive\}/);
+    expect(v).not.toContain("SupportRetryButton");
   });
 });
 

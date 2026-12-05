@@ -716,7 +716,7 @@ describe("요청 id = 보낸 본문에 묶음 · 시간 제한 20초/15초 · 40
       expect(read).toBeDefined();
       read!.fire();
       await flush(3);
-      expect(q('[data-support-ticket-detail-retry="1"]')).not.toBeNull();
+      expect(q('[data-support-ticket-detail-error="1"] button')).not.toBeNull();
     } finally {
       timers.restore();
     }
@@ -1408,7 +1408,7 @@ describe("재감사 4 — 마감 = 작업 전체(본문 읽기·401 세션 살�
       await flush(3);
       for (const l of timers.limits.filter((x) => x.ms === 15_000)) l.fire();
       await flush(4);
-      expect(q('[data-support-ticket-detail-retry="1"]')).not.toBeNull();
+      expect(q('[data-support-ticket-detail-error="1"] button')).not.toBeNull();
     } finally {
       timers.restore();
     }

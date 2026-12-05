@@ -761,7 +761,6 @@ export const mypageComponentsMessages = {
     mypage_comp_trade_hub_chat_nav: "거래채팅",
     // components/mypage/ds (R1 공통 부품)
     mypage_comp_ds_load_more: "더 보기",
-    mypage_comp_ds_load_more_failed: "목록을 더 불러오지 못했어요.",
     mypage_comp_ds_error_default: "불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
     mypage_comp_ds_undo: "되돌리기",
     mypage_comp_ds_saving: "저장 중…",
@@ -1546,7 +1545,6 @@ export const mypageComponentsMessages = {
     mypage_comp_trade_hub_chat_nav: "Trade chat",
     // components/mypage/ds (R1 shared parts)
     mypage_comp_ds_load_more: "Load more",
-    mypage_comp_ds_load_more_failed: "Couldn't load more items.",
     mypage_comp_ds_error_default: "Couldn't load this. Please try again shortly.",
     mypage_comp_ds_undo: "Undo",
     mypage_comp_ds_saving: "Saving…",

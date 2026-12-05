@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { NetworkNoticeIcon, type NetworkNoticeTone } from "@/components/net/network-status-icons";
-import {
-  getNetworkHealthServerState,
-  getNetworkHealthState,
-  subscribeNetworkHealth,
-  type NetworkHealthState,
-} from "@/lib/net/network-health.client";
+import { resolveNetworkNoticeProblem, useNetworkNoticeProblem } from "@/lib/net/use-network-notice-problem";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 /**
@@ -31,65 +26,43 @@ const LABEL: Record<NetworkNoticeTone, MessageKey> = {
   restored: "net_bar_restored",
 };
 
-function useBrowserOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    if (typeof navigator === "undefined") return;
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
-  return online;
-}
-
-/** 띠에 보일 문제 상태 — 판정이 정상이어도 브라우저가 끊김이면 끊김(예전 띠와 같은 기준) */
-export function resolveNetworkNoticeProblem(health: NetworkHealthState, browserOnline: boolean): Exclude<NetworkHealthState, "ok"> | null {
-  if (health !== "ok") return health;
-  return browserOnline ? null : "device_offline";
-}
+/** 띠에 보일 문제 상태 — 단일 정의는 `lib/net/use-network-notice-problem.ts` (예전 import 경로 호환) */
+export { resolveNetworkNoticeProblem };
 
 export function NetworkStatusBar() {
   const { t } = useI18n();
-  const health = useSyncExternalStore(subscribeNetworkHealth, getNetworkHealthState, getNetworkHealthServerState);
-  const browserOnline = useBrowserOnline();
-  const problem = resolveNetworkNoticeProblem(health, browserOnline);
+  const problem = useNetworkNoticeProblem();
   const [restored, setRestored] = useState(false);
-  const prevProblemRef = useRef<typeof problem>(null);
-
-  /** 문제 → 정상 전환에서만 「다시 연결됨」 2초 */
+  const [prevProblem, setPrevProblem] = useState<typeof problem>(problem);
+  /**
+   * 문제 → 정상 전환에서만 「다시 연결됨」 2초. 바뀐 그 그림 안에서 바로 정한다(그리는 중 상태 조정) — 효과에서 정하면
+   * 정상으로 바뀐 첫 그림에서 띠가 사라졌다 다시 나와 내용이 32px 튈 수 있다(최종 감사 2026-12-06 낮음 16).
+   */
+  if (problem !== prevProblem) {
+    setPrevProblem(problem);
+    setRestored(problem === null && prevProblem !== null);
+  }
   useEffect(() => {
-    const prev = prevProblemRef.current;
-    prevProblemRef.current = problem;
-    if (problem) {
-      setRestored(false);
-      return;
-    }
-    if (!prev) return;
-    setRestored(true);
+    if (!restored) return;
     const timer = window.setTimeout(() => setRestored(false), NETWORK_STATUS_BAR_RESTORED_MS);
     return () => window.clearTimeout(timer);
-  }, [problem]);
+  }, [restored]);
 
   const tone: NetworkNoticeTone | null = problem ?? (restored ? "restored" : null);
 
   /** 떠 있는 버튼 올림 — 띠가 보이는 동안 html 표시만 단다. 올림 값은 띠가 아래쪽 전체 폭일 때만 CSS 가 준다(`app/app-bottom-nav.css`) */
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    if (!tone) {
-      root.removeAttribute("data-network-notice");
-      return;
-    }
-    root.setAttribute("data-network-notice", tone);
-    return () => {
-      root.removeAttribute("data-network-notice");
-    };
+    if (tone) root.setAttribute("data-network-notice", tone);
+    else root.removeAttribute("data-network-notice");
   }, [tone]);
+  /** 띠가 사라질 때만 표시를 뗀다 — 상태가 바뀔 때마다 뗐다 붙이지 않게 */
+  useLayoutEffect(
+    () => () => {
+      document.documentElement.removeAttribute("data-network-notice");
+    },
+    []
+  );
 
   if (!tone) return null;
   return (

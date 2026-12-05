@@ -208,6 +208,16 @@
   transition: transform 300ms cubic-bezier(0.22, 0.9, 0.32, 1);
 }
 
+/**
+ * 하단 탭 없는 화면에 상태 띠가 뜨면 `--safe-bottom` 에 띠 높이 32px 가 더해진다(app-bottom-nav.css · 2026-12-06 결함 2).
+ * 시트·팝업(z 1300)은 띠(z 1250)를 덮으므로 띠 자리를 비울 필요가 없다 — 오버레이 안에서는 기기 안전 영역 값으로 되돌린다
+ * (시트 맨 아래 32px 빈 칸·가운데 팝업 밀림 방지 · 최종 감사 2026-12-06 낮음 14). 키보드가 열리면 위 규칙이 적용되지 않아 0 유지.
+ */
+html[data-network-notice]:not([data-shell-bottom-nav]):not([data-kb-open="true"]) .dibay-overlay-root {
+  --safe-bottom: var(--safe-bottom-device, 0px);
+  --kb-safe-bottom: var(--safe-bottom-device, 0px);
+}
+
 .dibay-overlay-root[data-entered="true"] .dibay-overlay-sheet {
   transform: translateY(0);
 }

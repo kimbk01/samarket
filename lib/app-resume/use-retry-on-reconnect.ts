@@ -78,6 +78,10 @@ function claimSharedRetryGuard(key: string): { slot: string; guard: RetryGuard }
   return { slot, guard: g };
 }
 
+function currentPathname(): string {
+  return typeof window === "undefined" ? "" : window.location.pathname;
+}
+
 export type RetryOnReconnectOptions = {
   /** 주면 순환·겹침 기록을 이 열쇠로 공유 — 다시 읽기마다 다시 그려지는 실패 화면용 */
   guardKey?: string;
@@ -103,6 +107,7 @@ export function useRetryOnReconnect(
   useEffect(() => {
     if (!active) return;
     const claimed = guardKey ? claimSharedRetryGuard(guardKey) : null;
+    const claimedPath = currentPathname();
     const g = claimed ? claimed.guard : ownGuardRef.current;
     const listensReconnect = triggerKey.split(",").includes("reconnect");
     let alive = true;
@@ -178,7 +183,17 @@ export function useRetryOnReconnect(
     return () => {
       alive = false;
       if (lateTimer !== null) clearTimeout(lateTimer);
-      if (claimed) occupiedRetryGuardSlots.delete(claimed.slot);
+      if (claimed) {
+        occupiedRetryGuardSlots.delete(claimed.slot);
+        // 기록은 「자동 다시 읽기 때문에 실패 화면이 잠깐 내려간」 경우에만 남긴다(다시 실패해 올라올 때 같은 순번 1회 유지).
+        // 화면 이동·직접 「다시 시도」·데이터 도착처럼 다른 이유로 내려가면 지운다 — 같은 복귀 구간에 다시 들어와 또 실패해도
+        // 연결 복귀 자동 다시 읽기가 막히지 않게(재감사 2차 낮음).
+        const sinceAutoRun = g.lastRun ? Date.now() - g.lastRun.at : Number.POSITIVE_INFINITY;
+        const samePath = currentPathname() === claimedPath;
+        if (!(samePath && (running || sinceAutoRun < RETRY_ON_RECONNECT_OVERLAP_MS))) {
+          sharedRetryGuards.delete(claimed.slot);
+        }
+      }
       unregister();
     };
   }, [name, instanceId, active, triggerKey, guardKey]);

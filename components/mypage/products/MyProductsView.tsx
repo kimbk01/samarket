@@ -14,6 +14,7 @@ import {
   filterMyProductsByListingAxis,
 } from "@/lib/products/my-product-listing-filter";
 import { MyListPager, MyStateView } from "@/components/mypage/ds";
+import { LOAD_FAILURE_RECONNECT_ONLY } from "@/components/net/LoadFailureState";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
 import { invalidateMypageSummary } from "@/lib/mypage/mypage-home-summary-client";
 import {
@@ -401,7 +402,8 @@ export function MyProductsView({
       {loading ? (
         <MyProductsSkeleton />
       ) : currentUserId && list.status === "error" ? (
-        <MyStateView kind="error" error={{ onRetry: () => list.reload() }} />
+        /* 앱 복귀 다시 읽기는 위 보일 때·포커스 refresh 가 한다 — 실패 화면은 연결 복귀만(복귀 1번에 다시 읽기 2번 방지) */
+        <MyStateView kind="error" error={{ onRetry: () => list.reload(), autoRetryTriggers: LOAD_FAILURE_RECONNECT_ONLY }} />
       ) : products.length === 0 && !list.nextCursor ? (
         renderEmpty()
       ) : (

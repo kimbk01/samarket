@@ -191,8 +191,10 @@ describe("MyListPager", () => {
     const onLoadMore = vi.fn();
     mount(<MyListPager hasMore loading={false} error onLoadMore={onLoadMore} />);
     expect(q("my-list-pager-more")).toBeNull();
-    expect(q("my-list-pager-error")?.getAttribute("role")).toBe("alert");
-    click(q("my-list-pager-retry"));
+    // 2026-12-06: 다음 쪽 실패 = 공통 실패 줄(LoadMoreFailedRow)
+    const row = q("my-list-pager-error");
+    expect(row?.hasAttribute("data-load-more-failed")).toBe(true);
+    click(row?.querySelector("button") ?? null);
     expect(onLoadMore).toHaveBeenCalledTimes(1);
   });
 

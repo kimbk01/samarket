@@ -3,6 +3,7 @@
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { DibayConfirmDialog } from "@/components/ui/dibay-overlay";
 import type { CommunityMessengerProfileLite } from "@/lib/community-messenger/types";
@@ -29,7 +30,7 @@ export function MessengerPrivacyPeopleList({
   status: MessengerPrivacyListsStatus;
   busyId: string | null;
   onRelease: (userId: string) => void;
-  onRetry: () => void;
+  onRetry: () => unknown;
 }) {
   const { t } = useI18n();
   const [confirmTarget, setConfirmTarget] = useState<CommunityMessengerProfileLite | null>(null);
@@ -47,21 +48,8 @@ export function MessengerPrivacyPeopleList({
       </div>
     );
   } else if (people.length === 0 && status === "error") {
-    body = (
-      <div className="flex flex-col items-center gap-3 px-4 py-8">
-        <p className="text-center sam-text-body-secondary" style={{ color: "var(--messenger-text-secondary)" }}>
-          {t("cm_ui_privacy_list_load_failed")}
-        </p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-ui-rect border border-[color:var(--messenger-divider)] px-3 py-1.5 sam-text-helper font-medium"
-          style={{ color: "var(--messenger-text)" }}
-        >
-          {t("cm_ui_retry")}
-        </button>
-      </div>
-    );
+    /** 네트워크 오류 안내 단일 정의 — 목록 없이 실패하면 공통 실패 화면(시트·보관함 칸 = compact) */
+    body = <LoadFailureState compact onRetry={onRetry} testId={`messenger-privacy-${kind}-load-failure`} />;
   } else if (people.length === 0) {
     body = (
       <p className="px-4 py-8 text-center sam-text-body-secondary" style={{ color: "var(--messenger-text-secondary)" }}>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 
@@ -43,6 +44,7 @@ export function TradeLocationNationalPicker({
   /** HTTP·네트워크 실패 — 「검색 결과 없음」과 구분해 재시도 제공. */
   const [failed, setFailed] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  const retrySearch = useCallback(() => setRetryNonce((n) => n + 1), []);
   const reqGen = useRef(0);
 
   useEffect(() => {
@@ -155,16 +157,8 @@ export function TradeLocationNationalPicker({
             {t("trade_location_picker_searching")}
           </p>
         ) : failed ? (
-          <div className="flex flex-col items-center gap-3 px-2 py-6 text-center" role="alert">
-            <p className="text-[length:var(--overlay-body-2-size)] text-[color:var(--overlay-text-secondary)]">{t("trade_location_picker_error")}</p>
-            <button
-              type="button"
-              className={OverlayUi.chip}
-              onClick={() => setRetryNonce((n) => n + 1)}
-            >
-              {t("trade_location_retry")}
-            </button>
-          </div>
+          /** 네트워크 오류 안내 단일 정의 — 검색 결과 없이 실패하면 공통 실패 화면(시트 안 = compact) */
+          <LoadFailureState compact onRetry={retrySearch} testId="trade-location-picker-load-failure" />
         ) : searched && results.length === 0 ? (
           <p className="px-2 py-6 text-center text-[length:var(--overlay-body-2-size)] text-[color:var(--overlay-text-secondary)]">
             {t("trade_location_picker_empty")}

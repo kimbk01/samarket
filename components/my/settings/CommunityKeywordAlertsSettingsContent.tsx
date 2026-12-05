@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MyStateSkeleton } from "@/components/mypage/ds/MyStateView";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
 import { Sam } from "@/lib/ui/sam-component-classes";
@@ -95,13 +96,11 @@ function KeywordAlertsBody() {
     }
   };
 
-  if (loadError) {
+  /** 네트워크 오류 안내 단일 정의 — 목록 없이 실패할 때만 공통 실패 화면(목록이 보이면 하단 띠가 알림) */
+  if (loadError && !items) {
     return (
-      <div className="sam-settings-group mt-2 px-3 py-3" role="alert">
-        <p className="text-[13px] text-sam-danger">{t("community_keyword_alert_load_failed")}</p>
-        <button type="button" className={`${Sam.btn.secondaryCombo} ${Sam.btn.sm} ${Sam.focusRing} mt-2`} onClick={() => void load()}>
-          {t("common_retry")}
-        </button>
+      <div className="sam-settings-group mt-2">
+        <LoadFailureState compact onRetry={load} testId="community-keyword-alerts-load-failure" />
       </div>
     );
   }

@@ -53,7 +53,7 @@ import { HomeInfoStrip } from "@/components/home-hub/HomeInfoStrip";
 import { HomeDiscoverFeed } from "@/components/home-hub/HomeDiscoverFeed";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
 import { emptyHomeRotation } from "@/lib/home/home-rotation";
-import { __resetNetworkHealthForTest, evaluateAfterDibayTrouble } from "@/lib/net/network-health.client";
+import { __resetNetworkHealthForTest, evaluateAfterDibayTrouble, noteDibayRequestHealthy } from "@/lib/net/network-health.client";
 import type { HomeLayoutConfig } from "@/lib/home/home-layout-contract";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +71,15 @@ const reconnectCtx = (epoch = 1) => ({
   session: "fresh" as const,
   trigger: "reconnect" as const,
 });
+const resumeCtx = (epoch = 1) => ({ ...reconnectCtx(epoch), source: "visibility", trigger: "resume" as const });
+/** 기기 끊김(하단 띠가 연결 문제를 보이는 상태) — `useNetworkNoticeProblem` 이 navigator.onLine 을 본다 */
+const setDeviceOnline = (online: boolean) =>
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
+const runAllTasks = async (ctx: ReturnType<typeof reconnectCtx> | ReturnType<typeof resumeCtx>) => {
+  await act(async () => {
+    for (const task of [...tasks]) await task.run(ctx as never);
+  });
+};
 const rotAt = (seq: number): HomeRotationCtl => ({
   mode: "session",
   seq,
@@ -95,6 +104,7 @@ const layout = {
 } as unknown as HomeLayoutConfig;
 
 beforeEach(() => {
+  setDeviceOnline(true);
   tasks.length = 0;
   __resetNetworkHealthForTest();
   tradesFetch.mockReset();
@@ -216,14 +226,61 @@ describe("18 — 홈 v2 칸 접기 · 모든 칸 실패일 때만 실패 화면 
     expect(feedFetch).toHaveBeenCalledTimes(2);
   });
 
-  it("한 칸만 실패 → 그 칸은 접히고 실패 화면 없음", async () => {
+  it("한 칸만 실패 · 기기 끊김(띠가 문제를 보임) → 그 칸은 접히고 실패 화면 없음", async () => {
+    setDeviceOnline(false);
     tradesFetch.mockResolvedValue({ failed: true, posts: [] });
     feedFetch.mockResolvedValue(feedOk(["p1"]));
     render();
     await flush();
     expect(host.querySelector('[data-testid="home-load-failure"]')).toBeNull();
+    expect(host.querySelector('[data-testid="home-trades-load-failure"]')).toBeNull();
     expect(host.querySelector("[data-home-v2-trades]")).toBeNull();
     expect(host.querySelector("[data-home-v2-post]")).not.toBeNull();
+  });
+
+  it("끊긴 동안 접힌 칸 — 연결이 돌아온 순간 실패 화면이 끼었다 빠지지 않는다(칸이 두 번 움직이지 않음 · 재감사)", async () => {
+    setDeviceOnline(false);
+    tradesFetch.mockResolvedValue({ failed: true, posts: [] });
+    feedFetch.mockResolvedValue(feedOk(["p1"]));
+    render();
+    await flush();
+    expect(host.querySelector("[data-home-v2-trades-failure]")).toBeNull();
+    setDeviceOnline(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+      noteDibayRequestHealthy(); // DIBAY 확인 요청 성공 = 판정 정상
+    });
+    expect(host.querySelector("[data-home-v2-trades-failure]")).toBeNull();
+  });
+
+  it("한 칸만 실패 · 연결 정상(서버 500 등) → 그 칸 자리에 작은 실패 화면 · 다시 시도 = 그 칸만 (재감사 낮음 5)", async () => {
+    // 고치기 전: 띠도 안 뜨는데 마켓 칸이 안내 없이 통째로 사라짐
+    tradesFetch.mockResolvedValue({ failed: true, posts: [] });
+    feedFetch.mockResolvedValue(feedOk(["p1"]));
+    render();
+    await flush();
+    expect(host.querySelector('[data-testid="home-load-failure"]')).toBeNull();
+    const box = host.querySelector('[data-home-v2-trades-failure] [data-testid="home-trades-load-failure"]');
+    expect(box).not.toBeNull();
+    expect(host.querySelector("[data-home-v2-post]")).not.toBeNull();
+    await act(async () => {
+      (box!.querySelector("button") as HTMLButtonElement).click();
+    });
+    await flush();
+    expect(tradesFetch).toHaveBeenCalledTimes(2);
+    expect(feedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("칸 실패 화면이 떠 있을 때 앱 복귀(숨김 → 보임) 1번 = 마켓 요청 1번 (실패 화면이 자동 다시 읽기를 겹쳐 등록하지 않음)", async () => {
+    tradesFetch.mockResolvedValue({ failed: true, posts: [] });
+    feedFetch.mockResolvedValue(feedOk(["p1"]));
+    render();
+    await flush();
+    expect(host.querySelector('[data-testid="home-trades-load-failure"]')).not.toBeNull();
+    expect(tasks).toHaveLength(1);
+    await runAllTasks(resumeCtx());
+    await flush();
+    expect(tradesFetch).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -281,18 +338,51 @@ describe("18 — 홈 v1 피드: 동네 글·마켓·DIPICK", () => {
     expect(shelfLoad).not.toHaveBeenCalled();
   });
 
-  it("비회원 · 한 칸만 실패 → 그 칸만 접히고 실패 화면 없음", async () => {
+  it("비회원 · 한 칸만 실패 · 기기 끊김 → 그 칸만 접히고 실패 화면 없음", async () => {
+    setDeviceOnline(false);
     tradesFetch.mockResolvedValue({ failed: true, posts: [] });
     render(false);
     await flush();
     expect(host.querySelector('[data-testid="home-load-failure"]')).toBeNull();
+    expect(host.querySelector('[data-testid="home-trades-load-failure"]')).toBeNull();
     expect(host.querySelector('[data-home-shelf="trade"]')).toBeNull();
     expect(host.querySelector("[data-home-stores-gate]")).not.toBeNull();
+  });
+
+  it("비회원 · 한 칸만 실패 · 연결 정상 → 그 칸 자리에 작은 실패 화면 · 홈 실패 화면 없음 (재감사 낮음 5)", async () => {
+    tradesFetch.mockResolvedValue({ failed: true, posts: [] });
+    render(false);
+    await flush();
+    expect(host.querySelector('[data-testid="home-load-failure"]')).toBeNull();
+    expect(host.querySelector('[data-home-shelf-failure="trade"] [data-testid="home-trades-load-failure"]')).not.toBeNull();
+    expect(host.querySelector('[data-home-shelf="trade"]')).toBeNull();
+    expect(host.querySelector("[data-home-stores-gate]")).not.toBeNull();
+    expect(tasks).toHaveLength(1);
+    await runAllTasks(resumeCtx());
+    await flush();
+    expect(tradesFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("회원 · 매장 칸만 실패 · 연결 정상 → 매장 칸 자리에 작은 실패 화면 / 기기 끊김 → 접힘", async () => {
+    tradesFetch.mockResolvedValue({ posts: [tradePost("a")], favoriteMap: {} });
+    feedFetch.mockResolvedValue(feedOk(["p1"]));
+    shelfLoad.mockResolvedValue({ action: "apply", outcome: { kind: "error" } });
+    render(true);
+    await flush();
+    expect(host.querySelector('[data-home-stores-failure] [data-testid="home-stores-load-failure"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="home-load-failure"]')).toBeNull();
+    act(() => setDeviceOnline(false));
+    await act(async () => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    await flush();
+    expect(host.querySelector("[data-home-stores-failure]")).toBeNull();
+    expect(host.querySelector("[data-home-stores]")).toBeNull();
   });
 });
 
 describe("18·19·20 — 매장 칸", () => {
-  it("내용 없이 실패 → 칸째 접힘 + 다시 시도 함수 알림 · 연타해도 요청 1번 · Promise 는 끝난 뒤 풀림", async () => {
+  it("내용 없이 실패 · 접기 지시(띠가 문제·홈 실패 화면) → 칸째 접힘 + 다시 시도 함수 알림 · 연타해도 요청 1번 · Promise 는 끝난 뒤 풀림", async () => {
     shelfLoad.mockResolvedValueOnce({ action: "apply", outcome: { kind: "error" } });
     const seen: Array<(() => Promise<void>) | null> = [];
     act(() =>
@@ -304,6 +394,7 @@ describe("18·19·20 — 매장 칸", () => {
           rot={rotAt(0)}
           refreshSeq={0}
           onFailureChange={(r) => seen.push(r)}
+          collapseFailure
         />
       )
     );
@@ -373,7 +464,8 @@ describe("최종 감사 2026-12-06 결함 3 — 조건이 바뀐 뒤 실패면 �
     await flush();
     expect(shelfLoad).toHaveBeenCalledTimes(1);
     expect(host.querySelector("[data-home-stores-gate]")).toBeNull();
-    expect(host.innerHTML).toBe("");
+    // 연결 정상 실패 = 칸 자리에 작은 실패 화면(재감사 낮음 5) — 안내 카드는 남지 않는다
+    expect(host.querySelector('[data-testid="home-stores-load-failure"]')).not.toBeNull();
     expect(typeof seen.at(-1)).toBe("function");
     expect(tasks).toHaveLength(1); // 연결 복귀 자동 다시 읽기 등록
   });

@@ -17,6 +17,7 @@ import {
   invalidateMeNotificationSettingsGetFlight,
 } from "@/lib/me/fetch-me-notification-settings-client";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MyToggle } from "@/components/mypage/ds/MyToggle";
 import { MyStateSkeleton } from "@/components/mypage/ds/MyStateView";
 import { showMypageToast } from "@/lib/mypage/mypage-toast";
@@ -421,15 +422,9 @@ function NotificationsSettingsContentBody({ userId }: { userId: string }) {
         </section>
       ) : domainError ? (
         <section className="pt-4">
-          <div className="sam-settings-group px-3 py-2.5" role="alert" data-testid="notif-domain-error">
-            <p className="text-[12px] leading-snug text-sam-danger">{t("settings_notif_domain_load_failed")}</p>
-            <button
-              type="button"
-              className={`${Sam.btn.secondaryCombo} ${Sam.btn.sm} ${Sam.focusRing} mt-2`}
-              onClick={retryDomain}
-            >
-              {t("common_retry")}
-            </button>
+          {/* 네트워크 오류 안내 단일 정의 — 알림 칸을 못 받으면 공통 실패 화면(설정 칸 안 = compact) */}
+          <div className="sam-settings-group" data-testid="notif-domain-error">
+            <LoadFailureState compact onRetry={retryDomain} testId="notif-domain-load-failure" />
           </div>
         </section>
       ) : (

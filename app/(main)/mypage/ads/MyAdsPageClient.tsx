@@ -1,6 +1,7 @@
 "use client";
 
 import { DibayPendingSpinner, DibaySpinner } from "@/components/ui/DibaySpinner";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { MyScreen } from "@/components/mypage/ds/MyScreen";
 import { MyTabs } from "@/components/mypage/ds/MyTabs";
 import Link from "next/link";
@@ -931,15 +932,9 @@ export default function MyAdsPageClient() {
           {renewCatalogState === "loading" ? (
             <DibayPendingSpinner layout="inline" />
           ) : renewCatalogState === "failed" && renewTarget ? (
-            <div role="status" data-testid="feed-ad-renew-catalog-failed">
-              <p className={OverlayUi.bodySecondary}>{t("feed_ad_products_load_failed")}</p>
-              <button
-                type="button"
-                className="mt-2 min-h-11 rounded-ui-rect border border-sam-border bg-sam-surface px-4 sam-text-body font-semibold text-sam-fg"
-                onClick={() => void openRenew(renewTarget)}
-              >
-                {t("common_retry")}
-              </button>
+            /** 네트워크 오류 안내 단일 정의 — 연장 상품 없이 실패하면 공통 실패 화면(시트 안 = compact) */
+            <div data-testid="feed-ad-renew-catalog-failed">
+              <LoadFailureState compact onRetry={() => openRenew(renewTarget)} testId="feed-ad-renew-catalog-load-failure" />
             </div>
           ) : renewCatalogState === "idle" && renewTarget && renewCatalog.length === 0 ? (
             <p className={OverlayUi.bodySecondary} data-testid="feed-ad-renew-empty">

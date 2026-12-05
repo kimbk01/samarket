@@ -86,6 +86,34 @@ describe("표준 실패 화면 자동 다시 읽기", () => {
     await tasks[0]!.run(ctx("resume", 8)); // 앱 복귀 = 새 순번
     expect(retry).toHaveBeenCalledTimes(2);
   });
+  it("재감사 2차 낮음: 화면을 떠났다 같은 복귀 구간에 다시 들어와 또 실패해도 연결 복귀 자동 다시 읽기는 막히지 않는다", async () => {
+    const retry = vi.fn();
+    const start = window.location.pathname;
+    act(() => root.render(<LoadFailureState onRetry={retry} testId="t-nav" />));
+    await tasks[0]!.run(ctx("reconnect", 21));
+    expect(retry).toHaveBeenCalledTimes(1);
+    window.history.pushState({}, "", "/other-screen"); // 다른 화면으로 이동
+    act(() => root.render(<div />));
+    window.history.pushState({}, "", start); // 같은 화면으로 돌아옴
+    act(() => root.render(<LoadFailureState onRetry={retry} testId="t-nav" />)); // 또 실패
+    await tasks[0]!.run(ctx("reconnect", 21));
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+  it("재감사 2차 낮음: 자동 다시 읽기와 무관하게(5초 뒤 직접 다시 시도 등) 내려갔다 다시 실패하면 새 기록", async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = vi.fn();
+      act(() => root.render(<LoadFailureState onRetry={retry} testId="t-manual" />));
+      await tasks[0]!.run(ctx("reconnect", 22));
+      vi.advanceTimersByTime(6_000);
+      act(() => root.render(<div />)); // 직접 「다시 시도」 → 불러오는 중
+      act(() => root.render(<LoadFailureState onRetry={retry} testId="t-manual" />)); // 또 실패
+      await tasks[0]!.run(ctx("reconnect", 22));
+      expect(retry).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("재감사 C: 같은 이름 실패 화면이 동시에 두 개면 서로 막지 않는다 — 연결 복귀·앱 복귀 둘 다 각각 1번", async () => {
     const a = vi.fn();
     const b = vi.fn();

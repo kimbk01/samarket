@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LoadFailureState } from "@/components/net/LoadFailureState";
+import { useFailureCollapsed } from "@/lib/net/use-network-notice-problem";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -65,6 +66,12 @@ export function HomeDiscoverFeed({
    * DIPICK 안내 카드는 데이터 칸이 아니므로 세지 않는다(재감사 결함 6 — 비회원은 글·마켓이 다 실패해도 실패 화면이 없었음).
    */
   const allFailed = posts.failed && trades.failed && (!storesIsDataSection || storesRetry != null);
+  /**
+   * 내용 없이 실패한 칸을 접는 것은 하단 띠가 연결 문제를 보일 때만 — 연결이 정상인데 실패(서버 500 등)면 띠가 안 뜨므로
+   * 그 칸 자리에 작은 실패 화면(재감사 낮음 5). 다시 읽기 자동 신호는 훅이 이미 등록하므로 실패 화면 쪽은 끈다.
+   */
+  const postsCollapsed = useFailureCollapsed(posts.failed);
+  const tradesCollapsed = useFailureCollapsed(trades.failed);
   const retryAll = () =>
     Promise.all([posts.retry(), trades.retry(), storesIsDataSection && storesRetry ? storesRetry() : undefined]);
 
@@ -76,6 +83,11 @@ export function HomeDiscoverFeed({
         </section>
       ) : null}
       {/* ① 우리 동네 인기글 — 시안 v2 §3-7: 피드는 정보 공유 인기 글로 시작 · 내용 없이 실패하면 칸째 접음 */}
+      {posts.failed && !allFailed && !postsCollapsed ? (
+        <section className="home-shelf" data-home-shelf-failure="posts">
+          <LoadFailureState compact onRetry={posts.retry} testId="home-posts-load-failure" autoRetryOnReconnect={false} />
+        </section>
+      ) : null}
       {posts.failed ? null : (
       <section className="home-shelf" data-home-shelf="posts">
         <HomeShelfHead
@@ -103,6 +115,11 @@ export function HomeDiscoverFeed({
       </section>
       )}
       {/* ② 마켓 — 내용 없이 실패하면 칸째 접음 */}
+      {trades.failed && !allFailed && !tradesCollapsed ? (
+        <section className="home-shelf" data-home-shelf-failure="trade">
+          <LoadFailureState compact onRetry={trades.retry} testId="home-trades-load-failure" autoRetryOnReconnect={false} />
+        </section>
+      ) : null}
       {trades.failed ? null : (
       <section className="home-shelf" data-home-shelf="trade">
         <HomeShelfHead
@@ -175,6 +192,7 @@ export function HomeDiscoverFeed({
           refreshSeq={refreshSeq}
           onFailureChange={(retry) => setStoresRetry(() => retry)}
           onGateChange={setStoresGate}
+          collapseFailure={allFailed}
         />
       )}
 

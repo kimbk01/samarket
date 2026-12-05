@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  classifyCommunityFeedBodyError,
   classifyCommunityFeedParseError,
   classifyCommunityFeedResponseError,
   communityFeedContentKey,
@@ -128,5 +129,35 @@ describe("재감사 결함 7 — 첫 쪽 실패 표시 자리", () => {
     const src = readFileSync(join(process.cwd(), "components/community/CommunityFeed.tsx"), "utf8");
     expect(src).toContain("communityFeedFailureSurface({");
     expect(src).toContain('compact={feedFailureSurface === "compact"}');
+  });
+});
+
+describe("재감사 낮음 6 — 응답 머리 200 뒤 본문 받다 끊김은 네트워크 실패", () => {
+  it("TypeError(본문 받다 연결 끊김)·AbortError·시간 초과 = network", () => {
+    // 예전(classifyCommunityFeedParseError): 셋 다 "server" → 연결 복귀 자동 다시 읽기에서 빠짐
+    expect(classifyCommunityFeedBodyError(new TypeError("network error"), 200, false)).toBe("network");
+    expect(classifyCommunityFeedBodyError(new DOMException("aborted", "AbortError"), 200, false)).toBe("network");
+    expect(classifyCommunityFeedBodyError({ name: "AbortError" }, 200, false)).toBe("network");
+    expect(classifyCommunityFeedBodyError(new SyntaxError("x"), 200, true)).toBe("network");
+  });
+
+  it("SyntaxError(본문은 왔는데 JSON 아님) = 지금처럼 403 권한 · 그 밖 서버", () => {
+    expect(classifyCommunityFeedBodyError(new SyntaxError("Unexpected token"), 200, false)).toBe("server");
+    expect(classifyCommunityFeedBodyError(new SyntaxError("Unexpected token"), 500, false)).toBe("server");
+    expect(classifyCommunityFeedBodyError(new SyntaxError("Unexpected token"), 403, false)).toBe("forbidden");
+  });
+
+  it("본문 끊김 → 연결 복귀·앱 복귀 첫 쪽 다시 읽기 등록 (글 없음: 실패 화면 + 연결 복귀 · 글 있음: 상자 없이 연결 복귀)", () => {
+    const kind = classifyCommunityFeedBodyError(new TypeError("network error"), 200, false);
+    const empty = decideCommunityFeedFailure({ append: false, rowsVisible: false, kind });
+    expect(empty.showFailureScreen).toBe(true);
+    expect(empty.retryFirstPageOn).toContain("reconnect");
+    const withRows = decideCommunityFeedFailure({ append: false, rowsVisible: true, kind });
+    expect(withRows.showFailureScreen).toBe(false);
+    expect(withRows.retryFirstPageOn).toContain("reconnect");
+    // 예전 분류(서버)였다면: 글 없음 = 등록 없음 · 글 있음 = 앱 복귀만
+    const old = classifyCommunityFeedParseError(200);
+    expect(decideCommunityFeedFailure({ append: false, rowsVisible: false, kind: old }).retryFirstPageOn).toBeNull();
+    expect(decideCommunityFeedFailure({ append: false, rowsVisible: true, kind: old }).retryFirstPageOn).not.toContain("reconnect");
   });
 });
