@@ -23,10 +23,10 @@ type Sb = ReturnType<typeof getSupabaseServer>;
 const ORIGIN_COLS = "origin_kind, display_author_name, display_author_avatar_url";
 
 const MINIMAL_POST_COLS =
-  "id, section_slug, topic_slug, title, summary, region_label, view_count, like_count, comment_count, created_at, user_id, is_hidden";
+  "id, section_slug, topic_slug, title, summary, region_label, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_hidden";
 
 const BASE_POST_COLS =
-  "id, section_slug, topic_slug, title, summary, region_label, is_question, view_count, like_count, comment_count, created_at, user_id, is_deleted, is_hidden, status";
+  "id, section_slug, topic_slug, title, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at, user_id, is_deleted, is_hidden, status";
 
 const EMBED_WITH_SKIN = (withOrigin: boolean) =>
   `${BASE_POST_COLS}${withOrigin ? `, ${ORIGIN_COLS}` : ""}, community_topics ( name, name_en, slug, color, feed_list_skin )`;

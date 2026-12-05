@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { recordCommunityPostImageSize } from "@/lib/community/post-image-sizes.server";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import {
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
       mimeType: sniffed,
       cacheControl: COMMUNITY_POST_IMAGE_CACHE_CONTROL,
     });
+    /** 글 상세가 사진 받기 전 자리를 원래 비율로 잡도록 잰 크기를 남긴다 (info-share-read 2026-12-05) */
+    await recordCommunityPostImageSize(sb, result.originalPath, result.width, result.height);
     return NextResponse.json({ ok: true, url: result.publicUrl, path: result.originalPath });
   } catch (e) {
     console.error("[community/upload-image]", e);

@@ -6,6 +6,7 @@ import { isBlockedEitherWay } from "@/lib/community-messenger/social-relations";
 import { isCommunityPostPubliclyVisible } from "@/lib/community-engine/visibility";
 import { requireRegistrationForAction } from "@/lib/auth/require-registration-for-action.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,6 +70,8 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ postId: s
         return internalErrorResponse("save_failed", "[community/posts/save insert]", error);
       }
     }
+    /** 상세 저장 수(save_count)는 공유 캐시 행에 있다 — 공감과 같이 지운다 */
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, saved });
   } catch (e) {
     return internalErrorResponse("save_failed", "[community/posts/save]", e);
@@ -102,6 +105,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ postId:
       }
       return NextResponse.json({ ok: false, error: "unsave_failed" }, { status: 500 });
     }
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, saved: false });
   } catch {
     return NextResponse.json({ ok: false, error: "unsave_failed" }, { status: 500 });

@@ -83,7 +83,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     const sb = getSupabaseServer();
     const { data: postRow } = await sb
       .from("community_posts")
-      .select("id, user_id, status, is_deleted, is_hidden, like_count")
+      .select("id, user_id, status, is_deleted, is_hidden, like_count:display_like_count, view_count_added")
       .eq("id", id)
       .maybeSingle();
     const post = postRow as Record<string, unknown> | null;
@@ -92,11 +92,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     }
     /** 상세 첫 화면 글 행은 공유 캐시(최대 60초) — 좋아요 수는 이 응답으로 맞춘다(추가 조회 없음 · 설계 2026-12-01 §6) */
     const likeCount = Number((post as { like_count?: number | null }).like_count ?? 0);
+    /** 앱 표시 조회수 = 실제 + 어드민 더함 (info-share-read-audit-2026-12-05 §8) — 기록 함수는 실제 수만 돌려준다 */
+    const viewAdded = Math.max(0, Number((post as { view_count_added?: number | null }).view_count_added ?? 0));
 
     if (viewerUserId && post.user_id) {
       const authorId = String(post.user_id);
       if (authorId === viewerUserId) {
-        const { data: row } = await sb.from("community_posts").select("view_count").eq("id", id).maybeSingle();
+        const { data: row } = await sb.from("community_posts").select("view_count:display_view_count").eq("id", id).maybeSingle();
         return jsonWithOptionalViewerKey(
           {
             ok: true,
@@ -127,7 +129,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       return jsonWithOptionalViewerKey(
         {
           ok: payload.ok !== false,
-          view_count: Number(payload.view_count ?? 0),
+          view_count: Number(payload.view_count ?? 0) + viewAdded,
           like_count: likeCount,
           deduped: payload.deduped === true,
           counted: payload.counted === true,
@@ -140,7 +142,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
 
     const rpcMsg = rpcErr?.message ?? "";
     if (rpcMsg.includes("record_community_post_view") || rpcMsg.includes("community_post_views")) {
-      const { data: row } = await sb.from("community_posts").select("view_count").eq("id", id).maybeSingle();
+      const { data: row } = await sb.from("community_posts").select("view_count:display_view_count").eq("id", id).maybeSingle();
       const vc = Number((row as { view_count?: number } | null)?.view_count ?? 0);
       return jsonWithOptionalViewerKey(
         { ok: true, view_count: vc, like_count: likeCount, deduped: true, counted: false, migration_required: true },
@@ -150,7 +152,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       );
     }
 
-    const { data: row } = await sb.from("community_posts").select("view_count").eq("id", id).maybeSingle();
+    const { data: row } = await sb.from("community_posts").select("view_count:display_view_count").eq("id", id).maybeSingle();
     const vc = Number((row as { view_count?: number } | null)?.view_count ?? 0);
     return jsonWithOptionalViewerKey({ ok: true, view_count: vc, like_count: likeCount, deduped: true, counted: false }, 200, viewerKey, needNewKey);
   } catch {

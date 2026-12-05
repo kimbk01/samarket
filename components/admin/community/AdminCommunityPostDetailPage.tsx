@@ -71,6 +71,7 @@ import { lguLocationRowIdClient } from "@/lib/neighborhood/lgu-location-row-id.c
 import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { CommunityPostCountsBreakdown, CommunityPostCountsHistory } from "@/components/admin/community/posts/CommunityPostCountsHistory";
 
 type RunningPromotion = { id: string; userId?: string | null; orderStatus?: string | null; endAt?: string | null };
 
@@ -91,6 +92,9 @@ type PostDetail = {
   like_count?: number | null;
   comment_count?: number | null;
   view_count?: number | null;
+  /** 어드민이 더한 수 (앱 표시 = 실제 + 더함 · 설계 2026-12-05 §8) */
+  view_count_added?: number | null;
+  like_count_added?: number | null;
   report_count?: number | null;
   created_at?: string | null;
   published_at?: string | null;
@@ -520,14 +524,21 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       label: tr("admin_community_postd_row_reactions"),
       value: (
         <span>
-          {tr("admin_community_post_detail_likes_n", { n: formatAdminNumber(post.like_count ?? 0) })} ·{" "}
+          {tr("admin_community_post_detail_likes_n", { n: formatAdminNumber((post.like_count ?? 0) + (post.like_count_added ?? 0)) })} ·{" "}
           <Link
             href={communityDetailHref(`/admin/community/comments?postId=${encodeURIComponent(id)}`, selfHref)}
             className="text-sam-info hover:underline"
           >
             {tr("admin_community_post_detail_comments_n", { n: formatAdminNumber(post.comment_count ?? 0) })}
           </Link>{" "}
-          · {tr("admin_community_post_detail_views_n", { n: formatAdminNumber(post.view_count ?? 0) })}
+          · {tr("admin_community_post_detail_views_n", { n: formatAdminNumber((post.view_count ?? 0) + (post.view_count_added ?? 0)) })}
+          <CommunityPostCountsBreakdown
+            viewActual={post.view_count ?? 0}
+            viewAdded={post.view_count_added ?? 0}
+            likeActual={post.like_count ?? 0}
+            likeAdded={post.like_count_added ?? 0}
+          />
+          <CommunityPostCountsHistory postId={id} />
         </span>
       ),
     },

@@ -11,17 +11,24 @@ export const CM_FEED_CARD_CLASS = `${CM_CARD_CLASS} px-4 py-4 sm:px-[18px] sm:py
 
 export const CM_FEED_LIST_GAP = "space-y-4";
 
+/** 글 상세 제목 — 레거시(당근 동네생활) 20px 굵게 · 아래 선 없이 여백으로 구분 (info-share-read-audit-2026-12-05 §6 ③) */
 export const CM_TITLE_CLASS =
-  "border-b border-[var(--cm-border)] pb-3 text-[length:var(--cm-font-page-title)] font-bold leading-snug text-[var(--cm-text)]";
+  "break-words text-[20px] font-bold leading-[1.4] text-[var(--cm-text)]";
 
+/** 글 상세 본문 — 레거시 16px (§6 ④) */
 export const CM_BODY_CLASS =
-  "mt-3 whitespace-pre-wrap text-[length:var(--cm-font-body)] font-normal leading-[var(--cm-lh-body)] text-[var(--cm-text-secondary)]";
+  "mt-3 whitespace-pre-wrap break-words text-[16px] font-normal leading-[1.65] text-[var(--cm-text)]";
 
 export const CM_META_CLASS =
   "text-[length:var(--cm-font-meta)] font-normal leading-[1.4] text-[var(--cm-text-muted)]";
 
 export const CM_AUTHOR_NAME_CLASS =
   "truncate text-[length:var(--cm-font-author)] font-semibold leading-snug text-[var(--cm-text)]";
+
+/** 글 상세 작성자 — 닉네임 16px 굵게 / 동네·시간 14px 회색 (레거시 · §6 ②) */
+export const CM_DETAIL_AUTHOR_NAME_CLASS =
+  "truncate text-[16px] font-semibold leading-snug text-[var(--cm-text)]";
+export const CM_DETAIL_META_CLASS = "text-[14px] font-normal leading-[1.4] text-[var(--cm-text-muted)]";
 
 export const CM_AUTHOR_HANDLE_CLASS =
   "truncate text-[length:var(--cm-font-handle)] font-medium text-[var(--cm-text-muted)]";

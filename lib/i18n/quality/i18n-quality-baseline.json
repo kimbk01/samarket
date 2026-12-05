@@ -200,7 +200,7 @@
    "lib/neighborhood/location-key.ts": 1,
    "lib/notices/customer-center-safe-markdown.ts": 9,
    "lib/notifications/badge-writer-authority.ts": 1,
-   "lib/notifications/notification-item-sound-seeds.ts": 33,
+   "lib/notifications/notification-item-sound-seeds.ts": 34,
    "lib/notifications/notification-sound-registry.ts": 56,
    "lib/notifications/publish-notification-side-effect.ts": 1,
    "lib/platform-events/publication.ts": 8,

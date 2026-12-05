@@ -87,10 +87,20 @@ export function CommunityPostDetailHeader({ titleText, backHref, hasEntryOriginF
     [backHref, hasEntryOriginForPost, t]
   );
 
+  const srTitle = useMemo(
+    () => <span className="sr-only">{titleText || t("community_community_label")}</span>,
+    [titleText, t]
+  );
+
   useLayoutEffect(() => {
     if (!setMainTier1Extras) return;
     setMainTier1Extras({
       tier1: {
+        /**
+         * 머리줄에 주제 글자를 쓰지 않는다 — 주제는 본문 맨 위 칩 1번 (레거시 · info-share-read-audit-2026-12-05 §5 R1).
+         * 화면 읽기 이름만 남긴다.
+         */
+        title: srTitle,
         titleText: titleText || t("community_community_label"),
         backHref,
         preferHistoryBack: false,
@@ -101,7 +111,7 @@ export function CommunityPostDetailHeader({ titleText, backHref, hasEntryOriginF
       },
     });
     return () => setMainTier1Extras(null);
-  }, [setMainTier1Extras, titleText, backHref, leftSlot, rightSlot, t]);
+  }, [setMainTier1Extras, titleText, srTitle, backHref, leftSlot, rightSlot, t]);
 
   return null;
 }

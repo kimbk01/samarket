@@ -1,5 +1,6 @@
 import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleCommunityKeywordAlertsForNewPost } from "@/lib/community/keyword-alerts/keyword-alerts.server";
 import { assertCommunityWriteAllowed } from "@/lib/community/community-write-restriction";
 import { requireAuth, validateActiveSession } from "@/lib/auth/server-guards"
 import {
@@ -220,5 +221,7 @@ export async function POST(req: NextRequest) {
 
   /** 새 글 — 동네 피드 글 목록 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
   invalidateCommunityFeedPageSharedCache();
+  /** 키워드 알림 — 게시 때 서버에서 1번 대조 (응답 뒤 · info-share-read-audit-2026-12-05 §7) */
+  scheduleCommunityKeywordAlertsForNewPost(sb, { postId: newId, authorId: auth.userId, title, content });
   return jsonOk({ id: newId });
 }

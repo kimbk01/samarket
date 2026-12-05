@@ -122,6 +122,9 @@ export const MEMBER_WRITE_REGISTRY: readonly MemberWriteEntry[] = [
   W("POST", "/api/community/posts/[postId]/like", "split"),
   W("DELETE", "/api/community/posts/[postId]/save", "manage"),
   W("POST", "/api/community/posts/[postId]/save", "split"),
+  W("DELETE", "/api/community/keyword-alerts", "manage"),
+  // 키워드 알림 추가 = 가입 필요(route 가 requireRegistrationForAction) · 예전 기기 저장 태그 옮기기도 같은 POST
+  W("POST", "/api/community/keyword-alerts", "split"),
   W("POST", "/api/community/posts/[postId]/share/internal", "new"),
   W("POST", "/api/community/upload-image", "new"),
   W("POST", "/api/community/upload-image-from-url", "new"),

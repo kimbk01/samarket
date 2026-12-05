@@ -86,11 +86,11 @@ export function ImportedRichContent({ blocks }: { blocks: ImportedContentBlock[]
             );
           case "h":
             return b.level === 2 ? (
-              <h2 key={i} className="pt-2 text-[17px] font-bold leading-snug text-sam-fg">
+              <h2 key={i} className="pt-2 text-[18px] font-bold leading-snug text-sam-fg">
                 {b.text}
               </h2>
             ) : (
-              <h3 key={i} className="pt-1 text-[15px] font-semibold leading-snug text-sam-fg">
+              <h3 key={i} className="pt-1 text-[17px] font-semibold leading-snug text-sam-fg">
                 {b.text}
               </h3>
             );
@@ -98,7 +98,7 @@ export function ImportedRichContent({ blocks }: { blocks: ImportedContentBlock[]
           case "ol": {
             const List = b.t === "ul" ? "ul" : "ol";
             return (
-              <List key={i} className={`${b.t === "ul" ? "list-disc" : "list-decimal"} space-y-1 pl-5 text-[15px] leading-relaxed text-sam-fg`}>
+              <List key={i} className={`${b.t === "ul" ? "list-disc" : "list-decimal"} space-y-1 pl-5 text-[16px] leading-relaxed text-sam-fg`}>
                 {b.items.map((it, j) => (
                   <li key={j}>{b.itemRuns?.[j] ? <RichRuns runs={b.itemRuns[j]!} /> : it}</li>
                 ))}
@@ -107,7 +107,7 @@ export function ImportedRichContent({ blocks }: { blocks: ImportedContentBlock[]
           }
           case "quote":
             return (
-              <blockquote key={i} className="whitespace-pre-line border-l-4 border-sam-border bg-sam-surface-muted px-3 py-2 text-[15px] leading-relaxed text-sam-fg">
+              <blockquote key={i} className="whitespace-pre-line border-l-4 border-sam-border bg-sam-surface-muted px-3 py-2 text-[16px] leading-relaxed text-sam-fg">
                 {b.runs?.length ? <RichRuns runs={b.runs} /> : b.text}
               </blockquote>
             );

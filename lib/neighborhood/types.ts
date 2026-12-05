@@ -49,6 +49,16 @@ export type NeighborhoodFeedPostDTO = {
    * Null when no real member target (e.g. import principal). Authority = capability, not origin_kind UI branch.
    */
   member_peer_user_id?: string | null;
+  /** 상세 전용 — 작성자 DIBAY 아이디(관심이웃 줄 「@아이디」, Owner 지시 2026-12-05). 회원 글만 */
+  author_dibay_id?: string | null;
+  /** 상세 전용 — 작성자 탈퇴(이름 「탈퇴한 회원」 · 관심이웃 없음) */
+  author_withdrawn?: boolean;
+  /** 상세 전용 — 저장 수 (레거시 🔖 N) */
+  save_count?: number;
+  /** 상세 전용 — 같은 주제 인기글 (서버가 상세와 함께 · 추가 요청 없음) */
+  topic_popular_posts?: NeighborhoodFeedPostDTO[];
+  /** 상세 전용 — 보는 회원의 키워드 알림 목록(✓ 표시) · 태그 있는 글만 */
+  viewer_keyword_alerts?: string[];
   /**
    * Optional Public attribution when rights/attribution policy requires.
    * Visibility is policy metadata — not origin_kind === imported.
@@ -60,6 +70,8 @@ export type NeighborhoodFeedPostDTO = {
   } | null;
   /** Imported posts only: sanitized structured body for the detail page (null = render `content`). */
   content_blocks?: import("@/lib/community/imported-content-blocks").ImportedContentBlock[] | null;
+  /** 사진 원래 크기(저장 경로 → [가로, 세로]) — 상세가 받기 전 자리를 원래 비율로 (2026-12-05) */
+  image_sizes?: import("@/lib/community/post-image-sizes").PostImageSizes;
   /** 로그인 viewer 전용 — 목록·상세 동기화 */
   viewer?: import("@/lib/community/post-engagement/types").CommunityPostViewerState;
 };

@@ -45,6 +45,8 @@ export const NOTIFICATION_ITEM_SOUND_SEEDS: readonly NotificationItemSoundSeed[]
   seed("item_community_meeting", "모임 활동", "Group activity", "community", "receiver", "community_comment_received"),
   seed("item_community_moderation", "게시글 조치·제재", "Post actions and sanctions", "community", "receiver", "community_comment_received"),
   seed("item_community_report_result", "커뮤니티 신고 결과", "Community report result", "community", "receiver", "community_comment_received"),
+  // 정보 공유 키워드 알림 (마이그레이션 20271205130000) — 지금 댓글 알림과 같은 채널·음원
+  seed("item_community_keyword_alert", "키워드 알림", "Keyword alert", "community", "receiver", "community_comment_received"),
   seed("item_community_promotion", "커뮤니티 상위노출 종료", "Community promotion", "community", "receiver", "community_comment_received"),
   seed("item_support_reply", "고객센터 답변", "Support reply", "admin", "user", "admin_notice_received"),
   seed("item_support_case_status", "고객센터 문의 상태", "Support case status", "admin", "user", "admin_notice_received"),

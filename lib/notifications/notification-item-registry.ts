@@ -288,6 +288,16 @@ export const NOTIFICATION_ITEMS: readonly NotificationItemDefinition[] = [
     soundEventKey: "item_community_pinned",
     samples: [{ eventType: "community_activity", kind: "community_pinned" }],
   }),
+  /** 정보 공유 키워드 알림 — 등록한 키워드가 든 새 글 (docs/audit/info-share-read-audit-2026-12-05.md §7) */
+  item({
+    key: "community_keyword_alert",
+    labelKo: "키워드 알림",
+    labelEn: "Keyword alert",
+    audience: "member",
+    match: { eventTypes: ["community_activity"], kinds: ["community_keyword_alert"] },
+    soundEventKey: "item_community_keyword_alert",
+    samples: [{ eventType: "community_activity", kind: "community_keyword_alert" }],
+  }),
   /** 모임(moim) — 가입·승인·초대·역할·위임·공지·댓글·종료 (docs/design/moim §7). 소리 키는 기존 모임 키 재사용(운영 DB 행 있음) */
   item({
     key: "moim",

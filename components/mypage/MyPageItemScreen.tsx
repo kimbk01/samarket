@@ -12,6 +12,7 @@ import { LanguageSettingsContent } from "@/components/my/settings/LanguageSettin
 import { LeaveContent } from "@/components/my/settings/LeaveContent";
 import { NoticesContent } from "@/components/my/settings/NoticesContent";
 import { NotificationsSettingsContent } from "@/components/my/settings/NotificationsSettingsContent";
+import { CommunityKeywordAlertsSettingsContent } from "@/components/my/settings/CommunityKeywordAlertsSettingsContent";
 import { PersonalizationContent } from "@/components/my/settings/PersonalizationContent";
 import { VersionContent } from "@/components/my/settings/VersionContent";
 import { VideoAutoplayContent } from "@/components/my/settings/VideoAutoplayContent";
@@ -50,6 +51,8 @@ export function MyPageItemStaticContent({ section, item }: { section: string; it
       return <ChatSettingsContent />;
     case "notifications":
       return <NotificationsSettingsContent />;
+    case "keyword-alerts":
+      return <CommunityKeywordAlertsSettingsContent />;
     case "personalization":
       return <PersonalizationContent />;
     case "video-autoplay":

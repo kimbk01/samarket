@@ -100,21 +100,31 @@ export async function optimizePostImageOriginalBuffer(input: {
   buf: Buffer;
   mimeType: string;
   maxEdge?: number;
-}): Promise<{ buf: Buffer; contentType: string; ext: string }> {
+}): Promise<{ buf: Buffer; contentType: string; ext: string; width: number | null; height: number | null }> {
   const mime = (input.mimeType || "").toLowerCase().trim();
   const maxEdge = input.maxEdge ?? 2560;
 
   if (mime === "image/gif") {
-    return { buf: input.buf, contentType: "image/gif", ext: "gif" };
+    /** 저장하는 원본 그대로의 크기 — 글 상세가 사진을 받기 전 자리를 원래 비율로 잡는다 (info-share-read 2026-12-05) */
+    const meta = await sharp(input.buf, { failOn: "none", limitInputPixels: CANONICAL_IMAGE_MAX_INPUT_PIXELS })
+      .metadata()
+      .catch(() => null);
+    return {
+      buf: input.buf,
+      contentType: "image/gif",
+      ext: "gif",
+      width: meta?.width ?? null,
+      height: meta?.pageHeight ?? meta?.height ?? null,
+    };
   }
 
   const normalized = await normalizeHeicInputBuffer({ buf: input.buf, mimeType: mime });
   const base = sharp(normalized.buf, { failOn: "none", limitInputPixels: CANONICAL_IMAGE_MAX_INPUT_PIXELS }).rotate();
-  const buf = await base
+  const { data: buf, info } = await base
     .clone()
     .resize({ width: maxEdge, height: maxEdge, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 82, effort: 4 })
-    .toBuffer();
+    .toBuffer({ resolveWithObject: true });
 
-  return { buf, contentType: "image/webp", ext: "webp" };
+  return { buf, contentType: "image/webp", ext: "webp", width: info.width ?? null, height: info.height ?? null };
 }

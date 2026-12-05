@@ -21,6 +21,8 @@ export const GUEST_ACTION_REASON_KEY = {
   community_like: "auth_login_required_body_community_like",
   community_report: "auth_login_required_body_community_report",
   community_bookmark: "auth_login_required_body_community_bookmark",
+  /** 정보 공유 키워드 알림 등록 (info-share-read-audit-2026-12-05 §7 · 예전: 「숨기려면」 문구가 뜸) */
+  community_keyword_alert: "auth_login_required_body_community_keyword_alert",
   trade_create_item: "auth_login_required_body_trade_create_item",
   trade_favorite: "auth_login_required_body_trade_favorite",
   trade_report: "auth_login_required_body_trade_report",

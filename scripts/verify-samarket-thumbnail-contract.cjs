@@ -74,7 +74,6 @@ const thumbnailFiles = [
   "components/offers/MyOffersView.tsx",
   "components/community/feed-list-layouts.tsx",
   "components/community/post-detail/CommunityCommentComposerForm.tsx",
-  "components/community/post-detail/CommunitySimilarPostsSection.tsx",
   "components/community/post-detail/CommunityInlineAdCard.tsx",
   "components/messenger/call/CallAvatar.tsx",
   "components/messenger/call/ConnectedVideoView.tsx",

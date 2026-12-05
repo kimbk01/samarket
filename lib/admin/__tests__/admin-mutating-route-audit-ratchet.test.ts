@@ -24,6 +24,8 @@ const ADMIN_API_DIR = path.join(ROOT, "app/api/admin");
  */
 const DB_AUDITED_RPCS: Readonly<Record<string, string>> = {
   admin_notification_campaigns_bulk_archive: "supabase/migrations/20271204225000_admin_notification_campaigns_bulk_archive.sql",
+  // 정보 공유 글 조회·공감 더하기 (설계 2026-12-05 §8) — audit_logs 를 함수 안에서 같은 트랜잭션으로 쓴다
+  admin_add_community_post_counts: "supabase/migrations/20271205130100_community_post_added_counts.sql",
 };
 
 const AUDIT_CALL_PATTERNS: RegExp[] = [

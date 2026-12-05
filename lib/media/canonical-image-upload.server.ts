@@ -19,6 +19,9 @@ export type CanonicalUploadResult = {
   originalPath: string;
   publicUrl: string;
   derivativePaths: Partial<Record<CanonicalImageSurface, string>>;
+  /** 저장한 원본의 가로·세로(px) — 글 사진 올리기만 채운다(모르면 null) */
+  width?: number | null;
+  height?: number | null;
 };
 
 async function uploadBuffer(
@@ -137,7 +140,7 @@ export async function uploadPostImageWithDerivatives(input: {
       ? input.originalPath.replace(/\.[^./]+$/, ".webp")
       : input.originalPath;
 
-  return uploadCanonicalImageAsset({
+  const uploaded = await uploadCanonicalImageAsset({
     sb: input.sb,
     bucket: "post-images",
     originalPath: path,
@@ -151,6 +154,7 @@ export async function uploadPostImageWithDerivatives(input: {
      */
     cacheControl: input.cacheControl ?? COMMUNITY_POST_IMAGE_CACHE_CONTROL,
   });
+  return { ...uploaded, width: optimized.width, height: optimized.height };
 }
 
 /** store-product-images: primary already processed — add hero + list(feed) derivatives (IMG-01). */

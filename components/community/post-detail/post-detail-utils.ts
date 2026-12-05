@@ -27,30 +27,3 @@ export function setPostSavedLocal(postId: string, saved: boolean) {
     /* ignore */
   }
 }
-
-const ALERT_TAG_KEY = "philife:interest-tags:";
-
-export function getInterestTagsLocal(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const t = window.localStorage.getItem(ALERT_TAG_KEY);
-    if (!t) return [];
-    const j = JSON.parse(t) as string[];
-    return Array.isArray(j) ? j.filter((x) => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export function addInterestTagLocal(tag: string) {
-  const t = tag.replace(/^#/, "").trim();
-  if (!t) return;
-  try {
-    const cur = new Set(getInterestTagsLocal().map((x) => x.toLowerCase()));
-    if (cur.has(t.toLowerCase())) return;
-    cur.add(t);
-    window.localStorage.setItem(ALERT_TAG_KEY, JSON.stringify([...cur]));
-  } catch {
-    /* ignore */
-  }
-}

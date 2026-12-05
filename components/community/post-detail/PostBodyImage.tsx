@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
-  POST_BODY_IMAGE_MAX_HEIGHT,
   POST_IMAGE_PLACEHOLDER_ASPECT,
   resolvePostImageSources,
   type PostImageSurface,
 } from "@/lib/community/post-image-display";
+import { usePostImageAspectRatio } from "@/components/community/post-detail/post-image-sizes-context";
 
 const FILL_STYLE = { width: "100%", height: "100%" } as const;
 
@@ -73,7 +73,8 @@ function FailedOverlay({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * 글 상세 본문 사진 한 장 — 원본 비율 그대로 화면 폭에 맞춤(잘림 없음), 로드 전 자리 확보.
+ * 글 상세 본문 사진 한 장 — 레거시처럼 가로 폭 가득·원래 비율·칸 배경 없음 (info-share-read-audit-2026-12-05 §5 R6 · §6).
+ * 예전: 최대 높이(75vh) 안에 맞추며 남는 좌우를 베이지 칸으로 채움(태블릿 폭 세로 사진 띠). 로드 전 자리만 회색.
  * 회원 교차 본문·가져온 글·첨부 1장 공통 (D1·D4·D5·D10·D13).
  */
 export function PostBodyImage({
@@ -91,6 +92,8 @@ export function PostBodyImage({
 }) {
   const { src, status, retryKey, onLoad, onError, retry, bindImage } = usePostImageLoad(raw, "detail");
   const loaded = status === "loaded";
+  /** 올릴 때 잰 원래 비율 — 받기 전에도 같은 높이(받은 뒤 칸이 안 바뀜). 모르는 사진만 예전 고정 자리 */
+  const knownAspect = usePostImageAspectRatio(raw);
   return (
     <button
       type="button"
@@ -98,8 +101,8 @@ export function PostBodyImage({
       aria-label={label}
       data-testid="post-body-image"
       data-image-status={status}
-      className="relative my-0.5 block w-full cursor-zoom-in overflow-hidden rounded-ui-rect bg-sam-surface-muted"
-      style={loaded ? undefined : { aspectRatio: POST_IMAGE_PLACEHOLDER_ASPECT }}
+      className={`relative my-0.5 block w-full cursor-zoom-in overflow-hidden rounded-ui-rect ${loaded ? "bg-transparent" : "bg-sam-surface-muted"}`}
+      style={knownAspect ? { aspectRatio: knownAspect } : loaded ? undefined : { aspectRatio: POST_IMAGE_PLACEHOLDER_ASPECT }}
     >
       {status === "loading" ? <span className="absolute inset-0 animate-pulse bg-sam-surface-muted" aria-hidden /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- 원본 비율 유지(자연 높이), 파생본·원본 재시도 직접 제어 */}
@@ -114,12 +117,14 @@ export function PostBodyImage({
         onLoad={onLoad}
         onError={onError}
         className={
-          loaded
-            ? "mx-auto block h-auto w-auto max-w-full object-contain"
-            : "absolute inset-0 object-contain opacity-0"
+          knownAspect
+            ? `absolute inset-0 object-contain ${loaded ? "" : "opacity-0"}`
+            : loaded
+              ? "block h-auto w-full"
+              : "absolute inset-0 object-contain opacity-0"
         }
         /** 전역 `img { height:auto }`(레이어 밖)가 Tailwind `h-full` 을 이기므로 크기는 인라인으로 고정 */
-        style={loaded ? { maxHeight: POST_BODY_IMAGE_MAX_HEIGHT } : FILL_STYLE}
+        style={knownAspect || !loaded ? FILL_STYLE : undefined}
       />
       {status === "error" ? <FailedOverlay onRetry={retry} /> : null}
     </button>

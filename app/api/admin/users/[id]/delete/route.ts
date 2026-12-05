@@ -34,6 +34,8 @@ import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { runMoimAccountCleanup } from "@/lib/moim/server/moim-account-cleanup.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { adminErrorResponse } from "@/lib/admin/admin-error-response";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -167,6 +169,8 @@ export async function POST(
     if (!alreadyWithdrawn) {
       /** 탈퇴 트리거가 숨길 노출 글 — 바꾸기 전에 읽고 성공 뒤 앱 공유 캐시를 지운다 */
       const tradePostIds = await loadMemberVisibleTradePostIds(sb, userId);
+      /** 정보 공유 글도 탈퇴 트리거가 숨긴다 (설계 2026-12-05 §6) — 같은 방식으로 앱 공유 캐시를 지운다 */
+      const communityPostIds = await loadMemberActiveCommunityPostIds(sb, userId);
       const { error: updateErr } = await sb
         .from("profiles")
         .update(buildWithdrawProfilePatch(now))
@@ -175,6 +179,10 @@ export async function POST(
         return internalErrorResponse("save_failed", "[/api/admin/users/[id]/delete POST]", updateErr);
       }
       expireMemberTradePostSharedCaches(userId, tradePostIds);
+      if (communityPostIds.length > 0) {
+        invalidateCommunityPostDetailSharedCache(communityPostIds);
+        invalidateCommunityFeedPageSharedCache();
+      }
     }
     await clearLegacyAuthBanForWithdraw(sb, userId);
     // 탈퇴 = 혜택·이벤트 동의 철회 (재감사 D-10) — 실패해도 탈퇴는 유지, 로그만
@@ -294,4 +302,18 @@ export async function POST(
   });
 
   return NextResponse.json({ ok: true, mode: mode satisfies AdminUserDeleteMode });
+}
+
+/** 탈퇴 트리거가 숨길 공개 정보 공유 글 id — 실패하면 빈 목록(캐시 60초 뒤 자연 만료) */
+async function loadMemberActiveCommunityPostIds(
+  sb: Parameters<typeof loadMemberVisibleTradePostIds>[0],
+  userId: string
+): Promise<string[]> {
+  try {
+    const { data, error } = await sb.from("community_posts").select("id").eq("user_id", userId).eq("status", "active").limit(1000);
+    if (error) return [];
+    return ((data ?? []) as { id?: unknown }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+  } catch {
+    return [];
+  }
 }

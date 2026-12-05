@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const LIST_SELECT =
   "id, user_id, location_id, category, topic_id, topic_slug, title, status, is_reported, report_count, like_count, comment_count, view_count, created_at, published_at, updated_at, region_label, is_sample_data, " +
-  "origin_kind, display_author_name, public_attribution_name, is_notice, pinned_at, pinned_until, pin_scope";
+  "origin_kind, display_author_name, public_attribution_name, is_notice, pinned_at, pinned_until, pin_scope, view_count_added, like_count_added";
 const LIST_SELECT_LEGACY =
   "id, user_id, location_id, category, topic_id, topic_slug, title, status, is_reported, report_count, like_count, comment_count, view_count, created_at, updated_at, region_label, is_sample_data";
 

@@ -57,6 +57,8 @@ import {
 } from "@/components/admin/community/posts/community-post-admin-shared";
 import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { CommunityPostCountAddSheet } from "@/components/admin/community/posts/CommunityPostCountAddSheet";
+import { COMMUNITY_POST_COUNT_ADD_MAX_ITEMS } from "@/lib/admin/community-admin/community-post-count-add";
 
 type CommunityPostRow = {
   id: string;
@@ -71,6 +73,9 @@ type CommunityPostRow = {
   like_count?: number | null;
   comment_count?: number | null;
   view_count?: number | null;
+  /** 어드민이 더한 수 (앱 표시 = 실제 + 더함 · 설계 2026-12-05 §8) */
+  view_count_added?: number | null;
+  like_count_added?: number | null;
   is_sample_data?: boolean | null;
   created_at?: string | null;
   published_at?: string | null;
@@ -86,7 +91,7 @@ type CommunityPostRow = {
   author_username?: string | null;
 };
 
-type BulkKind = "hide" | "restore" | "soft_delete" | "hard_delete" | "topic";
+type BulkKind = "hide" | "restore" | "soft_delete" | "hard_delete" | "topic" | "counts";
 
 /** 탭 — 시안 §4-4 순서·이름 그대로. 서버 조건은 `applyCommunityPostListFilter` (목록·건수·일괄 공용) */
 const TABS = [
@@ -549,6 +554,23 @@ export function AdminPostsPageContent() {
           {t("admin_info_share_posts_topic_btn")}
         </AdminActionButton>
         <AdminActionButton
+          variant="secondary"
+          disabled={!canContent || allResults || n > COMMUNITY_POST_COUNT_ADD_MAX_ITEMS}
+          title={
+            !canContent
+              ? t("admin_community_posts_perm_board_manage")
+              : allResults
+                ? t("admin_info_share_counts_all_results_blocked")
+                : n > COMMUNITY_POST_COUNT_ADD_MAX_ITEMS
+                  ? t("admin_info_share_counts_too_many", { max: COMMUNITY_POST_COUNT_ADD_MAX_ITEMS })
+                  : t("admin_info_share_counts_btn_hint", { max: COMMUNITY_POST_COUNT_ADD_MAX_ITEMS })
+          }
+          onClick={() => setSheet("counts")}
+          data-community-bulk="counts"
+        >
+          {t("admin_info_share_counts_btn")}
+        </AdminActionButton>
+        <AdminActionButton
           variant="warning"
           disabled={!canContent}
           title={canContent ? undefined : t("admin_community_posts_perm_board_manage")}
@@ -725,11 +747,20 @@ export function AdminPostsPageContent() {
                 )}
               </td>
               <td className={`${COMMUNITY_TD} whitespace-nowrap text-[12px] text-sam-muted`}>
-                {t("admin_community_posts_likes_n", { n: formatAdminNumber(r.like_count ?? 0) })} ·{" "}
+                {t("admin_community_posts_likes_n", { n: formatAdminNumber((r.like_count ?? 0) + (r.like_count_added ?? 0)) })} ·{" "}
                 <Link href={`/admin/community/comments?postId=${encodeURIComponent(id)}`} className="hover:underline">
                   {t("admin_community_posts_comments_n", { n: formatAdminNumber(r.comment_count ?? 0) })}
                 </Link>{" "}
-                · {t("admin_community_posts_views_n", { n: formatAdminNumber(r.view_count ?? 0) })}
+                · {t("admin_community_posts_views_n", { n: formatAdminNumber((r.view_count ?? 0) + (r.view_count_added ?? 0)) })}
+                {(r.view_count_added ?? 0) > 0 || (r.like_count_added ?? 0) > 0 ? (
+                  <span className="block sam-text-xxs" data-community-posts-added="1">
+                    {t("admin_info_share_counts_breakdown", {
+                      total: formatAdminNumber((r.view_count ?? 0) + (r.view_count_added ?? 0)),
+                      actual: formatAdminNumber(r.view_count ?? 0),
+                      added: formatAdminNumber(r.view_count_added ?? 0),
+                    })}
+                  </span>
+                ) : null}
               </td>
               <td className={COMMUNITY_TD}>
                 <CommunityTimeCell iso={r.published_at ?? r.created_at} />
@@ -866,6 +897,17 @@ export function AdminPostsPageContent() {
             />
           </CommunityFilterField>
         </CommunityActionSheet>
+      ) : null}
+      {sheet === "counts" ? (
+        <CommunityPostCountAddSheet
+          rows={selectedRows}
+          onClose={() => setSheet(null)}
+          onDone={(applied) => {
+            toast.success(t("admin_info_share_counts_done", { n: applied }));
+            clearSelection();
+            reload();
+          }}
+        />
       ) : null}
       {sheet === "hard_delete" ? (
         <CommunityActionSheet
