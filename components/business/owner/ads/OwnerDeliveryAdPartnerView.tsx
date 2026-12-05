@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { OWNER_STORE_STACK_Y_CLASS } from "@/lib/business/owner-store-stack";
 import { DibayBottomSheet } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
@@ -51,7 +52,7 @@ type HubStore = {
 };
 
 export function OwnerDeliveryAdPartnerView() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const iosCashPurchaseBlocked = useIosAppDigitalPurchaseBlocked();
   const searchParams = useSearchParams();
   const storeIdParam = searchParams.get("storeId")?.trim() || "";
@@ -280,8 +281,10 @@ export function OwnerDeliveryAdPartnerView() {
             <p className="text-[12px] text-sam-muted">
               {t("owner_ads_partner_period_label")}
               {": "}
-              {(data.membership.periodStart ?? "").slice(0, 10)} ~{" "}
-              {data.membership.periodEnd.slice(0, 10)}
+              {data.membership.periodStart
+                ? formatPhtDisplayDateTime(data.membership.periodStart, language === "en" ? "en" : "ko")
+                : "—"}{" "}
+              ~ {formatPhtDisplayDateTime(data.membership.periodEnd, language === "en" ? "en" : "ko")}
             </p>
           ) : null}
 

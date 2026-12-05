@@ -213,7 +213,7 @@ export async function loadVisibleStoresHomeHeroBanners(
         storeId,
         surface: "STORES_HOME_HERO",
         placementIndex: Number(raw.sort_order) || 0,
-        ...deliveryBannerClickDestination(storeId),
+        ...deliveryBannerClickDestination(storeId, String(raw.cta_href ?? "")),
         preview: false,
       });
 

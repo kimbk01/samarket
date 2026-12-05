@@ -2,6 +2,7 @@
  * CUT H — Delivery Ads financial contracts.
  * PRODUCTION AUTOMATIC CHARGING is DISABLED until business pricing + attribution configured.
  * No fake CPC/CPA/window defaults.
+ * 사용량 과금 기반만 이 파일. 기간 고정 패키지 선결제·환불은 운영 중 — SSOT §6.
  */
 
 export const DELIVERY_AD_CAMPAIGN_BUDGET_TABLE = "delivery_ad_campaign_budgets" as const;
@@ -31,7 +32,7 @@ export const DELIVERY_AD_REFUND_POLICY = {
 
 export const DELIVERY_AD_FIXED_PERIOD_BILLING = {
   status: "DEFERRED" as const,
-  note: "FIXED_PERIOD vocabulary supported; scheduler not implemented in CUT H.",
+  note: "No automatic charge scheduler — replaced by prepayment at submit (SSOT §6).",
 } as const;
 
 export type DeliveryAdBudgetStatus =

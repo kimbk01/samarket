@@ -45,6 +45,37 @@ describe("1) 매장 없는 운영 배너 클릭 기록", () => {
     expect(deliveryBannerClickDestination("s-1")).toEqual({ destinationType: "store_detail", destinationId: "s-1" });
   });
 
+  it("디픽 감사 2026-12-05 A11 — 매장 배너 목적지 종류 = CTA 주소 (메뉴·혜택·상세)", () => {
+    expect(deliveryBannerClickDestination("s-1", "/stores/a#menu")).toEqual({ destinationType: "store_menu", destinationId: "s-1" });
+    expect(deliveryBannerClickDestination("s-1", "/stores/a?tab=promo")).toEqual({
+      destinationType: "store_promotion",
+      destinationId: "s-1",
+    });
+    expect(deliveryBannerClickDestination("s-1", "/stores/a")).toEqual({ destinationType: "store_detail", destinationId: "s-1" });
+    expect(deliveryBannerClickDestination(null, `/events/${EV_LIVE}`)).toEqual({ destinationType: "internal_path", destinationId: "" });
+  });
+
+  it("디픽 감사 A11 — 메뉴 CTA 배너 클릭은 RPC 에 store_menu 로 기록", async () => {
+    const storeId = "a0a0a0a0-0000-4000-8000-000000000001";
+    const { token } = issueEligibleDeliveryAdExposure({
+      campaignId: "c0c0c0c0-0000-4000-8000-000000000002",
+      productKind: "banner",
+      storeId,
+      surface: "STORES_HOME_HERO",
+      ...deliveryBannerClickDestination(storeId, "/stores/a#menu"),
+    });
+    const rpc = vi.fn(async () => ({ data: { ok: true, id: "x", deduped: false }, error: null }));
+    const r = await recordDeliveryAdClickFromToken({ rpc } as never, {
+      exposureToken: token,
+      eventId: "e2",
+      viewerSessionHash: "h2",
+    });
+    expect(r.ok).toBe(true);
+    const args = (rpc.mock.calls[0] as unknown as [string, Record<string, unknown>])[1];
+    expect(args.p_destination_type).toBe("store_menu");
+    expect(args.p_destination_id).toBe(storeId);
+  });
+
   it("클릭 함수에 목적지 id 를 null 로 보낸다 — 예전: 빈 문자열을 uuid 인자에 넣어 호출 실패", async () => {
     const { token } = issueEligibleDeliveryAdExposure({
       campaignId: "c0c0c0c0-0000-4000-8000-000000000001",
@@ -69,13 +100,13 @@ describe("1) 매장 없는 운영 배너 클릭 기록", () => {
   it("앱 로더 2곳·업종 상단 라우트가 공용 목적지 함수를 쓴다 (구조 확인)", () => {
     for (const f of ["lib/stores/load-store-banner-ad-campaigns.ts", "lib/stores/load-delivery-ad-physical-banners.ts"]) {
       const src = readFileSync(join(process.cwd(), f), "utf8");
-      expect(src).toContain("...deliveryBannerClickDestination(storeId)");
+      expect(src).toContain("...deliveryBannerClickDestination(storeId, String(raw.cta_href");
       expect(src).not.toContain('destinationId: storeId ?? ""');
       expect(src).toContain("isDeliveryBannerEventBlocked(");
     }
     // 업종 상단: 캐시 슬라이드에 토큰을 다시 발급하는 라우트도 같은 함수 (재감사 지적 — 예전 고정 store_detail + "")
     const route = readFileSync(join(process.cwd(), "app/api/stores/browse-top-banners/route.ts"), "utf8");
-    expect(route).toContain("...deliveryBannerClickDestination(storeId)");
+    expect(route).toContain("...deliveryBannerClickDestination(storeId, slide.ctaHref)");
     expect(route).not.toContain('destinationId: storeId ?? ""');
   });
 

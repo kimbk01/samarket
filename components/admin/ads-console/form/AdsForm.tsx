@@ -16,6 +16,7 @@ import { DESIGN_SYSTEM_BRAND } from "@/lib/ui/design-system-hard-lock";
 import { LAUNCH_INTRO_DEFAULT_TEXT_COLOR } from "@/lib/admin/platform/platform-launch-default-colors";
 import {
   adsFormLinkTypesFor,
+  isSearchTopPreset,
   type AdsFormField,
   type AdsFormKind,
   type AdsFormLinkType,
@@ -313,7 +314,7 @@ export function AdsForm({
     if (cur.image.width !== w || cur.image.height !== h) onChange({ ...cur, image: { ...cur.image, width: w, height: h } });
   });
   const lockNote = lockedNote ?? t("ads_v4_b_edit_locked");
-  const linkTypes = adsFormLinkTypesFor(kind);
+  const linkTypes = adsFormLinkTypesFor(kind, preset);
 
   const linkPlaceholder = (type: AdsFormLinkType) =>
     type === "external_url"
@@ -548,6 +549,11 @@ export function AdsForm({
       {has("link") ? (
         <Row field="link" locked={locked("link")} note={lockNote}>
           {kind === "delivery_banner" ? <p className="text-[12px] text-sam-muted">{t("ads_v4_b_link_in_app_only")}</p> : null}
+          {kind === "delivery_banner" && isSearchTopPreset(preset) ? (
+            <p className="text-[12px] text-sam-muted" data-ads-form-search-top-hint="1">
+              {t("ads_v4_b_search_top_store_hint")}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-1">
             {linkTypes.map((lt) => (
               <AdminChipButton

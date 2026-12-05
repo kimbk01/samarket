@@ -581,7 +581,8 @@ export function OwnerDeliveryAdDetailView({ campaignId }: { campaignId: string }
               .join(" · ") || "—"}
           </p>
           <p className="mt-1 text-[12px] text-sam-muted">
-            {t("owner_ads_period")}: {campaign.startAt.slice(0, 10)} ~ {campaign.endAt.slice(0, 10)}
+            {t("owner_ads_period")}: {formatPhtDisplayDateTime(campaign.startAt, language === "en" ? "en" : "ko")} ~{" "}
+            {formatPhtDisplayDateTime(campaign.endAt, language === "en" ? "en" : "ko")}
           </p>
         </section>
       ) : null}

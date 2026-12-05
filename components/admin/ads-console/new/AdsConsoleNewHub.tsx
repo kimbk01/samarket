@@ -142,7 +142,7 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
   const preset = adsFormSpotPreset(spot);
   const [values, setValues] = useState<AdsFormValues>(() => {
     const p = adsFormSpotPreset(initialSpot);
-    return p ? applyTarget(initialAdsFormValues(p.formKind), p, sp?.get("target") ?? null) : initialAdsFormValues("feed_community");
+    return p ? applyTarget(initialAdsFormValues(p.formKind, p), p, sp?.get("target") ?? null) : initialAdsFormValues("feed_community");
   });
   const [copyState, setCopyState] = useState<CopyState>(copyFrom ? "loading" : "none");
   const [problems, setProblems] = useState<AdsFormProblem[]>([]);
@@ -195,7 +195,7 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
       setSpot(key);
       setProblems([]);
       // 같은 폼 종류면 쓴 값을 그대로 두고 자리만 바꾼다
-      setValues((cur) => (preset && preset.formKind === p.formKind ? cur : initialAdsFormValues(p.formKind)));
+      setValues((cur) => (preset && preset.formKind === p.formKind ? cur : initialAdsFormValues(p.formKind, p)));
     },
     [preset, lockedDomain]
   );
@@ -214,7 +214,7 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
   const save = async (intent: AdsFormIntent) => {
     if (!kind || !preset || !spot || pending) return;
     if (!consoleGuard.allowed(CREATE_CONSOLE_KIND[kind])) return;
-    const found = adsFormProblems(kind, values, intent, fields);
+    const found = adsFormProblems(kind, values, intent, fields, preset);
     setProblems(found);
     if (found.length) return;
     const actionLabel = t(intent === "start" ? "ads_v4_b_btn_start" : intent === "schedule" ? "ads_v4_b_btn_schedule" : "ads_v4_b_btn_draft");

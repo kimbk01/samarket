@@ -225,7 +225,7 @@ export async function loadVisiblePhysicalBannerSlides(
         storeId,
         surface: input.inventoryKey,
         placementIndex: Number(raw.sort_order) || 0,
-        ...deliveryBannerClickDestination(storeId),
+        ...deliveryBannerClickDestination(storeId, String(raw.cta_href ?? "")),
         preview: false,
       });
 

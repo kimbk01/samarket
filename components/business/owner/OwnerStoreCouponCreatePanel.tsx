@@ -18,19 +18,20 @@ import { OWNER_STORE_PROFILE_INNER_PANEL_CLASS } from "@/lib/business/owner-stor
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { ownerCouponErrorMessage } from "@/lib/stores/owner-coupon-feedback";
 import { isApiErrorCode } from "@/lib/i18n/api-error-text";
+import { isoToPhtInputs, phtInputsToIso } from "@/lib/time/pht-input";
+import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 
 type StepId = "benefit" | "condition" | "issue" | "use" | "cost" | "preview";
 const STEPS: StepId[] = ["benefit", "condition", "issue", "use", "cost", "preview"];
 
-function pad(n: number) {
-  return String(n).padStart(2, "0");
+/** datetime-local 값 = PHT 벽시계 (기기 시간대 무관 · `lib/time/pht-input.ts`) */
+function toPhtInput(d: Date): string {
+  const p = isoToPhtInputs(d.toISOString());
+  return p.date ? `${p.date}T${p.time}` : "";
 }
-function toLocalInput(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-function fromLocalInput(value: string): string {
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+function fromPhtInput(value: string): string {
+  const [date = "", time = ""] = value.split("T");
+  return phtInputsToIso(date, time.slice(0, 5)) ?? "";
 }
 
 export function OwnerStoreCouponCreatePanel({
@@ -40,7 +41,7 @@ export function OwnerStoreCouponCreatePanel({
   storeId: string;
   onCreated: () => void;
 }) {
-  const { t, safeT } = useI18n();
+  const { t, safeT, language } = useI18n();
   const now = useMemo(() => new Date(), []);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
@@ -55,9 +56,9 @@ export function OwnerStoreCouponCreatePanel({
   const [purpose, setPurpose] = useState<
     "new_customer_acquisition" | "repeat_purchase" | "new_menu_promotion" | "store_promotion"
   >("store_promotion");
-  const [issueStart, setIssueStart] = useState(() => toLocalInput(now));
-  const [issueEnd, setIssueEnd] = useState(() => toLocalInput(new Date(now.getTime() + 30 * 86400000)));
-  const [usageEnd, setUsageEnd] = useState(() => toLocalInput(new Date(now.getTime() + 7 * 86400000)));
+  const [issueStart, setIssueStart] = useState(() => toPhtInput(now));
+  const [issueEnd, setIssueEnd] = useState(() => toPhtInput(new Date(now.getTime() + 30 * 86400000)));
+  const [usageEnd, setUsageEnd] = useState(() => toPhtInput(new Date(now.getTime() + 7 * 86400000)));
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { formPadStyle, footerPadStyle, footerFixedClassName, keyboardOpen } = useOwnerAdminFormKeyboard({
@@ -90,9 +91,9 @@ export function OwnerStoreCouponCreatePanel({
       setBusy(true);
       setErr(null);
       try {
-        const startAt = fromLocalInput(issueStart);
-        const endAt = fromLocalInput(issueEnd);
-        const usageEndAt = fromLocalInput(usageEnd);
+        const startAt = fromPhtInput(issueStart);
+        const endAt = fromPhtInput(issueEnd);
+        const usageEndAt = fromPhtInput(usageEnd);
         if (!startAt || !endAt) {
           setErr(failCopy());
           return;
@@ -220,6 +221,7 @@ export function OwnerStoreCouponCreatePanel({
           <input type="datetime-local" className={OWNER_ADMIN_FIELD_INPUT_CLASS} value={issueStart} onChange={(e) => setIssueStart(e.target.value)} />
           <label className={OWNER_ADMIN_FIELD_LABEL_CLASS}>{t("store_coupon_issue_end")}</label>
           <input type="datetime-local" className={OWNER_ADMIN_FIELD_INPUT_CLASS} value={issueEnd} onChange={(e) => setIssueEnd(e.target.value)} />
+          <p className="text-xs text-sam-muted" data-store-coupon-time-zone-note="1">{t("store_coupon_time_zone_note")}</p>
           <label className={OWNER_ADMIN_FIELD_LABEL_CLASS}>{t("store_coupon_issue_limit")}</label>
           <input className={OWNER_ADMIN_FIELD_INPUT_CLASS} value={issueLimit} onChange={(e) => setIssueLimit(e.target.value)} />
         </div>
@@ -231,6 +233,7 @@ export function OwnerStoreCouponCreatePanel({
           <input className={OWNER_ADMIN_FIELD_INPUT_CLASS} value={claimDays} onChange={(e) => setClaimDays(e.target.value)} />
           <label className={OWNER_ADMIN_FIELD_LABEL_CLASS}>{t("store_coupon_usage_end")}</label>
           <input type="datetime-local" className={OWNER_ADMIN_FIELD_INPUT_CLASS} value={usageEnd} onChange={(e) => setUsageEnd(e.target.value)} />
+          <p className="text-xs text-sam-muted" data-store-coupon-time-zone-note="1">{t("store_coupon_time_zone_note")}</p>
         </div>
       ) : null}
 
@@ -277,8 +280,8 @@ export function OwnerStoreCouponCreatePanel({
                   {t("store_coupon_min_order")} {minOrder.trim() ? formatMoneyPhp(Number(minOrder) || 0) : "—"}
                 </p>
                 <p className="mt-1 text-xs text-sam-muted">
-                  {t("store_coupon_issue_window")} {issueStart.slice(0, 10).replaceAll("-", ".")} –{" "}
-                  {issueEnd.slice(0, 10).replaceAll("-", ".")}
+                  {t("store_coupon_issue_window")} {formatPhtDisplayDateTime(fromPhtInput(issueStart), language === "en" ? "en" : "ko")} –{" "}
+                  {formatPhtDisplayDateTime(fromPhtInput(issueEnd), language === "en" ? "en" : "ko")}
                 </p>
                 <p className="mt-1 text-xs text-sam-muted">{t("store_coupon_owner_create_lock")}</p>
                 <span

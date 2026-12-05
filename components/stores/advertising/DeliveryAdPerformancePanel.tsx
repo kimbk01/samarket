@@ -65,58 +65,42 @@ export function DeliveryAdPerformancePanel(props: {
 
   const rows: Array<{
     key: keyof typeof METRIC_KEYS;
-    labelKo: string;
-    labelEn: string;
     metric: DeliveryAdMetricNumber | null;
     kind: "count" | "ratio" | "money" | "roas";
   }> = props.performance
     ? [
         {
           key: "impressions",
-          labelKo: "노출",
-          labelEn: "Impressions",
           metric: props.performance.metrics.impressions,
           kind: "count",
         },
         {
           key: "clicks",
-          labelKo: "클릭",
-          labelEn: "Clicks",
           metric: props.performance.metrics.clicks,
           kind: "count",
         },
         {
           key: "ctr",
-          labelKo: "CTR",
-          labelEn: "CTR",
           metric: props.performance.metrics.ctr,
           kind: "ratio",
         },
         {
           key: "orders",
-          labelKo: "광고 주문",
-          labelEn: "Attributed orders",
           metric: props.performance.metrics.attributedOrders,
           kind: "count",
         },
         {
           key: "sales",
-          labelKo: "광고 매출",
-          labelEn: "Attributed sales",
           metric: props.performance.metrics.attributedSales,
           kind: "money",
         },
         {
           key: "spend",
-          labelKo: "광고비",
-          labelEn: "Net spend",
           metric: props.performance.metrics.netSpend,
           kind: "money",
         },
         {
           key: "roas",
-          labelKo: "ROAS",
-          labelEn: "ROAS",
           metric: props.performance.metrics.roas,
           kind: "roas",
         },

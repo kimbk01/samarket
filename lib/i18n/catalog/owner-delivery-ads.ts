@@ -49,7 +49,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_banner_dest_store_help: "고객이 배너를 누르면 내 매장 상세로 이동합니다.",
     owner_ads_banner_dest_menu_help: "고객이 배너를 누르면 매장 메뉴로 이동합니다.",
     owner_ads_banner_dest_promo_help: "고객이 배너를 누르면 매장 프로모션으로 이동합니다.",
-    owner_ads_customer_ad_tag: "광고",
     owner_ads_submit_no_charge_note:
       "광고 신청 시 Cash에서 결제됩니다. 잔액이 부족하면 신청할 수 없습니다.",
     owner_ads_delete_draft_confirm_body: "저장된 신청 내용이 삭제됩니다.",
@@ -185,6 +184,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_business_cash_label: "Cash",
     owner_ads_business_cash_preparing: "광고 결제 기능 준비 중",
     owner_ads_business_cash_ad_only: "광고·프로모션·배너·파트너 결제에 Cash를 사용합니다",
+    owner_ads_cash_store_scope: "{store} 매장 잔액",
     owner_ads_business_cash_vs_credit:
       "광고비는 Cash에서 결제됩니다.",
     owner_ads_business_cash_pays_ads: "광고 결제에는 Cash를 사용합니다.",
@@ -203,9 +203,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_cash_grant_ask_admin:
       "매장 재무에서 Cash 충전 또는 Coin 전환을 진행하세요.",
     owner_ads_cash_charge_cta: "Cash 관리",
-    owner_ads_cash_charge_title: "Cash로 광고 결제",
-    owner_ads_cash_charge_help:
-      "광고비는 Cash 잔액에서 결제됩니다. 충전은 관리자 승인 후 반영됩니다.",
     owner_bc_title: "Cash",
     owner_bc_page_title: "Cash",
     owner_bc_balance_label: "Cash 잔액",
@@ -255,7 +252,6 @@ export const ownerDeliveryAdsMessages = {
     owner_bc_topup_history_title: "충전 신청",
     owner_ads_cash_charge_memo: "메모 (선택)",
     owner_ads_cash_charge_submit: "충전 안내 닫기",
-    owner_ads_cash_charge_close: "닫기",
     owner_ads_hub_unread_ops: "새 운영 메시지",
     owner_ads_cash_status_empty: "잔액 없음",
     owner_ads_cash_status_ready: "사용 가능",
@@ -368,7 +364,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_view_detail: "광고 상세 보기",
     owner_ads_back_hub: "광고 관리로 이동",
     owner_ads_status_draft: "임시저장",
-    owner_ads_status_submitted: "검수 중",
+    owner_ads_status_submitted: "접수됨",
     owner_ads_status_under_review: "검수 중",
     owner_ads_status_changes_requested: "수정 필요",
     owner_ads_status_approved: "승인됨",
@@ -534,7 +530,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_banner_dest_store_help: "Opens your store detail page.",
     owner_ads_banner_dest_menu_help: "Opens your store menu.",
     owner_ads_banner_dest_promo_help: "Opens your store promotions.",
-    owner_ads_customer_ad_tag: "Ad",
     owner_ads_submit_no_charge_note:
       "Cash is charged when you submit the application. You cannot submit with insufficient balance.",
     owner_ads_delete_draft_confirm_body: "Your saved draft application will be removed.",
@@ -669,6 +664,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_business_cash_label: "Cash",
     owner_ads_business_cash_preparing: "Ad payment coming soon",
     owner_ads_business_cash_ad_only: "Cash pays for ads, promotions, banners, and partner products",
+    owner_ads_cash_store_scope: "Balance for {store}",
     owner_ads_business_cash_vs_credit:
       "Ad fees are paid from Cash.",
     owner_ads_business_cash_pays_ads: "Ads are paid with Cash.",
@@ -687,9 +683,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_cash_grant_ask_admin:
       "Use Store Finance to top up Cash or convert Coin.",
     owner_ads_cash_charge_cta: "Manage Cash",
-    owner_ads_cash_charge_title: "Pay ads with Cash",
-    owner_ads_cash_charge_help:
-      "Ad fees debit Cash. Top-ups apply after admin approval.",
     owner_bc_title: "Cash",
     owner_bc_page_title: "Cash",
     owner_bc_balance_label: "Cash balance",
@@ -739,7 +732,6 @@ export const ownerDeliveryAdsMessages = {
     owner_bc_topup_history_title: "Top-up requests",
     owner_ads_cash_charge_memo: "Memo (optional)",
     owner_ads_cash_charge_submit: "Close",
-    owner_ads_cash_charge_close: "Close",
     owner_ads_hub_unread_ops: "New ops message",
     owner_ads_cash_status_empty: "No balance",
     owner_ads_cash_status_ready: "Available",

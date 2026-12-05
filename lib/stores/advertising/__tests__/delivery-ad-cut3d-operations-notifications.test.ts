@@ -44,11 +44,8 @@ function createActionQueueSb(input: {
   threads: Record<string, { id: string }>;
   /** application_id → SECURED/other */
   canonicalFundingByApplicationId?: Record<string, string>;
-  /** campaign_id → legacy spend status */
-  legacySpendByCampaignId?: Record<string, string>;
 }) {
   const canonical = input.canonicalFundingByApplicationId ?? {};
-  const legacy = input.legacySpendByCampaignId ?? {};
 
   return {
     /**
@@ -128,13 +125,6 @@ function createActionQueueSb(input: {
           const data = ids
             .filter((id) => canonical[id])
             .map((id) => ({ application_id: id, status: canonical[id] }));
-          return Promise.resolve(resolve({ data, error: null }));
-        }
-        if (table === "delivery_ad_store_cash_spends") {
-          const ids = state.inIds ?? [];
-          const data = ids
-            .filter((id) => legacy[id])
-            .map((id) => ({ campaign_id: id, status: legacy[id] }));
           return Promise.resolve(resolve({ data, error: null }));
         }
         return Promise.resolve(resolve({ data: [], error: null }));
