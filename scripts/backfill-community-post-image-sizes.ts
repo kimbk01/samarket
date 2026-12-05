@@ -35,6 +35,7 @@ async function main() {
       .from("community_posts")
       .select("id, images, content, content_blocks")
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`posts_read_failed:${error.message}`);
     const rows = (data ?? []) as Array<{ images: unknown; content: string | null; content_blocks: unknown }>;
@@ -56,8 +57,8 @@ async function main() {
 
   const all = [...paths].sort();
   const known = new Set<string>();
-  for (let i = 0; i < all.length; i += 100) {
-    const { data, error } = await sb.from("community_post_image_sizes").select("path").in("path", all.slice(i, i + 100));
+  for (let i = 0; i < all.length; i += 40) {
+    const { data, error } = await sb.from("community_post_image_sizes").select("path").in("path", all.slice(i, i + 40));
     if (error) throw new Error(`sizes_read_failed:${error.message}`);
     for (const r of (data ?? []) as Array<{ path: string }>) known.add(r.path);
   }

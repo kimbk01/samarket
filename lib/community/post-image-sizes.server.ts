@@ -19,10 +19,15 @@ export async function recordCommunityPostImageSize(
   const w = Math.floor(Number(width ?? 0));
   const h = Math.floor(Number(height ?? 0));
   if (!path || !(w > 0) || !(h > 0)) return;
-  const { error } = await sb
-    .from("community_post_image_sizes")
-    .upsert({ path, width: w, height: h }, { onConflict: "path", ignoreDuplicates: true });
-  if (error) console.warn("[community post image size] save failed", { code: error.code });
+  try {
+    const { error } = await sb
+      .from("community_post_image_sizes")
+      .upsert({ path, width: w, height: h }, { onConflict: "path", ignoreDuplicates: true });
+    if (error) console.warn("[community post image size] save failed", { code: error.code });
+  } catch (e) {
+    /** 크기 저장 실패가 올리기 실패(이미 저장된 사진 고아)로 번지지 않게 */
+    console.warn("[community post image size] save threw", e instanceof Error ? e.message : e);
+  }
 }
 
 /** 글 상세 — 사진 크기 한 번에 (공유 캐시 · 같은 사진 묶음이면 다시 읽지 않음) */
