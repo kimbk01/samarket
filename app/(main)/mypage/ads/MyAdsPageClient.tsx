@@ -556,7 +556,7 @@ export default function MyAdsPageClient() {
           ) : loadFailed ? (
             <MyStateView
               kind="error"
-              error={{ message: t("mypage_oa_ads_load_failed"), onRetry: () => void load() }}
+              error={{ message: t("mypage_oa_ads_load_failed"), onRetry: () => load() }}
             />
           ) : visibleRows.length === 0 ? (
             <MyStateView

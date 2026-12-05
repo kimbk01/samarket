@@ -187,7 +187,7 @@ export function CustomerCenterCommentsPanel({
         template="list"
         error={{
           message: safeT("cc_comments_load_failed"),
-          onRetry: () => void list.reload(),
+          onRetry: () => list.reload(),
         }}
       />
     );

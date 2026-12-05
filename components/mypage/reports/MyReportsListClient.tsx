@@ -76,7 +76,7 @@ export function MyReportsListClient() {
           <MyStateView
             kind="error"
             template="list"
-            error={{ message: t("my_reports_load_failed"), onRetry: () => void list.reload() }}
+            error={{ message: t("my_reports_load_failed"), onRetry: () => list.reload() }}
           />
         ) : list.items.length === 0 ? (
           <MyStateView kind="empty" template="list" empty={{ title: t("my_reports_empty") }} />

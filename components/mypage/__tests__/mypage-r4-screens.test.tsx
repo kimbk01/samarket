@@ -269,7 +269,7 @@ describe("S05 전화 인증 — 무한 로딩 금지 · 재전송 타이머", ()
     mount(<MypageRequiredPhoneClient />);
     await flush(8);
     expect(q("my-state-error")).not.toBeNull();
-    expect(q("my-state-retry")).not.toBeNull();
+    expect(q("my-state-error")!.querySelector("button")).not.toBeNull();
   });
 
   it("설정 조회 거부 → 오류", async () => {

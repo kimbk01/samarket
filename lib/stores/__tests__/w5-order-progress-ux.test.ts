@@ -187,8 +187,8 @@ describe("DSC-06 · S3-04 — 불러오기 실패 ≠ 없음, 재시도", () => 
 
   it("각 화면이 같은 공용 상태 컴포넌트(MyStateView kind=error + 재시도)를 쓴다", () => {
     const surfaces: Array<[string, RegExp]> = [
-      ["components/stores/home/hub/StoresHomeHub.tsx", /onRetry: \(\) => void loadFeed\(\{ silent: false, force: true \}\)/],
-      ["components/stores/browse/StoresBrowsePrimaryView.tsx", /showLoadErrorBlock \?[\s\S]*onRetry: \(\) => void loadRemote/],
+      ["components/stores/home/hub/StoresHomeHub.tsx", /onRetry: \(\) => loadFeed\(\{ silent: false, force: true \}\)/],
+      ["components/stores/browse/StoresBrowsePrimaryView.tsx", /showLoadErrorBlock \?[\s\S]*onRetry: \(\) => loadRemote/],
       ["components/delivery/search/DeliverySearchResults.tsx", /!hasAny && loadFailed && onRetry/],
       ["components/stores/StoreReviewsSection.tsx", /loadFailed && reviews\.length === 0/],
       ["components/stores/StoreDetailPublic.tsx", /!storeForPaint && detailLoadFailed && !dbOff/],

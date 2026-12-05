@@ -522,7 +522,7 @@ export function StoreOrderReviewForm({
     return shell(
       <MyStateView
         kind="error"
-        error={{ message: err ?? t("mypage_comp_store_review_load_failed"), onRetry: () => void load() }}
+        error={{ message: err ?? t("mypage_comp_store_review_load_failed"), onRetry: () => load() }}
       />
     );
   }

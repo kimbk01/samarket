@@ -78,6 +78,7 @@ import { DibayBottomSheet } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { MobileConfirmBottomSheet } from "@/components/ui/MobileConfirmBottomSheet";
 import { MyStateView } from "@/components/mypage/ds/MyStateView";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import {
   MyStickyCta,
   type MyStickyCtaAction,
@@ -95,6 +96,7 @@ import {
   storeOrderSeedStatusLabel,
   STORE_ORDER_CANCEL_REASON_MAX,
   type StoreOrderDetailCtaAction,
+  storeOrdersLoadFailureDetail,
 } from "@/lib/mypage/my-store-orders-ui";
 import { useStoreOrderReorderAgain } from "@/components/mypage/StoreOrderReorderAgainButton";
 import { BUYER_STORE_ORDERS_LIST_PATH } from "@/lib/delivery/customer/buyer-store-order-routes";
@@ -533,18 +535,11 @@ export function MyStoreOrderDetailView({ ordersHub = false }: { ordersHub?: bool
               datetime: formatMypageDate(seed.created_at, { style: "datetime", lang: language }),
             })}
           </p>
-          <p className="mt-4 sam-text-helper text-sam-muted">
-            {state.failed ? t("mypage_order_detail_load_failed") : t("mypage_comp_order_loading_detail")}
-          </p>
           {state.failed ? (
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="sam-btn sam-btn--secondary sam-btn--sm mt-3"
-            >
-              {t("common_retry")}
-            </button>
-          ) : null}
+            <LoadFailureState compact onRetry={() => load()} testId="store-order-detail-load-failure" />
+          ) : (
+            <p className="mt-4 sam-text-helper text-sam-muted">{t("mypage_comp_order_loading_detail")}</p>
+          )}
         </div>
       </div>
     );
@@ -579,7 +574,8 @@ export function MyStoreOrderDetailView({ ordersHub = false }: { ordersHub?: bool
         kind="error"
         error={{
           message: errKey === "mypage_oa_orders_load_failed" ? t("mypage_order_detail_load_failed") : t(errKey),
-          onRetry: () => void load(),
+          detail: storeOrdersLoadFailureDetail(errKey, t),
+          onRetry: () => load(),
         }}
       />
     );

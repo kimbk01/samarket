@@ -31,6 +31,8 @@
  * - **보류 보완** (설계 `app-entry-reaudit-2026-12-04` 10-4 1·2·4번 · Owner 「1단계 구현」 2026-12-04):
  *   1) 「인터넷 없음」은 `network-health` 단일 판정(`isInternetUnavailable` — 네이티브 신호·와이파이만 붙은 경우 포함, 재감사 E3).
  *   2) 다시 보내는 신호 = 연결 복귀 신호 + 기기 `online` 둘 다. 기기 `online` 직후 아직 인터넷이 없으면 실패 → 다시 보류(신호 1번당 1번).
+ *      (감사 2차 §7-8 · 2026-12-05) 신호로 다시 보내기는 **보이는 구간당 1번** — `online` 직후 실패로 다시 보류된 뒤 이어 오는
+ *      연결 복귀 신호로 같은 요청이 또 나가지 않게. 그 뒤 길은 3) 상한 1번과 다음 보이는 구간.
  *   3) 보류 상한 60초(`RSC_HELD_NAVIGATION_CAP_MS`): 그때 브라우저가 「연결됨」(`navigator.onLine`)이면 1번 다시 보낸다(그 실패는
  *      다시 보류하지 않고 Next 에 넘긴다 — 갇힘 방지). 네이티브 값은 보지 않는다(확인 주소를 막는 망에서 「없음」으로 굳음).
  *      브라우저도 「인터넷 없음」이면 계속 기다리되 감시용 보류 표시는 푼다(재감사 E2·병목).
@@ -54,6 +56,11 @@ type FetchLike = typeof fetch;
 
 const INSTALLED_MARK = "__dibayRscNavigationDeadline";
 
+/** 다시 보내기 신호 종류 — 기기 `online` / 연결 복귀(`health_ok`) */
+export type RscReconnectSignalKind = "online" | "health_ok";
+/** 이 이동을 연결 신호로 이미 다시 보낸 기록 — 보이는 구간과 그 구간에 쓴 신호 종류 */
+type SignalRetried = { period: number; kinds: readonly RscReconnectSignalKind[] } | null;
+
 export type RscNavigationDeadlineDeps = {
   deadlineMs: number;
   /** 지금 문서 주소 */
@@ -66,11 +73,16 @@ export type RscNavigationDeadlineDeps = {
   /** 브라우저가 「인터넷 없음」인가 — 없으면 보류하지 않음 */
   isOffline?: () => boolean;
   /** 연결 복귀 신호(+ 기기 `online`) 구독 — 없으면 보류하지 않음 */
-  subscribeReconnect?: (listener: () => void) => () => void;
+  subscribeReconnect?: (listener: (kind: RscReconnectSignalKind) => void) => () => void;
   /** 보류 상한 — 없으면 상한 없음(시험) */
   holdCapMs?: number;
   /** 브라우저 신호만으로 「인터넷 없음」인가 — 보류 상한 판정. 없으면 `isOffline` */
   isDeviceOffline?: () => boolean;
+  /**
+   * 지금 보이는 구간 번호(문서가 숨겨질 때마다 바뀜) — 연결 신호로 다시 보내기를 보이는 구간·신호 종류당 1번으로 묶는다
+   * (감사 2차 §7-8 · 재감사 결함 2). 없으면 묶지 않음(시험).
+   */
+  visiblePeriod?: () => number;
 };
 
 /** 인터넷 없음 보류 상한 — 이 뒤 기기가 「연결됨」이면 1번 다시 보내고, 아니면 감시용 보류 표시를 푼다 */
@@ -307,7 +319,7 @@ function settle(entry: Inflight): void {
 }
 
 /** 인터넷 없음으로 보류한 이동 — 최신 1개만 연결 복귀 때 다시 보낸다. stale = 상한이 지나 감시용 표시를 푼 상태 */
-type Held = { retry: (afterCap: boolean) => void; stale: boolean };
+type Held = { retry: (afterCap: boolean, kind?: RscReconnectSignalKind) => void; stale: boolean };
 let held: Held | null = null;
 let heldUnsubscribe: (() => void) | null = null;
 let heldCapTimer: ReturnType<typeof setTimeout> | null = null;
@@ -346,6 +358,20 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
       return false;
     }
   };
+  const visiblePeriodNow = (): number | null => {
+    try {
+      return deps.visiblePeriod ? deps.visiblePeriod() : null;
+    } catch {
+      return null;
+    }
+  };
+  /** 이번 신호 다시 보내기를 기록에 더한다 — 같은 구간이면 종류를 쌓고, 구간이 바뀌었으면 새로 시작 */
+  const nextSignalRetried = (prev: SignalRetried, kind: RscReconnectSignalKind | undefined): SignalRetried => {
+    const period = visiblePeriodNow();
+    if (period == null || kind == null) return null;
+    if (prev && prev.period === period) return prev.kinds.includes(kind) ? prev : { period, kinds: [...prev.kinds, kind] };
+    return { period, kinds: [kind] };
+  };
   const currentPathNow = (): string | null => {
     try {
       return normalizePath(new URL(deps.currentHref()).pathname);
@@ -364,7 +390,9 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
     input: RequestInfo | URL,
     init: RequestInit | undefined,
     route: { fromPath: string | null; targetPath: string },
-    err: unknown
+    err: unknown,
+    /** 이 이동을 연결 신호로 이미 다시 보낸 기록 — 같은 구간·같은 종류 신호는 무시(상한 뒤 1번은 유지) */
+    signalRetried: SignalRetried = null
   ): Promise<Response> => {
     const subscribe = deps.subscribeReconnect;
     if (!subscribe) return Promise.reject(err);
@@ -373,7 +401,7 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
       clearHeld();
       const entry: Held = {
         stale: false,
-        retry: (afterCap) => {
+        retry: (afterCap, kind) => {
           if (held !== entry) return;
           clearHeld();
           const here = currentPathNow();
@@ -391,7 +419,10 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
             return;
           }
           /** 상한 뒤 다시 보낸 것은 실패해도 다시 보류하지 않는다(Next 에 넘김 — 상한 없는 갇힘 방지) */
-          runWithDeadline(input, init, route, { mayHold: !afterCap }).then(resolve, reject);
+          runWithDeadline(input, init, route, {
+            mayHold: !afterCap,
+            signalRetried: afterCap ? signalRetried : nextSignalRetried(signalRetried, kind),
+          }).then(resolve, reject);
         },
       };
       held = entry;
@@ -401,7 +432,16 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
         /* 기록 실패는 무시 */
       }
       try {
-        heldUnsubscribe = subscribe(() => entry.retry(false));
+        heldUnsubscribe = subscribe((kind) => {
+          /**
+           * 연결 신호로 다시 보내기는 보이는 구간·신호 종류당 1번 — 같은 신호가 되풀이돼도 요청이 되풀이되지 않게(감사 2차 §7-8).
+           * 종류는 따로 센다: `online` 직후 실패해 다시 보류된 뒤 진짜 연결 복귀(`health_ok`)가 오면 60초 상한을 기다리지 않고
+           * 바로 1번 다시 보낸다(재감사 결함 2). 한 구간 최대 2번 + 상한 1번.
+           */
+          const period = visiblePeriodNow();
+          if (period != null && signalRetried && signalRetried.period === period && signalRetried.kinds.includes(kind)) return;
+          entry.retry(false, kind);
+        });
       } catch {
         clearHeld();
         reject(err);
@@ -427,7 +467,7 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
     input: RequestInfo | URL,
     init: RequestInit | undefined,
     route: { fromPath: string | null; targetPath: string },
-    opts: { mayHold: boolean } = { mayHold: true }
+    opts: { mayHold: boolean; signalRetried?: SignalRetried } = { mayHold: true }
   ): Promise<Response> => {
     const controller = new AbortController();
     const startedAt = Date.now();
@@ -476,7 +516,9 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
         settle(entry);
         /** 우리가 끊은 것(상한·하단 탭 감시)은 보류하지 않는다 — 인터넷 없음으로 끊은 것만 예외 */
         const ours = controller.signal.aborted && !abortedForOffline;
-        if (opts.mayHold && !ours && isOfflineNow()) return holdUntilReconnect(input, init, route, err);
+        if (opts.mayHold && !ours && isOfflineNow()) {
+          return holdUntilReconnect(input, init, route, err, opts.signalRetried ?? null);
+        }
         throw err;
       }
     );
@@ -554,6 +596,9 @@ export function expireStalledRscNavigations(): boolean {
   return true;
 }
 
+/** 보이는 구간 번호 — 문서가 숨겨질 때마다 1 증가(연결 신호 다시 보내기 묶음, 감사 2차 §7-8) */
+let rscVisiblePeriod = 0;
+
 function hasLiveCallNow(): boolean {
   try {
     return readOwnLiveCall() != null;
@@ -567,6 +612,13 @@ export function installRscNavigationDeadline(): void {
   try {
     if (typeof window === "undefined" || typeof window.fetch !== "function") return;
     if ((window.fetch as unknown as Record<string, boolean>)[INSTALLED_MARK]) return;
+    const bumpVisiblePeriod = () => {
+      rscVisiblePeriod += 1;
+    };
+    window.addEventListener("pagehide", bumpVisiblePeriod);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") bumpVisiblePeriod();
+    });
     window.fetch = wrapFetchWithRscNavigationDeadline(window.fetch.bind(window), {
       deadlineMs: NAVIGATION_STALL_DEADLINE_MS,
       currentHref: () => window.location.href,
@@ -595,14 +647,17 @@ export function installRscNavigationDeadline(): void {
       isOffline: isInternetUnavailable,
       isDeviceOffline: browserSignalsOffline,
       holdCapMs: RSC_HELD_NAVIGATION_CAP_MS,
+      visiblePeriod: () => rscVisiblePeriod,
       subscribeReconnect: (listener) => {
         // 기기 `online` 도 받는다 — 연결 복귀 신호가 오지 않는 경우(확인 요청 실패 등)에도 다시 보낼 길(재감사 E2).
         // 읽기만 하는 구독이며 통화 코드의 `online` 구독자에게는 아무것도 보내지 않는다.
-        window.addEventListener(CONNECTIVITY_RESTORED_EVENT, listener);
-        window.addEventListener("online", listener);
+        const onRestored = () => listener("health_ok");
+        const onOnline = () => listener("online");
+        window.addEventListener(CONNECTIVITY_RESTORED_EVENT, onRestored);
+        window.addEventListener("online", onOnline);
         return () => {
-          window.removeEventListener(CONNECTIVITY_RESTORED_EVENT, listener);
-          window.removeEventListener("online", listener);
+          window.removeEventListener(CONNECTIVITY_RESTORED_EVENT, onRestored);
+          window.removeEventListener("online", onOnline);
         };
       },
     });
@@ -619,4 +674,5 @@ export function __resetRscNavigationDeadlineForTest(): void {
   lastSameOriginOkAt = null;
   clearHeld();
   navHeldReported = false;
+  rscVisiblePeriod = 0;
 }

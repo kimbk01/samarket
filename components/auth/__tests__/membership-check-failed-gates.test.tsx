@@ -198,7 +198,8 @@ describe("membership check failed — gates show error + retry instead of infini
       />,
     );
     expect(container.querySelector("[data-testid=my-state-error]")).not.toBeNull();
-    expect(container.textContent).toContain("t:mypage_home_load_failed");
+    /** 표준 실패 화면(설계 network-error-ui-ssot §7-23) — 화면별 문구 대신 공통 제목 */
+    expect(container.textContent).toContain("t:load_fail_generic_title");
     clickRetry();
     expect(retryClientMembershipRecovery).toHaveBeenCalledWith("mypage-item-route");
   });

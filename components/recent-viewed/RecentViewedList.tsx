@@ -223,7 +223,7 @@ function RecentViewedBody({
         kind="error"
         error={{
           message: t("ui_recent_load_failed"),
-          onRetry: () => void list.reload(),
+          onRetry: () => list.reload(),
         }}
       />
     );

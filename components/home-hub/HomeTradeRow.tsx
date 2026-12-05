@@ -3,7 +3,7 @@
 import { formatPrice } from "@/lib/utils/format";
 import { untilLaunchDestinationSettled } from "@/lib/startup/launch-push-destination-pending";
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PostFavoriteButton } from "@/components/favorites/PostFavoriteButton";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -18,6 +18,8 @@ import { homeCatalogName, type HomeTradeCategory } from "@/lib/home/home-catalog
 import { keepSessionPick, rotateUnseenFirst } from "@/lib/home/home-rotation";
 import { homeTradeCardImageSrc, prefetchHomeFeedImages } from "@/lib/home/home-feed-image";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
+import { useHomeReloadWaiters } from "@/components/home-hub/use-home-reload-waiters";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,8 +45,13 @@ export function useHomeTrades({
   refreshSeq: number;
 }): {
   items: PostWithMeta[] | null;
+  /**
+   * 내용 없이 실패 — 보이던 상품이 있으면 다시 받기(당겨서 새로고침 포함)가 실패해도 false 이고 상품을 그대로 둔다
+   * (설계 network-error-ui-ssot §7 16번 · 안내는 하단 상태 띠).
+   */
   failed: boolean;
-  retry: () => void;
+  /** 같은 조건 다시 받기 — 끝나면(성공·실패) 풀리는 Promise (§7 20번) */
+  retry: () => Promise<void>;
   /** 찜 상태 (회원 · 서버 favoriteMap) — 수정안 #6 */
   favorites: Record<string, boolean>;
   setFavorite: (postId: string, on: boolean) => void;
@@ -53,6 +60,9 @@ export function useHomeTrades({
   const [failed, setFailed] = useState(false);
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   const [retryKey, setRetryKey] = useState(0);
+  /** 지금 보이는 상품을 받은 조건(구성·지역) — 조건이 바뀐 뒤 실패하면 예전 조건 상품을 남기지 않는다 */
+  const loadedCfgRef = useRef<string | null>(null);
+  const waiters = useHomeReloadWaiters();
   const mode = rot?.mode;
   const seq = rot?.seq;
 
@@ -60,68 +70,79 @@ export function useHomeTrades({
   const revisitGate = useHubDataRevisitGate();
 
   useEffect(() => {
-    if (!rot) return;
+    if (!rot) {
+      waiters.settle();
+      return;
+    }
     const loc = marketplaceFeedLocationExtrasFromUrlOrSession("") ?? { locationAll: true };
-    const gateKey = [
-      mode,
-      seq,
-      config.count,
-      config.sort,
-      config.tradeCategoryId ?? "",
-      retryKey,
-      loc.locationAll === true || !loc.lguCityId ? "all" : `${loc.lguCityId}:${loc.radiusKm ?? ""}`,
-    ].join("|");
-    if (revisitGate.isFresh(gateKey)) return;
+    const locKey = loc.locationAll === true || !loc.lguCityId ? "all" : `${loc.lguCityId}:${loc.radiusKm ?? ""}`;
+    const cfgKey = [config.count, config.sort, config.tradeCategoryId ?? "", locKey].join("|");
+    const gateKey = [mode, seq, config.count, config.sort, config.tradeCategoryId ?? "", retryKey, locKey].join("|");
+    if (revisitGate.isFresh(gateKey)) {
+      waiters.settle();
+      return;
+    }
     let alive = true;
     void (async () => {
-      // 설계 §24 D1-웹: 알림으로 켠 실행이면 덮개가 걷힐 때까지(목적지 그림) 홈 전용 요청을 미룬다 · 그 밖에는 바로
-      await untilLaunchDestinationSettled();
-      if (!alive) return;
-      const r = await getPostsForHome({
-        type: "trade",
-        sort: config.sort,
-        tradeMarketParentId: config.tradeCategoryId || null,
-        locationAll: loc.locationAll === true || !loc.lguCityId,
-        lguCityId: loc.lguCityId ?? null,
-        radiusKm: loc.radiusKm ?? null,
-        ...(refreshSeq > 0 ? { bypassClientCache: true } : {}),
-      }).catch(() => null);
-      if (!alive) return;
-      // 실패는 「거래 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8)
-      if (!r || r.failed) {
-        setFailed(true);
-        return;
-      }
-      setFailed(false);
-      // 최근 7일 글 먼저, 모자라면 그보다 오래된 글로 채운다 (각각 받은 순서 = 최신순)
-      const since = Date.now() - HOME_TRADES_RECENT_DAYS * DAY_MS;
-      const listed = (r?.posts ?? []).filter(
-        (p) => (p.status === "active" || p.status === "reserved") && Boolean(p.thumbnail_url || p.images?.[0])
-      );
-      const recent = listed.filter((p) => Date.parse(p.created_at) >= since);
-      const pool = recent.length >= config.count ? recent : [...recent, ...listed.filter((p) => !recent.includes(p))];
-      const idOf = (p: PostWithMeta) => p.id;
-      const picked =
-        rot.mode === "session"
-          ? keepSessionPick(pool, idOf, rot.session.trades, config.count)
-          : rotateUnseenFirst(pool, idOf, rot.history.log.trades, config.count);
-      rot.commit({ trades: picked.map(idOf) });
-      setItems(picked);
-      setFavorites(r.favoriteMap ?? {});
-      /**
-       * 설계 D4-2: 다음 실행이 「안 본 글 먼저」로 고를 앞 2개(이번에 고른 글을 본 것으로 친 순서)의 큰 카드 그림을 미리 받아 둔다.
-       * 다음 실행의 후보가 바뀌면(새 글) 맞지 않을 수 있다 — 빈도만 줄인다.
-       */
-      if (rot.mode !== "session") {
-        const nextPick = rotateUnseenFirst(pool, idOf, [...rot.history.log.trades, ...picked.map(idOf)], 2);
-        prefetchHomeFeedImages(
-          nextPick
-            .map((p) => p.thumbnail_url || p.images?.[0] || "")
-            .filter(Boolean)
-            .map((u) => homeTradeCardImageSrc(u))
+      try {
+        // 설계 §24 D1-웹: 알림으로 켠 실행이면 덮개가 걷힐 때까지(목적지 그림) 홈 전용 요청을 미룬다 · 그 밖에는 바로
+        await untilLaunchDestinationSettled();
+        if (!alive) return;
+        const r = await getPostsForHome({
+          type: "trade",
+          sort: config.sort,
+          tradeMarketParentId: config.tradeCategoryId || null,
+          locationAll: loc.locationAll === true || !loc.lguCityId,
+          lguCityId: loc.lguCityId ?? null,
+          radiusKm: loc.radiusKm ?? null,
+          ...(refreshSeq > 0 ? { bypassClientCache: true } : {}),
+        }).catch(() => null);
+        if (!alive) return;
+        // 실패는 「거래 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8) ·
+        // 같은 조건으로 받아 둔 상품은 지우지 않는다 (§7 16번)
+        if (!r || r.failed) {
+          if (loadedCfgRef.current !== cfgKey) {
+            loadedCfgRef.current = null;
+            setItems(null);
+          }
+          setFailed(true);
+          return;
+        }
+        setFailed(false);
+        // 최근 7일 글 먼저, 모자라면 그보다 오래된 글로 채운다 (각각 받은 순서 = 최신순)
+        const since = Date.now() - HOME_TRADES_RECENT_DAYS * DAY_MS;
+        const listed = (r?.posts ?? []).filter(
+          (p) => (p.status === "active" || p.status === "reserved") && Boolean(p.thumbnail_url || p.images?.[0])
         );
+        const recent = listed.filter((p) => Date.parse(p.created_at) >= since);
+        const pool = recent.length >= config.count ? recent : [...recent, ...listed.filter((p) => !recent.includes(p))];
+        const idOf = (p: PostWithMeta) => p.id;
+        const picked =
+          rot.mode === "session"
+            ? keepSessionPick(pool, idOf, rot.session.trades, config.count)
+            : rotateUnseenFirst(pool, idOf, rot.history.log.trades, config.count);
+        rot.commit({ trades: picked.map(idOf) });
+        loadedCfgRef.current = cfgKey;
+        setItems(picked);
+        setFavorites(r.favoriteMap ?? {});
+        /**
+         * 설계 D4-2: 다음 실행이 「안 본 글 먼저」로 고를 앞 2개(이번에 고른 글을 본 것으로 친 순서)의 큰 카드 그림을 미리 받아 둔다.
+         * 다음 실행의 후보가 바뀌면(새 글) 맞지 않을 수 있다 — 빈도만 줄인다.
+         */
+        if (rot.mode !== "session") {
+          const nextPick = rotateUnseenFirst(pool, idOf, [...rot.history.log.trades, ...picked.map(idOf)], 2);
+          prefetchHomeFeedImages(
+            nextPick
+              .map((p) => p.thumbnail_url || p.images?.[0] || "")
+              .filter(Boolean)
+              .map((u) => homeTradeCardImageSrc(u))
+          );
+        }
+        revisitGate.markLoaded(gateKey);
+      } finally {
+        // 끝난 실행만 다시 시도 Promise 를 푼다 — 끊긴 실행은 뒤 실행이 푼다
+        if (alive) waiters.settle();
       }
-      revisitGate.markLoaded(gateKey);
     })();
     return () => {
       alive = false;
@@ -129,14 +150,23 @@ export function useHomeTrades({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 교체는 mode·seq(새로고침)·구성 기준
   }, [mode, seq, config.count, config.sort, config.tradeCategoryId, retryKey]);
 
+  const failedWithoutContent = failed && items == null;
+  const retry = useCallback(() => {
+    setFailed(false);
+    setRetryKey((n) => n + 1);
+    return waiters.wait();
+  }, [waiters]);
+  /** 복귀 조정자는 기다리지 않는다(예전과 같음) — 다시 읽기가 오래 걸려도 조정자 줄을 막지 않는다 */
+  const retryOnReconnect = useCallback(() => {
+    void retry();
+  }, [retry]);
+  /** 내용 없이 실패일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (§7 17번 · 정보 공유 칸과 같은 규칙) */
+  useRetryOnReconnect("home-trades", failedWithoutContent, retryOnReconnect);
+
   return {
     items,
-    failed,
-    retry: () => {
-      setFailed(false);
-      setItems(null);
-      setRetryKey((n) => n + 1);
-    },
+    failed: failedWithoutContent,
+    retry,
     favorites,
     setFavorite: (postId, on) => setFavorites((m) => ({ ...m, [postId]: on })),
   };

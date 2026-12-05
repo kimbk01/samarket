@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/components/i18n/AppLanguageProvider", () => {
+  const value = { language: "ko", t: (k: string) => k, safeT: (k: string) => k };
+  return { useI18n: () => value };
+});
+const noteNotice = vi.fn();
+vi.mock("@/lib/telemetry/entry-telemetry.client", () => ({ noteEntryNetworkNotice: (...a: unknown[]) => noteNotice(...a) }));
+
+import { NetworkStatusBar, NETWORK_STATUS_BAR_RESTORED_MS } from "@/components/net/NetworkStatusBar";
+import { LoadFailureState, resolveLoadFailureCopy } from "@/components/net/LoadFailureState";
+import {
+  __resetNetworkHealthForTest,
+  evaluateAfterDibayTrouble,
+  noteDibayRequestHealthy,
+} from "@/lib/net/network-health.client";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  __resetNetworkHealthForTest();
+  noteNotice.mockClear();
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+async function makeUnstable() {
+  let clock = 0;
+  await evaluateAfterDibayTrouble({
+    rawFetch: (async () => {
+      clock = 9_000;
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch,
+    checkUrl: () => "x",
+    now: () => clock,
+    stallMs: 8000,
+  });
+}
+
+describe("하단 상태 띠 — 시안 대로 상태별 문구·색 · 복귀 2초", () => {
+  it("정상이면 아무것도 그리지 않는다", () => {
+    act(() => root.render(<NetworkStatusBar />));
+    expect(host.querySelector(".network-status-bar")).toBeNull();
+  });
+
+  it("불안정 → 주황 띠 「인터넷 연결 불안정」 · 누르기 막는 버튼 없음 · 떠 있는 버튼 올림 값", async () => {
+    act(() => root.render(<NetworkStatusBar />));
+    await act(async () => {
+      await makeUnstable();
+    });
+    const bar = host.querySelector(".network-status-bar");
+    expect(bar?.getAttribute("data-tone")).toBe("device_unstable");
+    expect(bar?.textContent).toBe("net_bar_unstable");
+    expect(bar?.querySelector("button")).toBeNull();
+    expect(document.documentElement.getAttribute("data-network-notice")).toBe("device_unstable");
+    // 기록은 판정 쪽이 정상 복귀 때 구간당 1번 — 띠가 그리거나 다시 마운트해도 보내지 않는다(감사 2차 §7-14)
+    expect(noteNotice).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => root.render(<NetworkStatusBar />));
+    expect(noteNotice).not.toHaveBeenCalled();
+    act(() => noteDibayRequestHealthy());
+    expect(noteNotice).toHaveBeenCalledTimes(1);
+    expect(noteNotice.mock.calls[0]!.slice(0, 2)).toEqual(["device_unstable", "network"]);
+  });
+
+  it("문제 → 정상: 초록 「다시 연결됨」 2초 뒤 사라짐", async () => {
+    vi.useFakeTimers();
+    act(() => root.render(<NetworkStatusBar />));
+    await act(async () => {
+      await makeUnstable();
+    });
+    act(() => noteDibayRequestHealthy());
+    expect(host.querySelector(".network-status-bar")?.getAttribute("data-tone")).toBe("restored");
+    expect(host.querySelector(".network-status-bar")?.textContent).toBe("net_bar_restored");
+    act(() => {
+      vi.advanceTimersByTime(NETWORK_STATUS_BAR_RESTORED_MS);
+    });
+    expect(host.querySelector(".network-status-bar")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-network-notice")).toBe(false);
+  });
+});
+
+describe("실패 화면 — 판정별 문구 하나 · 다시 시도 중 스피너·중복 누름 막음", () => {
+  it("문구 선택", () => {
+    expect(resolveLoadFailureCopy("device_offline").title).toBe("load_fail_offline_title");
+    expect(resolveLoadFailureCopy("device_unstable").title).toBe("load_fail_unstable_title");
+    expect(resolveLoadFailureCopy("dibay_unreachable").title).toBe("load_fail_dibay_title");
+    expect(resolveLoadFailureCopy("ok").title).toBe("load_fail_generic_title"); // 서버가 응답했는데 실패 — 연결 문구 아님
+    expect(resolveLoadFailureCopy("device_offline", "forbidden").body).toBe("load_fail_forbidden_body");
+  });
+
+  it("다시 시도 → 끝날 때까지 스피너 · 두 번 눌러도 1번만", async () => {
+    let finish!: () => void;
+    const onRetry = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    act(() => root.render(<LoadFailureState onRetry={onRetry} />));
+    const btn = host.querySelector("button")!;
+    expect(btn.textContent).toBe("common_retry");
+    act(() => btn.click());
+    act(() => btn.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-label")).toBe("load_fail_retrying");
+    await act(async () => {
+      finish();
+    });
+    expect(btn.disabled).toBe(false);
+    expect(btn.textContent).toBe("common_retry");
+  });
+});
+
+describe("재감사 결함 4 — 서버가 알려 준 뜻 있는 이유는 연결이 정상일 때 설명 줄로", () => {
+  it("연결 정상 + detail → 설명 줄 = detail (고치기 전: 버려짐)", () => {
+    act(() => root.render(<LoadFailureState onRetry={() => undefined} detail="로그인이 필요해요" />));
+    const d = host.querySelector("[data-load-failure-detail]");
+    expect(d?.textContent).toBe("로그인이 필요해요");
+  });
+  it("연결 문제(불안정)면 detail 대신 연결 문구", async () => {
+    act(() => root.render(<LoadFailureState onRetry={() => undefined} detail="로그인이 필요해요" />));
+    await act(async () => {
+      await makeUnstable();
+    });
+    expect(host.querySelector("[data-load-failure-detail]")).toBeNull();
+    expect(host.textContent).toContain("load_fail_later_body");
+  });
+});
+
+describe("재감사 결함 5 — 하단 탭 없는 화면도 띠는 안전 영역 바로 위(헤더를 가리지 않음 · 설계 §5-2) · 구조 확인", () => {
+  it("기본 규칙이 위쪽 알약이 아니라 아래 전체 폭", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/app-bottom-nav.css`, "utf8");
+    const base = css.slice(css.indexOf(".network-status-bar {"), css.indexOf("}", css.indexOf(".network-status-bar {")));
+    expect(base).toContain("bottom: var(--safe-bottom, 0px);");
+    expect(base).toContain("left: 0;");
+    expect(base).not.toContain("--safe-top");
+    expect(base).not.toContain("translateX");
+  });
+});

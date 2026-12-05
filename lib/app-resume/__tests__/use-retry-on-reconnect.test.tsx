@@ -124,7 +124,7 @@ describe("홈 정보공유 글 — 실패 뒤 연결 복귀 신호로 스스로 
     expect(api.current!.failed).toBe(true);
     expect(feedFetch).toHaveBeenCalledTimes(2); // 처음 + 연결 복귀 1회
     await act(async () => {
-      await tasks[0]!.run(ctx("resume"));
+      await tasks[0]!.run(ctx("resume", 2)); // 앱 복귀 = 새 순번
     });
     await flush();
     expect(feedFetch).toHaveBeenCalledTimes(3);
@@ -145,9 +145,34 @@ describe("재감사 보완 — 순환·겹침 방지", () => {
     act(() => root.render(<HookHarness active={true} retry={retry} />));
     await tasks[0]!.run(ctx("reconnect", 1));
     await tasks[0]!.run(ctx("resume", 2));
+    await tasks[0]!.run(ctx("resume", 3));
+    await tasks[0]!.run(ctx("reconnect", 4));
+    await tasks[0]!.run(ctx("reconnect", 4));
+    expect(retry).toHaveBeenCalledTimes(4);
+  });
+  it("감사 2차 §7-9: 같은 순번에서 앱 복귀·연결 복귀가 5초 안에 겹치면 1번만 읽는다(어느 쪽이 먼저든)", async () => {
+    const retry = vi.fn();
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("resume", 2));
     await tasks[0]!.run(ctx("reconnect", 2));
-    await tasks[0]!.run(ctx("reconnect", 2));
-    expect(retry).toHaveBeenCalledTimes(3);
+    await tasks[0]!.run(ctx("reconnect", 3));
+    await tasks[0]!.run(ctx("resume", 3));
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+  it("재감사 결함 1: 끊긴 채 복귀해 앱 복귀 다시 읽기가 실패 → 화면을 보는 중 연결이 돌아오면(5초 뒤) 다시 읽는다", async () => {
+    const retry = vi.fn();
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    try {
+      act(() => root.render(<HookHarness active={true} retry={retry} />));
+      await tasks[0]!.run(ctx("resume", 2)); // 아직 끊김 — 실패
+      now.mockReturnValue(100_000 + 20_000); // 20초 뒤 연결 복귀
+      await tasks[0]!.run(ctx("reconnect", 2));
+      expect(retry).toHaveBeenCalledTimes(2);
+      await tasks[0]!.run(ctx("reconnect", 2)); // 같은 순번 연결 복귀는 1회
+      expect(retry).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
   });
   it("재감사 3차: 정상인 동안 앱 복귀가 있었으면(작업 미등록) 다음 끊김에서도 연결 복귀 1회 허용", async () => {
     const retry = vi.fn();

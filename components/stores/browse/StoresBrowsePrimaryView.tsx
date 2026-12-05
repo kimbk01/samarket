@@ -1149,7 +1149,7 @@ export function StoresBrowsePrimaryView({
             kind="error"
             error={{
               message: t("store_browse_list_fetch_failed"),
-              onRetry: () => void loadRemote({ silent: false, force: true }),
+              onRetry: () => loadRemote({ silent: false, force: true }),
             }}
           />
         : showEmptyBlock ?

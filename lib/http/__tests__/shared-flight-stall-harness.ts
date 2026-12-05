@@ -48,6 +48,11 @@ export function installStallFetch(body: unknown = { ok: true }): void {
       if (/^https:\/\/(www\.gstatic\.com\/generate_204|captive\.apple\.com\/)/.test(String(_url))) {
         return Promise.resolve(new Response(null, { status: 204 }));
       }
+      // 연결 다시 판정(`/api/app/web-version`, 휴대폰 문제 상태에서만 8초 간격)·띠 구간 기록(`/api/telemetry/entry` net_notice, 정상 복귀 때 1건)은
+      // 검사 대상 요청이 아니다 — 세지 않는다 (감사 2차 7·14번)
+      if (/^\/api\/(app\/web-version|telemetry\/entry)/.test(String(_url))) {
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }
       stallState.fetchCalls += 1;
       if (stallState.behavior === "header_stall") return stall(init.signal);
       return Promise.resolve(makeResponse(init.signal));

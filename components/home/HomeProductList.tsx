@@ -1140,11 +1140,9 @@ export function HomeProductList({
     return () => window.removeEventListener(POST_FAVORITE_CHANGED_EVENT, onFav);
   }, []);
 
-  const handleRetry = useCallback(() => {
-    setListState("loading");
-    void load();
-  }, [load]);
-  /** 연결 복귀 자동 다시 읽기용 — 같은 다시 시도지만 끝날 때까지 기다린다(조정자 중복 방지) */
+  /**
+   * 「다시 시도」 버튼·연결 복귀 자동 다시 읽기 공용 — 끝날 때까지 기다린다(조정자 중복 방지 · 버튼 자리 스피너 §7-20)
+   */
   const retryListAwaitable = useCallback(() => {
     setListState("loading");
     return load();
@@ -1270,7 +1268,7 @@ export function HomeProductList({
         {tradePullRefreshRegister}
         <div className={rootClass}>
           <TradeListErrorState
-            onRetry={showLocationHydrateError ? retryLocationHydrate : handleRetry}
+            onRetry={showLocationHydrateError ? retryLocationHydrate : retryListAwaitable}
           />
         </div>
       </>

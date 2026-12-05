@@ -135,7 +135,7 @@ function MyPointsExpiringPageInner() {
             kind="error"
             error={{
               message: t("mypage_oa_expiring_load_failed"),
-              onRetry: () => void load(),
+              onRetry: () => load(),
             }}
           />
         ) : state.expiring.totalExpiringPoint <= 0 ? (

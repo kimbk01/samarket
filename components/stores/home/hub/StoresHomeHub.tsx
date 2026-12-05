@@ -649,7 +649,7 @@ export function StoresHomeHub({
                 kind="error"
                 error={{
                   message: t("store_browse_list_fetch_failed"),
-                  onRetry: () => void loadFeed({ silent: false, force: true }),
+                  onRetry: () => loadFeed({ silent: false, force: true }),
                 }}
               />
             ) : null}

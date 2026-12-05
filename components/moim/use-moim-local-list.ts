@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { moimApi } from "@/lib/moim/moim-client-api";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import type { MoimCardDto, MoimViewerAreaDto } from "@/lib/moim/moim-api-types";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 
 export type MoimLocalListState = {
   status: "idle" | "loading" | "ready" | "error";
@@ -41,6 +42,8 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   const [reloadKey, setReloadKey] = useState(0);
   const seq = useRef(0);
   const gate = useHubDataRevisitGate();
+  /** 마지막으로 받은 목록의 조건(카테고리|검색어)·개수 — 같은 조건 다시 받기 실패 때 보이던 목록을 남길지 정한다(§7-21) */
+  const shownRef = useRef<{ queryKey: string; count: number } | null>(null);
 
   useEffect(() => {
     if (!enabled) {
@@ -48,6 +51,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setStatus("idle");
       setItems([]);
       setNextBefore(null);
+      shownRef.current = null;
       return;
     }
     /** 화면 보관 뒤 다시 보일 때 — 같은 조건으로 60초 안에 받았으면 다시 받지 않는다 (라운지 머리글 5판 · 허브 공통 규칙) */
@@ -56,13 +60,20 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
     /** 새로 받기 시작 = 예전 기록 지움 — 응답 전에 이전 조건으로 돌아와도 「받음」으로 보지 않는다(늦은 응답이 다른 조건 자리에 붙는 것 방지) */
     gate.reset();
     const my = ++seq.current;
+    const queryKey = `${q.category ?? ""}|${q.q ?? ""}`;
     setStatus("loading");
     void moimApi.listLocal({ category: q.category, q: q.q }).then((r) => {
       if (my !== seq.current) return;
       if (!r.ok) {
-        setStatus("error");
+        /**
+         * 같은 조건 목록이 이미 있으면 지우지 않는다 — 보이던 카드 그대로 + 하단 상태 띠. 실패 화면은 보여 줄 목록이 없을 때만
+         * (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §7-21). 다른 조건의 예전 목록은 남기지 않는다.
+         */
+        const shown = shownRef.current;
+        setStatus(shown && shown.queryKey === queryKey && shown.count > 0 ? "ready" : "error");
         return;
       }
+      shownRef.current = { queryKey, count: r.items.length };
       setItems(r.items);
       setHasAddress(r.hasAddress);
       setAreaStatus(r.areaStatus ?? (r.hasAddress ? "ok" : "no_address"));
@@ -91,6 +102,8 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   }, [nextBefore, loadingMore, q.category, q.q]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  /** 목록 없이 실패한 화면만 — 연결 복귀·앱 복귀 때 제자리 다시 읽기(§7-21) */
+  useRetryOnReconnect("moim-local-list", enabled && status === "error", reload);
 
   return { status, items, hasAddress, areaStatus, nextBefore, cityLabel, allRegions, loadedCategory, loadingMore, reload, loadMore };
 }

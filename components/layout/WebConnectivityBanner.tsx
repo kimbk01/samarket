@@ -1,29 +1,17 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { NetworkStatusBar } from "@/components/net/NetworkStatusBar";
 import { isCallSurfaceTransitionPath } from "@/components/route-transition/call-surface-transition-path";
-import {
-  getNetworkHealthServerState,
-  getNetworkHealthState,
-  subscribeNetworkHealth,
-  type NetworkHealthState,
-} from "@/lib/net/network-health.client";
-import type { MessageKey } from "@/lib/i18n/messages";
 
 /**
- * 네트워크 안내 띠 — 설계 `docs/audit/loading-spinner-network-notice-design-2026-11-22.md` §3-3·§3-4 (P2).
- * 휴대폰 연결 문제(끊김·불안정)와 DIBAY 쪽 문제를 나눠 알린다. 판정은 `lib/net/network-health.client.ts`.
- *
- * 통화 화면은 예전 그대로(기기 `offline` 이벤트일 때 예전 문구만) — 통화 변경 규정(통화 화면 표시 무변경).
+ * 네트워크 안내 띠 진입점 — 셸(`ConditionalAppShell`)이 그린다.
+ * - 통화 화면: 예전 띠 그대로(기기 `offline` 이벤트일 때 예전 문구만) — 통화 변경 규정(통화 화면 표시 무변경).
+ * - 그 밖: 단일 상태 띠 `NetworkStatusBar` (설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §5-2).
+ *   예전 위쪽 노란 알약(2줄 문장·탭을 덮고 누르기를 막음 — 결함 7)은 통화 화면 밖에서 쓰지 않는다.
  */
-const MESSAGE_BY_STATE: Record<Exclude<NetworkHealthState, "ok">, MessageKey> = {
-  device_offline: "net_device_offline",
-  device_unstable: "net_device_unstable",
-  dibay_unreachable: "net_dibay_unreachable",
-};
-
 function useLegacyOnlineFlag(): boolean {
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -41,30 +29,26 @@ function useLegacyOnlineFlag(): boolean {
   return online;
 }
 
-export function WebConnectivityBanner() {
+function CallSurfaceLegacyBanner() {
   const { t } = useI18n();
-  const pathname = usePathname();
-  const health = useSyncExternalStore(subscribeNetworkHealth, getNetworkHealthState, getNetworkHealthServerState);
   const legacyOnline = useLegacyOnlineFlag();
-
-  let messageKey: MessageKey | null;
-  if (isCallSurfaceTransitionPath(pathname)) {
-    messageKey = legacyOnline ? null : "app_connectivity_offline";
-  } else {
-    messageKey = health === "ok" ? (legacyOnline ? null : "net_device_offline") : MESSAGE_BY_STATE[health];
-  }
-  if (!messageKey) return null;
-
+  if (legacyOnline) return null;
   return (
     <div
       role="status"
       aria-live="polite"
-      data-network-notice={isCallSurfaceTransitionPath(pathname) ? "legacy" : health}
+      data-network-notice="legacy"
       className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-3 pt-[max(0.5rem,var(--safe-top))]"
     >
       <div className="pointer-events-auto max-w-lg rounded-full border border-[color:var(--overlay-border)] bg-[color:color-mix(in_srgb,#d4a017_10%,#fff)] px-4 py-2 text-center text-[length:var(--overlay-body-2-size)] font-medium text-[color:var(--overlay-warning)] shadow-[var(--overlay-elevation-1)]">
-        {t(messageKey)}
+        {t("app_connectivity_offline")}
       </div>
     </div>
   );
+}
+
+export function WebConnectivityBanner() {
+  const pathname = usePathname();
+  if (isCallSurfaceTransitionPath(pathname)) return <CallSurfaceLegacyBanner />;
+  return <NetworkStatusBar />;
 }

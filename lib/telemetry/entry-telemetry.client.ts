@@ -13,6 +13,7 @@ import { readDibayShellSnapshot } from "@/lib/device/dibay-shell-snapshot";
 import {
   ENTRY_FAILURE_CLASSES,
   ENTRY_TELEMETRY_ENDPOINT,
+  ENTRY_NET_NOTICE_MAX_PER_RUN,
   ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN,
   ENTRY_TELEMETRY_SCHEMA_VERSION,
   type EntryEventKind,
@@ -25,6 +26,8 @@ import {
   type EntryStallResult,
   type EntryStallWaitedOn,
   type EntryUpdateSkipReason,
+  type EntryNetCause,
+  type EntryNetState,
   type EntryTelemetryEvent,
 } from "@/lib/telemetry/entry-telemetry-contract";
 
@@ -58,6 +61,10 @@ type State = {
   releaseReason: string | null;
   releaseAt: number | null;
   noReleaseSent: boolean;
+  /** 실제로 만든(보낸) 진입 기록 수 — `net_notice` 제외(상한 6) */
+  entrySent: number;
+  /** 실제로 만든(보낸) `net_notice` 수(상한 2) — 진입 기록과 따로 센다(§7-14) */
+  netNoticeSent: number;
   hiddenAt: number | null;
   /** 숨김 뒤 다시 보인 마지막 벽시계 시각 — 멈춤 계측의 sinceShownMs (방치 연관) */
   lastShownAt: number | null;
@@ -79,6 +86,8 @@ function freshState(): State {
     releaseReason: null,
     releaseAt: null,
     noReleaseSent: false,
+    entrySent: 0,
+    netNoticeSent: 0,
     hiddenAt: null,
     lastShownAt: null,
     lastHiddenMs: null,
@@ -240,9 +249,15 @@ function buildEvent(
     recovery?: { prev: EntryFailureClass | null } | null;
     stall?: EntryStallDetail | null;
     skipReason?: EntryUpdateSkipReason | null;
+    netState?: EntryNetState | null;
+    netCause?: EntryNetCause | null;
+    netDurationMs?: number | null;
   }
 ): EntryTelemetryEvent {
   state.seq += 1;
+  if (ev === "net_notice") state.netNoticeSent += 1;
+  else state.entrySent += 1;
+  const netDurationMs = ev === "net_notice" ? num(extra.netDurationMs) : undefined;
   return {
     v: ENTRY_TELEMETRY_SCHEMA_VERSION,
     run: state.run,
@@ -267,6 +282,9 @@ function buildEvent(
     ...readShellFields(),
     stall: extra.stall ?? null,
     skipReason: extra.skipReason ?? null,
+    netState: extra.netState ?? null,
+    netCause: extra.netCause ?? null,
+    ...(netDurationMs !== undefined ? { netDurationMs } : {}),
   };
 }
 
@@ -291,24 +309,26 @@ function transmit(event: EntryTelemetryEvent): void {
   }
 }
 
-function canSend(): boolean {
-  return state.seq < ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN;
+/** 상한은 실제로 보낸 것만 센다 — 진입 기록 6건 · `net_notice` 2건 따로(§7-14) */
+function canSend(ev: EntryEventType): boolean {
+  if (ev === "net_notice") return state.netNoticeSent < ENTRY_NET_NOTICE_MAX_PER_RUN;
+  return state.entrySent < ENTRY_TELEMETRY_MAX_EVENTS_PER_RUN;
 }
 
 /** 즉시 보낸다 (새로고침 직전 등 문서가 곧 사라질 때). 앱 정보가 아직 없으면 없는 채로 보낸다. */
 function sendNow(kind: EntryEventKind, ev: EntryEventType, extra: Parameters<typeof buildEvent>[3]): void {
   const w = win();
-  if (!w || !canSend()) return;
+  if (!w || !canSend(ev)) return;
   transmit(buildEvent(w, kind, ev, extra));
 }
 
 /** 유휴 시점에 보낸다 (앱 정보를 기다릴 수 있을 때). */
 function sendIdle(kind: EntryEventKind, ev: EntryEventType, extra: Parameters<typeof buildEvent>[3]): void {
   const w = win();
-  if (!w || !canSend()) return;
+  if (!w || !canSend(ev)) return;
   const run = () => {
     void ensureAppInfo(w).then(() => {
-      if (!canSend()) return;
+      if (!canSend(ev)) return;
       transmit(buildEvent(w, kind, ev, extra));
     });
   };
@@ -460,6 +480,27 @@ export function noteEntryUpdateReload(): void {
 export function noteEntryUpdateSkip(reason: EntryUpdateSkipReason, hiddenMs: number | null): void {
   try {
     sendIdle("resume", "update_skip", { skipReason: reason, hiddenMs });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 문서당 `net_notice` 상한 — 계약 값(진입 기록 6건과 따로 센다) */
+export { ENTRY_NET_NOTICE_MAX_PER_RUN };
+
+/**
+ * 안내 띠 상태 변경 — 상태·원인 (설계 network-error-ui-ssot-audit-2026-12-05 결함 10 · §7-14). 문서가 남으므로 유휴 때 보낸다.
+ * 부르는 곳은 `network-health` 하나(상태가 바뀔 때 1번 · 인터넷 없는 동안은 부르지 않음).
+ * `durationMs` = 정상 복귀 기록의 문제 구간 길이. 문서당 2건 — 실제로 보낸 것만 센다. 주소·개인정보 없음.
+ */
+export function noteEntryNetworkNotice(netState: EntryNetState, netCause: EntryNetCause | null, durationMs?: number | null): void {
+  try {
+    sendIdle(state.lastHiddenMs != null ? "resume" : "cold", "net_notice", {
+      netState,
+      netCause,
+      hiddenMs: state.lastHiddenMs,
+      netDurationMs: durationMs ?? null,
+    });
   } catch {
     /* ignore */
   }

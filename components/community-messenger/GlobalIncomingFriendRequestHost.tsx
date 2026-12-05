@@ -8,7 +8,7 @@ import { MessengerSnackbarHost } from "@/components/community-messenger/Messenge
 import { MessengerIncomingGroupInvitePopup } from "@/components/community-messenger/MessengerIncomingGroupInvitePopup";
 import { MessengerIncomingFriendRequestPopup } from "@/components/community-messenger/MessengerIncomingFriendRequestPopup";
 import { useIncomingFriendRequestPopupStore } from "@/lib/community-messenger/stores/incoming-friend-request-popup-store";
-import { BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_CLASS } from "@/lib/main-menu/bottom-nav-config";
+import { BOTTOM_NAV_FIX_OFFSET_ABOVE_STATUS_BAR_CLASS } from "@/lib/main-menu/bottom-nav-config";
 import { showMessengerSnackbar } from "@/lib/community-messenger/stores/messenger-snackbar-store";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useGlobalFriendRequestFeed } from "@/lib/community-messenger/realtime/use-global-friend-request-feed";
@@ -85,7 +85,7 @@ export function GlobalIncomingFriendRequestHost({ enabled }: { enabled: boolean 
       {groupInviteList.length
         ? createPortal(
             <div
-              className={`pointer-events-none fixed inset-x-0 z-[118] flex max-h-[min(46vh,380px)] flex-col-reverse gap-2 overflow-y-auto px-3 pb-1 pt-1 ${BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_CLASS}`}
+              className={`pointer-events-none fixed inset-x-0 z-[118] flex max-h-[min(46vh,380px)] flex-col-reverse gap-2 overflow-y-auto px-3 pb-1 pt-1 ${BOTTOM_NAV_FIX_OFFSET_ABOVE_STATUS_BAR_CLASS}`}
               data-global-incoming-group-invite
             >
               {groupInviteList.map((invite) => (

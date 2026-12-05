@@ -134,16 +134,35 @@ describe("MyStateView", () => {
     expect(q("my-state-error")).toBeNull();
   });
 
-  it("error shows message and invokes onRetry", () => {
+  it("error = 표준 실패 화면(LoadFailureState) — 화면별 문구는 그리지 않고 「다시 시도」는 onRetry (설계 §7-23)", () => {
     const onRetry = vi.fn();
-    mount(<MyStateView kind="error" error={{ message: "불러오지 못했어요", onRetry }} />);
-    expect(q("my-state-error")?.getAttribute("role")).toBe("alert");
-    expect(q("my-state-error")?.textContent).toContain("불러오지 못했어요");
-    click(q("my-state-retry"));
+    mount(<MyStateView kind="error" error={{ message: "화면별 실패 문구", onRetry }} />);
+    const el = q("my-state-error");
+    expect(el?.getAttribute("role")).toBe("alert");
+    /** 표준 실패 화면 표시(연결 판정 문구) — 예전 화면별 문구·빨간 경고 원은 없다 */
+    expect(el?.getAttribute("data-load-failure")).not.toBeNull();
+    expect(el?.textContent).not.toContain("화면별 실패 문구");
+    expect(q("my-state-error-icon")).toBeNull();
+    click(el!.querySelector("button"));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("error without message uses the common copy (never empty)", () => {
+  it("error 「다시 시도」가 Promise 를 돌려주면 끝날 때까지 버튼이 막힌다", async () => {
+    let resolve: () => void = () => undefined;
+    const onRetry = vi.fn(() => new Promise<void>((r) => (resolve = r)));
+    mount(<MyStateView kind="error" error={{ onRetry }} />);
+    const button = () => q("my-state-error")!.querySelector("button")!;
+    click(button());
+    expect(button().disabled).toBe(true);
+    click(button());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolve();
+    });
+    expect(button().disabled).toBe(false);
+  });
+
+  it("error without message still shows a title (never empty)", () => {
     mount(<MyStateView kind="error" error={{ onRetry: () => undefined }} />);
     expect(q("my-state-error")?.querySelector("p")?.textContent?.trim().length).toBeGreaterThan(0);
   });

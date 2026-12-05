@@ -348,7 +348,7 @@ function MyPointsPromotionsPageInner() {
               kind="error"
               error={{
                 message: t("mypage_oa_promotions_load_failed"),
-                onRetry: () => void loadOrders(),
+                onRetry: () => loadOrders(),
               }}
             />
           ) : (

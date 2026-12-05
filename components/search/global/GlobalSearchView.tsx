@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SearchInputBar } from "@/components/search/SearchInputBar";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 import { CommunityPostCard } from "@/components/community/CommunityPostCard";
 import { PostCard } from "@/components/post/PostCard";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
@@ -511,12 +512,12 @@ export function GlobalSearchView() {
   );
 
   const retryDomain = useCallback(
-    (domain: "community" | "trade" | "delivery" | "chat") => {
+    (domain: "community" | "trade" | "delivery" | "chat"): Promise<void> => {
       const q = activeQuery;
-      if (!q || !isSearchableGlobalQuery(q)) return;
+      if (!q || !isSearchableGlobalQuery(q)) return Promise.resolve();
       if (domain === "community") {
         setCommunityStatus("loading");
-        void searchCommunityForGlobal(q, new AbortController().signal)
+        return searchCommunityForGlobal(q, new AbortController().signal)
           .then((res) => {
             if (!res.ok) {
               setCommunityStatus("error");
@@ -526,11 +527,10 @@ export function GlobalSearchView() {
             setCommunityStatus("ok");
           })
           .catch(() => setCommunityStatus("error"));
-        return;
       }
       if (domain === "trade") {
         setTradeStatus("loading");
-        void searchTradeForGlobal(q, {
+        return searchTradeForGlobal(q, {
           signal: new AbortController().signal,
           locationAll: locGate.locationAll === true,
           lguCityId: locGate.lguCityId ?? null,
@@ -546,11 +546,10 @@ export function GlobalSearchView() {
             setTradeStatus("ok");
           })
           .catch(() => setTradeStatus("error"));
-        return;
       }
       if (domain === "delivery") {
         setDeliveryStatus("loading");
-        void searchDeliveryForGlobal(q, new AbortController().signal)
+        return searchDeliveryForGlobal(q, new AbortController().signal)
           .then((res) => {
             if (!res.ok) {
               setDeliveryStatus("error");
@@ -561,10 +560,9 @@ export function GlobalSearchView() {
             setDeliveryStatus("ok");
           })
           .catch(() => setDeliveryStatus("error"));
-        return;
       }
       setChatStatus("loading");
-      void searchChatForGlobal(q, new AbortController().signal, chatSearchT)
+      return searchChatForGlobal(q, new AbortController().signal, chatSearchT)
         .then((res) => {
           if (!res.ok) {
             setChatStatus("error");
@@ -604,6 +602,19 @@ export function GlobalSearchView() {
     (s) => s === "ok" || s === "error"
   );
   const globalEmpty = showResults && allSettled && !anyHits && !anyError;
+  /**
+   * 실패 화면은 검색 결과 전체에 1개 — 모든 칸이 끝났는데 보일 결과가 없고 실패한 칸이 있을 때만.
+   * 다른 칸에 결과가 있으면 실패한 칸은 접는다(끊김 때 칸마다 「다시 시도」가 쌓이지 않게 · network-error-ui-ssot §7-23).
+   */
+  const searchFailedWhole = showResults && allSettled && !anyHits && anyError;
+  const retryFailedDomains = useCallback(() => {
+    const failed: Array<"community" | "trade" | "delivery" | "chat"> = [];
+    if (communityStatus === "error") failed.push("community");
+    if (tradeStatus === "error") failed.push("trade");
+    if (deliveryStatus === "error") failed.push("delivery");
+    if (chatStatus === "error") failed.push("chat");
+    return Promise.all(failed.map((d) => retryDomain(d)));
+  }, [communityStatus, tradeStatus, deliveryStatus, chatStatus, retryDomain]);
 
   const renderDomain = (domain: GlobalSearchEntryDomain) => {
     if (domain === "community") {
@@ -615,16 +626,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      if (communityStatus === "error") {
-        return (
-          <section key="community" data-global-search-section="community" className="space-y-2">
-            <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t("global_search_section_community")}</h2>
-            <button type="button" className="sam-text-body font-semibold text-sam-primary" onClick={() => retryDomain("community")}>
-              {t("common_retry")}
-            </button>
-          </section>
-        );
-      }
+      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (communityStatus === "error") return null;
       if (communityPosts.length === 0) return null;
       return (
         <section key="community" data-global-search-section="community" className="space-y-2">
@@ -649,16 +652,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      if (tradeStatus === "error") {
-        return (
-          <section key="trade" data-global-search-section="trade" className="space-y-2">
-            <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t("global_search_section_trade")}</h2>
-            <button type="button" className="sam-text-body font-semibold text-sam-primary" onClick={() => retryDomain("trade")}>
-              {t("common_retry")}
-            </button>
-          </section>
-        );
-      }
+      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (tradeStatus === "error") return null;
       if (tradePosts.length === 0) return null;
       return (
         <section key="trade" data-global-search-section="trade" className="space-y-2">
@@ -699,16 +694,8 @@ export function GlobalSearchView() {
           </section>
         );
       }
-      if (deliveryStatus === "error") {
-        return (
-          <section key="delivery" data-global-search-section="delivery" className="space-y-2">
-            <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t("global_search_section_delivery_store")}</h2>
-            <button type="button" className="sam-text-body font-semibold text-sam-primary" onClick={() => retryDomain("delivery")}>
-              {t("common_retry")}
-            </button>
-          </section>
-        );
-      }
+      // 실패한 칸은 접는다 — 결과가 하나도 없으면 화면 전체 실패 1개(searchFailedWhole)
+      if (deliveryStatus === "error") return null;
       if (deliveryStores.length === 0 && deliveryMenus.length === 0) return null;
       return (
         <div key="delivery" className="space-y-6">
@@ -831,16 +818,7 @@ export function GlobalSearchView() {
         </section>
       );
     }
-    if (chatStatus === "error") {
-      return (
-        <section key="chat" data-global-search-section="chat" className="space-y-2">
-          <h2 className="sam-text-body-secondary font-semibold text-sam-fg">{t("global_search_section_chat")}</h2>
-          <button type="button" className="sam-text-body font-semibold text-sam-primary" onClick={() => retryDomain("chat")}>
-            {t("common_retry")}
-          </button>
-        </section>
-      );
-    }
+    if (chatStatus === "error") return null;
     if (chatHits.length === 0) return null;
     return (
       <section key="chat" data-global-search-section="chat" className="space-y-4">
@@ -898,7 +876,11 @@ export function GlobalSearchView() {
               <p className="mt-1 sam-text-body text-sam-muted">{t("global_search_empty_hint")}</p>
             </div>
           ) : null}
-          {domainOrder.map((domain) => renderDomain(domain))}
+          {searchFailedWhole ? (
+            <LoadFailureState onRetry={retryFailedDomains} testId="global-search-load-failure" />
+          ) : (
+            domainOrder.map((domain) => renderDomain(domain))
+          )}
         </div>
       )}
     </div>

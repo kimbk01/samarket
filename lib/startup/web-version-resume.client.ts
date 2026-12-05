@@ -28,6 +28,7 @@ import { isMainTabKeepAliveHubPath } from "@/lib/layout/resolve-main-surface";
 import { noteEntryUpdateReload, noteEntryUpdateSkip } from "@/lib/telemetry/entry-telemetry.client";
 import type { EntryUpdateSkipReason } from "@/lib/telemetry/entry-telemetry-contract";
 import { hasInflightRscNavigation } from "@/lib/net/rsc-navigation-deadline.client";
+import { registerResumeWebVersionCheckPredicate } from "@/lib/net/network-health.client";
 import { isBottomNavShowing } from "@/lib/main-menu/bottom-nav-controller";
 import { markPlannedReloadKeepCurrent } from "@/lib/lifecycle/planned-reload-keep-current";
 import { markWebUpdateReloadInProgress } from "@/lib/startup/web-update-reload-flag";
@@ -365,11 +366,34 @@ export function runWebVersionResumeCheck(
   return run;
 }
 
+/**
+ * 이 복귀에서 새 배포 확인이 web-version 을 보내는가(이미 보내는 중 포함) — `network-health` 가 보임 즉시 다시 판정을
+ * 건너뛸지 묻는다(같은 순간 web-version 2건 방지 · 감사 2차 §7-11). 읽기만. `runWebVersionResumeCheck` 의 시작 조건과 같다.
+ */
+export function isWebVersionResumeCheckImminent(hiddenMs: number, deps: Pick<Deps, "now" | "localSha"> = defaultDeps): boolean {
+  if (inFlight) return true;
+  if (hiddenMs < WEB_VERSION_CHECK_MIN_HIDDEN_MS) return false;
+  if (lastCheckAt != null && deps.now() - lastCheckAt < WEB_VERSION_CHECK_MIN_GAP_MS) return false;
+  return Boolean(deps.localSha());
+}
+
+/**
+ * 이번 다시 보임에서 새 배포 확인이 web-version 을 보내는가 — **이 모듈의 숨김 기록**으로 잰다(재감사 결함 9).
+ * 보임 처리 전이면 자기 `hiddenAt` 으로, 이미 처리했으면 보내는 중(`inFlight`)인지로 답한다. 리스너 순서와 무관하게
+ * `runWebVersionResumeCheck` 의 실제 시작 여부와 같다.
+ */
+export function isWebVersionResumeCheckImminentOnReturn(deps: Pick<Deps, "now" | "localSha"> = defaultDeps): boolean {
+  if (inFlight) return true;
+  if (hiddenAt == null) return false;
+  return isWebVersionResumeCheckImminent(Math.max(0, deps.now() - hiddenAt), deps);
+}
+
 /** 문서당 1회 — AppBootProvider 마운트 시. */
 export function startWebVersionResumeCheck(deps: Deps = defaultDeps): void {
   try {
     if (started || typeof document === "undefined") return;
     started = true;
+    registerResumeWebVersionCheckPredicate(() => isWebVersionResumeCheckImminentOnReturn(deps));
     const noteInput = () => {
       lastInputAt = deps.now();
     };

@@ -263,7 +263,7 @@ function FavoriteProductsBody({
     return (
       <div className={wrapClass}>
         {counts ? tabBar : null}
-        <MyStateView kind="error" error={{ message: t("ui_fav_load_failed"), onRetry: () => void reload() }} />
+        <MyStateView kind="error" error={{ message: t("ui_fav_load_failed"), onRetry: () => reload() }} />
       </div>
     );
   }

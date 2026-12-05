@@ -257,7 +257,7 @@ export function CustomerCenterBoardListClient({ contentType }: { contentType: Cu
         template="board"
         error={{
           message: safeT("settings_notices_load_failed"),
-          onRetry: () => void list.reload(),
+          onRetry: () => list.reload(),
         }}
       />
     );

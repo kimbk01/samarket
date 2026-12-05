@@ -810,3 +810,65 @@ html:not([data-shell-hydrated]) [data-app-bottom-nav] {
 html:not([data-shell-hydrated]) [data-main-hub-scroll-body] {
   pointer-events: none;
 }
+
+/**
+ * 네트워크 상태 띠 (`components/net/NetworkStatusBar.tsx`) — 설계 `docs/audit/network-error-ui-ssot-audit-2026-12-05.md` §5-2.
+ * 하단 탭이 보이면 탭 바로 위 전체 폭 한 줄(레거시 앱 실측 구조) · 탭이 없거나 숨으면 안전 영역 바로 위 전체 폭 한 줄
+ * (승인 설계 §5-2 — 위쪽 탭·헤더를 가리지 않는다. 예전 위쪽 알약은 헤더 가운데를 가려 설계와 달랐음 · 재감사 결함 5).
+ * 어느 쪽이든 누르기를 막지 않는다.
+ * 띠가 탭 위에 있는 동안 글쓰기 등 떠 있는 버튼은 `--network-status-bar-h` 만큼 올라간다(`MAIN_BOTTOM_NAV_FAB_BOTTOM_CLASS`).
+ */
+.network-status-bar {
+  position: fixed;
+  z-index: 1250;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  /* 기본(하단 탭 없음·숨음) — 안전 영역 바로 위 전체 폭 한 줄 (설계 §5-2) */
+  top: auto;
+  bottom: var(--safe-bottom, 0px);
+  left: 0;
+  right: 0;
+  height: 32px;
+  padding: 0 12px;
+}
+html[data-shell-bottom-nav]:not([data-shell-bottom-nav-side-rail]):not([data-shell-bottom-nav-keyboard-hidden])
+  .network-status-bar {
+  /* 하단 탭 바로 위 전체 폭 띠 */
+  top: auto;
+  bottom: var(--app-bottom-nav-clearance);
+  left: 0;
+  right: 0;
+  transform: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 0;
+  box-shadow: none;
+  /* 스크롤로 탭이 숨고 나올 때 탭과 같이 미끄러진다(겹침 없음) */
+  transition: bottom 0.15s ease-out;
+}
+/* 스크롤로 하단 탭만 잠깐 숨은 화면(홈·라운지·마켓): 위로 옮기지 않고 아래 띠 그대로 — 탭 자리로만 내려간다 (헤더·탭을 가리지 않음 · §5-2) */
+html[data-shell-bottom-nav][data-shell-bottom-nav-scroll-hidden]:not([data-shell-bottom-nav-side-rail]):not([data-shell-bottom-nav-keyboard-hidden])
+  .network-status-bar {
+  bottom: var(--safe-bottom, 0px);
+}
+/* 떠 있는 버튼 올림 값 — 띠가 아래쪽 전체 폭일 때만(하단 탭 없는 화면·옆 메뉴·키보드 열림이면 0 — 그 화면의 떠 있는 버튼은 하단 탭 기준이 아님) */
+html[data-network-notice][data-shell-bottom-nav]:not([data-shell-bottom-nav-side-rail]):not([data-shell-bottom-nav-keyboard-hidden]) {
+  --network-status-bar-h: 32px;
+}
+.network-status-bar svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.network-status-bar[data-tone="device_offline"] { background: #2f3033; }
+.network-status-bar[data-tone="device_unstable"] { background: #c25e00; }
+.network-status-bar[data-tone="dibay_unreachable"] { background: #c62828; }
+.network-status-bar[data-tone="restored"] { background: #1e8e3e; }

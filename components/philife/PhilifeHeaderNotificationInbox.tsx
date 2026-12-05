@@ -31,6 +31,7 @@ import {
 } from "react";
 
 import { createPortal } from "react-dom";
+import { LoadFailureState } from "@/components/net/LoadFailureState";
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 
@@ -1224,18 +1225,7 @@ export function PhilifeHeaderNotificationInbox({
                 {showListLoading ? (
                   <NotificationInboxRowSkeleton label={t("common_loading")} />
                 ) : listFailed && rows.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 px-2 py-6">
-                    <p className="text-center text-[13px] leading-snug text-sam-muted">
-                      {t("notif_inbox_error_failed")}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => void loadInbox(true)}
-                      className="flex min-h-11 items-center justify-center rounded-ui-rect border border-sam-border bg-sam-surface px-4 text-[14px] font-semibold text-sam-fg active:bg-sam-pressed-surface"
-                    >
-                      {t("common_retry")}
-                    </button>
-                  </div>
+                  <LoadFailureState compact onRetry={() => loadInbox(true)} testId="philife-notification-inbox-load-failure" />
                 ) : (
                   <>
                     {hasNPreview ? (

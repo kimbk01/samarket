@@ -18,6 +18,7 @@ import {
   fetchMeAddressesListSingleFlight,
   shouldShowMeAddressesListMigrationHint,
 } from "@/lib/addresses/address-list-client-cache";
+import { meAddressesListFailureDetail } from "@/lib/addresses/user-address-api-error-i18n";
 import { commitUserAddressListAfterMutation } from "@/lib/addresses/user-addresses-sync";
 import type { UserAddressDTO } from "@/lib/addresses/user-address-types";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -242,6 +243,7 @@ function AddressEditorPageInner() {
             template="form"
             error={{
               message: loadErr,
+              detail: meAddressesListFailureDetail(loadErr, t),
               onRetry: () => {
                 setBootstrapping(true);
                 setReloadKey((k) => k + 1);

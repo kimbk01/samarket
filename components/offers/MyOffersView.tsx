@@ -152,7 +152,7 @@ export function MyOffersView({ mode, emptyLabel, onPendingCount }: Props) {
     return (
       <MyStateView
         kind="error"
-        error={{ message: t("mypage_r5_offer_load_failed"), onRetry: () => void list.reload() }}
+        error={{ message: t("mypage_r5_offer_load_failed"), onRetry: () => list.reload() }}
       />
     );
   }

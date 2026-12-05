@@ -201,6 +201,13 @@ export const BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_CLASS =
   "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom))]";
 
 /**
+ * 하단 탭 위 고정 카드(친구 요청·그룹 초대 등) — 탭 위 + 네트워크 상태 띠가 탭 위 전체 폭으로 떠 있으면 그 높이(32px)만큼 더 위.
+ * 띠가 없거나 위쪽 알약이면 `--network-status-bar-h` 가 비어 0 (설계 network-error-ui-ssot-audit-2026-12-05 §7-22).
+ */
+export const BOTTOM_NAV_FIX_OFFSET_ABOVE_STATUS_BAR_CLASS =
+  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+var(--network-status-bar-h,0px))]";
+
+/**
  * 바텀시트 z — 메인 하단 탭(z-index 1200) 위. 시트는 기기 하단(`bottom: 0`)에서 열려 하단 탭을 덮는다
  * (Owner 2026-11-01 · `docs/audit/bottom-sheet-device-bottom-cta-audit-2026-11-01.md`).
  */
@@ -233,11 +240,14 @@ export const BOTTOM_NAV_STACK_ABOVE_CLASS = BOTTOM_NAV_FIX_OFFSET_ABOVE_BOTTOM_C
 /**
  * ConditionalAppShell 등: 탭이 있을 때 본문 하단 패딩 = 하단 탭 여백 토큰(`--app-bottom-nav-clearance` = 60 + 돌출 + safe) + 16px
  * (= 예전 76px + 돌출 + safe 와 같은 값 · 크롬 S4 B-R3 단일 토큰화 2026-11-03)
+ * + 네트워크 상태 띠가 탭 위 전체 폭으로 떠 있는 동안 그 높이(`--network-status-bar-h`, 아니면 0) — 목록 끝이 띠에 가리지 않게 (§7-22).
  */
-export const MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS = "pb-[calc(var(--app-bottom-nav-clearance)+16px)]";
+export const MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS =
+  "pb-[calc(var(--app-bottom-nav-clearance)+16px+var(--network-status-bar-h,0px))]";
 
-/** 거래 플로팅 다이얼(`/market/*` 등) — 탭 위 추가 여유 (= 예전 82px + 돌출 + safe) */
-export const MAIN_SCROLL_PADDING_HOME_WITH_FLOAT_CLASS = "pb-[calc(var(--app-bottom-nav-clearance)+22px)]";
+/** 거래 플로팅 다이얼(`/market/*` 등) — 탭 위 추가 여유 (= 예전 82px + 돌출 + safe) + 상태 띠 높이 */
+export const MAIN_SCROLL_PADDING_HOME_WITH_FLOAT_CLASS =
+  "pb-[calc(var(--app-bottom-nav-clearance)+22px+var(--network-status-bar-h,0px))]";
 
 /**
  * 고정 하단 탭(`BOTTOM_NAV_SHELL.heightClass`) 위까지 쓰는 전체 화면 높이.
@@ -274,9 +284,12 @@ export const BOTTOM_NAV_THEME = {
 /** FAB 섹터 — 하단 탭(z~1200) 위·모달(z110+) 아래 */
 export const MAIN_BOTTOM_NAV_FAB_SECTOR_Z_CLASS = "z-[1255]";
 
-/** FAB — 하단 탭(60px+safe) 바로 위 + 10px */
+/**
+ * FAB — 하단 탭(60px+safe) 바로 위 + 10px. 네트워크 상태 띠가 탭 위에 떠 있으면 그 높이만큼 더 올라간다
+ * (`--network-status-bar-h`, `components/net/NetworkStatusBar.tsx` · 설계 network-error-ui-ssot-audit-2026-12-05 §5-2).
+ */
 export const MAIN_BOTTOM_NAV_FAB_BOTTOM_CLASS =
-  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px)]";
+  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px+var(--network-status-bar-h,0px))]";
 
 /** 플로팅 + 버튼이 탭바 위에 오도록 여백 (BottomNav 높이와 맞출 것) */
 export const BOTTOM_NAV_FAB_LAYOUT = {
@@ -292,7 +305,7 @@ export const BOTTOM_NAV_FAB_LAYOUT = {
  * `WriteLauncher` 를 같은 위치에 맞출 때 사용.
  */
 export const HOME_TRADE_HUB_FLOAT_BOTTOM_CLASS =
-  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px)]";
+  "bottom-[calc(var(--app-bottom-nav-height,60px)+var(--safe-bottom)+10px+var(--network-status-bar-h,0px))]";
 
 /**
  * 거래 피드 토스트(가운데 정렬) — 하단 탭 + safe-bottom + 위로 돌출한 orbit 원 + 12px (UX-08, 2026-10-27).
