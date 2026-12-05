@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOptionalAuthenticatedUserId } from "@/lib/auth/get-optional-authenticated-user-id";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
-import { resolveCanonicalCommunityPostId } from "@/lib/community-feed/queries";
+import { resolveCommunityPostGateRow } from "@/lib/community-feed/queries";
 import { isBlockedEitherWay } from "@/lib/community-messenger/social-relations";
 import { isCommunityPostPubliclyVisible } from "@/lib/community-engine/visibility";
 import {
@@ -46,8 +46,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
   if (!raw) return NextResponse.json({ ok: false }, { status: 400 });
 
   try {
-    const id = await resolveCanonicalCommunityPostId(raw);
-    if (!id) return NextResponse.json({ ok: false }, { status: 404 });
+    /**
+     * id 확인과 글 판정 칸을 요청 1번으로 (라운지 호출 줄이기 설계 2026-12-06 ①).
+     * 작성자 본인 응답에 쓰는 표시 조회수도 함께 읽어 본인 경로의 추가 조회를 없앤다.
+     */
+    const found = await resolveCommunityPostGateRow<Record<string, unknown> & { id?: string | null }>(
+      raw,
+      "id, user_id, status, is_deleted, is_hidden, like_count:display_like_count, view_count_added, display_view_count"
+    );
+    if (!found) return NextResponse.json({ ok: false }, { status: 404 });
+    const id = found.id;
 
     const viewerUserId = await getOptionalAuthenticatedUserId();
     let viewerKey = viewerUserId ? null : readViewerKey(req);
@@ -81,12 +89,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     }
 
     const sb = getSupabaseServer();
-    const { data: postRow } = await sb
-      .from("community_posts")
-      .select("id, user_id, status, is_deleted, is_hidden, like_count:display_like_count, view_count_added")
-      .eq("id", id)
-      .maybeSingle();
-    const post = postRow as Record<string, unknown> | null;
+    const post = found.row as Record<string, unknown> | null;
     if (!post?.id || !isCommunityPostPubliclyVisible(post as never)) {
       return NextResponse.json({ ok: false, error: "not_visible" }, { status: 404 });
     }
@@ -98,11 +101,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     if (viewerUserId && post.user_id) {
       const authorId = String(post.user_id);
       if (authorId === viewerUserId) {
-        const { data: row } = await sb.from("community_posts").select("view_count:display_view_count").eq("id", id).maybeSingle();
         return jsonWithOptionalViewerKey(
           {
             ok: true,
-            view_count: Number((row as { view_count?: number } | null)?.view_count ?? 0),
+            view_count: Number((post as { display_view_count?: number | null }).display_view_count ?? 0),
             like_count: likeCount,
             deduped: true,
             counted: false,

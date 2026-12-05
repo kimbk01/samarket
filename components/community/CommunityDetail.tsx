@@ -88,7 +88,6 @@ export function CommunityDetail({
   /** 「번역 보기」 — 버튼은 주제 줄 오른쪽(시안 v3 2026-12-04), 본문은 같은 상태로 번역 값을 그린다 */
   const postTranslation = usePostTranslation({ domain: "community", postId: post.id, title: post.title, content: post.content });
   const communityPostNotificationReadOnceRef = useRef<string | null>(null);
-  const [mounted, setMounted] = useState(false);
   /** 지금 보는 회원 = 회원 상태 SSOT(`useClientMembershipState`) — 캐시가 늦게 차도(주소로 바로 연 상세) 다시 그린다 */
   const membership = useClientMembershipState("community-detail");
   const me = membership.status === "member" ? membership.profile : null;
@@ -176,19 +175,12 @@ export function CommunityDetail({
   /** 키보드 열림 동안 하단 여백 보정 대상 (`CommunityDetailKeyboardGap`) */
   const detailRootRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted || !post.id) return;
-    void fetch("/api/me/notification-targets/clear", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetType: "community_post", targetId: post.id }),
-    }).catch(() => {});
-  }, [mounted, post.id]);
+  /**
+   * 알림 칸(`community_post`) 지우기는 위 `postNotificationThreadRead`(read-thread) 하나로 한다.
+   * read-thread 는 안 읽은 알림이 0개여도 같은 칸을 같은 DB 함수로 지운다
+   * (`notify-read-service.ts` → `clearNotificationTargetsAfterThreadRead`). 예전에는 여기서
+   * `/api/me/notification-targets/clear` 를 한 번 더 불러 같은 일을 두 번 했다 (라운지 호출 줄이기 설계 2026-12-06 ②).
+   */
 
   useEffect(() => {
     setLikeCount(post.like_count);

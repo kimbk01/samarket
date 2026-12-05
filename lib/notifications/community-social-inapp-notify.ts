@@ -13,6 +13,17 @@ function trimText(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * 호출 라우트가 이 요청 안에서 방금(기억 없이) 「행위자 ↔ 받는 사람」 두 방향 차단 없음을 확인한 받는 사람 목록.
+ * 목록에 있는 받는 사람은 같은 두 사람 차단 조회를 다시 하지 않는다 (라운지 호출 줄이기 설계 2026-12-06 ④).
+ * 없거나 목록 밖 = 지금처럼 조회. 푸시 직전 안전 확인(`notification-delivery-safety-gate`)은 그대로다.
+ */
+function isRecipientBlockChecked(checked: readonly string[] | undefined, recipientId: string): boolean {
+  if (!checked || checked.length === 0) return false;
+  const id = trimText(recipientId);
+  return Boolean(id) && checked.some((v) => trimText(v) === id);
+}
+
 const POST_HREF = (postId: string) => buildCommunityPostNotificationPath(postId);
 
 /**
@@ -50,6 +61,8 @@ export async function notifyCommunityPostCommentReceived(
     /** Canonical comment/reply row id — required for per-activity dedupe. */
     commentId: string;
     parentCommentAuthorUserId?: string | null;
+    /** 라우트가 방금 기억 없이 차단 없음을 확인한 받는 사람 (위 `isRecipientBlockChecked`) */
+    blockCheckedRecipientIds?: readonly string[];
   }
 ): Promise<void> {
   const postId = trimText(args.postId);
@@ -73,8 +86,11 @@ export async function notifyCommunityPostCommentReceived(
   if (recipients.size === 0) return;
 
   for (const uid of recipients) {
-    const relation = await getBlockedRelation(uid, commenterId);
-    if (isNotificationSuppressedForActor(relation)) continue;
+    const blockChecked = isRecipientBlockChecked(args.blockCheckedRecipientIds, uid);
+    if (!blockChecked) {
+      const relation = await getBlockedRelation(uid, commenterId);
+      if (isNotificationSuppressedForActor(relation)) continue;
+    }
 
     const language = await loadNotificationUserLanguage(sb, uid);
     const commenterLabel = commenterNick || notifySafeT(language, "notify_peer_fallback");
@@ -102,6 +118,7 @@ export async function notifyCommunityPostCommentReceived(
       ref_id: postId,
       dedupe_key: buildCommunityCommentNotificationDedupeKey(uid, commentId),
       push_kind: "community",
+      block_checked_actor_id: blockChecked ? commenterId : null,
       meta: {
         kind: "community_comment",
         post_id: postId,
@@ -131,6 +148,8 @@ export async function notifyCommunityPostLikeReceived(
     likerUserId: string;
     /** Canonical community_post_likes row id — required for per-activity dedupe. */
     likeId: string;
+    /** 라우트가 방금 기억 없이 차단 없음을 확인한 받는 사람 (위 `isRecipientBlockChecked`) */
+    blockCheckedRecipientIds?: readonly string[];
   }
 ): Promise<void> {
   const postId = trimText(args.postId);
@@ -139,8 +158,11 @@ export async function notifyCommunityPostLikeReceived(
   const likeId = trimText(args.likeId);
   if (!postId || !postAuthorId || !likerId || !likeId || postAuthorId === likerId) return;
 
-  const relation = await getBlockedRelation(postAuthorId, likerId);
-  if (isNotificationSuppressedForActor(relation)) return;
+  const blockChecked = isRecipientBlockChecked(args.blockCheckedRecipientIds, postAuthorId);
+  if (!blockChecked) {
+    const relation = await getBlockedRelation(postAuthorId, likerId);
+    if (isNotificationSuppressedForActor(relation)) return;
+  }
 
   const nickMap = await fetchNicknamesForUserIds(sb, [likerId]);
   const language = await loadNotificationUserLanguage(sb, postAuthorId);
@@ -157,6 +179,7 @@ export async function notifyCommunityPostLikeReceived(
     ref_id: postId,
     dedupe_key: buildCommunityLikeNotificationDedupeKey(postAuthorId, likeId),
     push_kind: "community",
+    block_checked_actor_id: blockChecked ? likerId : null,
     meta: {
       kind: "community_like",
       post_id: postId,

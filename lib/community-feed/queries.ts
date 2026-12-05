@@ -403,6 +403,51 @@ export async function resolveCanonicalCommunityPostId(rawId: string | undefined 
   }
 }
 
+/**
+ * 글 id 확인 + 그 글의 판정 칸 읽기를 요청 1번으로 (라운지 호출 줄이기 설계 2026-12-06 단계 1 ①).
+ *
+ * `resolveCanonicalCommunityPostId` 와 같은 조건·같은 순서(바로 조회 → 옛 id `source_legacy_post_id`
+ * 조회, 둘 다 `is_hidden = false` · `status != deleted`)로 찾고, 찾은 행의 `columns` 를 함께 돌려준다.
+ * 예전에는 id 확인 1번 + 같은 글 다시 읽기 1번 = 2번이었다.
+ *
+ * 오류 처리도 기존 함수와 같다 — 조회 오류·예외는 「없음」(null). 기존 라우트는 id 확인이 오류를
+ * 「없음」으로 삼켜 404 를 먼저 돌려주었으므로 라우트 응답도 그대로다.
+ */
+export async function resolveCommunityPostGateRow<Row extends { id?: string | null }>(
+  rawId: string | undefined | null,
+  columns: string
+): Promise<{ id: string; row: Row } | null> {
+  const id = rawId?.trim();
+  if (!id) return null;
+  const select = /(^|,)\s*id\s*(,|$)/.test(columns) ? columns : `id, ${columns}`;
+  try {
+    const sb = getSupabaseServer();
+    const { data: direct } = await sb
+      .from("community_posts")
+      .select(select)
+      .eq("id", id)
+      .eq("is_hidden", false)
+      .neq("status", "deleted")
+      .maybeSingle();
+    const directRow = direct as Row | null;
+    if (directRow?.id) return { id: String(directRow.id), row: directRow };
+
+    const { data: migrated, error } = await sb
+      .from("community_posts")
+      .select(select)
+      .eq("source_legacy_post_id", id)
+      .eq("is_hidden", false)
+      .neq("status", "deleted")
+      .maybeSingle();
+    if (error) return null;
+    const migratedRow = migrated as Row | null;
+    if (migratedRow?.id) return { id: String(migratedRow.id), row: migratedRow };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getCommunityPostDetail(postId: string): Promise<CommunityPostDetailDTO | null> {
   let sb: Sb;
   try {

@@ -13,14 +13,14 @@ import {
   getLatestCommentTimeForUser,
 } from "@/lib/community-feed/community-ops-settings";
 import { guardBannedWords } from "@/lib/community-feed/banned-word-guard.server";
-import { listCommunityPostComments, resolveCanonicalCommunityPostId } from "@/lib/community-feed/queries";
+import { listCommunityPostComments, resolveCommunityPostGateRow } from "@/lib/community-feed/queries";
 import {
   addNeighborhoodDevSampleComment,
   getNeighborhoodDevSampleCommentRows,
   getNeighborhoodDevSamplePost,
 } from "@/lib/neighborhood/dev-sample-data";
-import { fetchBlockedAuthorIdsForViewer } from "@/lib/neighborhood/social-filter";
-import { fetchBlockDirectionsForViewerSb } from "@/lib/social/user-block-ssot";
+import { rememberBlockedAuthorIdsForViewer } from "@/lib/neighborhood/social-filter";
+import { fetchBlockDirectionsForViewerSb, fetchBlockedAuthorIdsForViewerSb } from "@/lib/social/user-block-ssot";
 import { tagSupabaseCallRequest } from "@/lib/perf/supabase-call-counter";
 import {
   enforceRateLimit,
@@ -54,6 +54,25 @@ export const dynamic = "force-dynamic";
  * 오류는 코드만(`error`=`code`) + 값은 `params` — 문구는 화면이 `COMMUNITY_COMMENT_ERROR_KEYS` 로 고른다
  * (재감사 2026-11-27 · `docs/i18n-ssot.md` §3-3). DB 원문은 로그로만.
  */
+type CommentsGetPostRow = {
+  origin_kind?: string | null;
+  id?: string;
+  user_id?: string;
+  status?: string;
+  is_deleted?: boolean;
+  is_hidden?: boolean;
+};
+
+type CommentsPostPostRow = {
+  id?: string;
+  user_id?: string;
+  is_deleted?: boolean;
+  status?: string;
+  is_hidden?: boolean;
+  is_question?: boolean | null;
+  topic_slug?: string | null;
+};
+
 function commentError(code: string, status: number, params?: Record<string, number | string>) {
   return jsonError(code, { status, code }, params ? { params } : {});
 }
@@ -65,8 +84,13 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ postId: st
   const { postId } = await ctx.params;
   const raw = postId?.trim();
   if (!raw) return jsonError("post_id_required", { status: 400, code: "post_id_required" });
-  const id = await resolveCanonicalCommunityPostId(raw);
-  if (!id) return jsonError("not_found", 404);
+  /** id 확인과 글 판정 칸을 요청 1번으로 (라운지 호출 줄이기 설계 2026-12-06 ①) */
+  const found = await resolveCommunityPostGateRow<CommentsGetPostRow>(
+    raw,
+    "id, user_id, status, is_deleted, is_hidden, origin_kind"
+  );
+  if (!found) return jsonError("not_found", 404);
+  const id = found.id;
   const viewerUserId = await getOptionalAuthenticatedUserId();
   if (process.env.NODE_ENV !== "production" && getNeighborhoodDevSamplePost(id)) {
     const post = getNeighborhoodDevSamplePost(id);
@@ -86,19 +110,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ postId: st
   } catch {
     return jsonError("server_config", 500);
   }
-  const { data: postRow } = await sb
-    .from("community_posts")
-    .select("id, user_id, status, is_deleted, is_hidden, origin_kind")
-    .eq("id", id)
-    .maybeSingle();
-  const row = postRow as {
-    origin_kind?: string | null;
-    id?: string;
-    user_id?: string;
-    status?: string;
-    is_deleted?: boolean;
-    is_hidden?: boolean;
-  } | null;
+  const row: CommentsGetPostRow | null = found.row;
   const ownerId = String(row?.user_id ?? "");
   const viewer = viewerUserId?.trim() ?? "";
   const isOwner = viewer.length > 0 && ownerId === viewer;
@@ -211,8 +223,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
   if (!filtered.ok) return commentError(filtered.code, filtered.status);
 
   try {
-    const id = await resolveCanonicalCommunityPostId(raw);
-    if (!id) return commentError("post_not_found", 404);
+    /**
+     * id 확인과 글 판정 칸(+포인트 지급에 쓰는 질문 여부·주제)을 요청 1번으로 (라운지 호출 줄이기 설계 2026-12-06 ①).
+     * 예전: id 확인 1번 + 같은 글 다시 읽기 1번 + 포인트 지급 때 같은 글 1번 = 3번.
+     */
+    const found = await resolveCommunityPostGateRow<CommentsPostPostRow>(
+      raw,
+      "id, user_id, is_deleted, status, is_hidden, is_question, topic_slug"
+    );
+    if (!found) return commentError("post_not_found", 404);
+    const id = found.id;
     if (process.env.NODE_ENV !== "production") {
       const post = getNeighborhoodDevSamplePost(id);
       if (post) {
@@ -238,28 +258,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
         }
       }
     }
-    const { data: post, error: postErr } = await sb
-      .from("community_posts")
-      .select("id, user_id, is_deleted, status, is_hidden")
-      .eq("id", id)
-      .maybeSingle();
-    if (postErr) {
-      console.error("[community-comments POST] post read failed", postErr.message);
-      return commentError("post_not_found", 500);
-    }
-    const prow = post as {
-      id?: string;
-      user_id?: string;
-      is_deleted?: boolean;
-      status?: string;
-      is_hidden?: boolean;
-    } | null;
+    const prow: CommentsPostPostRow | null = found.row;
     // Same existence contract as like (`assertPostEngagementAllowed`): public visibility only.
     // Missing location_id must not fake not_found for a real community_posts.id (incl. imported).
     if (!prow?.id || !isCommunityPostPubliclyVisible(prow)) {
       return commentError("post_not_found", 404);
     }
-    const blocked = await fetchBlockedAuthorIdsForViewer(sb, auth.userId);
+    /**
+     * 차단 목록은 기억(5초) 없이 새로 읽는다 — 이 결과로 알림 단계의 같은 두 사람 차단 조회를 건너뛰므로
+     * 건너뛰는 조회(기억 없음)와 같은 최신 값이어야 한다 (설계 ④ · 재검토 B2). 읽은 값은 같은 기억에 넣어 둔다.
+     */
+    const blocked = await fetchBlockedAuthorIdsForViewerSb(sb, auth.userId);
+    rememberBlockedAuthorIdsForViewer(auth.userId, blocked);
     if (blocked.has(String(prow.user_id ?? ""))) {
       return commentError("community_comment_blocked_relation", 403);
     }
@@ -333,12 +343,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       commentPreview: content,
       commentId,
       parentCommentAuthorUserId: parentCommentAuthorId,
+      /** 위 `blocked`(기억 없이 새로 읽은 두 방향 차단 목록)에 없음을 확인한 받는 사람 — 알림 단계 재조회 생략 (설계 ④) */
+      blockCheckedRecipientIds: [postAuthorId, parentCommentAuthorId ?? ""].filter(
+        (v) => v.length > 0 && !blocked.has(v)
+      ),
     }).catch(() => {}));
     await applyCommunityPointRewardOnCommentWrite({
       userId: auth.userId,
       postId: id,
       commentId,
       content,
+      /** 위에서 읽은 글 행 — 포인트 지급이 같은 글을 다시 읽지 않는다 (설계 ①) */
+      post: { user_id: prow.user_id ?? null, is_question: prow.is_question ?? null, topic_slug: prow.topic_slug ?? null },
     });
     return jsonOk({ id: commentId });
   } catch (error) {

@@ -162,6 +162,17 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,
+  /**
+   * 2026-12-06 라운지 공감·댓글·조회 호출 줄이기 (로컬 docs/audit/lounge-engagement-request-cost-design-2026-12-06.md v2) — 신규 등록.
+   * 수정 전 운영 7일 실측(계수기 `cm_monitoring_rollup_hourly`, 11-29~12-06): 공감 25.76(2,061/80) · 댓글 쓰기 30.13(3,796/126) ·
+   * 댓글 읽기 5.07(1,632/322) · 조회 기록 3.64(743/204). 여기서 모든 요청에서 확실히 빠지는 호출만 뺐다:
+   * 공감 −1(같은 글 다시 읽기) · 댓글 쓰기 −2(같은 글 다시 읽기 · 포인트 단계 글 읽기) · 댓글 읽기 −1 · 조회 기록 −1.
+   * 알림 단계 차단 재확인 생략(받는 사람마다 −1~2)은 알림이 갈 때만 줄어 값에 넣지 않았다. 응답 뒤 알림·푸시 호출 포함 평균. 7일 뒤 운영 값으로 내리기만.
+   */
+  "/api/philife/posts/[postId]/like": 24.8,
+  "/api/philife/posts/[postId]/comments@post": 28.2,
+  "/api/philife/posts/[postId]/comments@get": 4.1,
+  "/api/philife/posts/[postId]/view": 2.7,
   "/api/cron/store-order-accept-reminders": 1.0,
   "/api/cron/commerce-notification-push-handoff": 2.0,
   "/api/cron/notification-push-handoff": 1.0,
