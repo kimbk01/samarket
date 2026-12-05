@@ -57,10 +57,22 @@ export function eventHeroBannersValidUntil(
   return Number.isFinite(min) ? new Date(min).toISOString() : null;
 }
 
-export async function loadActiveEventHeroBanners(
+export type EventHeroPlacement = "TRADE_HOME" | "COMMUNITY_HOME";
+
+export type ActiveEventHeroBannersAll = {
+  byPlacement: Record<EventHeroPlacement, EventHeroBannerRuntimeItem[]>;
+  /**
+   * 이 결과가 바뀔 수 있는 가장 이른 시각(켜진 배너가 가리키는 게시 이벤트의 앞으로 올 시작·종료 시각) — 없으면 null.
+   * 공유 기억은 이 시각이 지나면 쓰지 않는다(2026-12-05 재감사 D8).
+   */
+  nextChangeAt: string | null;
+};
+
+/** 배너 2곳(TRADE_HOME·COMMUNITY_HOME)을 배포 표 1번 + 이벤트 표 1번으로 읽는다 */
+export async function loadActiveEventHeroBannersAll(
   sb: SupabaseClient,
-  input: { placement: "TRADE_HOME" | "COMMUNITY_HOME" }
-): Promise<EventHeroBannerRuntimeItem[]> {
+  nowMs: number = Date.now()
+): Promise<ActiveEventHeroBannersAll> {
   const { data, error } = await sb
     .from("platform_promotion_distributions")
     .select("*")
@@ -80,7 +92,7 @@ export async function loadActiveEventHeroBanners(
     const presentation = normalizeEventBannerPresentation(String(cfg.presentation ?? ""));
     if (presentation !== "HERO_BANNER") continue;
     const placement = String(cfg.placement ?? "TRADE_HOME").trim().toUpperCase();
-    if (placement !== input.placement) continue;
+    if (placement !== "TRADE_HOME" && placement !== "COMMUNITY_HOME") continue;
     const imageUrl = String(cfg.imageUrl ?? "").trim();
     if (!imageUrl) continue;
     const eventId = String(row.contentId);
@@ -95,7 +107,8 @@ export async function loadActiveEventHeroBanners(
       href: buildPlatformEventDetailPath(eventId),
     });
   }
-  if (out.length === 0) return out;
+  const empty: ActiveEventHeroBannersAll = { byPlacement: { TRADE_HOME: [], COMMUNITY_HOME: [] }, nextChangeAt: null };
+  if (out.length === 0) return empty;
 
   // Same publication SSOT as Event Detail / send eligibility: only active (published, in period) Events.
   const eventIds = [...new Set(out.map((item) => item.eventId))];
@@ -107,6 +120,7 @@ export async function loadActiveEventHeroBanners(
   const activeEventIds = new Set<string>();
   const titleByEventId = new Map<string, string>();
   const endsAtByEventId = new Map<string, string | null>();
+  let nextChangeMs = Number.POSITIVE_INFINITY;
   for (const ev of (events ?? []) as {
     id: string;
     title?: string | null;
@@ -114,22 +128,39 @@ export async function loadActiveEventHeroBanners(
     starts_at?: string | null;
     ends_at?: string | null;
   }[]) {
-    const availability = resolvePlatformEventAvailability({
-      status: ev.status,
-      startsAt: ev.starts_at,
-      endsAt: ev.ends_at,
-    });
+    const availability = resolvePlatformEventAvailability(
+      { status: ev.status, startsAt: ev.starts_at, endsAt: ev.ends_at },
+      nowMs
+    );
     if (availability === "active") activeEventIds.add(String(ev.id));
     titleByEventId.set(String(ev.id), String(ev.title ?? "").trim());
     endsAtByEventId.set(String(ev.id), ev.ends_at ?? null);
+    if (String(ev.status ?? "").trim().toLowerCase() === "published") {
+      for (const t of [ev.starts_at, ev.ends_at]) {
+        const ms = t ? Date.parse(String(t)) : NaN;
+        if (Number.isFinite(ms) && ms > nowMs && ms < nextChangeMs) nextChangeMs = ms;
+      }
+    }
   }
-  // v4 10-4: 기간 안 이벤트만 거른 뒤 앞에서 최대 3개 (최근 수정 먼저)
-  return out
-    .filter((item) => activeEventIds.has(item.eventId))
-    .slice(0, EVENT_HERO_BANNER_MAX)
-    .map((item) => ({
-      ...item,
-      headline: item.headline || (titleByEventId.get(item.eventId) ?? ""),
-      endsAt: endsAtByEventId.get(item.eventId) ?? null,
-    }));
+  const pick = (placement: EventHeroPlacement): EventHeroBannerRuntimeItem[] =>
+    // v4 10-4: 기간 안 이벤트만 거른 뒤 앞에서 최대 3개 (최근 수정 먼저)
+    out
+      .filter((item) => item.placement === placement && activeEventIds.has(item.eventId))
+      .slice(0, EVENT_HERO_BANNER_MAX)
+      .map((item) => ({
+        ...item,
+        headline: item.headline || (titleByEventId.get(item.eventId) ?? ""),
+        endsAt: endsAtByEventId.get(item.eventId) ?? null,
+      }));
+  return {
+    byPlacement: { TRADE_HOME: pick("TRADE_HOME"), COMMUNITY_HOME: pick("COMMUNITY_HOME") },
+    nextChangeAt: Number.isFinite(nextChangeMs) ? new Date(nextChangeMs).toISOString() : null,
+  };
+}
+
+export async function loadActiveEventHeroBanners(
+  sb: SupabaseClient,
+  input: { placement: EventHeroPlacement }
+): Promise<EventHeroBannerRuntimeItem[]> {
+  return (await loadActiveEventHeroBannersAll(sb)).byPlacement[input.placement];
 }
