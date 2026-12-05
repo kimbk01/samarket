@@ -100,7 +100,7 @@ import { resolveCommunityTopicUILabel } from "@/lib/i18n/community-topic-label-i
 import type { PhilifeNeighborhoodWriteTopicOption } from "@/lib/neighborhood/philife-neighborhood-topics";
 import { registerWriteLeaveNavigationGuard } from "@/lib/philife/write-leave-navigation-guard";
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
+import { noteAppReviewMoment } from "@/lib/app-review/note-app-review-moment";
 
 /** 새 편집기는 글쓰기에서만 로드 — 피드·상세 번들 무영향 */
 const PhilifeBodyEditor = dynamic(() => import("@/components/philife/write-editor/PhilifeBodyEditor"), {
@@ -1009,7 +1009,7 @@ export function PhilifeNeighborhoodWriteForm({
         if (authorId) invalidateCommunityAuthorPostsClientCaches(authorId);
         /** 새 글이 목록에 바로 보이도록 persistent 피드 캐시도 비운다 (CM-W-06) */
         clearAllPhilifeFeedPersistentCaches();
-        /** 앱 스토어 리뷰 요청 — 좋은 순간(새 글 성공). 판정·계정당 1번은 app-review-runtime */
+        /** 앱 스토어 리뷰 요청 — 좋은 순간(새 글 성공). 판정·계정당 1번은 lib/app-review (가벼운 입구) */
         noteAppReviewMoment("lounge_post");
 
         /** 일반 글은 게시글 상세로 이동 (CM-W-05) */

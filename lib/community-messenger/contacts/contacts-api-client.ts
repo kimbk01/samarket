@@ -9,7 +9,7 @@ import {
   type ContactsDiscoveryPolicy,
   type ContactsMemberRow,
 } from "@/lib/community-messenger/contacts/contacts-contract";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
+import { noteAppReviewMoment } from "@/lib/app-review/note-app-review-moment";
 
 export type ContactsApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number; body?: Record<string, unknown> };
 

@@ -179,6 +179,7 @@ export const MEMBER_WRITE_REGISTRY: readonly MemberWriteEntry[] = [
   W("POST", "/api/me/store-phone-verification/verify", "manage"),
   /** 앱 스토어 리뷰 요청 선점(계정당 1번) — 설정 기록이라 관리 */
   W("POST", "/api/me/app-review/claim", "manage"),
+  W("POST", "/api/me/app-review/release", "manage"),
   W("POST", "/api/me/store-reviews", "new"),
   W("POST", "/api/me/store-reviews/upload-image", "new"),
   W("POST", "/api/me/stores", "new"),

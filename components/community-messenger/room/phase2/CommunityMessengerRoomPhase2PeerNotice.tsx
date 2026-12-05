@@ -20,7 +20,7 @@ import type { PeerRelationLabel } from "@/lib/community-messenger/peer-relation-
 import { showMessengerSnackbar } from "@/lib/community-messenger/stores/messenger-snackbar-store";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayConfirm } from "@/components/ui/dibay-overlay";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
+import { noteAppReviewMoment } from "@/lib/app-review/note-app-review-moment";
 
 const MESSENGER_CHATS_HREF = "/community-messenger?section=chats";
 

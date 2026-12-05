@@ -8,7 +8,6 @@ import type { SellerListingState } from "@/lib/products/seller-listing-state";
 import { TradeSellerListingStepDiagram } from "@/components/trade/TradeSellerListingStepDiagram";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { prefetchTradeBoostState, withTradeBoostListingNote } from "@/lib/promotion/trade-boost-listing-notice";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
 
 const DISMISS_KEY_PREFIX = "trade-flow-banner-dismiss-actions:";
 
@@ -119,8 +118,6 @@ export function TradeFlowBanner({
       if (path.includes("/seller-complete")) {
         onSellerCompleteOptimistic?.();
       }
-      /** 앱 스토어 리뷰 요청 — 좋은 순간(구매 확정 성공) */
-      if (path.endsWith("/buyer-confirm")) noteAppReviewMoment("trade_buyer_confirm");
       onActionDone();
     } catch {
       setMsg(t("trade_review_form_network_error"));

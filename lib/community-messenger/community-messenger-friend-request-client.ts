@@ -1,7 +1,7 @@
 import type { CommunityMessengerFriendRequest } from "@/lib/community-messenger/types";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { translateCmUi } from "@/lib/community-messenger/cm-ui-translate";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
+import { noteAppReviewMoment } from "@/lib/app-review/note-app-review-moment";
 
 /** 화면 문구 번역 — React 화면은 `useI18n().t`, 생략하면 현재 화면 언어(`translateCmUi`) */
 export type FriendRequestCopyTranslate = (key: MessageKey, vars?: Record<string, string | number>) => string;

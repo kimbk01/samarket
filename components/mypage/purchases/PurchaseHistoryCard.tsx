@@ -19,7 +19,6 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
-import { noteAppReviewMoment } from "@/lib/app-review/app-review-runtime";
 
 export interface PurchaseHistoryRow {
   /** 가격 통화 — 글 meta.currency (PHP·KRW · 한국 주소 지원 3단계). 없으면 화면이 앱 기본 */
@@ -117,8 +116,6 @@ export function PurchaseHistoryCard({
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
         if (res.ok && data.ok) {
-          /** 앱 스토어 리뷰 요청 — 좋은 순간(구매 확정 성공) */
-          if (path.endsWith("/buyer-confirm")) noteAppReviewMoment("trade_buyer_confirm");
           onReload();
         }
       })
