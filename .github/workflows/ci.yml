@@ -200,6 +200,21 @@ jobs:
             echo "[deploy-contract] main 에 검사 스크립트 없음 → PR 판 사용(최초 도입)"
             node "$script" --pr "$PR"
           fi
+      # 요청 예산 PR 단계 검사 — 정본 docs/request-budget-ssot.md §4 (2026-12-06). 배포 계약과 같이 base(main) 판 스크립트를 쓴다.
+      - name: Check request budget gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          script=scripts/ci/check-request-budget-gate.mjs
+          if git cat-file -e "${BASE_SHA}:${script}" 2>/dev/null; then
+            mkdir -p .request-budget-base/scripts/ci && git show "${BASE_SHA}:${script}" > ".request-budget-base/${script}"
+            echo "[request-budget-gate] base(main) 판 사용 ${BASE_SHA:0:9}"
+            node ".request-budget-base/${script}"
+          else
+            echo "[request-budget-gate] main 에 검사 스크립트 없음 → PR 판 사용(최초 도입)"
+            node "$script"
+          fi
 
   ci-ok:
     if: always()

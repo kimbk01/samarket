@@ -173,6 +173,13 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/philife/posts/[postId]/comments@post": 28.2,
   "/api/philife/posts/[postId]/comments@get": 4.1,
   "/api/philife/posts/[postId]/view": 2.7,
+  /**
+   * 2026-12-06 호출 급증 감사(F8·③) — 서버 렌더 상세 페이지 **신규 등록**(예산 표에 페이지가 하나도 없었다).
+   * 운영 Vercel 12-05 PHT 하루 실측: 거래 상세 2,636/541 = 4.87 → 4.9 · 라운지 상세 3,570/1,091 = 3.27 → 3.3.
+   * 12-03~04 목록 카드 미리받기로 거래 상세가 하루 12,906건이 됐을 때 예산이 없어 잡히지 않았다(#878 로 수정). 내리기만.
+   */
+  "/post/[id]": 4.9,
+  "/philife/[postId]": 3.3,
   "/api/cron/store-order-accept-reminders": 1.0,
   "/api/cron/commerce-notification-push-handoff": 2.0,
   "/api/cron/notification-push-handoff": 1.0,
