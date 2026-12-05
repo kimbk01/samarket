@@ -137,15 +137,19 @@ function phParts(r: AddressRecord): string[] {
   const unit = clean(r.unit);
   const city = addressCityName(r);
   const out: string[] = [];
-  const hasStructured = Boolean(clean(r.street) || phBarangay(r) || clean(r.neighborhood) || clean(r.placeName));
   pushUnique(out, r.placeName, [unit]);
-  if (!hasStructured && clean(r.legacyLine)) {
-    for (const s of legacySegments(r)) pushUnique(out, s, [unit, city ?? "", clean(r.cityText)]);
+  /**
+   * 도로 칸이 비어 있는 예전 행 — 건물·단지 칸만 있어도 도로는 한 줄 원문에만 있다(재감사 2026-12-06 중간 1).
+   * 원문 조각을 쓰되 세부·시·코드 없는 바랑가이 이름은 뺀다(바랑가이는 코드가 있을 때만 그린다).
+   */
+  const uncodedBrgy = phBarangay(r) ? "" : clean(r.barangay);
+  if (!clean(r.street) && clean(r.legacyLine)) {
+    for (const s of legacySegments(r)) pushUnique(out, s, [unit, city ?? "", clean(r.cityText), uncodedBrgy]);
   } else {
     pushUnique(out, r.street, [unit]);
-    pushUnique(out, r.neighborhood, [unit]);
-    pushUnique(out, phBarangay(r), [unit]);
   }
+  pushUnique(out, r.neighborhood, [unit]);
+  pushUnique(out, phBarangay(r), [unit]);
   pushUnique(out, city);
   return out;
 }
@@ -342,14 +346,16 @@ export function addressRecordFromOrder(
   if (!o) return null;
   const street = clean(o.delivery_street) || null;
   return {
-    country: countryOf(o.delivery_country_code),
+    /** 운영 주문 표에는 나라 칸이 없다 — 시 코드(`KR:` 시군구)로 판정 */
+    country: clean(o.delivery_country_code) ? countryOf(o.delivery_country_code) : isKrRegionId(clean(o.delivery_lgu_id)) ? "KR" : "PH",
     cityLguId: clean(o.delivery_lgu_id) || null,
     cityText: clean(o.delivery_city_name) || null,
     barangay: clean(o.delivery_barangay) || null,
     barangayCode: clean(o.delivery_barangay_code) || null,
     street,
     placeName: clean(o.delivery_place_name) || null,
-    unit: clean(o.delivery_detail_address) || clean(o.delivery_address_detail) || null,
+    /** 화면이 쓰던 세부 = 결제 칸(`delivery_address_detail`, 호수 우선) — 예전 주문의 `delivery_detail_address` 는 회원 주소 세부 원문 */
+    unit: clean(o.delivery_address_detail) || clean(o.delivery_detail_address) || null,
     legacyLine: street ? null : clean(o.delivery_address_summary) || null,
   };
 }

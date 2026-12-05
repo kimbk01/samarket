@@ -1,5 +1,5 @@
 import { addressDisplayPartsFromStoreRow } from "@/lib/addresses/address-display-levels";
-import { addressRecordFromStore, formatAddress, type AddressRecord } from "@/lib/addresses/address-format";
+import { addressCityName, addressRecordFromStore, formatAddress, type AddressRecord } from "@/lib/addresses/address-format";
 
 type StoreLocationParts = {
   /** 주소 SSOT 3단계 칸 — 있으면 기준 */
@@ -33,11 +33,17 @@ export function storeAddressRecord(parts: StoreLocationParts | null | undefined)
   /** 예전 해석의 시 id 는 PSGC(숫자)·`KR:` 일 때만 코드로 — 앱 동네 목록 slug(「quezon-city」)는 시 이름 글자로만 */
   const legacyLgu = (legacy.cityLguId ?? "").trim();
   const lguIsCode = /^\d{9,10}$/.test(legacyLgu) || legacyLgu.startsWith("KR:");
-  return {
-    ...record,
-    cityLguId: lguIsCode ? legacyLgu : null,
-    cityText: legacy.cityText ?? record.cityText ?? null,
-  };
+  const cityLguId = lguIsCode ? legacyLgu : null;
+  const cityText = legacy.cityText ?? record.cityText ?? null;
+  /** 예전 형식(region=시) 행은 도로 문장 안에 시 조각이 남아 있다 — 시를 따로 붙이므로 도로에서 뺀다(재감사 2026-12-06 낮음 2) */
+  const cityName = addressCityName({ cityLguId, cityText }) ?? "";
+  const norm = (x: string) => x.toLowerCase().replace(/^city of\s+/, "").replace(/\s+city$/, "").replace(/[^a-z0-9ñ]+/g, "");
+  const street = (record.street ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => x && !(cityName && norm(x) === norm(cityName)) && !(cityText && norm(x) === norm(cityText)))
+    .join(", ");
+  return { ...record, cityLguId, cityText, street: street || null };
 }
 
 /**

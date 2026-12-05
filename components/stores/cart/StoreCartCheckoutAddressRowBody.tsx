@@ -111,7 +111,13 @@ export function StoreCartCheckoutAddressRowBody(props: {
      * 주소 단일 정의 2단계 (설계 §8 배달 장바구니 · D8): 전체 단계 3줄 + 찾아오는 길·배달 요청은 아래 따로
      * (세부 줄에 섞지 않음 — 설계 §5 규칙).
      */
-    const addressRecord = addressRecordFromUser(row);
+    const baseRecord = addressRecordFromUser(row);
+    /** 매장 연결 주소 — 건물 칸에 매장 이름이 들어간 행은 머리말(매장 이름)과 겹치므로 제목에서 뺀다 (주소록 줄과 같은 규칙) */
+    const storeHead = linkedSamarketStoreDisplayName?.trim().toLowerCase() ?? "";
+    const addressRecord =
+      baseRecord && isShopLinked && storeHead && (baseRecord.placeName ?? "").trim().toLowerCase() === storeHead
+        ? { ...baseRecord, placeName: null }
+        : baseRecord;
     const full = formatAddress(addressRecord, "full");
     const landmark = row.landmark?.trim() || null;
     const deliveryNote = row.deliveryNote?.trim() || null;

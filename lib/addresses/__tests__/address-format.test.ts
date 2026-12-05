@@ -160,3 +160,41 @@ describe("어댑터", () => {
     expect(formatAddress(r, "oneLine")).toBe("Unit 1204, Aic Grande Tower, 35 Garnet Rd, San Antonio, Pasig City");
   });
 });
+
+describe("재감사 2026-12-06", () => {
+  it("도로 칸 없는 예전 행(건물만) — 도로는 한 줄 원문에서 살린다, 코드 없는 구역 이름은 뺀다", () => {
+    const r = addressRecordFromUser({
+      countryCode: "PH",
+      province: "Metro Manila",
+      canonicalLguId: "1380500000",
+      cityMunicipality: "Mandaluyong",
+      neighborhoodName: null,
+      barangay: "Ortigas Center",
+      barangayCode: null,
+      streetAddress: null,
+      buildingName: "SM Megamall",
+      unitFloorRoom: null,
+      detailAddress: null,
+      formattedAddress: "SM Megamall, EDSA, Ortigas Center, Mandaluyong, Metro Manila",
+      fullAddress: null,
+      roadAddress: null,
+    });
+    expect(formatAddress(r, "oneLine")).toBe("SM Megamall, EDSA, Mandaluyong City");
+  });
+
+  it("예전 주문 세부 = 결제 칸(delivery_address_detail) 우선", () => {
+    const r = addressRecordFromOrder({
+      delivery_lgu_id: PASIG,
+      delivery_address_summary: "Aic Grande Tower, Pasig",
+      delivery_address_detail: "Unit 1204",
+      delivery_detail_address: "near gate",
+    });
+    expect(formatAddress(r, "full").detail).toBe("Unit 1204");
+  });
+
+  it("주문 나라 — 시 코드가 KR: 이면 한국 순서", () => {
+    const r = addressRecordFromOrder({ delivery_lgu_id: "KR:11680", delivery_street: "서울특별시 강남구 테헤란로 152" });
+    expect(r?.country).toBe("KR");
+  });
+});
+
