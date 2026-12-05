@@ -491,7 +491,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_partner_withdraw_confirm_body: "낸 이용료 {amount} 는 Cash 로 바로 돌려드려요.",
     owner_ads_partner_no_store: "광고를 신청할 수 있는 매장이 없어요.",
     owner_ads_error_store_not_approved: "입점이 승인된 매장만 신청할 수 있어요.",
-    owner_ads_error_store_suspended: "운영이 중지된 매장은 신청할 수 없어요.",
+    owner_ads_error_store_suspended: "운영이 멈춘 매장은 신청할 수 없어요.",
     owner_ads_error_not_accepting: "지금은 새 신청을 받지 않아요.",
     owner_ads_error_unavailable: "지금은 신청할 수 없어요. 잠시 뒤 다시 확인해 주세요.",
     owner_ads_error_already_open: "이미 신청했거나 이용 중이에요.",
