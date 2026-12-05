@@ -37,7 +37,8 @@ export function getUserAddressDesignationPlainText(
     return shopDesignationLine(row, opts?.linkedSamarketStoreDisplayName);
   }
   if (isLocationOnlyAddressNickname(rawNick)) {
-    return addrUiT("addr_ui_location_only_plain");
+    /** 이름을 정하지 않은 주소 — 배지·읽어주기 글은 종류(주소록 칩과 같음). 내부 안내 문구를 고객 글로 쓰지 않는다 */
+    return addrUiT(LABEL_TYPE_KEYS[row.labelType]);
   }
   if (rawNick && rawNick.toLowerCase() !== "null" && rawNick.toLowerCase() !== "undefined") {
     return rawNick;
