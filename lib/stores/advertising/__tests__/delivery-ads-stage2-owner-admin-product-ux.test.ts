@@ -33,12 +33,9 @@ describe("Stage 2 Owner/Admin Delivery Ads product UX", () => {
     expect(modal).not.toContain("onSubmitAnyway()");
   });
 
-  it("Ads Hub / charge sheet do not link gift-certificates for ad pay", () => {
+  it("Ads Hub does not link gift-certificates for ad pay (열리지 않던 충전 시트는 디픽 감사 A12 로 삭제)", () => {
     const hub = read("components/business/owner/ads/OwnerDeliveryAdsHubView.tsx");
-    const sheet = read("components/business/owner/ads/OwnerDeliveryAdCashChargeSheet.tsx");
     expect(hub).not.toMatch(/gift-certificates/);
-    expect(sheet).not.toMatch(/gift-certificates/);
-    expect(sheet).toContain("OwnerRoutes.finance");
     expect(hub).toContain("OwnerRoutes.finance");
     expect(hub).toContain("#cash-history");
     expect(hub).not.toContain("/stores/owner/business-cash");

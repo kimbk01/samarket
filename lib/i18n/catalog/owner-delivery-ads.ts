@@ -203,9 +203,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_cash_grant_ask_admin:
       "매장 재무에서 Cash 충전 또는 Coin 전환을 진행하세요.",
     owner_ads_cash_charge_cta: "Cash 관리",
-    owner_ads_cash_charge_title: "Cash로 광고 결제",
-    owner_ads_cash_charge_help:
-      "광고비는 Cash 잔액에서 결제됩니다. 충전은 관리자 승인 후 반영됩니다.",
     owner_bc_title: "Cash",
     owner_bc_page_title: "Cash",
     owner_bc_balance_label: "Cash 잔액",
@@ -255,7 +252,6 @@ export const ownerDeliveryAdsMessages = {
     owner_bc_topup_history_title: "충전 신청",
     owner_ads_cash_charge_memo: "메모 (선택)",
     owner_ads_cash_charge_submit: "충전 안내 닫기",
-    owner_ads_cash_charge_close: "닫기",
     owner_ads_hub_unread_ops: "새 운영 메시지",
     owner_ads_cash_status_empty: "잔액 없음",
     owner_ads_cash_status_ready: "사용 가능",
@@ -368,7 +364,7 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_view_detail: "광고 상세 보기",
     owner_ads_back_hub: "광고 관리로 이동",
     owner_ads_status_draft: "임시저장",
-    owner_ads_status_submitted: "검수 중",
+    owner_ads_status_submitted: "접수됨",
     owner_ads_status_under_review: "검수 중",
     owner_ads_status_changes_requested: "수정 필요",
     owner_ads_status_approved: "승인됨",
@@ -687,9 +683,6 @@ export const ownerDeliveryAdsMessages = {
     owner_ads_cash_grant_ask_admin:
       "Use Store Finance to top up Cash or convert Coin.",
     owner_ads_cash_charge_cta: "Manage Cash",
-    owner_ads_cash_charge_title: "Pay ads with Cash",
-    owner_ads_cash_charge_help:
-      "Ad fees debit Cash. Top-ups apply after admin approval.",
     owner_bc_title: "Cash",
     owner_bc_page_title: "Cash",
     owner_bc_balance_label: "Cash balance",
@@ -739,7 +732,6 @@ export const ownerDeliveryAdsMessages = {
     owner_bc_topup_history_title: "Top-up requests",
     owner_ads_cash_charge_memo: "Memo (optional)",
     owner_ads_cash_charge_submit: "Close",
-    owner_ads_cash_charge_close: "Close",
     owner_ads_hub_unread_ops: "New ops message",
     owner_ads_cash_status_empty: "No balance",
     owner_ads_cash_status_ready: "Available",

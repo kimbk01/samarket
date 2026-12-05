@@ -24,7 +24,6 @@ import { DeliveryAdOwnerStatusBadge } from "@/components/stores/advertising/Deli
 import { DeliveryAdOwnerProductSelectCard } from "@/components/stores/advertising/DeliveryAdOwnerProductSelectCard";
 import type { OwnerAdsSummaryBucket } from "@/lib/stores/advertising/owner-store-sponsored-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { OwnerDeliveryAdCashChargeSheet } from "@/components/business/owner/ads/OwnerDeliveryAdCashChargeSheet";
 import { OwnerPlatformPopupRequestsCard } from "@/components/business/owner/ads/OwnerPlatformPopupRequestsCard";
 import { resolveOwnerActiveStoreIdFromOwnedList } from "@/lib/delivery/owner/resolve-owner-active-store";
 import {
@@ -118,7 +117,6 @@ export function OwnerDeliveryAdsHubView() {
   const [productSelectOpen, setProductSelectOpen] = useState(false);
   /** 디픽 감사 A9 — 매장별 잔액 (고른 매장 잔액만 보여 줌) */
   const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
-  const [cashChargeOpen, setCashChargeOpen] = useState(false);
   const [unreadByCampaignId, setUnreadByCampaignId] = useState<Record<string, number>>({});
   const [ownerDisplayName, setOwnerDisplayName] = useState<string | null>(null);
   const [draftDeleteTarget, setDraftDeleteTarget] = useState<HubCampaign | null>(null);
@@ -568,12 +566,6 @@ export function OwnerDeliveryAdsHubView() {
           <OwnerPlatformPopupRequestsCard storeId={activeStoreId || null} />
         </>
       )}
-
-      <OwnerDeliveryAdCashChargeSheet
-        open={cashChargeOpen}
-        onClose={() => setCashChargeOpen(false)}
-        storeId={activeStoreId || null}
-      />
 
       <DibayBottomSheet
         open={productSelectOpen}
