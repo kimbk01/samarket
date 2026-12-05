@@ -27,6 +27,10 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { OwnerDeliveryAdCashChargeSheet } from "@/components/business/owner/ads/OwnerDeliveryAdCashChargeSheet";
 import { OwnerPlatformPopupRequestsCard } from "@/components/business/owner/ads/OwnerPlatformPopupRequestsCard";
 import { resolveOwnerActiveStoreIdFromOwnedList } from "@/lib/delivery/owner/resolve-owner-active-store";
+import {
+  pickOwnerStoreCashBalanceMinor,
+  type OwnerStoreCashByStoreId,
+} from "@/lib/stores/advertising/owner-store-cash-balance";
 
 type HubStore = {
   id: string;
@@ -112,7 +116,8 @@ export function OwnerDeliveryAdsHubView() {
     draft: 0,
   });
   const [productSelectOpen, setProductSelectOpen] = useState(false);
-  const [cashBalanceMinor, setCashBalanceMinor] = useState<number | null>(null);
+  /** 디픽 감사 A9 — 매장별 잔액 (고른 매장 잔액만 보여 줌) */
+  const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
   const [cashChargeOpen, setCashChargeOpen] = useState(false);
   const [unreadByCampaignId, setUnreadByCampaignId] = useState<Record<string, number>>({});
   const [ownerDisplayName, setOwnerDisplayName] = useState<string | null>(null);
@@ -133,7 +138,7 @@ export function OwnerDeliveryAdsHubView() {
         campaigns?: HubCampaign[];
         stores?: HubStore[];
         summary?: HubSummary;
-        businessCash?: { balanceMinor?: number | null };
+        businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
         unreadByCampaignId?: Record<string, number>;
         eligibleStoreCount?: number;
       };
@@ -158,9 +163,7 @@ export function OwnerDeliveryAdsHubView() {
       }
       setUnreadByCampaignId(json.unreadByCampaignId ?? {});
       // P0-1 — 조회 실패(null)는 0 이 아니라 「—」
-      setCashBalanceMinor(
-        typeof json.businessCash?.balanceMinor === "number" ? json.businessCash.balanceMinor : null
-      );
+      setCashByStoreId(json.businessCash?.byStoreId ?? null);
     } catch {
       setError("network");
     } finally {
@@ -263,6 +266,9 @@ export function OwnerDeliveryAdsHubView() {
     [stores, routeStoreId]
   );
 
+  const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, activeStoreId);
+  const activeStoreName = stores.find((s) => s.id === activeStoreId)?.storeName ?? "";
+
   const greetingText = ownerDisplayName
     ? t("owner_ads_hub_greeting", { name: ownerDisplayName })
     : t("owner_ads_hub_greeting_fallback");
@@ -297,9 +303,16 @@ export function OwnerDeliveryAdsHubView() {
               },
             ]}
             footer={
-              <p className="text-[12px] text-sam-muted">
-                {safeT("owner_ads_business_cash_ad_only")}
-              </p>
+              <>
+                {stores.length > 1 && activeStoreName ? (
+                  <p className="text-[12px] text-sam-muted" data-owner-ads-cash-store-scope="1">
+                    {t("owner_ads_cash_store_scope", { store: activeStoreName })}
+                  </p>
+                ) : null}
+                <p className="text-[12px] text-sam-muted">
+                  {safeT("owner_ads_business_cash_ad_only")}
+                </p>
+              </>
             }
           />
         </div>
@@ -326,7 +339,7 @@ export function OwnerDeliveryAdsHubView() {
                       </p>
                     </div>
                     <Link
-                      href={withStoreId(`${DELIVERY_AD_OWNER_ROUTES.detail(c.id)}?focus=operations`, activeStoreId || null)}
+                      href={withStoreId(`${DELIVERY_AD_OWNER_ROUTES.detail(c.id)}?focus=operations`, c.storeId)}
                       className="shrink-0 text-[12px] font-semibold text-sam-primary"
                       data-owner-ads-hub-todo-cta={c.id}
                     >

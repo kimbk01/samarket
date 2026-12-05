@@ -14,6 +14,7 @@ import { listOwnerDeliveryAdOperationsUnreadByCampaignIds } from "@/lib/stores/a
 import { loadStoreBusinessCashBalance } from "@/lib/stores/advertising/canonical-business-cash-writer";
 import { AST_005_BUSINESS_CASH } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import { isSampleStoreKind } from "@/lib/stores/store-public-menu-open";
+import type { OwnerStoreCashByStoreId } from "@/lib/stores/advertising/owner-store-cash-balance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,15 +59,11 @@ export async function GET() {
     })),
   });
 
-  // P0-1 — 매장 하나라도 조회 실패면 합계를 모르는 것으로 둔다 (null, 0 으로 대체 금지)
-  let balanceMinor: number | null = 0;
+  // 디픽 감사 A9 — Cash 는 매장 단위 계정 → 합계 대신 매장별 잔액 (조회 실패 매장 = null, 0 으로 대체 금지 · P0-1)
+  const byStoreId: OwnerStoreCashByStoreId = {};
   for (const sid of storeIds) {
     const bal = await loadStoreBusinessCashBalance(sb, sid);
-    if (bal.balanceMinor == null) {
-      balanceMinor = null;
-      break;
-    }
-    balanceMinor += bal.balanceMinor;
+    byStoreId[sid] = bal.balanceMinor ?? null;
   }
 
   const summary = {
@@ -122,10 +119,9 @@ export async function GET() {
     eligibleStoreCount: eligibleStores.length,
     summary,
     unreadByCampaignId,
-    /** Canonical Cash balance (store-scoped; hub shows owned-store sum). */
+    /** Canonical Cash balance — store-scoped (화면은 고른 매장 잔액만 · `pickOwnerStoreCashBalanceMinor`). */
     businessCash: {
-      balanceMinor,
-      balancePhp: balanceMinor == null ? null : Math.round(balanceMinor / 100),
+      byStoreId,
       currency: "PHP" as const,
       authority: AST_005_BUSINESS_CASH,
       externalTopUp: true,

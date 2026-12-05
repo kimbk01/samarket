@@ -58,6 +58,10 @@ import {
 import { DIBAY_CANONICAL_POPUP_CREATIVE_SIZE } from "@/lib/platform-popup/creative-pixel-ssot";
 import { OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED } from "@/lib/platform-popup/owner-popup-new-sales-gate";
 import { translateBy } from "@/lib/i18n/translate-by";
+import {
+  pickOwnerStoreCashBalanceMinor,
+  type OwnerStoreCashByStoreId,
+} from "@/lib/stores/advertising/owner-store-cash-balance";
 
 type EligibleStore = {
   id: string;
@@ -94,8 +98,10 @@ export function OwnerPlatformPopupApplyView() {
 
   const [stores, setStores] = useState<EligibleStore[]>([]);
   const [packages, setPackages] = useState<PlatformPopupAdPackageRow[]>([]);
-  const [cashBalanceMinor, setCashBalanceMinor] = useState(0);
+  /** 디픽 감사 A9 — 매장별 잔액, 고른 매장 잔액만 (조회 실패 = null, 0 으로 바꾸지 않음) */
+  const [cashByStoreId, setCashByStoreId] = useState<OwnerStoreCashByStoreId | null>(null);
   const [storeId, setStoreId] = useState(preloadStoreId);
+  const cashBalanceMinor = pickOwnerStoreCashBalanceMinor({ byStoreId: cashByStoreId }, storeId);
   const [request, setRequest] = useState<PlatformPopupOwnerRequestRow | null>(null);
   const [selectedSurfaces, setSelectedSurfaces] = useState<PlatformPopupTargetSurface[]>(["GLOBAL"]);
   const [ctaKind, setCtaKind] = useState<PlatformPopupOwnerCtaKind>("store");
@@ -125,7 +131,7 @@ export function OwnerPlatformPopupApplyView() {
         ]);
         const storesJson = (await storesRes.json().catch(() => ({}))) as {
           stores?: EligibleStore[];
-          businessCash?: { balanceMinor?: number };
+          businessCash?: { byStoreId?: OwnerStoreCashByStoreId | null };
         };
         const pkgJson = (await pkgRes.json().catch(() => ({}))) as {
           packages?: PlatformPopupAdPackageRow[];
@@ -133,11 +139,7 @@ export function OwnerPlatformPopupApplyView() {
         if (cancelled) return;
         const list = (storesJson.stores ?? []).filter((s) => s.eligible);
         setStores(list);
-        setCashBalanceMinor(
-          typeof storesJson.businessCash?.balanceMinor === "number"
-            ? storesJson.businessCash.balanceMinor
-            : 0
-        );
+        setCashByStoreId(storesJson.businessCash?.byStoreId ?? null);
         setPackages(pkgJson.packages ?? []);
 
         if (preloadRequestId) {
@@ -203,9 +205,9 @@ export function OwnerPlatformPopupApplyView() {
   }, [ctaKind, storeId]);
 
   const afterBalance =
-    selectedPackage != null ? cashBalanceMinor - selectedPackage.priceMinor : null;
+    selectedPackage != null && cashBalanceMinor != null ? cashBalanceMinor - selectedPackage.priceMinor : null;
   const insufficient =
-    selectedPackage != null && cashBalanceMinor < selectedPackage.priceMinor;
+    selectedPackage != null && cashBalanceMinor != null && cashBalanceMinor < selectedPackage.priceMinor;
 
   const ensureDraft = useCallback(async (): Promise<PlatformPopupOwnerRequestRow | null> => {
     if (request) return request;
@@ -657,7 +659,9 @@ export function OwnerPlatformPopupApplyView() {
           </div>
           <div className="flex justify-between">
             <dt className="text-sam-muted">{translateBy(lang, "business_current_cash")}</dt>
-            <dd className="tabular-nums font-semibold">{formatDeliveryAdPhpMinor(cashBalanceMinor)}</dd>
+            <dd className="tabular-nums font-semibold">
+              {cashBalanceMinor == null ? "—" : formatDeliveryAdPhpMinor(cashBalanceMinor)}
+            </dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-sam-muted">{translateBy(lang, "business_after_payment")}</dt>
