@@ -280,7 +280,7 @@ function BarangayPickerSheet(props: {
             enterKeyHint="search"
           />
         </div>
-        <ul className={`${Sam.sheet.body} min-h-0 flex-1 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]`}>
+        <ul className={`${Sam.sheet.body} min-h-0 flex-1 overflow-y-auto pb-[max(16px,var(--safe-bottom,0px))]`}>
           {showSubList
             ? options.submunicipalities.map((s) => (
                 <li key={s.code}>
