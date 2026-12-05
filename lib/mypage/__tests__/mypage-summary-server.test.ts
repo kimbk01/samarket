@@ -38,6 +38,8 @@ const okDeps = (): MypageSummaryDeps => ({
   loadGiftSummary: vi.fn(async () => ({ ok: true as const, summary: { owned: 2, receivedPending: 1 } })),
   loadTrust: vi.fn(async () => ({ trust_score: 72, manner_score: 40 })),
   loadBanners: vi.fn(async () => []),
+  /** DB 함수 경로는 `member-home-summary-counts.test.ts` — 여기서는 목적지 화면 함수 경로 */
+  loadSummaryCounts: vi.fn(async () => null),
 });
 
 describe("mypage-summary.server — every field = destination screen function", () => {
