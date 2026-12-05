@@ -98,6 +98,17 @@ function makeSb() {
             error: null,
           });
         }
+        const storeIds = get("store_id") as string[] | undefined;
+        if (storeIds) {
+          // D8 — 매장별 열린 멤버십 조회 (store_id IN · status IN)
+          const statuses = (get("status") as string[] | undefined) ?? [];
+          return resolve({
+            data: Object.values(membershipsById).filter(
+              (r) => storeIds.includes(String(r.store_id)) && statuses.includes(String(r.status))
+            ),
+            error: null,
+          });
+        }
         const ids = (get("id") as string[] | undefined) ?? [];
         return resolve({ data: ids.map((id) => membershipsById[id]).filter(Boolean), error: null });
       };
@@ -262,9 +273,19 @@ describe("P4 — Partner 결정 알림 (입점 결정과 같은 경로)", () => 
   });
 });
 
-describe("P4 보완 — 만료 알림 요청 예산 (30분 창 · 이미 알린 멤버십 건너뜀)", () => {
-  it("조회 창은 30분", () => {
-    expect(PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toBe(30 * 60 * 1000);
+describe("P4 보완 — 만료 알림 요청 예산 (6시간 창 · 이미 알린 멤버십 건너뜀)", () => {
+  it("D7 조회 창은 6시간 (cron 이 30분 넘게 멈춰도 누락 없음)", () => {
+    expect(PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toBe(6 * 60 * 60 * 1000);
+  });
+
+  it("D7 — 5시간 전 만료 감사 행도 6시간 창이면 1회 알림", async () => {
+    const now = Date.parse("2026-12-05T16:00:00Z");
+    auditRows = [{ entity_id: "m1", created_at: "2026-12-05T11:00:00Z" }];
+    membershipsById = { m1: membershipRow("m1", "ENDED", "s1") };
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, {
+      sinceIso: new Date(now - PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toISOString(),
+    });
+    expect(out).toEqual({ ok: true, notified: 1 });
   });
 
   it("창 밖 감사 행은 무시 — 매장·멤버십 조회·알림 0", async () => {
@@ -302,5 +323,41 @@ describe("P4 보완 — 만료 알림 요청 예산 (30분 창 · 이미 알린 
     expect(out).toEqual({ ok: true, notified: 0 });
     expect(tableReads.filter((t) => t === "stores")).toHaveLength(0);
     expect(notifications).toHaveLength(0);
+  });
+});
+
+describe("D8 — 다시 가입 신청한 매장에는 만료 알림을 보내지 않는다", () => {
+  it("만료 매장에 가입 대기(PENDING_REVIEW)가 있으면 건너뜀 · 다른 매장은 알림", async () => {
+    auditRows = [
+      { entity_id: "m1", created_at: "2026-12-05T10:05:00Z" },
+      { entity_id: "m2", created_at: "2026-12-05T10:06:00Z" },
+    ];
+    membershipsById = {
+      m1: membershipRow("m1", "ENDED", "s1"),
+      m2: membershipRow("m2", "ENDED", "s2"),
+      m1b: { ...membershipRow("m1b", "PENDING_REVIEW", "s1"), period_start: null, period_end: null },
+    };
+    const out = await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" });
+    expect(out).toEqual({ ok: true, notified: 1 });
+    expect(notifications.map((n) => n.dedupe_key)).toEqual(["admin_store_decision:s2:partner_membership_expire:m2"]);
+    // 열린 멤버십 조회는 대상 매장 전체 1회 (N+1 없음)
+    expect(tableReads.filter((t) => t === "delivery_ad_partner_memberships")).toHaveLength(2);
+  });
+
+  it("기간 남은 ACTIVE 가 있으면 건너뜀 · 기간 지난 ACTIVE 는 열린 것으로 보지 않음", async () => {
+    auditRows = [{ entity_id: "m1", created_at: "2026-12-05T10:05:00Z" }];
+    membershipsById = {
+      m1: membershipRow("m1", "ENDED", "s1"),
+      m1b: { ...membershipRow("m1b", "ACTIVE", "s1"), period_end: "2099-01-01T00:00:00Z" },
+    };
+    expect(await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" })).toEqual({
+      ok: true,
+      notified: 0,
+    });
+    membershipsById.m1b = { ...membershipRow("m1b", "ACTIVE", "s1"), period_end: "2020-01-01T00:00:00Z" };
+    expect(await notifyExpiredPartnerMemberships(makeSb() as never, { sinceIso: "2026-12-05T10:00:00Z" })).toEqual({
+      ok: true,
+      notified: 1,
+    });
   });
 });

@@ -76,11 +76,15 @@ async function runSchedulePromoterJob(req: Request) {
       console.error("[cron delivery-ads-schedule-transitions] partner expiry", partnerExpiry.error);
     }
     const partnerEnded = partnerExpiry.ok ? partnerExpiry.ended : null;
-    // P4 (2026-12-05) — 기간 만료 종료 알림 (idle·전체 경로 모두 여기 1회 · 사장님 가입 함수 안에서 끝난 행도 감사 행으로 잡힘).
-    // 실패는 로그만 — cron 결과 불변.
-    const partnerNotice = await notifyExpiredPartnerMemberships(sb, {
-      sinceIso: new Date(Date.now() - PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toISOString(),
-    }).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
+    // P4 (2026-12-05) — 기간 만료 종료 알림. D10 (2026-12-06): 이번 실행에서 만료된 멤버십이 없으면(0) 조회하지 않는다 —
+    // 할 일 없는 실행은 tick 1회로 끝. 만료 단계 실패(null)면 놓치지 않게 조회한다. 6시간 창이라 이전 실행의 미발송분도 함께 잡힌다.
+    // (사장님 가입 함수 안에서 끝난 행은 바로 새 가입 대기가 생기므로 D8 규칙상 알림 대상이 아니다.) 실패는 로그만 — cron 결과 불변.
+    const partnerNotice =
+      partnerEnded === 0
+        ? { ok: true as const, notified: 0 }
+        : await notifyExpiredPartnerMemberships(sb, {
+            sinceIso: new Date(Date.now() - PARTNER_EXPIRED_NOTICE_LOOKBACK_MS).toISOString(),
+          }).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
     if (!partnerNotice.ok) {
       console.error("[cron delivery-ads-schedule-transitions] partner expiry notice", partnerNotice.error);
     }

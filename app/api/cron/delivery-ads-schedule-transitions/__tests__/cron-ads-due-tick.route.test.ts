@@ -9,6 +9,7 @@ const audit = vi.fn(async (..._a: unknown[]) => undefined);
 const promoter = vi.fn(async () => ({ ok: true, activated: 1, ended: 0, expired: 0, failed: 0, scanned: 1, results: [] }));
 const partner = vi.fn(async () => ({ ok: true, ended: 0 }));
 const couponEnd = vi.fn(async () => ({ ok: true, ended: 0 }));
+const notifyExpired = vi.fn(async (..._a: unknown[]) => ({ ok: true, notified: 0 }));
 
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => ({ rpc }) }));
 vi.mock("@/lib/stores/advertising/delivery-ad-schedule-promoter", () => ({
@@ -19,6 +20,10 @@ vi.mock("@/lib/stores/advertising/delivery-ad-partner-membership-writer", () => 
 }));
 vi.mock("@/lib/stores/store-coupon-auto-end", () => ({
   runStoreCouponAutoEndBatch: (...a: unknown[]) => couponEnd(...(a as [])),
+}));
+vi.mock("@/lib/stores/advertising/delivery-ad-partner-membership-notify.server", async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
+  notifyExpiredPartnerMemberships: (...a: unknown[]) => notifyExpired(...a),
 }));
 vi.mock("@/lib/audit/append-audit-log", () => ({ appendAuditLog: (...a: unknown[]) => audit(...a) }));
 
@@ -41,6 +46,7 @@ beforeEach(() => {
   promoter.mockClear();
   partner.mockClear();
   couponEnd.mockClear();
+  notifyExpired.mockClear();
 });
 
 describe("광고 일정 전환 — 할 일 확인 1번", () => {
@@ -137,5 +143,47 @@ describe("tick 결과 해석 = 기존 함수 해석", () => {
       reservedReleased: 9,
     });
     expect(parseCouponExpire({ error: "boom" })).toEqual({ ok: false, error: "boom" });
+  });
+});
+
+describe("D10 만료 알림 — 만료가 생긴 실행에서만 조회", () => {
+  const tick = (ended: number) => ({
+    data: {
+      ok: true,
+      schedule_due: false,
+      partner: { ok: true, ended },
+      coupon_auto_end: { ok: true, ended: 0 },
+      coupon_expire: { ok: true, expired_count: 0, reserved_released: 0 },
+    },
+    error: null,
+  });
+
+  it("할 일 없는 실행(만료 0) → 알림 조회 0회 · Supabase 는 tick 1회뿐", async () => {
+    rpc.mockResolvedValue(tick(0));
+    await GET(req());
+    expect(notifyExpired).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("tick 에서 만료 2건 → 알림 1회 (6시간 창)", async () => {
+    rpc.mockResolvedValue(tick(2));
+    const before = Date.now();
+    await GET(req());
+    expect(notifyExpired).toHaveBeenCalledTimes(1);
+    const since = Date.parse((notifyExpired.mock.calls[0]![1] as { sinceIso: string }).sinceIso);
+    expect(before - since).toBeGreaterThanOrEqual(6 * 60 * 60 * 1000 - 1000);
+  });
+
+  it("전체 경로에서 만료 단계 실패(개수 모름) → 놓치지 않게 알림 조회", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "delivery_ads_cron_tick"
+        ? { data: { ok: true, schedule_due: true }, error: null }
+        : { data: { ok: true, expired_count: 0, reserved_released: 0 }, error: null }
+    );
+    partner.mockResolvedValueOnce({ ok: false, error: "x" } as never);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    await GET(req());
+    expect(notifyExpired).toHaveBeenCalledTimes(1);
+    err.mockRestore();
   });
 });
