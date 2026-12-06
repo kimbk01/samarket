@@ -15,6 +15,11 @@ import { customerWalletPresentationTab } from "@/lib/stores/customer-coupon-wall
 import { loadGiftWalletOverviewSummary } from "@/lib/gift-certificate/load-gift-wallet";
 import { readMemberTrustSnapshotPercent } from "@/lib/trust/member-trust-read";
 import {
+  loadMemberHomeSummaryCounts,
+  type MemberHomeSummaryCounts,
+  type MemberHomeSummaryRpcField,
+} from "@/lib/mypage/member-home-summary-counts.server";
+import {
   MY_PAGE_BANNERS_SELECT,
   MY_PAGE_BANNER_CUSTOMER_ORDER,
   myPageBannerLiveQuerySpec,
@@ -33,6 +38,9 @@ import type {
  *
  * CONTRACT
  * - 각 값 = 목적지 화면이 쓰는 **같은 서버 함수**의 결과(중복 쿼리 작성 금지).
+ *   예외(2026-12-06 수정 D · Owner 「1·2·3번 구현 승인」): 숫자 칸은 같은 조건·상한을 옮긴 DB 함수
+ *   `member_home_summary_counts` 1번으로 먼저 읽고, 없거나 실패하면 위 함수들로 계산한다.
+ *   목적지 화면 함수의 조건을 바꾸면 마이그레이션 함수와 `member-home-summary-counts.test.ts` 대응표를 같이 고친다.
  * - 필드별 실패·시간 초과 → `unavailable`. **어떤 실패도 0 으로 바꾸지 않는다.**
  * - 부수효과 있는 호출 금지(구매 자동확정 스윕 등). 서버 캐시 없음.
  * - `"use client"` 파일에서 import 금지 (`server-only`).
@@ -57,6 +65,11 @@ export type MypageSummaryDeps = {
   loadGiftSummary: typeof loadGiftWalletOverviewSummary;
   loadTrust: (sb: Sb, userId: string) => Promise<MypageSummaryTrust>;
   loadBanners: (sb: Sb) => Promise<MyPageBannerRow[]>;
+  /**
+   * 숫자 칸을 DB 함수 1번으로 (2026-12-06 수정 D). 위 함수들과 같은 조건·상한.
+   * null(함수 없음·오류·시간 초과) → 위 함수들(지금 경로)로 계산.
+   */
+  loadSummaryCounts: typeof loadMemberHomeSummaryCounts;
 };
 
 /** 계산하는 필드 이름 (`adsActiveCount`·`banner` 는 다른 값에서 나온다) */
@@ -134,6 +147,7 @@ export const DEFAULT_MYPAGE_SUMMARY_DEPS: MypageSummaryDeps = {
   loadGiftSummary: loadGiftWalletOverviewSummary,
   loadTrust: loadMypageSummaryTrustServer,
   loadBanners: loadMypageHomeBannersServer,
+  loadSummaryCounts: loadMemberHomeSummaryCounts,
 };
 
 async function settleField<T>(
@@ -151,6 +165,41 @@ async function settleField<T>(
     return { status: "ok", value };
   } catch {
     return { status: "unavailable" };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** DB 함수로 계산하는 칸 (배너 제외) */
+const RPC_FIELDS: readonly MemberHomeSummaryRpcField[] = [
+  "salesActiveCount",
+  "favoritesCount",
+  "offersReceivedPending",
+  "communityPostsCount",
+  "neighborFollowCount",
+  "storeOrdersActiveCount",
+  "pointsBalance",
+  "couponsAvailableCount",
+  "giftCertificatesOwned",
+  "trust",
+];
+
+/** DB 함수 결과 — 시간 상한 안에 못 받으면 null(지금 경로로) */
+async function loadCountsWithin(
+  deps: MypageSummaryDeps,
+  sb: Sb,
+  uid: string,
+  fields: readonly MemberHomeSummaryRpcField[],
+  timeoutMs: number,
+): Promise<MemberHomeSummaryCounts | null> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race<MemberHomeSummaryCounts | null>([
+      deps.loadSummaryCounts(sb, uid, fields).catch(() => null),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -176,8 +225,26 @@ export async function loadMypageSummaryFieldsServer(
   const timeoutMs = opts.timeoutMs ?? MYPAGE_SUMMARY_FIELD_TIMEOUT_MS;
   const uid = userId.trim();
   const want = opts.fields ? new Set<MypageSummaryComputedField>(opts.fields) : null;
-  const settle = <T,>(name: MypageSummaryComputedField, compute: () => Promise<T>): Promise<MypageSummaryField<T>> =>
-    want && !want.has(name) ? Promise.resolve({ status: "hidden" }) : settleField(compute, timeoutMs);
+  const wanted = (name: MypageSummaryComputedField) => !want || want.has(name);
+
+  // 배너는 DB 함수 밖 — 숫자 조회와 동시에 시작
+  const bannersP: Promise<MypageSummaryField<MyPageBannerRow[]>> = wanted("banners")
+    ? settleField(() => deps.loadBanners(sb), timeoutMs)
+    : Promise.resolve({ status: "hidden" });
+
+  // 숫자 칸 = DB 함수 1번(2026-12-06 수정 D). 실패·시간 초과면 아래 지금 경로로.
+  const rpcFields = RPC_FIELDS.filter((f) => wanted(f));
+  const counts = rpcFields.length ? await loadCountsWithin(deps, sb, uid, rpcFields, timeoutMs) : null;
+
+  const settle = <T,>(name: MypageSummaryComputedField, compute: () => Promise<T>): Promise<MypageSummaryField<T>> => {
+    if (!wanted(name)) return Promise.resolve({ status: "hidden" });
+    if (counts && name !== "banners") {
+      const v = (counts as Record<string, unknown>)[name];
+      // trust: null = 회원 행 없음 → 지금 경로와 같이 「확인 불가」
+      return Promise.resolve(v == null ? { status: "unavailable" } : { status: "ok", value: v as T });
+    }
+    return settleField(compute, timeoutMs);
+  };
 
   const [
     salesActiveCount,
@@ -248,7 +315,7 @@ export async function loadMypageSummaryFieldsServer(
       return res.summary.owned;
     }),
     settle("trust", () => deps.loadTrust(sb, uid)),
-    settle("banners", () => deps.loadBanners(sb)),
+    bannersP,
   ]);
 
   return {
