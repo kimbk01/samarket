@@ -112,6 +112,7 @@
 
 ## 7. 등록 이력
 
+- 2026-12-06 라운지 공감·댓글 쓰기 **내림(2차)** — `/api/philife/posts/[postId]/like` 20.8 → **14.0** · `…/comments@post` 24.2 → **19.5**. 알림 1건의 받는 사람 언어·알림 설정 4표·푸시 대상을 DB 함수 1번으로(`notification_recipient_push_facts`, 마이그레이션 `20271206200200_notification_recipient_push_facts.sql`, 함수가 없으면 예전 경로) · 알림 다시 읽기 제거 · 댓글 라우트 알림 목표의 차단 다시 읽기 제거 → 알림 1건 8번 감소(공감 15~16 → 6~7, `lib/notifications/__tests__/notification-recipient-push-facts.test.ts` 8 → 1). 계산 감소 = 요청당 알림 비율(운영 Vercel 11-30 ~ 12-05 알림 저장 수/요청 수: 공감 117/127 · 댓글 쓰기 116/206) × 8 (+ 댓글은 알림 목표 차단 1 × 같은 비율) = 공감 7.4 · 댓글 5.1 → 그보다 적게 뺀 값(공감 −6.8 · 댓글 −4.7). 통화 영향 분석(로컬 `notification-recipient-context-call-impact-2026-12-06.md`) · Owner 「구현 승인」 2026-12-06. 7일 뒤 운영 값으로 내리기만
 - 2026-12-06 호출 급증 감사 재발 방지(F8 · Owner 「1·2·3번 구현 승인」) — PR 단계 검사 도입(올림 금지·새 라우트 등록) · 미등록 경보를 24시간 1회당 판정으로 · 서버 렌더 상세 페이지 **신규 등록** `/post/[id]` 4.9 · `/philife/[postId]` 3.3 (운영 Vercel 12-05 PHT 하루 실측 2,636/541 · 3,570/1,091)
 - 2026-12-06 회원 주소 쓰기 경로 **신규 등록** — `/api/me/addresses@get` 1.1 · `@post` 9.0 · `/api/me/addresses/[id]@patch` 8.0 · `@delete` 7.0 · `…/mark-used` 1.1 (코드 계산값, 계산 내역 §4-11 · 7일 뒤 운영 값으로 내리기만) — 주소 단일 정의 3단계 O11
 - 2026-12-06 라운지 공감·댓글·조회 **신규 등록** — `/api/philife/posts/[postId]/like` 24.8 · `…/comments@post` 28.2 · `…/comments@get` 4.1 · `…/view` 2.7. 수정 전 운영 7일 계수기 실측(공감 25.76 · 댓글 쓰기 30.13 · 댓글 읽기 5.07 · 조회 3.64)에서 모든 요청에서 확실히 빠지는 호출(글 id 확인과 글 읽기를 한 번으로 · 포인트 단계 글 다시 읽기 제거)만 뺀 값. 알림이 갈 때만 줄어드는 차단 재확인 생략은 넣지 않음. 7일 뒤 운영 값으로 내리기만 — 로컬 `docs/audit/lounge-engagement-request-cost-design-2026-12-06.md` v2

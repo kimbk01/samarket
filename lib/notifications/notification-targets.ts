@@ -120,6 +120,12 @@ export async function bumpNotificationTarget(
      * DO NOT pass invented domains — RPC never trusts client domain strings.
      */
     roomId?: string | null;
+    /**
+     * 호출처가 이 요청 안에서 방금(기억 없이) 「받는 사람 ↔ 이 행위자」 두 방향 차단 없음을 확인했을 때만 행위자 id 를 넣는다
+     * → 같은 두 사람 차단 조회를 다시 하지 않는다 (2026-12-06 4번 · 댓글 라우트). 행위자와 다르면 무시하고 지금처럼 조회.
+     * 생략 = 지금과 같음(다른 호출처 영향 없음).
+     */
+    blockCheckedActorId?: string | null;
     /** Opt-in T5 spans (`x-samarket-t5-trace`). */
     _t5?: import("@/lib/community-messenger/monitoring/t5-send-stage-trace").T5SendTrace;
   }
@@ -140,7 +146,8 @@ export async function bumpNotificationTarget(
   }
 
   const actor = opts.actorUserId?.trim() ?? "";
-  if (actor && actor !== uid) {
+  const blockAlreadyChecked = Boolean(actor && opts.blockCheckedActorId?.trim() === actor);
+  if (actor && actor !== uid && !blockAlreadyChecked) {
     const blockT0 = performance.now();
     const relation = await getBlockedRelation(uid, actor);
     if (opts._t5 && addSpanT5) addSpanT5(opts._t5, "TB_write_actor_block_ms", blockT0);

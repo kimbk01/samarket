@@ -184,8 +184,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * (설정 공유 캐시 −1 · 글·차단·마지막 댓글 3 → 1 · 포인트 profiles 다시 읽기 −1) → −4. 함수 적용 전 DB 에서는 예전 경로라 값이 그대로다 —
    * DB 적용 뒤 7일 운영 값으로 다시 맞춘다(내리기만).
    */
-  "/api/philife/posts/[postId]/like": 20.8,
-  "/api/philife/posts/[postId]/comments@post": 24.2,
+  "/api/philife/posts/[postId]/like": 14.0,
+  "/api/philife/posts/[postId]/comments@post": 19.5,
   "/api/philife/posts/[postId]/comments@get": 4.1,
   "/api/philife/posts/[postId]/view": 2.7,
   /**

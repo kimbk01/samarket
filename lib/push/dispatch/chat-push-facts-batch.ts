@@ -190,34 +190,65 @@ async function loadPreferencesBatch(
   ]);
   const out = new Map<string, PreloadedNotificationPreferences>();
   for (const uid of userIds) {
-    const pick = (t: { rows: Map<string, Record<string, unknown>[]>; failed: boolean }) => {
-      if (t.failed) return { failed: true as const };
-      const list = t.rows.get(uid) ?? [];
-      if (list.length > 1) return { failed: true as const };
-      return { row: list[0] ?? null };
-    };
-    const parts = [pick(ns), pick(legacy), pick(owner), pick(admin)];
-    if (parts.some((p) => "failed" in p)) {
-      out.set(uid, { readFailed: true });
-      continue;
-    }
-    const strip = (r: Record<string, unknown> | null) => {
-      if (!r) return null;
-      const { user_id: _u, ...rest } = r;
-      return rest;
-    };
-    const [a, b, c, d] = parts.map((p) => strip((p as { row: Record<string, unknown> | null }).row));
-    out.set(uid, {
-      snapshot: normalizeNotificationPreferenceStorage({
-        notificationSettingsRow: a as never,
-        legacyUserSettingsRow: b as never,
-        ownerSettingsRow: c as never,
-        adminOpsPreferenceRow: d as never,
-        now,
-      }),
-    });
+    const pick = (t: { rows: Map<string, Record<string, unknown>[]>; failed: boolean }): PreferenceTableRows =>
+      t.failed ? { failed: true } : { rows: t.rows.get(uid) ?? [] };
+    out.set(uid, preferencesFromTableRows([pick(ns), pick(legacy), pick(owner), pick(admin)], now));
   }
   return out;
+}
+
+/** 표 하나의 읽기 결과 — 읽기 실패 또는 그 사람의 행 목록(user_id 열이 있어도 됨) */
+export type PreferenceTableRows = { failed: true } | { rows: readonly Record<string, unknown>[] };
+
+/**
+ * 알림 설정 4표(user_notification_settings · user_settings · owner_notification_settings · admin_notification_preferences 순서)
+ * → 미리 읽은 설정. `readNormalizedNotificationPreferenceSnapshot` 과 같은 판정:
+ * 읽기 실패 또는 행 2개 이상 = 「설정 읽기 실패」 · 행 없음 = null 행.
+ * 2026-12-06 — 채팅 묶음 경로와 라운지 알림(`notification-recipient-push-facts`)이 같이 쓴다.
+ */
+export function preferencesFromTableRows(
+  parts: readonly [PreferenceTableRows, PreferenceTableRows, PreferenceTableRows, PreferenceTableRows],
+  now: Date
+): PreloadedNotificationPreferences {
+  const picked: (Record<string, unknown> | null)[] = [];
+  for (const p of parts) {
+    if ("failed" in p) return { readFailed: true };
+    if (p.rows.length > 1) return { readFailed: true };
+    const r = p.rows[0] ?? null;
+    if (!r) {
+      picked.push(null);
+      continue;
+    }
+    const { user_id: _u, ...rest } = r;
+    picked.push(rest);
+  }
+  const [a, b, c, d] = picked;
+  return {
+    snapshot: normalizeNotificationPreferenceStorage({
+      notificationSettingsRow: a as never,
+      legacyUserSettingsRow: b as never,
+      ownerSettingsRow: c as never,
+      adminOpsPreferenceRow: d as never,
+      now,
+    }),
+  };
+}
+
+/**
+ * 한 사람의 기기 행(이미 is_active·environment 거름·last_seen_at, updated_at 내림차순) + 웹 푸시 행 → 푸시 대상.
+ * `loadActivePushTargets` 와 같은 변환 (2026-12-06 라운지 알림과 공유).
+ */
+export function pushTargetsFromRows(
+  devices: readonly Record<string, unknown>[],
+  web: readonly Record<string, unknown>[],
+  environment: PushEnvironment
+): PushTarget[] {
+  const targets: PushTarget[] = [];
+  if (devices.length) {
+    targets.push(...filterUserDevicePushTargets(devices as unknown as UserDevicePushRow[], { fcmMode: "multi_device_fcm" }));
+  }
+  if (web.length) targets.push(...webPushRowsToTargets(web as unknown as WebPushRow[], environment));
+  return targets;
 }
 
 async function loadTargetsBatch(
@@ -254,14 +285,7 @@ async function loadTargetsBatch(
 
   const out = new Map<string, PushTarget[]>();
   for (const uid of userIds) {
-    const targets: PushTarget[] = [];
-    const devices = devicesByUser.get(uid) ?? [];
-    if (devices.length) {
-      targets.push(...filterUserDevicePushTargets(devices as unknown as UserDevicePushRow[], { fcmMode: "multi_device_fcm" }));
-    }
-    const web = webByUser.get(uid) ?? [];
-    if (web.length) targets.push(...webPushRowsToTargets(web as unknown as WebPushRow[], environment));
-    out.set(uid, targets);
+    out.set(uid, pushTargetsFromRows(devicesByUser.get(uid) ?? [], webByUser.get(uid) ?? [], environment));
   }
   return out;
 }
