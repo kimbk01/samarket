@@ -10,6 +10,9 @@ import { getBlockedRelation } from "@/lib/community-messenger/social-relations";
 import { isNotificationSuppressedForActor } from "@/lib/social/user-block-ssot";
 import { createAndDispatchNotificationEvent } from "@/lib/notifications/pipeline/notification-event-dispatcher";
 import { dispatchNotificationEvent } from "@/lib/notifications/pipeline/notification-event-dispatcher";
+import { evaluateNotificationDeliverySafety } from "@/lib/push/dispatch/notification-delivery-safety-gate";
+import type { PushTarget } from "@/lib/push/dispatch/push-payload-types";
+import type { PreloadedNotificationPreferences } from "@/lib/notifications/web-push-user-settings-gate";
 import {
   claimCommercePushHandoffEventById,
   markCommercePushHandoffPending,
@@ -155,6 +158,13 @@ export async function appendUserNotification(
      * 생략 = 지금과 같음(다른 호출처 영향 없음).
      */
     block_checked_actor_id?: string | null;
+    /**
+     * 2026-12-06 4번 — 호출처가 받는 사람의 알림 설정·푸시 대상을 방금 한 번에 읽었을 때만 넣는다
+     * (`loadNotificationRecipientPushFacts`, 라운지 공감·댓글). 있으면 저장만 한 뒤(`deferPush`) 저장 결과 행·
+     * 지금 실행한 안전 확인·이 값으로 발송한다(기존 `preloadedChatFacts` 갈래 — 부재중 통화·통화 푸시는 버림).
+     * 생략 = 지금과 같음(다른 호출처 영향 없음). 상거래 알림에는 쓰지 않는다(무시).
+     */
+    preloaded_push_facts?: { preferences: PreloadedNotificationPreferences; targets: PushTarget[] } | null;
   }
 ): Promise<boolean> {
   const uid = row.user_id.trim();
@@ -187,6 +197,7 @@ export async function appendUserNotification(
     row.push_kind === "delivery" ||
     eventType === "order_status" ||
     eventType === "delivery_status";
+  const preloadedPush = !commerceDurablePush ? (row.preloaded_push_facts ?? null) : null;
   try {
     const created = await createAndDispatchNotificationEvent(
       sb,
@@ -218,8 +229,22 @@ export async function appendUserNotification(
             }
           : {}),
       },
-      commerceDurablePush ? { deferPush: true } : undefined
+      commerceDurablePush || preloadedPush ? { deferPush: true } : undefined
     );
+    if (preloadedPush && created.ok && "row" in created && created.row) {
+      // 저장이 돌려준 행 = 발송 함수가 다시 읽던 같은 행(notification_events 에 INSERT 뒤 바꾸는 트리거 없음, 12-06 운영 확인).
+      // 안전 확인(만료·차단 등)은 저장 뒤 지금처럼 실행한다.
+      const safety = await evaluateNotificationDeliverySafety(sb, created.row);
+      await dispatchNotificationEvent(sb, created.row, {
+        appState: "background",
+        preloadedChatFacts: {
+          eventRow: created.row,
+          safety,
+          preferences: preloadedPush.preferences,
+          targets: preloadedPush.targets,
+        },
+      });
+    }
     if (created.ok || created.duplicate) {
       if (created.ok && commerceDurablePush && "row" in created && created.row?.id) {
         const marked = await markCommercePushHandoffPending(sb, created.row.id).catch(() => false);

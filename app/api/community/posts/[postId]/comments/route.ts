@@ -415,6 +415,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
         targetId: id,
         scope: "consumer",
         actorUserId: auth.userId,
+        /** 글쓴이가 위 `blocked`(기억 없이 새로 읽은 두 방향 차단)에 있으면 이미 403 — 다시 조회하지 않는다 (4번) */
+        blockCheckedActorId: blocked.has(postAuthorId) ? null : auth.userId,
       });
     }
     keepAliveAfterResponse(notifyCommunityPostCommentReceived(sb, {

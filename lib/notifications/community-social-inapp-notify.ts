@@ -3,6 +3,7 @@ import { appendUserNotification } from "@/lib/notifications/append-user-notifica
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
 import { buildCommunityCommentPath } from "@/lib/community/share/community-share-url";
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
+import { loadNotificationRecipientPushFacts } from "@/lib/notifications/notification-recipient-push-facts.server";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
 import { fetchNicknamesForUserIds } from "@/lib/chats/resolve-author-nickname";
@@ -22,6 +23,21 @@ function isRecipientBlockChecked(checked: readonly string[] | undefined, recipie
   if (!checked || checked.length === 0) return false;
   const id = trimText(recipientId);
   return Boolean(id) && checked.some((v) => trimText(v) === id);
+}
+
+/**
+ * 받는 사람의 언어·알림 설정·푸시 대상을 DB 함수 1번으로 (2026-12-06 4번 — 예전 언어 2 + 설정 4 + 대상 2 = 8번).
+ * 함수 없음·오류 = 지금 경로(언어만 여기서 읽고 설정·대상은 발송 함수가 읽음).
+ */
+async function loadRecipientContext(sb: SupabaseClient<any>, uid: string) {
+  const facts = await loadNotificationRecipientPushFacts(sb, uid);
+  if (facts) {
+    return {
+      language: facts.language,
+      preloaded: { preferences: facts.preferences, targets: facts.targets },
+    };
+  }
+  return { language: await loadNotificationUserLanguage(sb, uid), preloaded: null };
 }
 
 const POST_HREF = (postId: string) => buildCommunityPostNotificationPath(postId);
@@ -92,7 +108,7 @@ export async function notifyCommunityPostCommentReceived(
       if (isNotificationSuppressedForActor(relation)) continue;
     }
 
-    const language = await loadNotificationUserLanguage(sb, uid);
+    const { language, preloaded } = await loadRecipientContext(sb, uid);
     const commenterLabel = commenterNick || notifySafeT(language, "notify_peer_fallback");
     const isReply = parentAuthor === uid && parentAuthor !== postAuthorId;
     // 4절 문구 (docs/audit/notification-defect-fix-design-2026-10-28.md): 제목 = 누가 무엇을, 아이디(@…) 대신 「회원」.
@@ -119,6 +135,7 @@ export async function notifyCommunityPostCommentReceived(
       dedupe_key: buildCommunityCommentNotificationDedupeKey(uid, commentId),
       push_kind: "community",
       block_checked_actor_id: blockChecked ? commenterId : null,
+      preloaded_push_facts: preloaded,
       meta: {
         kind: "community_comment",
         post_id: postId,
@@ -165,7 +182,7 @@ export async function notifyCommunityPostLikeReceived(
   }
 
   const nickMap = await fetchNicknamesForUserIds(sb, [likerId]);
-  const language = await loadNotificationUserLanguage(sb, postAuthorId);
+  const { language, preloaded } = await loadRecipientContext(sb, postAuthorId);
   // B-10: 대체 이름도 받는 사람 언어.
   const likerLabel = nickMap.get(likerId)?.trim() || notifySafeT(language, "notify_peer_fallback");
 
@@ -180,6 +197,7 @@ export async function notifyCommunityPostLikeReceived(
     dedupe_key: buildCommunityLikeNotificationDedupeKey(postAuthorId, likeId),
     push_kind: "community",
     block_checked_actor_id: blockChecked ? likerId : null,
+    preloaded_push_facts: preloaded,
     meta: {
       kind: "community_like",
       post_id: postId,
