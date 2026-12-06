@@ -45,9 +45,10 @@ export type HomeFeedCompositionPolicyMeta = StoresHomeCompositionPolicyMeta & {
  * 구성 정책·선반 상품·삽입(insertion) 메타가 같은 결과를 공유한다.
  * 선반 열이 없는 구 스키마(`title_ko` 오류)만 기존처럼 정책 행만 읽고 선반은 비운다.
  */
-export async function loadHomeFeedCompositionPolicyMeta(
+/** 홈 구성 정책·선반 행 읽기 — 공유 캐시(공개 콘텐츠 공유 캐시 3단계)는 이 행만 담고 정책 계산은 요청마다 */
+export async function fetchHomeFeedCompositionRows(
   sb: SupabaseClient
-): Promise<HomeFeedCompositionPolicyMeta | null> {
+): Promise<{ policyRows: StoresCompositionPolicyOverrideDbRow[]; shelfRows: HomeShelfProductDbRow[] }> {
   let policyRows: StoresCompositionPolicyOverrideDbRow[];
   let shelfRows: HomeShelfProductDbRow[];
   const { data, error } = await sb
@@ -70,6 +71,14 @@ export async function loadHomeFeedCompositionPolicyMeta(
     policyRows = rows;
     shelfRows = rows;
   }
+  return { policyRows, shelfRows };
+}
+
+/** 행 → 정책(선반 기간 등은 여기서 판정 — 캐시 뒤에서 매번) */
+export function buildHomeFeedCompositionPolicyMeta(
+  policyRows: StoresCompositionPolicyOverrideDbRow[],
+  shelfRows: HomeShelfProductDbRow[]
+): HomeFeedCompositionPolicyMeta {
   const bundle = resolveRuntimeCompositionPolicyFromDbRows("home", policyRows);
   const shelves = resolveHomeShelfProductCatalog(homeShelfDbRowsToOverrides(shelfRows));
   return {
@@ -79,6 +88,13 @@ export async function loadHomeFeedCompositionPolicyMeta(
     engine: "live",
     shelfProduct: { shelves },
   };
+}
+
+export async function loadHomeFeedCompositionPolicyMeta(
+  sb: SupabaseClient
+): Promise<HomeFeedCompositionPolicyMeta | null> {
+  const { policyRows, shelfRows } = await fetchHomeFeedCompositionRows(sb);
+  return buildHomeFeedCompositionPolicyMeta(policyRows, shelfRows);
 }
 
 export function attachHomeFeedCompositionPolicyMeta<T extends { meta?: Record<string, unknown> }>(
